@@ -1,7 +1,7 @@
 {
   "$comment": "Normalised, byte-stable evidence for docs/conformance/PHASE0-BASELINE.md. Regenerate with `npm run conformance:phase0`. The unnormalised harness output lives in raw/ and is gitignored.",
   "versions": {
-    "serverSha": "66a975da6a67ab841ee17e94d727a6ca73293b3a",
+    "serverSha": "ce066fcc382309d504f064b6b66f97cc3f40ab46",
     "conformanceVersion": "0.1.16",
     "inspectorVersion": "2.3.0"
   },
@@ -1168,7 +1168,7 @@
           "details": {
             "json": "{\"numSseStreams\":3,\"functionalSseStreams\":3,\"results\":[{\"index\":0,\"type\":\"sse\",\"event\":{\"event\":\"message\",\"data\":\"{\\\"jsonrpc\\\":\\\"2.0\\\",\\\"id\\\":1000,\\\"result\\\":{\\\"tools\\\":[{\\\"name\\\":\\\"get_business_context\\\",\\\"title\\\":\\\"Get Business Context\\\",\\\"description\\\":\\\"Get complete business context — profile, defaults, plan limits, recent activity, top clients, and current month summary. Call this FIRST in any session to understand the user's business. Returns everything an AI agent needs to provide personalized help without multiple round-trips. / Obtiene el contexto completo del negocio — perfil, limites del plan, actividad reciente, principales clientes y resumen del mes actual. Llama a esto PRIMERO en cualquier sesion.\\\",\\\"inputSchema\\\":{\\\"$schema\\\":\\\"http://json-schema.org/draft-07/schema#\\\",\\\"type\\\":\\\"object\\\",\\\"properties\\\":{}},\\\"annotations\\\":{\\\"readOnlyHint\\\":true,\\\"destructiveHint\\\":false,\\\"idempotentHint\\\":true,\\\"openWorldHint\\\":false},\\\"execution\\\":{\\\"taskSupport\\\":\\\"forbidden\\\"},\\\"_meta\\\":{\\\"io.frihet/capability\\\":{\\\"registered\\\":true,\\\"callability\\\":\\\"api_dependent\\\",\\\"canonicalOperation\\\":\\\"get_business_context\\\",\\\"writesFrihet\\\":false,\\\"externalInteraction\\\":false,\\\"externalSideEffects\\\":[]}},\\\"outputSchema\\\":{\\\"$schema\\\":\\\"http://json-schema.org/draft-07/schema#\\\",\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"business\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"name\\\":{\\\"type\\\":\\\"string\\\"},\\\"taxId\\\":{\\\"type\\\":\\\"string\\\"},\\\"fiscalZone\\\":{\\\"type\\\":\\\"string\\\"},\\\"currency\\\":{\\\"type\\\":\\\"string\\\"},\\\"language\\\":{\\\"type\\\":\\\"string\\\"},\\\"country\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"name\\\",\\\"fiscalZone\\\",\\\"currency\\\",\\\"language\\\",\\\"country\\\"],\\\"additionalProperties\\\":{}},\\\"defaults\\\":{\\\"type\\\":\\\"object\\\",\\\"properties\\\":{\\\"taxRate\\\":{\\\"type\\\":\\\"number\\\"},\\\"irpfRate\\\":{\\\"type\\\":\\\"number\\\"},\\\"dueDays\\\":{\\\"type\\\":\\\"number\\\"},\\\"currency\\\":{\\\"type\\\":\\\"string\\\"}},\\\"required\\\":[\\\"taxRate\\\",\\\"irpfRate\\\",\\\"dueDays\\\",\\\"currency\\\"],\\\"additionalProperties\\\":{}},\\\"plan\\\":{\\\"type\\\":\\\"object\\\",",
             "truncated": true,
-            "originalLength": 1282265
+            "originalLength": 1286957
           }
         }
       ],
