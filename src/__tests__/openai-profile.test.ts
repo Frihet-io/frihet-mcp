@@ -340,6 +340,8 @@ describe("OpenAI profile", () => {
     assert.match(createInvoiceDesc, /openWorldHint: true/);
     assert.match(createInvoiceDesc, /PostHog's analytics service/);
     assert.match(createInvoiceDesc, /separate analytics choice/i);
+    assert.match(createInvoiceDesc, /El borrador cuenta para la cuota mensual de facturas aunque se rechace la analítica/);
+    assert.match(createInvoiceDesc, /solo puede enviar el evento de creación de factura a PostHog si la cuenta conectada ha consentido la analítica/);
     assert.match(createInvoiceDesc, /Novu/);
     assert.doesNotMatch(createInvoiceDesc, /openWorldHint: false/);
   });

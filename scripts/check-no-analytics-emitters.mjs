@@ -274,7 +274,7 @@ export const APPROVED_STATIC_BINDINGS = Object.freeze({
  */
 export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
   "src/client.ts": "f5acb3b21841cfe2be027b17346b3f3135419b7ef3fe5c37b9582c3817202476", // W4 ERP parity methods reuse existing transports, fixed authority and idempotency handling
-  "workers/remote-mcp/src/claude-public-surface.ts": "1161f124f2afc721e5c7b92f9fa1ccd46819de9d5dff0f940b034149486a0c62", // cd82dc3: support@frihet.io mailto alignment; isolated Claude host and authorization boundary preserved, no new sink
+  "workers/remote-mcp/src/claude-public-surface.ts": "ed303aa306f9a06e37e0c8a1ebaf8b861cc3c548e360dcd05210294009f61ed8", // consent copy separates invoice usage from optional analytics; no new sink
   "workers/remote-mcp/src/oauth-profile.ts": "d404aaf7c51a6fe675e7d1daae2317f7ea72b9e70b83f687b9359f857e6107b8", // #246: strict versioned admission policy and verified identity boundary, no new sink
   "src/observability.ts": "18ab9f86c3605e28d6af2bd85ee2633ddf12a11a329f80c25703dfc6eb90a8aa",
   "src/openai-review-oauth.ts": "bfde5584b9b37fd24c4d7b4a32b149813c08e22dc06aa46b9b4d8afae3b77d90", // OAuth/OIDC review: exact connector scopes, discovery and UserInfo claim validation (pure metadata, no sink); confirm comment no longer claims every mutating tool requires it
@@ -282,8 +282,8 @@ export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
   "workers/remote-mcp/src/api-url.ts": "d30673b8814eae5fc2f0cc0ea6ebdfa0885a710fab0571f2efdd8ac10d85d518",
   "workers/remote-mcp/src/auth-handler.ts": "2e050bfc605df98410fd305c6b8e113b1c9d07ab6b3c607f264b714baf687aba", // #249: return the existing full-profile hold before consent/token processing; no new I/O or destination. #246: admission enforced before provisioning; #221 M1: revoke unredeemed grant in KV when commit responses are lost (no new destination); #205: commit carries the replaced grant ids into the durable state outbox; inline replacement kept as fast path (no new destination); #203: callback reserve/commit — state leased before I/O, unknown provisioning outcomes revoked by correlation through the same lifecycle authority (no new destination); earlier note: OAuth/OIDC review: verified email and issuer/audience/scope bindings added to the existing reviewed grant
   "workers/remote-mcp/src/client.ts": "42332431accd5dfcd7ebc582dcd6f185aea740838ba3b00bbdbb493aac3070d4", // adapter no longer forwards the provisioning credential
-  "workers/remote-mcp/src/index.ts": "ccf837b89f95710d6dcedb3f360835a0290d6e1843807877ddb7191a2bc921b1", // Full-only static llms-full reference + sitemap entry; reviewed profiles stay 404. Call-expression inventory, sinks and auth/lifecycle unchanged.
-  "workers/remote-mcp/src/login-page.ts": "6ea51f39406f222fbf09fc28ae5afc1f17d0d581072d743866177b7dd463533d", // H-1/M-1: Claude consent copy discloses VeriFactu submission via invoice writes, no stale e-invoicing claims; M2: Claude consent copy states no e-invoicing sends; directory-readiness: consent copy names the AI assistant instead of ChatGPT (no new sink)
+  "workers/remote-mcp/src/index.ts": "8e4a452b256c5f6ec13d937d3e15b385a4c4398322fa50a10e90a208102623d5", // reviewed support/privacy copy separates invoice usage from optional analytics; sinks and auth unchanged
+  "workers/remote-mcp/src/login-page.ts": "7b84cc87c624e141bfee98f242725c07870000fe614b2f19fbec0f865a97097b", // consent copy separates invoice usage from optional analytics; inline script and sinks unchanged
   "workers/remote-mcp/src/mcp-session-binding.ts": "cf792a5af0bf827b603e55fd77bcf9ae7e6facff4e7b2346b12165eef91b9ca5",
   "workers/remote-mcp/src/oauth-provisioning.ts": "87ae36476e28acad049578fcb588873da899e76c63b62f5ebe816ac6762a565c", // #203: callback reserve/commit — revoke-by-correlation DELETE to the same exact lifecycle URL (no new destination)
   "workers/remote-mcp/src/oauth-state-store.ts": "d596ff35135e4d63cdcf48bb7e3a5ccc5651412d0922d3d1539d83a513f6278c", // #221 M1: /release disarms oauth_grant_replacement when a committed lease aborts after lost commit responses (no new destination); #221 L3: clarify >64 replaced-grant truncation docstring; only Claude Worker records carry accessProfile; existing-Worker records keep their earlier shape (no new destination); #205: grant-replacement outbox on commit, drained by the alarm before expiry cleanup through the token family's /token-family/supersede (same internal origin); fail-closed keyId binding kept; lifecycle logs carry outcome/stage/counts only (no new destination); #203: /consume replaced by /reserve /attempt /commit /release on the same internal Durable Object origin
@@ -339,7 +339,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/conformance/run-phase0.mjs": "8298c4dc4c586622b79caa6a7f86d6376b3970d52c2b8a8af1dcb74585b112f7",
   "scripts/conformance/validate-baseline.mjs": "8acd56c5364c488280280af7b39e6f94091e3544103fb6bd56b1cc954af555e7",
   "scripts/generate-agent-onboarding.mjs": "64c195c341c9c822f17026617db56326b34282a90f5c16a10ddf5bb195360e06",
-  "scripts/generate-openai-submission.mjs": "e8616d6c83235e55d960e96ce8ec2086b41fcf06a6d721317e9f52d5c08ade9e",
+  "scripts/generate-openai-submission.mjs": "ccea077c4b2b9fb975daf34a5936658dd99c989c14028fcfb8e03b5bdc3b02ec", // candidate submission copy only; no new emitter
   "scripts/generate-public-capability-contract.mjs": "7c6f08e3a28c9bc2cd50a9e791571eaf4987b2c618f4c614ae55c9ed811cf1f2",
   "scripts/no-legacy-region.sh": "560cc8a7b9c35d39418f5331833eaa28840d4528e7bfc863918b8d5ff2574ef7",
   "scripts/no-public-leak.sh": "35e9056bfdf7a6c563cfc3b1286e906f03700df76deaaa8bdaa7ca0878bd5cf3",
@@ -354,13 +354,13 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "workers/remote-mcp/tsconfig.json": "03d5bac68efb117ed224ec2091bb0918370cb4453ae2fa04bd5fd1d7aff26f54",
 });
 export const APPROVED_REVIEW_FILE_HASHES = Object.freeze({
-  "marketplace/openai/SUBMISSION.md": "2275eabf8979db8aff36dd7efd02194d2aa19b775862e022bf76b3d442611c44",
-  "marketplace/openai/chatgpt-app-submission.json": "399c5db36e7b74cb488541a32803ed9e339cec75465c9dbbf620d62480394288",
+  "marketplace/openai/SUBMISSION.md": "72100b390832f925494d00810e4c00d39fb8ad8183ccc94e00785ef46d9e3472",
+  "marketplace/openai/chatgpt-app-submission.json": "724aa6e6a3cfe8feb1a940f10d41b7b19c3c40c8cee44a472eeb9f89ad605616",
   "marketplace/openai/chatgpt-app-submission.v1.schema.json": "aa7d1bd554e6c615d411c03e5b73bb464816be603461eb5813bb589645550304",
   "marketplace/openai/frihet-composer-dark.png": "7e3d1d5c560ecc41135a42421c343101d2ed043b9cfef979a8e80d57d9471e0b",
   "marketplace/openai/frihet-composer.png": "3f2260512beeb70b248f515f43ea669015f060ef6427dba6ed89128649c12f51",
   "marketplace/openai/frihet-directory-dark.png": "7e96f15a8b06125964ccee51d2314835fb7c62968766a8625f7be204fe9b15ab",
-  "src/__tests__/fixtures/openai-review-descriptor.snapshot.json": "cf60256978068db68e308c5240f76c40f9f3682c4c1c2ab5bedc0e48f4e017c2", // SDK 1.32.2/Zod 4.6.7 schema recapture: safer email regex, nullable types and exclusive delete result; OAuth and the 33-tool inventory are unchanged
+  "src/__tests__/fixtures/openai-review-descriptor.snapshot.json": "1de63853800484cfdd3f150f1baa6dd20f0dafb7c25762ec5945634cd80698e8", // create_invoice bilingual consent copy only; OAuth and 33-tool inventory unchanged
   "src/__tests__/fixtures/public-capability-contract.json": "0318b9cece723d71ba1d901a918413de0a1b9ee1f43559f385ee59f1781cf659", // W4 ERP parity tools; reviewed OpenAI surface unchanged
   "workers/remote-mcp/public-openai/releases.json": "83d3a24a90dac747e0e7a0bd28c76f13c9a84d86e48a6900f077d45d3e59e8a7",
 });

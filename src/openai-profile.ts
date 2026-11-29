@@ -212,7 +212,7 @@ const PROFILE: OpenAIProfile = {
       "It requires a client name and at least one line item and always forces draft status. It cannot mark paid, cancel, hash, or submit the invoice to an external filing service. " +
       "The draft counts toward monthly invoice usage, including when analytics are declined. Frihet may send an invoice-creation event to PostHog's analytics service only if the connected account's separate analytics choice permits it. Active owner-configured webhooks may receive the resulting full business events. Frihet may create in-app and Novu notifications for eligible workspace admins or accountants whose preferences allow them. For a referred workspace's first invoice, Frihet may award activation credits to the referring Frihet account. " +
       "/ Prepara una nueva factura en borrador. Este conector siempre fuerza el estado borrador " +
-      "y reserva un numero interno; puede crear y vincular el cliente si no existe una coincidencia exacta, pero no emite, envia, marca como pagada, cancela, firma ni presenta la factura. La medición de uso depende del consentimiento de analítica que la cuenta haya dado en Frihet.",
+      "y reserva un numero interno; puede crear y vincular el cliente si no existe una coincidencia exacta, pero no emite, envia, marca como pagada, cancela, firma ni presenta la factura. El borrador cuenta para la cuota mensual de facturas aunque se rechace la analítica. Frihet solo puede enviar el evento de creación de factura a PostHog si la cuenta conectada ha consentido la analítica por separado en Frihet.",
 
     create_expense:
       "Record an expense on an explicit date; its tax-deductible choice affects Frihet's accounting, files nothing, and a new vendor may persist if the expense fails. " +
