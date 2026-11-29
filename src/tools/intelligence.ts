@@ -189,11 +189,10 @@ export function registerIntelligenceTools(server: McpServer, client: IFrihetClie
     {
       title: "Get Quarterly Taxes",
       description:
-        "Get quarterly tax preparation data — Modelo 303 (IVA/IGIC), Modelo 130 (IRPF income tax advance), " +
-        "revenue/expense totals, tax collected vs deductible. Defaults to current quarter. " +
-        "Essential for filing quarterly tax returns with AEAT or ATC (Canary Islands). " +
-        "/ Datos de preparacion de impuestos trimestrales — Modelo 303, Modelo 130, " +
-        "totales de ingresos/gastos, impuesto repercutido vs soportado. Por defecto trimestre actual.",
+        "Read quarterly accounting totals, Modelo 303 for IVA territory (TAI) where available, and year-to-date Modelo 130 for IRPF. " +
+        "Review regulatory status and limitations when available. Defaults to the current quarter. " +
+        "/ Consulta totales contables trimestrales, Modelo 303 en el TAI cuando esté disponible y Modelo 130 acumulado de IRPF. " +
+        "Revisa el estado regulatorio y las limitaciones cuando consten. Por defecto, trimestre actual.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         quarter: z
@@ -205,7 +204,7 @@ export function registerIntelligenceTools(server: McpServer, client: IFrihetClie
           ),
       },
       outputSchema: openObjectOutput(
-        "Quarterly tax prep data: Modelo 303/130 totals, tax collected vs deductible / Datos trimestrales: Modelo 303/130, impuesto repercutido vs soportado",
+        "Quarterly accounting totals and year-to-date Modelo 130, with availability and regulatory limits from the API / Totales trimestrales y Modelo 130 acumulado, con disponibilidad y límites de la API",
       ),
     },
     async ({ quarter }) => withToolLogging("get_quarterly_taxes", async () => {

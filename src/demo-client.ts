@@ -588,10 +588,18 @@ export class DemoFrihetClient implements IFrihetClient {
     };
   }
   async getQuarterlyTaxes(quarter?: string): Promise<Rec> {
+    const fixtureQuarter = "2026-Q2";
+    const period = quarter ?? fixtureQuarter;
     return {
-      quarter: quarter ?? "2026-Q2",
-      modelo303: { cuotaRepercutida: 1620.0, cuotaDeducible: 85.15, resultado: 1534.85 },
-      modelo130: { rendimientoNeto: 8200.0, pagoFraccionado: 1640.0 },
+      quarter: period,
+      ...(period === fixtureQuarter
+        ? {
+          modelo303: { cuotaRepercutida: 1620.0, cuotaDeducible: 85.15, resultado: 1534.85 },
+          modelo130: { rendimientoNeto: 8200.0, pagoFraccionado: 1640.0 },
+        }
+        : {
+          modelo130: { notModelled: ["Demo workspace: no period-specific IRPF estimate. / Demo: sin estimación de IRPF para el período."] },
+        }),
       currency: "EUR",
       readonly: true,
       ...READ_STAMP,

@@ -8,6 +8,7 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
+import { FISCAL_PERIOD_RULES } from "../fiscal-period.js";
 
 /** Exact prompt registrations below; runtime capture gates this value. */
 export const MCP_PROMPT_COUNT = 10;
@@ -142,14 +143,13 @@ export function registerAllPrompts(server: McpServer): void {
     {
       title: "Quarterly Tax Preparation",
       description:
-        "Prepare for quarterly tax filing: list all invoices and expenses for the quarter, calculate IVA/IGIC totals, " +
-        "identify deductible expenses, and generate a Modelo 303/130/420 preview. " +
-        "/ Preparar la declaración trimestral: facturas, gastos, cálculo de IVA/IGIC, gastos deducibles y vista previa del modelo.",
+        "Review the quarter's fiscal records and available read-only tax summaries by territory, year and regime. " +
+        "/ Revisa los registros fiscales y los resúmenes de solo lectura por territorio, ejercicio y régimen.",
       argsSchema: {
         quarter: z
           .string()
           .optional()
-          .describe("Quarter in format Q1-Q4 and year, e.g. 'Q1 2026' (defaults to current quarter) / Trimestre"),
+          .describe("Quarter in YYYY-QN or QN YYYY format, e.g. '2026-Q1' (defaults to current quarter) / Trimestre"),
         fiscalZone: z
           .enum(["peninsula", "canarias", "ceuta", "melilla"])
           .optional()
@@ -157,10 +157,25 @@ export function registerAllPrompts(server: McpServer): void {
       },
     },
     async ({ quarter, fiscalZone }) => {
-      const targetQuarter = quarter || "the current quarter";
-      const zone = fiscalZone || "peninsula";
-      const taxType = zone === "canarias" ? "IGIC" : zone === "peninsula" ? "IVA" : "IPSI";
-      const modelo = zone === "canarias" ? "420" : "303";
+      const requestedQuarter = quarter?.trim();
+      const legacyQuarter = /^Q([1-4]) (\d{4})$/.exec(requestedQuarter ?? "");
+      const normalizedQuarter = legacyQuarter ? `${legacyQuarter[2]}-Q${legacyQuarter[1]}` : requestedQuarter;
+      const periodInput = normalizedQuarter && FISCAL_PERIOD_RULES["130"]?.pattern.test(normalizedQuarter)
+        ? `period=${normalizedQuarter}`
+        : "period=YYYY-QN after confirming the intended quarter";
+      const targetQuarter = normalizedQuarter || "the current quarter";
+      const vatGuidance =
+        "For ordinary quarterly IVA in the Spanish VAT territory (TAI), read get_modelo_303_summary for the same period. " +
+        "From 2027, check vatRegulatory.status and confirm whether REDA was elected. If active, the quarterly IVA totals " +
+        "are accounting figures. Use the returned schedule and the REDA rules in frihet://tax/calendar for review; " +
+        "verify actual payments and the annual settlement separately. If the status or data needed is missing or needs review, " +
+        "verify the regime before giving any filing or payment amounts.";
+      const igicGuidance =
+        "For Canarias, review IGIC and verify Modelo 420 applicability and deadlines with ATC. " +
+        "Gather supporting records and report gaps; the MCP does not provide a filing-ready IGIC return here.";
+      const ipsiGuidance =
+        "For Ceuta or Melilla, review IPSI and verify the applicable local forms and calendar. " +
+        "Gather supporting records and report gaps; the MCP does not provide a filing-ready IPSI return here.";
 
       return {
         messages: [
@@ -169,35 +184,27 @@ export function registerAllPrompts(server: McpServer): void {
             content: {
               type: "text" as const,
               text:
-                `Prepare the quarterly tax filing for ${targetQuarter} (fiscal zone: ${zone}, tax: ${taxType}).\n\n` +
-                `Follow these steps:\n\n` +
-                `1. GATHER INVOICES\n` +
-                `   - Use list_invoices to get all invoices for the quarter\n` +
-                `   - Filter by date range for the quarter period\n` +
-                `   - Separate by status: paid, sent, overdue, cancelled\n` +
-                `   - Calculate total revenue (base imponible) and total ${taxType} collected (${taxType} repercutido)\n\n` +
-                `2. GATHER EXPENSES\n` +
-                `   - Use list_expenses to get all expenses for the quarter\n` +
-                `   - Read frihet://config/expense-categories for deductibility rules\n` +
-                `   - Categorize expenses and calculate deductible ${taxType} (${taxType} soportado)\n` +
-                `   - Flag any expenses missing receipts or with questionable deductibility\n\n` +
-                `3. TAX CALCULATION\n` +
-                `   - Read frihet://tax/rates to confirm the applicable rates\n` +
-                `   - ${taxType} to pay = ${taxType} repercutido (collected) - ${taxType} soportado (deductible)\n` +
-                `   - If negative, it is a refund (a compensar o devolver)\n\n` +
-                `4. MODELO ${modelo} PREVIEW\n` +
-                `   - Base imponible (taxable base): sum of invoice subtotals\n` +
-                `   - ${taxType} devengado (output tax): sum of tax on invoices\n` +
-                `   - ${taxType} deducible (input tax): sum of deductible tax on expenses\n` +
-                `   - Resultado (result): output - input = amount to pay or refund\n\n` +
-                `5. MODELO 130 PREVIEW (IRPF advance)\n` +
-                `   - Net income = Revenue - Deductible expenses\n` +
-                `   - Advance payment = 20% of net income\n` +
-                `   - Subtract any previous quarterly payments already made\n\n` +
-                `6. FILING REMINDER\n` +
-                `   - Read frihet://tax/calendar for the filing deadline\n` +
-                `   - Note: this is a PREVIEW only — actual filing must be done through AEAT/ATC\n` +
-                `   - List any issues that need resolution before filing`,
+                `Prepare a read-only fiscal review for ${targetQuarter}.\n\n` +
+                `1. Confirm the quarter in YYYY-QN and the issuer's country, tax territory and regime. ` +
+                (fiscalZone
+                  ? `Requested fiscal zone: ${fiscalZone}. Check it agrees with the records before using figures.\n`
+                  : `Use get_business_context to check the configured territory. Ask when the territory or regime is unresolved.\n`) +
+                `2. If supporting records are needed, use list_invoices and list_expenses for that date range. ` +
+                `Flag missing documents and questionable deductions. Review frihet://config/expense-categories if needed.\n` +
+                `3. Indirect tax. ` +
+                (fiscalZone === "peninsula" ? vatGuidance
+                  : fiscalZone === "canarias" ? igicGuidance
+                  : fiscalZone ? ipsiGuidance
+                  : [vatGuidance, igicGuidance, ipsiGuidance].join(" ")) + "\n" +
+                `4. If Spanish IRPF payments apply, call get_modelo_130_summary with ${periodInput}. ` +
+                `Use the returned period, year-to-date (YTD) modelo130 values, casillas, regulatory.status, reason and notModelled. ` +
+                `Keep the quarterly summary separate from YTD figures. Treat pagoFraccionado as the preliminary c12 result. ` +
+                `Casillas c13-c19 can be null. Recomputed earlier quarters do not prove actual payments. ` +
+                `If status is exempt, not-model130 or unsupported, explain that status without quoting an amount due. ` +
+                `For needs-review, or missing regulatory details for 2026-Q4 or later, report what needs verification without an amount due. ` +
+                `Use the returned rate or fixed-payment option only when supported for that exercise; never recalculate from quarterly profit.\n` +
+                `5. Review frihet://tax/calendar and the competent authority for the applicable filing calendar. ` +
+                `Report any unresolved questions. These are summaries for review and do not present returns or make payments.`,
             },
           },
         ],
@@ -393,7 +400,8 @@ export function registerAllPrompts(server: McpServer): void {
                 `   - Call get_quarterly_taxes for Q2 ${year} (months: ${year}-04, ${year}-05, ${year}-06)\n` +
                 `   - Call get_quarterly_taxes for Q3 ${year} (months: ${year}-07, ${year}-08, ${year}-09)\n` +
                 `   - Call get_quarterly_taxes for Q4 ${year} (months: ${year}-10, ${year}-11, ${year}-12)\n` +
-                `   - For each quarter, note: revenue, expenses, tax collected, tax deductible, net result\n\n` +
+                `   - For each quarter, note revenue, expenses and accounting tax totals. Confirm the applicable tax regime before interpreting payment figures.\n` +
+                `   - For Modelo 130, review the year-to-date casillas, regulatory status and omissions. Do not sum cumulative results across quarters.\n\n` +
                 `3. PENDING INVOICES\n` +
                 `   - Use list_invoices to find all invoices from ${year} with status "draft" or "sent"\n` +
                 `   - Draft invoices should be either finalized or cancelled before closing\n` +
@@ -419,10 +427,12 @@ export function registerAllPrompts(server: McpServer): void {
                 `   - [ ] Expenses to categorize (list them)\n` +
                 `   - [ ] Tax forms to file:\n` +
                 `         - Read frihet://tax/calendar for annual filing deadlines\n` +
-                `         - Modelo 390 (annual IVA summary) if applicable\n` +
+                `         - For TAI IVA, confirm the applicable regime. From 2027, an active REDA election has its own annual self-assessment. ` +
+                `Use actual payments to reconcile it. Modelo 390 is informational and applies only if required.\n` +
                 `         - Modelo 180/190 (retentions summary) if applicable\n` +
                 `         - Modelo 100 (IRPF annual return)\n` +
-                `   - [ ] Verify all quarterly filings (Modelo 303/420 + 130) were submitted\n` +
+                `   - [ ] Verify filing receipts for the applicable regime, period and territory. ` +
+                `Check ordinary Modelo 303 only in TAI, IGIC Modelo 420 with ATC, IPSI with the local authority, and Modelo 130 if applicable.\n` +
                 `   - [ ] Reconcile bank statements with recorded transactions\n` +
                 `   - [ ] Archive all receipts and supporting documents\n` +
                 `   - [ ] Note any carry-forward amounts (negative tax balance, losses)`,
@@ -487,8 +497,11 @@ export function registerAllPrompts(server: McpServer): void {
                 `   - Add weighted amounts to the first forecast month\n\n` +
                 `5. TAX OBLIGATIONS\n` +
                 `   - Read frihet://tax/calendar for upcoming tax deadlines in the forecast period\n` +
-                `   - Estimate quarterly tax payments based on current quarter activity\n` +
-                `   - Include these as cash outflows in the months they are due\n\n` +
+                `   - Verify the tax territory, exercise and regime before forecasting amounts. ` +
+                `Use the applicable read-only summary and its status and limitations for each period. ` +
+                `For Modelo 130 use get_modelo_130_summary and its year-to-date figures. ` +
+                `For an active REDA election in TAI from 2027, review the returned schedule and annual settlement calendar separately.\n` +
+                `   - Include supported figures as estimates in the corresponding months and flag any amounts that need verification.\n\n` +
                 `6. MONTHLY PROJECTION\n` +
                 `   For each of the next ${forecastMonths} months, present:\n` +
                 `   - Expected income (recurring + one-time expected payments)\n` +

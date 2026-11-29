@@ -147,58 +147,53 @@ SPECIAL REGIMES
 const TAX_CALENDAR = `Spanish Tax Calendar — Statutory Filing Deadlines Reference
 ===========================================================
 Authority: Calendario del Contribuyente (Agencia Tributaria AEAT / ATC)
+RDL 43/2026, arts. 2–3: https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-24701
 
-Notice: Informational reference of general quarterly and annual statutory filing
-deadlines in Spain. Deadlines shifting to next business day on weekends/holidays
-or direct-debit (domiciliación bancaria) advance deadlines (typically 5 days earlier)
-are not modeled here. Always verify filing dates with your gestoría or official
-AEAT/ATC electronic office.
+Check the exercise, regime and territory before selecting a deadline. These are
+general statutory dates. Verify holiday shifts and direct-debit deadlines with
+the competent authority.
 
-All deadlines apply to the corresponding fiscal quarter unless noted.
+IVA TERRITORY (TAI) — ordinary quarterly IVA where applicable
+  Modelo 303: Q1 April 20; Q2 July 20; Q3 October 20; Q4 January 30 (next year).
+  Modelo 390: informational annual IVA summary, if applicable. Check the AEAT
+  calendar for the annual summary and any exemptions.
 
-Q1 (January–March) — File by April 20
-  Modelo 303  — IVA quarterly return (autoliquidación trimestral IVA)
-  Modelo 130  — IRPF quarterly advance payment (pago fraccionado IRPF)
-  Modelo 349  — Intra-community operations summary (if applicable)
-  Modelo 115  — Withholding on rental payments (if applicable)
+REDA from 2027 — IVA territory (TAI) only
+  Voluntary census election for eligible individuals and income-attribution
+  entities whose members are all individuals, generally with annualised prior-year
+  turnover up to and including €85,000. Check exclusions and the conditions
+  for starting a business. Confirm the census election, including the special
+  March 2027 window, before using this schedule.
+  Three payments on account: April 20, July 20 and October 20. Each is one
+  quarter of the applicable declared reference quota, or zero if that quota
+  is non-positive or the eligible activity is starting. In the first election
+  year, use the sum of the prior year's IVA self-assessments as the reference
+  where applicable. Check amounts declared before the end of Q1.
+  The annual IVA self-assessment falls within the first 30 days of January
+  following the year. Reconcile actual payments against the annual liability.
+  Verify the applicable self-assessment form with AEAT.
 
-Q2 (April–June) — File by July 20
-  Modelo 303  — IVA quarterly return
-  Modelo 130  — IRPF quarterly advance payment
-  Modelo 349  — Intra-community operations (if applicable)
-  Modelo 115  — Rental withholdings (if applicable)
+IRPF — Modelo 130 only where the obligation applies
+  Q1 April 20; Q2 July 20; Q3 October 20; Q4 January 30 (next year).
+  Exercise and regime matter. The 2026-Q4 preview must account for the
+  2026 direct-simplified expense deduction when applicable. From 2027 the
+  rate, exemption and census option depend on reference-year facts.
+  Review the year-to-date summary and its status and limitations for the period.
 
-Q3 (July–September) — File by October 20
-  Modelo 303  — IVA quarterly return
-  Modelo 130  — IRPF quarterly advance payment
-  Modelo 349  — Intra-community operations (if applicable)
-  Modelo 115  — Rental withholdings (if applicable)
+CANARY ISLANDS — IGIC
+  Modelo 420 (quarterly IGIC where applicable): April 20, July 20, October 20
+  and January 31 for Q4. Modelo 425 (annual IGIC summary where applicable):
+  during January with the last return of the year. Confirm dates and
+  applicability with ATC.
+  https://www3.gobiernodecanarias.org/tributos/atc/w/modelo-420
+  https://www3.gobiernodecanarias.org/tributos/atc/w/modelo-425
+CEUTA & MELILLA — IPSI
+  Check applicable forms and dates with the respective local tax authority.
 
-Q4 (October–December) — File by January 30 (next year)
-  Modelo 303  — IVA quarterly return
-  Modelo 130  — IRPF quarterly advance payment
-  Modelo 349  — Intra-community operations (if applicable)
-  Modelo 115  — Rental withholdings (if applicable)
-
-ANNUAL RETURNS — File by January 30
-  Modelo 390  — Annual IVA summary (resumen anual IVA)
-  Modelo 180  — Annual rental withholdings summary
-  Modelo 190  — Annual professional withholdings summary (IRPF retenciones)
-
-ANNUAL INCOME TAX — File April 1 – June 30
-  Modelo 100  — Personal income tax return (Renta / IRPF)
-
-CANARY ISLANDS (IGIC instead of IVA)
-  Modelo 420  — IGIC quarterly return (same deadlines as Modelo 303)
-  Modelo 425  — Annual IGIC summary (same deadline as Modelo 390)
-  Filed with ATC (Administración Tributaria Canaria), NOT AEAT
-
-KEY DATES SUMMARY
-  Apr 20 — Q1 filings
-  Jul 20 — Q2 filings
-  Oct 20 — Q3 filings
-  Jan 30 — Q4 filings + annual summaries (390, 180, 190)
-  Apr 1–Jun 30 — Annual income tax (Modelo 100)`;
+OTHER RETURNS
+  Verify the official AEAT calendar for Modelo 349 (intra-community operations),
+  115 (rental withholding), 180 and 190 (annual withholding summaries) and
+  100 (annual income tax), where applicable.`;
 
 const EXPENSE_CATEGORIES = `Frihet Expense Categories & Statutory Deductibility Guidelines
 ==============================================================

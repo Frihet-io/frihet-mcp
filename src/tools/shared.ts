@@ -1042,7 +1042,7 @@ const modelo303TotalsSchema = z.object({
   cuotaRepercutida: z.number().optional().describe("Output VAT (cuota repercutida)"),
   baseDeducible: z.number().optional().describe("Deductible base (input)"),
   cuotaDeducible: z.number().optional().describe("Input VAT (cuota deducible)"),
-  resultado: z.number().optional().describe("cuotaRepercutida − cuotaDeducible (+ to pay, − to refund/compensate)"),
+  resultado: z.number().optional().describe("Output VAT minus deductible input VAT. Interpret according to the period's regime / Cuota repercutida menos cuota deducible, según el régimen del período"),
   baseExenta: z.number().optional().describe("Base of exempt operations (zero cuota)"),
   baseNoSujetaORC: z.number().optional().describe("Intra-community / export / reverse-charge base"),
   outOfScope: z.record(z.string(), z.unknown()).optional().describe("IGIC/IPSI totals — outside the 303 self-assessment"),
@@ -1053,8 +1053,13 @@ const modelo130TotalsSchema = z.object({
   ingresos: z.number().optional(),
   gastos: z.number().optional(),
   rendimientoNeto: z.number().optional(),
-  pagoFraccionado: z.number().optional().describe("Pago fraccionado IRPF (20% del rendimiento neto)"),
+  pagoFraccionado: z.number().optional().describe("Preliminary c12 result before unmodelled adjustments / Resultado provisional de la casilla 12 antes de ajustes no calculados"),
   retencionesSoportadas: z.number().optional().describe("IRPF withheld by clients on issued invoices"),
+  basis: z.string().optional().describe("ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado"),
+  porcentaje: z.number().optional().describe("Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio"),
+  regulatory: z.record(z.string(), z.unknown()).optional().describe("API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API"),
+  casillas: z.record(z.string(), z.number().nullable()).optional().describe("Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado"),
+  notModelled: z.array(z.string()).optional().describe("Calculation limitations / Limitaciones del cálculo"),
 }).passthrough();
 
 /** Modelo 390 (resumen anual IVA) totals returned under `modelo390`. */
@@ -1102,7 +1107,8 @@ export const fiscalModeloSummaryOutput = z.object({
   modelo303: modelo303TotalsSchema.optional(),
   modelo130: modelo130TotalsSchema.optional(),
   modelo390: modelo390TotalsSchema.optional(),
-  summary: fiscalSummaryCountsSchema.optional(),
+  vatRegulatory: z.record(z.string(), z.unknown()).optional().describe("REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027"),
+  summary: fiscalSummaryCountsSchema.optional().describe("Accounting totals for the requested period / Totales contables del período solicitado"),
   readonly: z.literal(true).optional().describe("Marks the payload as an informational summary, never filed to AEAT"),
   note: z.string().optional(),
   // --- Legacy/back-compat fields (older summary shape) ---------------------

@@ -345,3 +345,17 @@ describe("verifactu_resubmit — trust area gate", () => {
 });
 
 // ticketbai_status is tested in einvoice-day4-tools.test.ts (canonical location).
+
+test("Modelo 130 discovery describes the backend's year-to-date and preliminary amounts", async () => {
+  const { z } = await import("zod/v4");
+  const { fiscalModeloSummaryOutput } = await import("../tools/shared.js");
+  const server = await makeServer(makeSuccessClient);
+  const tool = server.tools.get("get_modelo_130_summary")!;
+  assert.match(tool.config.description, /year-to-date/i);
+  assert.match(tool.config.description, /regulatory/);
+  const output = JSON.stringify(z.toJSONSchema(fiscalModeloSummaryOutput));
+  assert.match(output, /c12/i);
+  assert.match(output, /notModelled/);
+  assert.match(output, /vatRegulatory/);
+  assert.doesNotMatch(output, /20\s*%/);
+});
