@@ -1042,7 +1042,7 @@ const modelo303TotalsSchema = z.object({
   cuotaRepercutida: z.number().optional().describe("Output VAT (cuota repercutida)"),
   baseDeducible: z.number().optional().describe("Deductible base (input)"),
   cuotaDeducible: z.number().optional().describe("Input VAT (cuota deducible)"),
-  resultado: z.number().optional().describe("cuotaRepercutida − cuotaDeducible (+ to pay, − to refund/compensate)"),
+  resultado: z.number().optional().describe("Output VAT minus deductible input VAT. Interpret according to the period's regime / Cuota repercutida menos cuota deducible, según el régimen del período"),
   baseExenta: z.number().optional().describe("Base of exempt operations (zero cuota)"),
   baseNoSujetaORC: z.number().optional().describe("Intra-community / export / reverse-charge base"),
   outOfScope: z.record(z.string(), z.unknown()).optional().describe("IGIC/IPSI totals — outside the 303 self-assessment"),
@@ -1053,7 +1053,7 @@ const modelo130TotalsSchema = z.object({
   ingresos: z.number().optional(),
   gastos: z.number().optional(),
   rendimientoNeto: z.number().optional(),
-  pagoFraccionado: z.number().optional().describe("Pago fraccionado IRPF (20% del rendimiento neto)"),
+  pagoFraccionado: z.number().optional().describe("Preliminary c12 result before unmodelled adjustments / Resultado provisional de la casilla 12 antes de ajustes no calculados"),
   retencionesSoportadas: z.number().optional().describe("IRPF withheld by clients on issued invoices"),
 }).passthrough();
 

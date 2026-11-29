@@ -136,11 +136,10 @@ export function registerFiscalTools(server: McpServer, client: IFrihetClient): v
     {
       title: "Get Modelo 303 Summary (IVA Quarterly)",
       description:
-        "Get IVA (VAT) quarterly summary for Modelo 303 filing in Spain. " +
-        "Returns aggregated totals by tax rate, deductible IVA, net amount due, and filing deadline. " +
-        "Example: period='2026-Q1' / " +
-        "Obtiene el resumen trimestral del IVA para el Modelo 303 en Espana. " +
-        "Devuelve totales por tipo impositivo, IVA deducible, cuota a ingresar y plazo.",
+        "Read the quarterly Modelo 303 IVA summary for Spanish VAT territory (TAI). " +
+        "Check vatRegulatory.status for REDA from 2027 when returned. " +
+        "/ Consulta el resumen trimestral de IVA del Modelo 303 en el TAI. " +
+        "Revisa vatRegulatory.status para REDA desde 2027 cuando conste.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         period: z
@@ -165,11 +164,10 @@ export function registerFiscalTools(server: McpServer, client: IFrihetClient): v
     {
       title: "Get Modelo 130 Summary (IRPF Estimated Payment)",
       description:
-        "Get IRPF estimated payment summary for Modelo 130 filing (freelancers/self-employed in Spain). " +
-        "Returns quarterly net income, deductible expenses, previous payments, and amount due. " +
-        "Example: period='2026-Q1' / " +
-        "Obtiene el resumen del pago fraccionado IRPF para el Modelo 130 (autonomos). " +
-        "Devuelve rendimiento neto, gastos deducibles, pagos previos y cuota a ingresar.",
+        "Read the Modelo 130 IRPF summary through the requested quarter. " +
+        "Review year-to-date casillas, porcentaje, regulatory.status and notModelled when returned. c12 is preliminary. " +
+        "/ Consulta el Modelo 130 de IRPF hasta el trimestre solicitado. " +
+        "Revisa las casillas acumuladas, porcentaje, regulatory.status y notModelled cuando consten. La casilla 12 es provisional.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         period: z
@@ -194,11 +192,10 @@ export function registerFiscalTools(server: McpServer, client: IFrihetClient): v
     {
       title: "Get Modelo 390 Summary (IVA Annual Recap)",
       description:
-        "Get IVA annual summary for Modelo 390 filing in Spain. " +
-        "Returns full-year totals by rate, total deductible IVA, and annual balance. " +
-        "Example: period='2025' / " +
-        "Obtiene el resumen anual del IVA para el Modelo 390. " +
-        "Devuelve totales anuales por tipo, IVA deducible total y resultado anual.",
+        "Read full-year IVA totals for the informational Modelo 390 in Spanish VAT territory (TAI). " +
+        "For an active REDA election, follow the separate annual self-assessment. " +
+        "/ Consulta los totales anuales de IVA del Modelo 390 informativo en el TAI. " +
+        "Con REDA activo, sigue la autoliquidación anual correspondiente.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         period: z

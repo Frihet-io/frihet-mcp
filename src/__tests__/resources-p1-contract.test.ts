@@ -206,3 +206,19 @@ describe("MCP Resources P1 Contract (#2340)", () => {
     assert.deepEqual(parsed3.usage, {});
   });
 });
+
+test("tax calendar distinguishes REDA 2027, ordinary VAT, IGIC and IPSI", async () => {
+  const server = new StubMcpServer();
+  registerAllResources(server as unknown as McpServer);
+  const result = await server.resources.get("frihet://tax/calendar")!.handler("frihet://tax/calendar");
+  const text = result.contents[0].text;
+  assert.match(text, /BOE-A-2026-24701/);
+  assert.match(text, /REDA[^\n]*2027[^\n]*IVA territory/i);
+  assert.match(text, /85,000/);
+  assert.match(text, /April 20, July 20 and October 20/);
+  assert.match(text, /actual payments/i);
+  assert.match(text, /Modelo 390[^\n]*informational/i);
+  assert.match(text, /CANARY ISLANDS[^\n]*IGIC/);
+  assert.match(text, /CEUTA.*MELILLA[^\n]*IPSI/);
+  assert.match(text, /2026-Q4[\s\S]*Modelo 130|Modelo 130[\s\S]*2026-Q4/);
+});

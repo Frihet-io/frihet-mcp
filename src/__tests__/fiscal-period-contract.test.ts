@@ -23,7 +23,16 @@
 import { test, describe, afterEach } from "node:test";
 import assert from "node:assert/strict";
 
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { fileURLToPath } from "node:url";
 import { FrihetClient } from "../client.js";
+import {
+  registerMcpSurface,
+  remoteMcpSurfaceComposition,
+} from "../server-composition.js";
 import { handleToolError, posTerminalItemOutput, teamMemberItemOutput } from "../tools/shared.js";
 import { buildPublicCapabilityTruth } from "../capability-truth.js";
 
@@ -353,4 +362,102 @@ describe("backend requestId survives into the MCP error", () => {
     assert.match(mapped.content[0]!.text, /TypeError/);
     assert.doesNotMatch(mapped.content[0]!.text, /sk_live_secret_value/);
   });
+});
+
+for (const surface of ["stdio", "Worker composition"] as const) {
+  test(`${surface}: prompts select the requested period and preserve separate tax regimes`, async (t) => {
+    const client = new Client({ name: "fiscal-guidance-fixture", version: "1.0.0" });
+    t.after(() => client.close());
+    if (surface === "stdio") {
+      await client.connect(new StdioClientTransport({
+        command: process.execPath,
+        args: [fileURLToPath(new URL("../index.js", import.meta.url))],
+        env: { FRIHET_DEMO: "true", FRIHET_TOOL_MODE: "all" },
+        stderr: "pipe",
+      }));
+    } else {
+      const server = new McpServer({ name: "worker-fiscal-composition", version: "1.0.0" });
+      t.after(() => server.close());
+      registerMcpSurface(server, new FrihetClient("fri_test_key", "https://api.example.test/v1"), remoteMcpSurfaceComposition(false, false));
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
+    }
+
+    for (const [quarter, expected] of [["Q4 2026", "2026-Q4"], ["2027-Q2", "2027-Q2"]]) {
+      const prompt = await client.getPrompt({ name: "quarterly-tax-prep", arguments: { quarter, fiscalZone: "peninsula" } });
+      const content = prompt.messages[0]?.content;
+      assert.ok(content?.type === "text");
+      assert.match(content.text, new RegExp(`period=${expected}`));
+      assert.match(content.text, /get_modelo_130_summary/);
+      assert.match(content.text, /year-to-date/i);
+      assert.match(content.text, /notModelled/);
+      assert.match(content.text, /needs-review/);
+      assert.match(content.text, /vatRegulatory/);
+      assert.doesNotMatch(content.text, /20\s*%/);
+    }
+
+    for (const fiscalZone of ["canarias", "ceuta", "melilla"]) {
+      const prompt = await client.getPrompt({ name: "quarterly-tax-prep", arguments: { quarter: "2027-Q2", fiscalZone } });
+      const content = prompt.messages[0]?.content;
+      assert.ok(content?.type === "text");
+      assert.match(content.text, fiscalZone === "canarias" ? /IGIC.*Modelo 420/ : /IPSI/);
+      assert.doesNotMatch(content.text, /\b303\b|\b390\b|\bREDA\b/);
+      assert.match(content.text, /get_modelo_130_summary/);
+    }
+
+    const unknown = await client.getPrompt({ name: "quarterly-tax-prep", arguments: { quarter: "2027-Q2" } });
+    assert.match(JSON.stringify(unknown), /get_business_context/);
+    const closing = await client.getPrompt({ name: "year-end-close", arguments: { year: "2027" } });
+    assert.match(JSON.stringify(closing), /REDA[\s\S]*informational.*390|REDA[\s\S]*390.*informational/i);
+
+    const calendar = await client.readResource({ uri: "frihet://tax/calendar" });
+    assert.match(JSON.stringify(calendar.contents), /REDA[\s\S]*2027/);
+  });
+}
+
+test("demo Model 130 withholds estimates for an arbitrary year and quarter", async () => {
+  const { DemoFrihetClient } = await import("../demo-client.js");
+  const demo = new DemoFrihetClient();
+  const result = await demo.getQuarterlyTaxes("2027-Q3");
+  assert.equal(result.quarter, "2027-Q3");
+  assert.equal(result._demo, true);
+  assert.doesNotMatch(JSON.stringify(result), /pagoFraccionado|1640/);
+  assert.match(JSON.stringify(result), /no period-specific IRPF estimate/i);
+  assert.equal(result.modelo303, undefined);
+
+  const historical = await demo.getQuarterlyTaxes();
+  assert.equal(historical.quarter, "2026-Q2");
+  assert.equal(historical._demo, true);
+  assert.deepEqual(historical.modelo130, { rendimientoNeto: 8200, pagoFraccionado: 1640 });
+});
+
+test("Claude stdio preserves the ERP's fiscal fields through the open output schema", async (t) => {
+  const data = {
+    model: "130", modeloCode: "130", period: "2027-Q2", readonly: true,
+    modelo130: {
+      basis: "ytd", porcentaje: 19, pagoFraccionado: 120,
+      regulatory: { status: "ready", rate: 19, reason: "reference-turnover" },
+      casillas: { c12: 120, c19: null },
+      notModelled: ["c19"],
+    },
+  };
+  const mockErp = `
+    globalThis.fetch = async (input, init) => {
+      if (String(input) !== "https://api.frihet.io/v1/fiscal/modelo/130?quarter=2027-Q2" || init?.method !== "GET") {
+        throw Error("Unexpected fiscal fixture request");
+      }
+      return Response.json({ data: ${JSON.stringify(data)} });
+    };
+  `;
+  const client = new Client({ name: "claude-fiscal-stdio-fixture", version: "1.0.0" });
+  t.after(() => client.close());
+  await client.connect(new StdioClientTransport({
+    command: process.execPath,
+    args: ["--import", `data:text/javascript,${encodeURIComponent(mockErp)}`, fileURLToPath(new URL("../index.js", import.meta.url))],
+    env: { FRIHET_CLAUDE_MODE: "true", FRIHET_API_KEY: "fri_synthetic_transport_fixture", FRIHET_API_URL: "https://api.frihet.io/v1" },
+    stderr: "pipe",
+  }));
+  const result = await client.callTool({ name: "get_modelo_130_summary", arguments: { period: "2027-Q2" } });
+  assert.equal(result.isError, undefined);
+  assert.deepEqual(result.structuredContent, data);
 });
