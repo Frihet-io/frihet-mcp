@@ -137,9 +137,9 @@ export function registerFiscalTools(server: McpServer, client: IFrihetClient): v
       title: "Get Modelo 303 Summary (IVA Quarterly)",
       description:
         "Read the quarterly Modelo 303 IVA summary for Spanish VAT territory (TAI). " +
-        "Check vatRegulatory when present for REDA from 2027. Figures are a read-only review. " +
+        "Check vatRegulatory.status for REDA from 2027 when returned. " +
         "/ Consulta el resumen trimestral de IVA del Modelo 303 en el TAI. " +
-        "Revisa vatRegulatory cuando esté disponible para REDA desde 2027. Resumen de solo lectura.",
+        "Revisa vatRegulatory.status para REDA desde 2027 cuando conste.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         period: z
@@ -165,11 +165,9 @@ export function registerFiscalTools(server: McpServer, client: IFrihetClient): v
       title: "Get Modelo 130 Summary (IRPF Estimated Payment)",
       description:
         "Read the Modelo 130 IRPF summary through the requested quarter. " +
-        "Review year-to-date casillas, regulatory status when present and notModelled limitations. " +
-        "The c12 result is preliminary. " +
-        "/ Consulta el resumen del Modelo 130 de IRPF hasta el trimestre solicitado. " +
-        "Revisa las casillas acumuladas, el estado regulatorio cuando esté disponible y las limitaciones notModelled. " +
-        "La casilla 12 es provisional.",
+        "Review year-to-date casillas, porcentaje, regulatory.status and notModelled when returned. c12 is preliminary. " +
+        "/ Consulta el Modelo 130 de IRPF hasta el trimestre solicitado. " +
+        "Revisa las casillas acumuladas, porcentaje, regulatory.status y notModelled cuando consten. La casilla 12 es provisional.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         period: z

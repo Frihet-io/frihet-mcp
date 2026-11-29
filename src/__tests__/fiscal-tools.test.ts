@@ -352,10 +352,10 @@ test("Modelo 130 discovery describes the backend's year-to-date and preliminary 
   const server = await makeServer(makeSuccessClient);
   const tool = server.tools.get("get_modelo_130_summary")!;
   assert.match(tool.config.description, /year-to-date/i);
-  assert.match(tool.config.description, /regulatory/);
+  assert.match(tool.config.description, /regulatory\.status/);
+  assert.match(tool.config.description, /notModelled/);
+  assert.match(server.tools.get("get_modelo_303_summary")!.config.description, /vatRegulatory\.status/);
   const output = JSON.stringify(z.toJSONSchema(fiscalModeloSummaryOutput));
   assert.match(output, /c12/i);
-  assert.match(output, /notModelled/);
-  assert.match(output, /vatRegulatory/);
   assert.doesNotMatch(output, /20\s*%/);
 });

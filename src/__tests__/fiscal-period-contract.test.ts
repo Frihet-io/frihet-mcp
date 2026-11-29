@@ -430,3 +430,34 @@ test("demo Model 130 withholds estimates for an arbitrary year and quarter", asy
   assert.equal(historical._demo, true);
   assert.deepEqual(historical.modelo130, { rendimientoNeto: 8200, pagoFraccionado: 1640 });
 });
+
+test("Claude stdio preserves the ERP's fiscal fields through the open output schema", async (t) => {
+  const data = {
+    model: "130", modeloCode: "130", period: "2027-Q2", readonly: true,
+    modelo130: {
+      basis: "ytd", porcentaje: 19, pagoFraccionado: 120,
+      regulatory: { status: "ready", rate: 19, reason: "reference-turnover" },
+      casillas: { c12: 120, c19: null },
+      notModelled: ["c19"],
+    },
+  };
+  const mockErp = `
+    globalThis.fetch = async (input, init) => {
+      if (String(input) !== "https://api.frihet.io/v1/fiscal/modelo/130?quarter=2027-Q2" || init?.method !== "GET") {
+        throw Error("Unexpected fiscal fixture request");
+      }
+      return Response.json({ data: ${JSON.stringify(data)} });
+    };
+  `;
+  const client = new Client({ name: "claude-fiscal-stdio-fixture", version: "1.0.0" });
+  t.after(() => client.close());
+  await client.connect(new StdioClientTransport({
+    command: process.execPath,
+    args: ["--import", `data:text/javascript,${encodeURIComponent(mockErp)}`, fileURLToPath(new URL("../index.js", import.meta.url))],
+    env: { FRIHET_CLAUDE_MODE: "true", FRIHET_API_KEY: "fri_synthetic_transport_fixture", FRIHET_API_URL: "https://api.frihet.io/v1" },
+    stderr: "pipe",
+  }));
+  const result = await client.callTool({ name: "get_modelo_130_summary", arguments: { period: "2027-Q2" } });
+  assert.equal(result.isError, undefined);
+  assert.deepEqual(result.structuredContent, data);
+});

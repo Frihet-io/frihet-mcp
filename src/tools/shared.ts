@@ -1055,11 +1055,6 @@ const modelo130TotalsSchema = z.object({
   rendimientoNeto: z.number().optional(),
   pagoFraccionado: z.number().optional().describe("Preliminary c12 result before unmodelled adjustments / Resultado provisional de la casilla 12 antes de ajustes no calculados"),
   retencionesSoportadas: z.number().optional().describe("IRPF withheld by clients on issued invoices"),
-  basis: z.string().optional().describe("ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado"),
-  porcentaje: z.number().optional().describe("Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio"),
-  regulatory: z.record(z.string(), z.unknown()).optional().describe("API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API"),
-  casillas: z.record(z.string(), z.number().nullable()).optional().describe("Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado"),
-  notModelled: z.array(z.string()).optional().describe("Calculation limitations / Limitaciones del cálculo"),
 }).passthrough();
 
 /** Modelo 390 (resumen anual IVA) totals returned under `modelo390`. */
@@ -1107,8 +1102,7 @@ export const fiscalModeloSummaryOutput = z.object({
   modelo303: modelo303TotalsSchema.optional(),
   modelo130: modelo130TotalsSchema.optional(),
   modelo390: modelo390TotalsSchema.optional(),
-  vatRegulatory: z.record(z.string(), z.unknown()).optional().describe("REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027"),
-  summary: fiscalSummaryCountsSchema.optional().describe("Accounting totals for the requested period / Totales contables del período solicitado"),
+  summary: fiscalSummaryCountsSchema.optional(),
   readonly: z.literal(true).optional().describe("Marks the payload as an informational summary, never filed to AEAT"),
   note: z.string().optional(),
   // --- Legacy/back-compat fields (older summary shape) ---------------------

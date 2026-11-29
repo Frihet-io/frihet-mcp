@@ -3676,7 +3676,7 @@
       {
         "name": "frihet_modelo_130_summary",
         "title": "Get Modelo 130 Summary (IRPF Estimated Payment)",
-        "description": "Read the Modelo 130 IRPF summary through the requested quarter. Review year-to-date casillas, regulatory status when present and notModelled limitations. The c12 result is preliminary. / Consulta el resumen del Modelo 130 de IRPF hasta el trimestre solicitado. Revisa las casillas acumuladas, el estado regulatorio cuando esté disponible y las limitaciones notModelled. La casilla 12 es provisional. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Read the Modelo 130 IRPF summary through the requested quarter. Review year-to-date casillas, porcentaje, regulatory.status and notModelled when returned. c12 is preliminary. / Consulta el Modelo 130 de IRPF hasta el trimestre solicitado. Revisa las casillas acumuladas, porcentaje, regulatory.status y notModelled cuando consten. La casilla 12 es provisional. Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -3768,42 +3768,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -3842,16 +3806,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -3926,7 +3881,7 @@
       {
         "name": "frihet_modelo_303_summary",
         "title": "Get Modelo 303 Summary (IVA Quarterly)",
-        "description": "Read the quarterly Modelo 303 IVA summary for Spanish VAT territory (TAI). Check vatRegulatory when present for REDA from 2027. Figures are a read-only review. / Consulta el resumen trimestral de IVA del Modelo 303 en el TAI. Revisa vatRegulatory cuando esté disponible para REDA desde 2027. Resumen de solo lectura. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Read the quarterly Modelo 303 IVA summary for Spanish VAT territory (TAI). Check vatRegulatory.status for REDA from 2027 when returned. / Consulta el resumen trimestral de IVA del Modelo 303 en el TAI. Revisa vatRegulatory.status para REDA desde 2027 cuando conste. Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -4018,42 +3973,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -4092,16 +4011,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -4268,42 +4178,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -4342,16 +4216,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -4518,42 +4383,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -4592,16 +4421,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -5916,7 +5736,7 @@
       {
         "name": "get_modelo_130_summary",
         "title": "Get Modelo 130 Summary (IRPF Estimated Payment)",
-        "description": "Read the Modelo 130 IRPF summary through the requested quarter. Review year-to-date casillas, regulatory status when present and notModelled limitations. The c12 result is preliminary. / Consulta el resumen del Modelo 130 de IRPF hasta el trimestre solicitado. Revisa las casillas acumuladas, el estado regulatorio cuando esté disponible y las limitaciones notModelled. La casilla 12 es provisional. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Read the Modelo 130 IRPF summary through the requested quarter. Review year-to-date casillas, porcentaje, regulatory.status and notModelled when returned. c12 is preliminary. / Consulta el Modelo 130 de IRPF hasta el trimestre solicitado. Revisa las casillas acumuladas, porcentaje, regulatory.status y notModelled cuando consten. La casilla 12 es provisional. Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -6008,42 +5828,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -6082,16 +5866,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -6166,7 +5941,7 @@
       {
         "name": "get_modelo_303_summary",
         "title": "Get Modelo 303 Summary (IVA Quarterly)",
-        "description": "Read the quarterly Modelo 303 IVA summary for Spanish VAT territory (TAI). Check vatRegulatory when present for REDA from 2027. Figures are a read-only review. / Consulta el resumen trimestral de IVA del Modelo 303 en el TAI. Revisa vatRegulatory cuando esté disponible para REDA desde 2027. Resumen de solo lectura. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Read the quarterly Modelo 303 IVA summary for Spanish VAT territory (TAI). Check vatRegulatory.status for REDA from 2027 when returned. / Consulta el resumen trimestral de IVA del Modelo 303 en el TAI. Revisa vatRegulatory.status para REDA desde 2027 cuando conste. Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -6258,42 +6033,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -6332,16 +6071,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -6508,42 +6238,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -6582,16 +6276,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -6758,42 +6443,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -6832,16 +6481,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -21595,42 +21235,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -21669,16 +21273,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -21845,42 +21440,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -21919,16 +21478,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -22095,42 +21645,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -22169,16 +21683,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -22345,42 +21850,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -22419,16 +21888,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -23835,42 +23295,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -23909,16 +23333,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -24085,42 +23500,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -24159,16 +23538,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -24335,42 +23705,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -24409,16 +23743,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
@@ -24585,42 +23910,6 @@
                 "retencionesSoportadas": {
                   "description": "IRPF withheld by clients on issued invoices",
                   "type": "number"
-                },
-                "basis": {
-                  "description": "ytd means figures are year-to-date through the requested quarter / Acumulado hasta el trimestre solicitado",
-                  "type": "string"
-                },
-                "porcentaje": {
-                  "description": "Rate returned for the exercise. Check regulatory.status before relying on it / Tipo del ejercicio sujeto al estado regulatorio",
-                  "type": "number"
-                },
-                "regulatory": {
-                  "description": "API status, reason and applicable rate or fixedPayment, when available / Estado, motivo y tipo o importe fijo devuelto por la API",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {}
-                },
-                "casillas": {
-                  "description": "Year-to-date tax boxes. Null means unmodelled / Casillas acumuladas. Null indica que no se ha calculado",
-                  "type": "object",
-                  "propertyNames": {
-                    "type": "string"
-                  },
-                  "additionalProperties": {
-                    "type": [
-                      "number",
-                      "null"
-                    ]
-                  }
-                },
-                "notModelled": {
-                  "description": "Calculation limitations / Limitaciones del cálculo",
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
                 }
               },
               "additionalProperties": {}
@@ -24659,16 +23948,7 @@
               },
               "additionalProperties": {}
             },
-            "vatRegulatory": {
-              "description": "REDA status and schedule when available for Modelo 303 from 2027 / Estado y calendario REDA, si consta para el Modelo 303 desde 2027",
-              "type": "object",
-              "propertyNames": {
-                "type": "string"
-              },
-              "additionalProperties": {}
-            },
             "summary": {
-              "description": "Accounting totals for the requested period / Totales contables del período solicitado",
               "type": "object",
               "properties": {
                 "totalRevenue": {
