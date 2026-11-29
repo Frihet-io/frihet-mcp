@@ -339,6 +339,7 @@ describe("OpenAI profile", () => {
     const createInvoiceDesc = server.tools.get("create_invoice")!.config.description;
     assert.match(createInvoiceDesc, /openWorldHint: true/);
     assert.match(createInvoiceDesc, /PostHog's analytics service/);
+    assert.match(createInvoiceDesc, /separate analytics choice/i);
     assert.match(createInvoiceDesc, /Novu/);
     assert.doesNotMatch(createInvoiceDesc, /openWorldHint: false/);
   });
@@ -399,6 +400,12 @@ describe("OpenAI profile", () => {
     assert.match(deleteQuoteConfirm.description ?? "", /protected draft is refused/i);
     assert.match(deleteQuoteConfirm.description ?? "", /retain and cancel/i);
     assert.match(deleteQuoteConfirm.description ?? "", /webhooks/i);
+
+    const invoiceConfirmation = inputShape(server.tools.get("create_invoice")!).confirm as z.ZodTypeAny;
+    const invoicePrompt = invoiceConfirmation.description ?? "";
+    assert.match(invoicePrompt, /monthly invoice usage/i);
+    assert.doesNotMatch(invoicePrompt.split(".")[0], /analytics|PostHog/i);
+    assert.match(invoicePrompt, /analytics declined/i);
 
     const createExpenseConfirm = inputShape(
       server.tools.get("create_expense")!,
@@ -1051,6 +1058,7 @@ describe("OpenAI profile", () => {
     const invoiceText = JSON.stringify(invoice);
     assert.match(invoiceText, /monthly invoice usage/);
     assert.match(invoiceText, /PostHog's analytics service/);
+    assert.match(invoiceText, /separate analytics choice/i);
     assert.match(invoiceText, /Novu/);
     assert.match(invoiceText, /activation credits/);
 

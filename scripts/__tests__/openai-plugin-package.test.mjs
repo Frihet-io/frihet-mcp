@@ -127,6 +127,11 @@ test("portable listing preserves identity, reviewed scope, onboardingSkill and p
     cases.forEach((entry, index) => {
       textWithin(entry.description, 4000);
       assert.equal(entry.prompt, source[index].user_prompt);
+      if (entry.tools_triggered === "create_invoice") {
+        assert.doesNotMatch(entry.prompt, /send invoice-creation analytics|authorize.{0,40}analytics/i);
+        assert.match(entry.prompt, /declined analytics in Frihet/i);
+        assert.match(entry.expected_behavior, /separate analytics choice/i);
+      }
       assert.equal(entry.expected_behavior, source[index].expected_output);
       assert.equal(entry.tools_triggered ?? null, source[index].tools_triggered);
       for (const name of (entry.tools_triggered ?? "").split(",").filter(Boolean)) {
