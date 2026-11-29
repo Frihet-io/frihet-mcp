@@ -45,8 +45,8 @@ configured by the workspace owner. These deliveries sit outside the reviewed
 MCP response schema and can include the complete underlying record, including
 fields not exposed to ChatGPT. Creating an invoice or expense may also
 notify eligible workspace members through in-app/Novu notifications and may
-award first-use referral credits; invoice creation may send minimized usage
-analytics to PostHog's analytics service. A call, meeting, or email CRM
+award first-use referral credits. Frihet may send invoice-creation analytics
+to PostHog's analytics service only if the connected account has separately enabled analytics in Frihet. A call, meeting, or email CRM
 activity can emit `client.updated`, while a task activity does not update the
 parent client. Expense creation requires an explicit date and deductible choice;
 the date determines its accounting/future tax-report period, but this surface

@@ -37,8 +37,8 @@ Logging a call,
 meeting, or email can emit `client.updated`; logging a task does not update the
 parent client. Creating an invoice or expense can also notify eligible
 workspace admins/accountants in-app and through Novu and can award first-use
-referral credits. Invoice creation may send minimized activation/usage analytics
-to PostHog's analytics service.
+referral credits. Frihet may send invoice-creation analytics to PostHog's analytics service
+only if the connected account has separately enabled analytics in Frihet.
 
 Creating an invoice or quote always creates a draft, reserves a document number,
 advances the workspace numbering counter, and may create/link a client. Creating
