@@ -4,10 +4,18 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
-- Add `get_banking_transaction_suggestions` for read-only server-ranked reconciliation candidates with a bounded optional limit and complete scoring breakdown.
-- Add read-only `get_quote_pdf`, sharing bounded PDF transport with invoice downloads and preserving the reviewed profile inventories.
-- Register `get_invoice_payment_link`, `issue_invoice` and `list_series` against the ERP OpenAPI contract, with strict schemas, read-only payment-link reads and idempotent headless fiscal issuance.
-- Sync the full OpenAPI projection to the 88-path ERP source (#4033) and refresh the offline cross-surface authority. The deployed origin observed on 2026-11-28 still published 87 paths.
+## [2.0.3] — Release candidate
+
+### Added
+
+- Five canonical operations since the published 2.0.2 artifact (158 to 163): read-only `get_banking_transaction_suggestions`, `get_quote_pdf`, `get_invoice_payment_link` and `list_series`; plus `issue_invoice` with explicit confirmation and idempotency. The payment-link operation was an opt-in contract in 2.0.2 and is now registered in the main catalogue. The reviewed OpenAI and Claude tool inventories remain unchanged.
+
+### Changed
+
+- Updated Spanish fiscal read guidance for RDL 43/2026: Modelo 130 uses the requested period and year-to-date limits; the calendar distinguishes REDA from ordinary IVA, IGIC and IPSI. These guidance changes do not submit fiscal filings.
+- Clarified that creating an invoice draft counts toward monthly invoice usage even when analytics are declined. The underlying Frihet service may send the invoice-creation event to PostHog only under the connected account's separate analytics choice.
+- Added bounded remediation hints for 409/422 API errors and refreshed the source OpenAPI projection and offline cross-surface authority for the 163-operation catalogue. These are source-candidate changes; this changelog does not assert a hosted Worker deployment or directory acceptance.
+- **Release projections now agree on 2.0.3 for the npm candidate.** The catalogue has 163 canonical operations. `localFull` exposes 168 tool names, 11 resources, and 10 prompts; `remoteGrouped` exposes 171 tool names, 7 resources, and 10 prompts; `openaiFull` remains 33 tool names, 0 resources, and 0 prompts. The package, lockfile, and MCP Registry source descriptor carry the candidate version; published directory pins remain subject to their own release process.
 
 ## [2.0.2] — 2026-11-09
 

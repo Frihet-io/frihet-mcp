@@ -36,7 +36,7 @@
       "install": "npm install @frihet/mcp-server",
       "npm": "@frihet/mcp-server",
       "status": "live",
-      "version": "2.0.2"
+      "version": "2.0.3"
     },
     "sdk": {
       "install": "npm install @frihet/sdk",
@@ -48,10 +48,18 @@
   "releasedAt": "2026-11-09",
   "releases": [
     {
-      "version": "2.0.2",
-      "date": "2026-11-09",
+      "version": "2.0.3",
       "mcpToolCount": 163,
       "toolNamesCount": 171,
+      "resourcesCount": 7,
+      "promptsCount": 10,
+      "notes": "Release candidate only: five new canonical operations, updated Spanish fiscal guidance, conditional invoice analytics disclosure, and bounded 409/422 remediation. No npm publication or Worker deployment is asserted."
+    },
+    {
+      "version": "2.0.2",
+      "date": "2026-11-09",
+      "mcpToolCount": 158,
+      "toolNamesCount": 166,
       "resourcesCount": 7,
       "promptsCount": 10,
       "notes": "Purchase-order read tools (list_purchase_orders, get_purchase_order; ADR 0027 S2, #223), dedicated invoice portal payment link MCP contract (get_invoice_payment_link, #281), ChatGPT 1.0.3 candidate package (#259), and MPP M0-M4 sell-side sandbox eligibility (#271)."
@@ -172,5 +180,5 @@
       "version": "1.7.0-beta.1"
     }
   ],
-  "version": "2.0.2"
+  "version": "2.0.3"
 }

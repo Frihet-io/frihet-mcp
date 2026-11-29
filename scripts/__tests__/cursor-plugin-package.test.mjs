@@ -48,8 +48,9 @@ test("Cursor repository manifest resolves a portable Frihet plugin with declared
 });
 
 test("plugin and standalone Cursor template pin the manifest version instead of latest", () => {
-  assert.equal(manifest.version, packageVersion);
-  const expectedArgs = ["-y", `@frihet/mcp-server@${packageVersion}`];
+  assert.equal(manifest.version, "2.0.2"); // already published; Cursor promotion is a separate release
+  assert.equal(JSON.parse(read(".cursor-plugin/marketplace.json")).metadata.version, manifest.version);
+  const expectedArgs = ["-y", `@frihet/mcp-server@${manifest.version}`];
   assert.equal(server.command, "npx");
   assert.deepEqual(server.args, expectedArgs);
   const standalone = JSON.parse(read("marketplace/cursor/.cursor/mcp.json"));
@@ -85,7 +86,7 @@ test("source launch with declared demo values serves fixtures over MCP without a
   const client = new Client({ name: "cursor-plugin-source-smoke", version: "1.0.0" });
   t.after(async () => { await client.close(); });
   await client.connect(transport);
-  assert.equal(client.getServerVersion().version, manifest.version);
+  assert.equal(client.getServerVersion().version, packageVersion);
   const catalogue = await client.listTools();
   assert.equal(catalogue.tools.length, 168);
   assert.ok(catalogue.tools.some((tool) => tool.name === "get_business_context"));

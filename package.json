@@ -1,6 +1,6 @@
 {
   "name": "@frihet/mcp-server",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "description": "AI-native MCP server for Frihet ERP — 163 canonical operations for invoicing, expenses, CRM, banking, POS and ES/EU fiscal workflows, with conservative capability and side-effect metadata.",
   "type": "module",
   "main": "./dist/index.js",

@@ -36,7 +36,7 @@ jobs:
           test ! -e .npmrc
           test ! -e workers/remote-mcp/npm-shrinkwrap.json
           test ! -e workers/remote-mcp/.npmrc
-          echo "25c7329ad057734ed8dbeb5555c5ba10942b1f819039e722e215dd45dfbe0b1e  package-lock.json" | sha256sum --check --strict -
+          echo "00ce47665b9f2b08ae3f987759d4b46dc21b4534a8fadf455b3625da03546fcc  package-lock.json" | sha256sum --check --strict -
           echo "a2cc5bf5a695a7c709e040b0fd81cf51ab76bab4c014fe1a9c8f713edde24a88  workers/remote-mcp/package-lock.json" | sha256sum --check --strict -
 
       - name: Install
