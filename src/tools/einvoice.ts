@@ -529,7 +529,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         "\n\n" +
         "/ Exporta una factura como XML de facturacion electronica en el formato especificado. " +
         "Para Facturae con signed=true devuelve XML firmado XAdES para envio a FACe/AEAT. " +
-        "Peppol requiere IDs explicitos y referencia o pedido (tambien guardados). Solo prepara XML; no emite ni envia la factura.",
+        "Peppol requiere los identificadores explícitos del emisor y del receptor, y una referencia del comprador o un pedido que también pueden constar en el ERP. Solo prepara XML; no emite ni envía la factura.",
       // Conservative static classification: signed=true exercises a workspace
       // signing certificate, so the tool cannot truthfully be advertised as a
       // read-only operation even though unsigned generation is side-effect free.
@@ -546,10 +546,10 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           "/ Si true, devuelve XML firmado XAdES (solo Facturae). Requiere certificado de firma configurado.",
         ),
         senderParticipantId: z.string().trim().max(256).optional().describe(
-          "Explicit sender Peppol participant ID; never inferred from tax ID or country. / ID Peppol explicito del emisor, sin inferencias.",
+          "Explicit sender Peppol participant ID; never inferred from tax ID or country. / Identificador Peppol explícito del emisor, sin inferencias.",
         ),
         receiverParticipantId: z.string().trim().max(256).optional().describe(
-          "Explicit receiver Peppol participant ID; never inferred from tax ID or country. / ID Peppol explicito del receptor, sin inferencias.",
+          "Explicit receiver Peppol participant ID; never inferred from tax ID or country. / Identificador Peppol explícito del receptor, sin inferencias.",
         ),
         buyerReference: z.string().trim().max(256).optional().describe(
           "Buyer reference; ERP may use a valid stored recipient reference or invoice purchase order when omitted. / Referencia del comprador; ERP admite referencia o pedido guardados.",
@@ -560,11 +560,27 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       },
       outputSchema: einvoiceExportOutput,
     },
-    async ({ invoiceId, format, signed, senderParticipantId, receiverParticipantId, buyerReference, purchaseOrderReference }) =>
+    async ({
+      invoiceId,
+      format,
+      signed,
+      senderParticipantId,
+      receiverParticipantId,
+      buyerReference,
+      purchaseOrderReference,
+    }) =>
       withToolLogging("einvoice_export", async () => {
         const plannedEndpoint = `/v1/invoices/${invoiceId}/einvoice/export`;
         try {
-          const result = await (_client as IFrihetClientWithDay4EInvoice).exportEInvoice({ invoiceId, format, signed, senderParticipantId, receiverParticipantId, buyerReference, purchaseOrderReference });
+          const result = await (_client as IFrihetClientWithDay4EInvoice).exportEInvoice({
+            invoiceId,
+            format,
+            signed,
+            senderParticipantId,
+            receiverParticipantId,
+            buyerReference,
+            purchaseOrderReference,
+          });
           return {
             content: [
               getContent(
