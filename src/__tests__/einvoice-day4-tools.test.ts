@@ -179,6 +179,83 @@ describe("FACe canonical receipts through the real client and SDK", () => {
   });
 });
 
+describe("einvoice_export Peppol routing through the real SDK and HTTP client", () => {
+  test("passes exactly the supplied routing and optional references without inventing fields", async (t) => {
+    const calls: Array<{ url: string; body: unknown; key: string | undefined }> = [];
+    t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(init.body as string), key: (init.headers as Record<string, string>)["Idempotency-Key"] });
+      return new Response(JSON.stringify({ data: { xml: '<SyntheticExport/>', format: (calls.at(-1)!.body as Record<string, unknown>).format, signed: false, contentType: "application/xml", filename: "synthetic.xml" } }));
+    });
+    const server = new McpServer({ name: "peppol-routing-test", version: "0.0.0" });
+    registerEInvoiceTools(server, new FrihetClient("fri_synthetic", "https://transport.invalid/v1"));
+    const client = new Client({ name: "peppol-routing-test", version: "0.0.0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([client.connect(a), server.connect(b)]);
+    const ids = { senderParticipantId: "0088:TEST-SENDER", receiverParticipantId: "0088:TEST-RECEIVER" };
+    try {
+      for (const options of [
+        { ...ids, buyerReference: "BUYER-TEST", purchaseOrderReference: "PO-TEST" },
+        ids, // References may be resolved from the stored invoice/client by ERP.
+        { ...ids, buyerReference: "BUYER-ONLY" },
+        { ...ids, purchaseOrderReference: "PO-ONLY" },
+        { ...ids, buyerReference: "", purchaseOrderReference: "" },
+      ]) {
+        const result = await client.callTool({ name: "einvoice_export", arguments: { invoiceId: "inv/routing", format: "peppol-bis-3", signed: false, ...options } });
+        assert.notEqual(result.isError, true);
+        assert.deepEqual(calls.at(-1)!.body, { format: "PEPPOL-BIS-3", signed: false, ...options });
+        assert.equal(calls.at(-1)!.url, "https://transport.invalid/v1/invoices/inv%2Frouting/einvoice/export");
+        assert.ok(calls.at(-1)!.key);
+        assert.equal((result.structuredContent as Record<string, unknown>).xml, '<SyntheticExport/>');
+        assert.doesNotMatch(JSON.stringify(result.content), /delivered|sent to Peppol|issued successfully/i);
+      }
+      const trimmed = await client.callTool({ name: "einvoice_export", arguments: { invoiceId: "inv_trimmed", format: "peppol-bis-3", senderParticipantId: " 0088:TEST-SENDER ", receiverParticipantId: " 0088:TEST-RECEIVER ", buyerReference: " BUYER-TEST ", purchaseOrderReference: " PO-TEST " } });
+      assert.notEqual(trimmed.isError, true);
+      assert.deepEqual(calls.at(-1)!.body, { format: "PEPPOL-BIS-3", ...ids, buyerReference: "BUYER-TEST", purchaseOrderReference: "PO-TEST" });
+      const generic = await client.callTool({ name: "einvoice_export", arguments: { invoiceId: "inv_generic", format: "ubl" } });
+      assert.notEqual(generic.isError, true);
+      assert.deepEqual(calls.at(-1)!.body, { format: "UBL" });
+      const beforeInvalid = calls.length;
+      for (const invalid of [{ senderParticipantId: 123 }, { receiverParticipantId: "x".repeat(257) }]) {
+        const result = await client.callTool({ name: "einvoice_export", arguments: { invoiceId: "inv_bad", format: "peppol-bis-3", ...invalid } });
+        assert.equal(result.isError, true);
+      }
+      assert.equal(calls.length, beforeInvalid);
+    } finally { await client.close(); await server.close(); }
+  });
+
+  test("ERP semantic refusal stays 422/error without XML, fallback or automatic resend", async (t) => {
+    let calls = 0;
+    t.mock.method(globalThis, "fetch", async (_url: string, init: RequestInit) => {
+      calls++;
+      assert.deepEqual(JSON.parse(init.body as string), { format: "PEPPOL-BIS-3" });
+      return new Response(JSON.stringify({ error: "E-invoice generation failed", issues: [{ rule: "R010", severity: "error" }] }), { status: 422 });
+    });
+    const server = new McpServer({ name: "peppol-refusal-test", version: "0.0.0" });
+    registerEInvoiceTools(server, new FrihetClient("fri_synthetic", "https://transport.invalid/v1"));
+    const client = new Client({ name: "peppol-refusal-test", version: "0.0.0" });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await Promise.all([client.connect(a), server.connect(b)]);
+    try {
+      const result = await client.callTool({ name: "einvoice_export", arguments: { invoiceId: "inv_missing_routing", format: "peppol-bis-3" } });
+      assert.equal(result.isError, true);
+      assert.equal(result.structuredContent, undefined);
+      assert.equal(calls, 1);
+      assert.doesNotMatch(JSON.stringify(result), /SyntheticExport|_stub|_unavailable|export ready/i);
+    } finally { await client.close(); await server.close(); }
+  });
+
+  test("demo routing remains a stamped synthetic XML without a real transport", async (t) => {
+    let calls = 0;
+    t.mock.method(globalThis, "fetch", async () => { calls++; throw new Error("Demo must not fetch"); });
+    const server = await makeServer(new DemoFrihetClient());
+    const result = await server.tools.get("einvoice_export")!.handler({ invoiceId: "demo", format: "peppol-bis-3", senderParticipantId: "0088:TEST-SENDER", receiverParticipantId: "0088:TEST-RECEIVER" });
+    assert.notEqual(result.isError, true);
+    assert.equal(result.structuredContent!._demo, true);
+    assert.match(result.structuredContent!.xml as string, /DemoEInvoice/);
+    assert.equal(calls, 0);
+  });
+});
+
 // ── Minimal McpServer stub ───────────────────────────────────────────────────
 
 interface ToolConfig {

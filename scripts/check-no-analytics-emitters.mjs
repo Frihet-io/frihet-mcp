@@ -273,7 +273,7 @@ export const APPROVED_STATIC_BINDINGS = Object.freeze({
  * reproduced after shadowing `fetch`, so partial function hashes are not enough.
  */
 export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
-  "src/client.ts": "fa015457e91260655204fe9595a821943c55c8f9f20fad799803528182e75f3d", // FACe receipt types and GET single-object unwrapping; same transports, authority, request parameters and retry/idempotency handling
+  "src/client.ts": "11bb841b01f75dcfd2c47644bb88bc1ad1b97c5f5a9667be42861e1754141097", // Peppol export routing fields only; existing request transport, authority and retry/idempotency handling unchanged
   "workers/remote-mcp/src/claude-public-surface.ts": "ed303aa306f9a06e37e0c8a1ebaf8b861cc3c548e360dcd05210294009f61ed8", // consent copy separates invoice usage from optional analytics; no new sink
   "workers/remote-mcp/src/oauth-profile.ts": "d404aaf7c51a6fe675e7d1daae2317f7ea72b9e70b83f687b9359f857e6107b8", // #246: strict versioned admission policy and verified identity boundary, no new sink
   "src/observability.ts": "18ab9f86c3605e28d6af2bd85ee2633ddf12a11a329f80c25703dfc6eb90a8aa",

@@ -1739,11 +1739,19 @@ export class FrihetClient {
     invoiceId: string;
     format: McpEInvoiceExportFormat;
     signed?: boolean;
+    senderParticipantId?: string;
+    receiverParticipantId?: string;
+    buyerReference?: string;
+    purchaseOrderReference?: string;
   }): Promise<EInvoiceExportResult> {
-    const { invoiceId, format, signed } = params;
+    const { invoiceId, format, signed, senderParticipantId, receiverParticipantId, buyerReference, purchaseOrderReference } = params;
     const body = {
       format: toApiEInvoiceExportFormat(format),
       ...(signed === undefined ? {} : { signed }),
+      ...(senderParticipantId === undefined ? {} : { senderParticipantId }),
+      ...(receiverParticipantId === undefined ? {} : { receiverParticipantId }),
+      ...(buyerReference === undefined ? {} : { buyerReference }),
+      ...(purchaseOrderReference === undefined ? {} : { purchaseOrderReference }),
     };
     return this.requestUnwrapped("POST", `/invoices/${pathSegment(invoiceId)}/einvoice/export`, body);
   }

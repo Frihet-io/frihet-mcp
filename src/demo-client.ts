@@ -623,6 +623,10 @@ export class DemoFrihetClient implements IFrihetClient {
     invoiceId: string;
     format: McpEInvoiceExportFormat;
     signed?: boolean;
+    senderParticipantId?: string;
+    receiverParticipantId?: string;
+    buyerReference?: string;
+    purchaseOrderReference?: string;
   }): Promise<EInvoiceExportResult> {
     const format = toApiEInvoiceExportFormat(params.format);
     return {
