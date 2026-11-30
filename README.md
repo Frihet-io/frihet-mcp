@@ -199,7 +199,13 @@ If you are an agent reading this repository, the contract is machine-readable an
 
 This MCP is a **structured data interface** -- you describe what you want in natural language, and the AI creates, queries, or modifies business records in Frihet. Most of the 163 canonical operations are CRUD operations over the REST API; the rest are read-only summaries and fiscal/e-invoice actions. Alias and discovery names are counted separately.
 
-It does not do OCR, PDF scanning, file upload or image processing. To digitize a paper invoice, extract the data first (a vision model, an OCR service, or manual entry), then ask the assistant to create the record. One API key maps to one Frihet workspace, and you need a Frihet account at [app.frihet.io](https://app.frihet.io).
+For a photo or PDF of a receipt or incoming supplier invoice, scan or upload it in Frihet's Expenses screen. Review the extracted fields and original attachment in the app before confirming. Use the app to open pending captures and their attachments. [Open Expenses](https://app.frihet.io/expenses) · [English guide](https://docs.frihet.io/en/gastos/escaneo-ocr) · [Guía en español](https://docs.frihet.io/gastos/escaneo-ocr).
+
+- **Already recorded.** Use `get_expense` if you know the ID or `list_expenses` to find the expense by date and supplier.
+- **Pending or uncertain.** Continue the capture in Expenses. Use the existing capture or expense for that supplier document, without creating a second expense or issuing a sales invoice.
+- **Verified fields for a new expense.** When no capture or recorded expense exists for the document, use `create_expense` with verified fields and the user's explicit authorization.
+
+One API key maps to one Frihet workspace, and you need a Frihet account. [Open Frihet](https://app.frihet.io).
 
 ---
 

@@ -873,6 +873,24 @@ describe("C38 — group blurbs only claim capabilities that have tools", () => {
   });
 });
 
+test("supplier receipt guidance routes capture to Frihet and reads only recorded expenses in MCP", () => {
+  const readme = readRepoFile("README.md");
+  const claude = readRepoFile("plugins/claude/operational/skills/gastos/SKILL.md");
+  for (const guide of [readme, claude]) {
+    assert.match(guide, /\]\(https:\/\/app\.frihet\.io\/expenses\)/u);
+    assert.match(guide, /\]\(https:\/\/docs\.frihet\.io\/gastos\/escaneo-ocr\)/u);
+    assert.match(guide, /\]\(https:\/\/docs\.frihet\.io\/en\/gastos\/escaneo-ocr\)/u);
+  }
+  assert.doesNotMatch(readme, /vision model, an OCR service/u);
+
+  const english = readme.replace(/\s+/gu, " ");
+  const spanish = claude.replace(/\s+/gu, " ");
+  assert.match(english, /Already recorded\.\*\* Use `get_expense`[^.]+`list_expenses`/u);
+  assert.match(spanish, /Gasto registrado\.\*\* Usa `get_expense`[^.]+`list_expenses`/u);
+  assert.match(english, /Pending or uncertain\.\*\* Continue the capture in Expenses/u);
+  assert.match(spanish, /Captura pendiente o estado incierto\.\*\* Retoma la captura en Gastos/u);
+});
+
 /* ------------------------------------------------------------------ */
 /*  Unavailable tools are never advertised as working                  */
 /* ------------------------------------------------------------------ */
