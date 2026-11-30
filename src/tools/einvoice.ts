@@ -645,18 +645,19 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
               mutateContent(
                 (result._demo === true
                   ? `Simulated FACe receipt — no real submission was made.\n`
-                  : resolvedMode === "mock" || result.mode === "mock"
-                    ? `FACe receipt — mock simulation requested; not proof of a live submission.\n`
-                    : `FACe submission receipt:\n`) +
+                  : result.idempotent === true
+                    ? `Existing FACe receipt — original mode: ${typeof result.mode === "string" ? result.mode : "unknown"}.\n`
+                    : `FACe receipt — requested mode: ${resolvedMode}${resolvedMode === "sandbox" ? " (pre-production)" : resolvedMode === "mock" ? " (simulation requested)" : ""}.\n`) +
+                (result._demo === true ? "" :
+                  `  Effective mode: ${typeof result.mode === "string" ? result.mode : "unknown"}; this receipt alone is not proof of a live portal submission.\n`) +
                 `  Invoice: ${invoiceId}\n` +
-                `  Requested mode: ${resolvedMode}\n` +
                 `  Registro: ${result.numeroRegistro}\n` +
                 `  Status: ${result.status}\n` +
                 `  Result code: ${result.codigo}\n` +
                 `  Description: ${result.descripcion}\n` +
                 (result.idempotent === true ? `  Existing receipt returned; no new submission.\n` : "") +
                 `\n` +
-                `Use face_status with invoiceId to poll the portal for confirmation.`,
+                `Use face_status with invoiceId to consult the recorded state; verify the original environment separately.`,
               ),
             ],
             structuredContent: { ...result, registroFACe: result.numeroRegistro },
@@ -719,7 +720,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           return {
             content: [
               getContent(
-                (result._demo === true ? `Simulated FACe status — no real submission was made.\n` : `FACe status:\n`) +
+                (result._demo === true ? `Simulated FACe status — no real submission was made.\n` : `FACe recorded state only — mode: ${typeof result.mode === "string" ? result.mode : "unknown"}; no live portal attribution.\n`) +
                 `  Invoice: ${invoiceId}\n` +
                 `  Registro: ${result.numeroRegistro}\n` +
                 `  Processing status: ${result.estadoTramitacion ?? "unknown"}\n` +
@@ -731,7 +732,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
             structuredContent: {
               ...result,
               registroFACe: result.numeroRegistro,
-              statusCode: result.codigo,
+              statusCode: result.estadoTramitacion,
               statusDescription: result.descripcion,
               rejectionReason: result.motivo,
             },

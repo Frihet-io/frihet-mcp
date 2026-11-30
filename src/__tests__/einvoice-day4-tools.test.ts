@@ -30,7 +30,7 @@ const FACE_RECEIPT = {
   descripcion: "Registrada", idempotent: true,
 };
 const FACE_STATUS = {
-  numeroRegistro: "TEST-FACE-001", estadoTramitacion: "3100", codigo: "3100",
+  numeroRegistro: "TEST-FACE-001", estadoTramitacion: "3100", codigo: "TRANSPORT-OK",
   descripcion: "Rechazada", motivo: "Synthetic rejection reason",
 };
 
@@ -63,7 +63,7 @@ describe("FACe canonical receipts through the real client and SDK", () => {
         assert.match(JSON.stringify(status.content), /3100/);
         assert.match(JSON.stringify(status.content), /Synthetic rejection reason/);
         for (const [key, value] of Object.entries(FACE_STATUS)) assert.equal((status.structuredContent as Record<string, unknown>)[key], value);
-        assert.equal((status.structuredContent as Record<string, unknown>).statusCode, FACE_STATUS.codigo);
+        assert.equal((status.structuredContent as Record<string, unknown>).statusCode, FACE_STATUS.estadoTramitacion);
         assert.equal((status.structuredContent as Record<string, unknown>).statusDescription, FACE_STATUS.descripcion);
         assert.equal((status.structuredContent as Record<string, unknown>).rejectionReason, FACE_STATUS.motivo);
         assert.equal((status.structuredContent as Record<string, unknown>).data, undefined);
@@ -72,6 +72,40 @@ describe("FACe canonical receipts through the real client and SDK", () => {
       } finally { await client.close(); await server.close(); }
     });
   }
+
+  for (const requestedMode of ["production", "mock"]) {
+    test(`replay without original mode remains unknown when requesting ${requestedMode}`, async (t) => {
+      const replay = { ...FACE_RECEIPT, codigo: "", descripcion: "" };
+      t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ data: replay })));
+      const server = await makeServer(new FrihetClient("fri_synthetic", "https://transport.invalid/v1"));
+      const result = await server.tools.get("face_submit")!.handler({ invoiceId: "inv_replay", mode: requestedMode, confirm: true });
+      assert.notEqual(result.isError, true);
+      assert.match(result.content[0]!.text, /Existing receipt returned; no new submission/);
+      assert.match(result.content[0]!.text, /original mode.*unknown/i);
+      assert.doesNotMatch(result.content[0]!.text, /mock simulation requested|Requested mode:|FACe submission receipt:/);
+      assert.equal(result.structuredContent!.codigo, "");
+      assert.equal(result.structuredContent!.descripcion, "");
+    });
+  }
+
+  test("fresh sandbox request is pre-production intent, not effective-mode evidence", async (t) => {
+    t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ data: { ...FACE_RECEIPT, idempotent: false } })));
+    const server = await makeServer(new FrihetClient("fri_synthetic", "https://transport.invalid/v1"));
+    const result = await server.tools.get("face_submit")!.handler({ invoiceId: "inv_sandbox", mode: "sandbox", confirm: true });
+    assert.match(result.content[0]!.text, /sandbox.*pre-production/i);
+    assert.match(result.content[0]!.text, /effective mode.*unknown/i);
+    assert.match(result.content[0]!.text, /not proof of a live portal submission/i);
+  });
+
+  test("status without mode reports recorded state without production attribution", async (t) => {
+    t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ data: FACE_STATUS })));
+    const server = await makeServer(new FrihetClient("fri_synthetic", "https://transport.invalid/v1"));
+    const result = await server.tools.get("face_status")!.handler({ invoiceId: "inv_status" });
+    assert.match(result.content[0]!.text, /recorded state only/i);
+    assert.match(result.content[0]!.text, /mode.*unknown/i);
+    assert.equal(result.structuredContent!.codigo, "TRANSPORT-OK");
+    assert.equal(result.structuredContent!.statusCode, "3100");
+  });
 
   test("missing receipt stays uncertain without resubmission advice or a retry", async (t) => {
     let calls = 0;
@@ -130,8 +164,8 @@ describe("FACe canonical receipts through the real client and SDK", () => {
     }
   }
 
-  test("demo and explicit mock receipts are visibly simulated", async (t) => {
-    t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ data: FACE_RECEIPT })));
+  test("demo is simulated and fresh mock requests are qualified", async (t) => {
+    t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ data: { ...FACE_RECEIPT, idempotent: false } })));
     for (const client of [new DemoFrihetClient(), new FrihetClient("fri_synthetic", "https://transport.invalid/v1")]) {
       const server = await makeServer(client);
       const result = await server.tools.get("face_submit")!.handler({ invoiceId: "inv_demo", mode: "mock", confirm: true });
