@@ -523,10 +523,13 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         "Factur-X EN16931 (FR), FatturaPA (IT), PEPPOL-BIS-3 (EU network), FA-2-KSeF (PL), UBL and CII (generic). " +
         "Factur-X Extended, Basic and Minimum are not exposed by this endpoint and are refused rather than collapsed to a different profile. " +
         "For Facturae, set signed=true to get XAdES-enveloped XML for FACe/AEAT submission. " +
+        "Peppol XML requires explicit senderParticipantId and receiverParticipantId plus a buyer reference or purchase order, which ERP may resolve from stored data. " +
+        "This prepares XML only; it does not issue the invoice or send/deliver it over Peppol. " +
         "Returns the generated XML inline with its MIME type and filename. " +
         "\n\n" +
         "/ Exporta una factura como XML de facturacion electronica en el formato especificado. " +
-        "Para Facturae con signed=true devuelve XML firmado XAdES para envio a FACe/AEAT.",
+        "Para Facturae con signed=true devuelve XML firmado XAdES para envio a FACe/AEAT. " +
+        "Peppol requiere los identificadores explícitos del emisor y del receptor, y una referencia del comprador o un pedido que también pueden constar en el ERP. Solo prepara XML; no emite ni envía la factura.",
       // Conservative static classification: signed=true exercises a workspace
       // signing certificate, so the tool cannot truthfully be advertised as a
       // read-only operation even though unsigned generation is side-effect free.
@@ -542,14 +545,42 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           "If true, returns XAdES-enveloped signed XML (Facturae only). Requires workspace signing certificate configured. " +
           "/ Si true, devuelve XML firmado XAdES (solo Facturae). Requiere certificado de firma configurado.",
         ),
+        senderParticipantId: z.string().trim().max(256).optional().describe(
+          "Explicit sender Peppol participant ID; never inferred from tax ID or country. / Identificador Peppol explícito del emisor, sin inferencias.",
+        ),
+        receiverParticipantId: z.string().trim().max(256).optional().describe(
+          "Explicit receiver Peppol participant ID; never inferred from tax ID or country. / Identificador Peppol explícito del receptor, sin inferencias.",
+        ),
+        buyerReference: z.string().trim().max(256).optional().describe(
+          "Buyer reference; ERP may use a valid stored recipient reference or invoice purchase order when omitted. / Referencia del comprador; ERP admite referencia o pedido guardados.",
+        ),
+        purchaseOrderReference: z.string().trim().max(256).optional().describe(
+          "Purchase-order reference; may satisfy Peppol reference requirements instead of buyerReference. / Referencia de pedido, alternativa a buyerReference.",
+        ),
       },
       outputSchema: einvoiceExportOutput,
     },
-    async ({ invoiceId, format, signed }) =>
+    async ({
+      invoiceId,
+      format,
+      signed,
+      senderParticipantId,
+      receiverParticipantId,
+      buyerReference,
+      purchaseOrderReference,
+    }) =>
       withToolLogging("einvoice_export", async () => {
         const plannedEndpoint = `/v1/invoices/${invoiceId}/einvoice/export`;
         try {
-          const result = await (_client as IFrihetClientWithDay4EInvoice).exportEInvoice({ invoiceId, format, signed });
+          const result = await (_client as IFrihetClientWithDay4EInvoice).exportEInvoice({
+            invoiceId,
+            format,
+            signed,
+            senderParticipantId,
+            receiverParticipantId,
+            buyerReference,
+            purchaseOrderReference,
+          });
           return {
             content: [
               getContent(

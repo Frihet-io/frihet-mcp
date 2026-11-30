@@ -159,6 +159,10 @@ export interface IFrihetClient {
     invoiceId: string;
     format: import("./client.js").McpEInvoiceExportFormat;
     signed?: boolean;
+    senderParticipantId?: string;
+    receiverParticipantId?: string;
+    buyerReference?: string;
+    purchaseOrderReference?: string;
   }): Promise<import("./client.js").EInvoiceExportResult>;
   faceSubmit(params: { invoiceId: string; mode: "mock" | "sandbox" | "production" }): Promise<{ status: "submitted"; numeroRegistro: string; codigo: string; descripcion: string; idempotent?: boolean }>;
   faceStatus(params: { invoiceId: string }): Promise<{ numeroRegistro: string; estadoTramitacion: string | null; codigo: string | null; descripcion: string | null; motivo: string | null }>;
