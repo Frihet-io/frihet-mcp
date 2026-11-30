@@ -19,6 +19,131 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { FrihetClient } from "../client.js";
+import { DemoFrihetClient } from "../demo-client.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { registerEInvoiceTools } from "../tools/einvoice.js";
+
+const FACE_RECEIPT = {
+  status: "submitted", numeroRegistro: "TEST-FACE-001", codigo: "0",
+  descripcion: "Registrada", idempotent: true,
+};
+const FACE_STATUS = {
+  numeroRegistro: "TEST-FACE-001", estadoTramitacion: "3100", codigo: "3100",
+  descripcion: "Rechazada", motivo: "Synthetic rejection reason",
+};
+
+describe("FACe canonical receipts through the real client and SDK", () => {
+  for (const enveloped of [true, false]) {
+    test(`reads submit replay and status without losing receipt fields (envelope=${enveloped})`, async (t) => {
+      const calls: Array<{ url: string; method: string }> = [];
+      t.mock.method(globalThis, "fetch", async (url: URL, init: RequestInit) => {
+        calls.push({ url: String(url), method: init.method! });
+        const payload = String(url).endsWith("/face/submit") ? FACE_RECEIPT : FACE_STATUS;
+        return new Response(JSON.stringify(enveloped ? { data: payload, meta: { requestId: "test-request" } } : payload));
+      });
+      const server = new McpServer({ name: "face-receipt-test", version: "0.0.0" });
+      registerEInvoiceTools(server, new FrihetClient("fri_synthetic", "https://transport.invalid/v1"));
+      const client = new Client({ name: "face-receipt-test", version: "0.0.0" });
+      const [a, b] = InMemoryTransport.createLinkedPair();
+      await Promise.all([client.connect(a), server.connect(b)]);
+      try {
+        const submitted = await client.callTool({ name: "face_submit", arguments: { invoiceId: "inv/receipt", mode: "production", confirm: true } });
+        assert.notEqual(submitted.isError, true);
+        assert.match(JSON.stringify(submitted.content), /TEST-FACE-001/);
+        assert.doesNotMatch(JSON.stringify(submitted.content), /queued|undefined/);
+        assert.match(JSON.stringify(submitted.content), /Existing receipt returned; no new submission/);
+        assert.deepEqual(submitted.structuredContent && Object.fromEntries(Object.entries(FACE_RECEIPT).map(([key]) => [key, (submitted.structuredContent as Record<string, unknown>)[key]])), FACE_RECEIPT);
+        assert.equal((submitted.structuredContent as Record<string, unknown>).submittedAt, undefined);
+        assert.equal((submitted.structuredContent as Record<string, unknown>).registroFACe, FACE_RECEIPT.numeroRegistro);
+        const status = await client.callTool({ name: "face_status", arguments: { invoiceId: "inv/receipt" } });
+        assert.notEqual(status.isError, true);
+        assert.match(JSON.stringify(status.content), /TEST-FACE-001/);
+        assert.match(JSON.stringify(status.content), /3100/);
+        assert.match(JSON.stringify(status.content), /Synthetic rejection reason/);
+        for (const [key, value] of Object.entries(FACE_STATUS)) assert.equal((status.structuredContent as Record<string, unknown>)[key], value);
+        assert.equal((status.structuredContent as Record<string, unknown>).statusCode, FACE_STATUS.codigo);
+        assert.equal((status.structuredContent as Record<string, unknown>).statusDescription, FACE_STATUS.descripcion);
+        assert.equal((status.structuredContent as Record<string, unknown>).rejectionReason, FACE_STATUS.motivo);
+        assert.equal((status.structuredContent as Record<string, unknown>).data, undefined);
+        assert.deepEqual(calls.map(({ method }) => method), ["POST", "GET"]);
+        assert.ok(calls.every(({ url }) => url.includes("inv%2Freceipt/face/")));
+      } finally { await client.close(); await server.close(); }
+    });
+  }
+
+  test("missing receipt stays uncertain without resubmission advice or a retry", async (t) => {
+    let calls = 0;
+    t.mock.method(globalThis, "fetch", async () => { calls++; return new Response(JSON.stringify({ data: { status: "submitted" } })); });
+    const server = await makeServer(new FrihetClient("fri_synthetic", "https://transport.invalid/v1"));
+    const result = await server.tools.get("face_submit")!.handler({ invoiceId: "inv_unknown", mode: "production", confirm: true });
+    assert.equal(result.isError, true);
+    assert.equal(result.structuredContent, undefined);
+    assert.equal(result._meta?.["io.frihet/operationOutcomeUnknown"], true);
+    assert.match(result.content[0]!.text, /verify|support|face_status/i);
+    assert.doesNotMatch(result.content[0]!.text, /queued|undefined|no registro was created|try again|resubmit/i);
+    assert.equal(calls, 1);
+  });
+
+  test("null status is unknown and extra canonical receipt fields survive", async (t) => {
+    const status = { ...FACE_STATUS, estadoTramitacion: null, codigo: null, descripcion: null, motivo: null, extraReceiptFact: "preserved" };
+    t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ data: status })));
+    const server = await makeServer(new FrihetClient("fri_synthetic", "https://transport.invalid/v1"));
+    const result = await server.tools.get("face_status")!.handler({ invoiceId: "inv_unknown_status" });
+    assert.notEqual(result.isError, true);
+    for (const [key, value] of Object.entries(status)) assert.equal(result.structuredContent![key], value);
+    assert.match(result.content[0]!.text, /unknown|not provided/i);
+    assert.doesNotMatch(result.content[0]!.text, /undefined|1200|Registrada/);
+  });
+
+  test("canonical receipts preserve legitimate extra facts and supplied legacy aliases", async (t) => {
+    const receipt = { ...FACE_RECEIPT, registroFACe: FACE_RECEIPT.numeroRegistro, submittedAt: "2026-01-01T12:00:00Z", extraReceiptFact: "preserved" };
+    t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ data: receipt })));
+    const server = await makeServer(new FrihetClient("fri_synthetic", "https://transport.invalid/v1"));
+    const result = await server.tools.get("face_submit")!.handler({ invoiceId: "inv_existing", mode: "production", confirm: true });
+    assert.notEqual(result.isError, true);
+    assert.deepEqual(result.structuredContent, receipt);
+  });
+
+  for (const name of ["face_submit", "face_status"]) {
+    test(`${name} refuses an alias-only incomplete receipt without fabricating canonical fields`, async (t) => {
+      t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ data: { registroFACe: "TEST-LEGACY", status: "submitted", statusCode: "1200" } })));
+      const server = await makeServer(new FrihetClient("fri_synthetic", "https://transport.invalid/v1"));
+      const result = await server.tools.get(name)!.handler({ invoiceId: "inv_legacy", mode: "production", confirm: true });
+      assert.equal(result.isError, true);
+      assert.equal(result.structuredContent, undefined);
+      assert.equal(result._meta?.["io.frihet/operationOutcomeUnknown"], true);
+      assert.match(result.content[0]!.text, /unknown/);
+      assert.doesNotMatch(result.content[0]!.text, /undefined|queued|No registro was created|try again|resubmit/i);
+    });
+    for (const status of [409, 422]) {
+      test(`${name} preserves HTTP ${status} as an error with one transport call`, async (t) => {
+        let calls = 0;
+        t.mock.method(globalThis, "fetch", async () => { calls++; return new Response(JSON.stringify({ error: "Synthetic refusal" }), { status }); });
+        const server = await makeServer(new FrihetClient("fri_synthetic", "https://transport.invalid/v1"));
+        const result = await server.tools.get(name)!.handler({ invoiceId: "inv_refused", mode: "production", confirm: true });
+        assert.equal(result.isError, true);
+        assert.equal(calls, 1);
+        assert.doesNotMatch(JSON.stringify(result.structuredContent ?? {}), /TEST-FACE|TEST-LEGACY/);
+      });
+    }
+  }
+
+  test("demo and explicit mock receipts are visibly simulated", async (t) => {
+    t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ data: FACE_RECEIPT })));
+    for (const client of [new DemoFrihetClient(), new FrihetClient("fri_synthetic", "https://transport.invalid/v1")]) {
+      const server = await makeServer(client);
+      const result = await server.tools.get("face_submit")!.handler({ invoiceId: "inv_demo", mode: "mock", confirm: true });
+      assert.notEqual(result.isError, true);
+      assert.match(result.content[0]!.text, /simulat/i);
+      if (client instanceof DemoFrihetClient) {
+        assert.equal(result.structuredContent!._demo, true);
+        assert.match(result.structuredContent!._demoNotice as string, /no submission/);
+      }
+    }
+  });
+});
 
 // ── Minimal McpServer stub ───────────────────────────────────────────────────
 
@@ -34,6 +159,7 @@ type ToolHandler = (args: Record<string, unknown>) => Promise<{
   content: Array<{ type: string; text: string }>;
   structuredContent?: Record<string, unknown>;
   isError?: boolean;
+  _meta?: Record<string, unknown>;
 }>;
 
 interface RegisteredTool {
@@ -116,16 +242,17 @@ function makeLiveClient(): import("../client-interface.js").IFrihetClient {
       signed: true,
     }),
     faceSubmit: async () => ({
-      registroFACe: "RCF_LIVE_20260513_001",
+      numeroRegistro: "RCF_LIVE_20260513_001",
       status: "submitted" as const,
-      submittedAt: "2026-05-13T10:00:00.000Z",
-      mode: "production",
+      codigo: "0",
+      descripcion: "Registrada",
     }),
     faceStatus: async () => ({
-      registroFACe: "RCF_LIVE_20260513_001",
-      statusCode: "1400",
-      statusDescription: "Contabilizada",
-      rejectionReason: undefined,
+      numeroRegistro: "RCF_LIVE_20260513_001",
+      estadoTramitacion: "1400",
+      codigo: "1400",
+      descripcion: "Contabilizada",
+      motivo: null,
     }),
     ticketbaiSubmit: async () => ({
       tbaiId: "TBAI-00001-20260513-LIVE",
@@ -443,10 +570,10 @@ describe("fiscal submit interlocks", () => {
       faceSubmit: async (params: Record<string, unknown>) => {
         received.push(params);
         return {
-          registroFACe: "RCF_1",
+          numeroRegistro: "RCF_1",
           status: "submitted",
-          submittedAt: "2026-08-30T00:00:00.000Z",
-          mode: "sandbox",
+          codigo: "0",
+          descripcion: "Registrada",
         };
       },
       ticketbaiSubmit: async (params: Record<string, unknown>) => {
