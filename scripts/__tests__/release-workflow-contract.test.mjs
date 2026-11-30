@@ -3331,6 +3331,8 @@ test("Full Worker topology guard — [alias], [dev] and [observability] must equ
     "alias entry removed": replaceOnce(base, '"zod/v4-mini" = "../../node_modules/zod/v4-mini"\n', ""),
     "observability changed": replaceOnce(base, "[observability]\nenabled = true", "[observability]\nenabled = false"),
     "observability key added": replaceOnce(base, "[observability]\nenabled = true", "[observability]\nenabled = true\nhead_sampling_rate = 0"),
+    "invocation URL logs re-enabled": replaceOnce(base, "invocation_logs = false", "invocation_logs = true"),
+    "invocation URL log policy removed": replaceOnce(base, "[observability.logs]\ninvocation_logs = false", ""),
     "dev key added": replaceOnce(base, "port = 8788", 'port = 8788\nlocal_protocol = "https"'),
     "dev port changed": replaceOnce(base, "port = 8788", "port = 1"),
   };
