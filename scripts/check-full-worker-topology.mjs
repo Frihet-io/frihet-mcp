@@ -86,7 +86,7 @@ const EXPECTED_ALIAS = {
   "zod/v4-mini": "../../node_modules/zod/v4-mini",
   "zod/v4/core": "../../node_modules/zod/v4/core",
 };
-const EXPECTED_OBSERVABILITY = { enabled: true };
+const EXPECTED_OBSERVABILITY = { enabled: true, logs: { invocation_logs: false } };
 const EXPECTED_DEV = { port: 8788 };
 const ROOT_KEYS = ["compatibility_date", "compatibility_flags", "main", "name", "routes"];
 const TABLES = new Set(["alias", "assets", "dev", "durable_objects", "kv_namespaces", "migrations",

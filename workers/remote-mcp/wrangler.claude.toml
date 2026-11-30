@@ -27,6 +27,11 @@ FIREBASE_PROJECT_ID = "gen-lang-client-0335716041"
 [observability]
 enabled = true
 
+# Automatic invocation logs include the request URL, including OAuth query
+# parameters. Keep sanitized application logs without retaining those URLs.
+[observability.logs]
+invocation_logs = false
+
 [durable_objects]
 bindings = [
   { name = "MCP_OBJECT", class_name = "FrihetMCP" },

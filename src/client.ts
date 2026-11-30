@@ -13,6 +13,7 @@
  */
 
 import { rejectRedirectResponse } from "./fetch-no-redirect.js";
+import type { IFrihetClient } from "./client-interface.js";
 import type {
   BankTransactionSuggestions,
   ApiError,
@@ -1738,11 +1739,19 @@ export class FrihetClient {
     invoiceId: string;
     format: McpEInvoiceExportFormat;
     signed?: boolean;
+    senderParticipantId?: string;
+    receiverParticipantId?: string;
+    buyerReference?: string;
+    purchaseOrderReference?: string;
   }): Promise<EInvoiceExportResult> {
-    const { invoiceId, format, signed } = params;
+    const { invoiceId, format, signed, senderParticipantId, receiverParticipantId, buyerReference, purchaseOrderReference } = params;
     const body = {
       format: toApiEInvoiceExportFormat(format),
       ...(signed === undefined ? {} : { signed }),
+      ...(senderParticipantId === undefined ? {} : { senderParticipantId }),
+      ...(receiverParticipantId === undefined ? {} : { receiverParticipantId }),
+      ...(buyerReference === undefined ? {} : { buyerReference }),
+      ...(purchaseOrderReference === undefined ? {} : { purchaseOrderReference }),
     };
     return this.requestUnwrapped("POST", `/invoices/${pathSegment(invoiceId)}/einvoice/export`, body);
   }
@@ -1750,25 +1759,15 @@ export class FrihetClient {
   async faceSubmit(params: {
     invoiceId: string;
     mode: "mock" | "sandbox" | "production";
-  }): Promise<{
-    registroFACe: string;
-    status: "submitted" | "error";
-    submittedAt: string;
-    mode: string;
-  }> {
+  }): ReturnType<IFrihetClient["faceSubmit"]> {
     const { invoiceId, mode } = params;
     return this.requestUnwrapped("POST", `/invoices/${pathSegment(invoiceId)}/face/submit`, { mode });
   }
 
   async faceStatus(params: {
     invoiceId: string;
-  }): Promise<{
-    registroFACe: string;
-    statusCode: string;
-    statusDescription: string;
-    rejectionReason?: string;
-  }> {
-    return this.request("GET", `/invoices/${pathSegment(params.invoiceId)}/face/status`);
+  }): ReturnType<IFrihetClient["faceStatus"]> {
+    return this.requestUnwrapped("GET", `/invoices/${pathSegment(params.invoiceId)}/face/status`);
   }
 
   async ticketbaiSubmit(params: {

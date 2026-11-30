@@ -523,10 +523,13 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         "Factur-X EN16931 (FR), FatturaPA (IT), PEPPOL-BIS-3 (EU network), FA-2-KSeF (PL), UBL and CII (generic). " +
         "Factur-X Extended, Basic and Minimum are not exposed by this endpoint and are refused rather than collapsed to a different profile. " +
         "For Facturae, set signed=true to get XAdES-enveloped XML for FACe/AEAT submission. " +
+        "Peppol XML requires explicit senderParticipantId and receiverParticipantId plus a buyer reference or purchase order, which ERP may resolve from stored data. " +
+        "This prepares XML only; it does not issue the invoice or send/deliver it over Peppol. " +
         "Returns the generated XML inline with its MIME type and filename. " +
         "\n\n" +
         "/ Exporta una factura como XML de facturacion electronica en el formato especificado. " +
-        "Para Facturae con signed=true devuelve XML firmado XAdES para envio a FACe/AEAT.",
+        "Para Facturae con signed=true devuelve XML firmado XAdES para envio a FACe/AEAT. " +
+        "Peppol requiere los identificadores explícitos del emisor y del receptor, y una referencia del comprador o un pedido que también pueden constar en el ERP. Solo prepara XML; no emite ni envía la factura.",
       // Conservative static classification: signed=true exercises a workspace
       // signing certificate, so the tool cannot truthfully be advertised as a
       // read-only operation even though unsigned generation is side-effect free.
@@ -542,14 +545,42 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           "If true, returns XAdES-enveloped signed XML (Facturae only). Requires workspace signing certificate configured. " +
           "/ Si true, devuelve XML firmado XAdES (solo Facturae). Requiere certificado de firma configurado.",
         ),
+        senderParticipantId: z.string().trim().max(256).optional().describe(
+          "Explicit sender Peppol participant ID; never inferred from tax ID or country. / Identificador Peppol explícito del emisor, sin inferencias.",
+        ),
+        receiverParticipantId: z.string().trim().max(256).optional().describe(
+          "Explicit receiver Peppol participant ID; never inferred from tax ID or country. / Identificador Peppol explícito del receptor, sin inferencias.",
+        ),
+        buyerReference: z.string().trim().max(256).optional().describe(
+          "Buyer reference; ERP may use a valid stored recipient reference or invoice purchase order when omitted. / Referencia del comprador; ERP admite referencia o pedido guardados.",
+        ),
+        purchaseOrderReference: z.string().trim().max(256).optional().describe(
+          "Purchase-order reference; may satisfy Peppol reference requirements instead of buyerReference. / Referencia de pedido, alternativa a buyerReference.",
+        ),
       },
       outputSchema: einvoiceExportOutput,
     },
-    async ({ invoiceId, format, signed }) =>
+    async ({
+      invoiceId,
+      format,
+      signed,
+      senderParticipantId,
+      receiverParticipantId,
+      buyerReference,
+      purchaseOrderReference,
+    }) =>
       withToolLogging("einvoice_export", async () => {
         const plannedEndpoint = `/v1/invoices/${invoiceId}/einvoice/export`;
         try {
-          const result = await (_client as IFrihetClientWithDay4EInvoice).exportEInvoice({ invoiceId, format, signed });
+          const result = await (_client as IFrihetClientWithDay4EInvoice).exportEInvoice({
+            invoiceId,
+            format,
+            signed,
+            senderParticipantId,
+            receiverParticipantId,
+            buyerReference,
+            purchaseOrderReference,
+          });
           return {
             content: [
               getContent(
@@ -630,19 +661,37 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         const plannedEndpoint = `/v1/invoices/${invoiceId}/face/submit`;
         const resolvedMode = mode ?? "production";
         try {
-          const result = await (_client as IFrihetClientWithDay4EInvoice).faceSubmit({ invoiceId, mode: resolvedMode });
+          const response = await _client.faceSubmit({ invoiceId, mode: resolvedMode });
+          const receipt = faceSubmitOutput.safeParse(response);
+          if (!receipt.success || !receipt.data.numeroRegistro.trim()) {
+            return {
+              isError: true,
+              _meta: { "io.frihet/operationOutcomeUnknown": true },
+              content: [getContent("FACe returned an incomplete receipt. The submission outcome is unknown. Use face_status to verify the existing record or contact support; do not send the invoice again based on this response.")],
+            };
+          }
+          const result = receipt.data;
           return {
             content: [
               mutateContent(
-                `FACe submission queued:\n` +
+                (result._demo === true
+                  ? `Simulated FACe receipt — no real submission was made.\n`
+                  : result.idempotent === true
+                    ? `Existing FACe receipt — original mode: ${typeof result.mode === "string" ? result.mode : "unknown"}.\n`
+                    : `FACe receipt — requested mode: ${resolvedMode}${resolvedMode === "sandbox" ? " (pre-production)" : resolvedMode === "mock" ? " (simulation requested)" : ""}.\n`) +
+                (result._demo === true ? "" :
+                  `  Effective mode: ${typeof result.mode === "string" ? result.mode : "unknown"}; this receipt alone is not proof of a live portal submission.\n`) +
                 `  Invoice: ${invoiceId}\n` +
-                `  Mode: ${resolvedMode}\n` +
-                `  Registro: ${result.registroFACe}\n` +
-                `  Status: ${result.status}\n\n` +
-                `Use face_status with invoiceId to poll the portal for confirmation.`,
+                `  Registro: ${result.numeroRegistro}\n` +
+                `  Status: ${result.status}\n` +
+                `  Result code: ${result.codigo}\n` +
+                `  Description: ${result.descripcion}\n` +
+                (result.idempotent === true ? `  Existing receipt returned; no new submission.\n` : "") +
+                `\n` +
+                `Use face_status with invoiceId to consult the recorded state; verify the original environment separately.`,
               ),
             ],
-            structuredContent: result as unknown as Record<string, unknown>,
+            structuredContent: { ...result, registroFACe: result.numeroRegistro },
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
@@ -689,19 +738,35 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       withToolLogging("face_status", async () => {
         const plannedEndpoint = `/v1/invoices/${invoiceId}/face/status`;
         try {
-          const result = await (_client as IFrihetClientWithDay4EInvoice).faceStatus({ invoiceId });
+          const response = await _client.faceStatus({ invoiceId });
+          const receipt = faceStatusOutput.safeParse(response);
+          if (!receipt.success || !receipt.data.numeroRegistro.trim()) {
+            return {
+              isError: true,
+              _meta: { "io.frihet/operationOutcomeUnknown": true },
+              content: [getContent("FACe returned an incomplete status receipt. The current status is unknown. Verify the existing record with support; do not send the invoice again based on this response.")],
+            };
+          }
+          const result = receipt.data;
           return {
             content: [
               getContent(
-                `FACe status:\n` +
+                (result._demo === true ? `Simulated FACe status — no real submission was made.\n` : `FACe recorded state only — mode: ${typeof result.mode === "string" ? result.mode : "unknown"}; no live portal attribution.\n`) +
                 `  Invoice: ${invoiceId}\n` +
-                `  Registro: ${result.registroFACe}\n` +
-                `  Status code: ${result.statusCode}\n` +
-                `  Description: ${result.statusDescription}\n` +
-                (result.rejectionReason ? `  Rejection reason: ${result.rejectionReason}\n` : ""),
+                `  Registro: ${result.numeroRegistro}\n` +
+                `  Processing status: ${result.estadoTramitacion ?? "unknown"}\n` +
+                `  Status code: ${result.codigo ?? "unknown"}\n` +
+                `  Description: ${result.descripcion ?? "not provided"}\n` +
+                (result.motivo ? `  Rejection reason: ${result.motivo}\n` : ""),
               ),
             ],
-            structuredContent: result as unknown as Record<string, unknown>,
+            structuredContent: {
+              ...result,
+              registroFACe: result.numeroRegistro,
+              statusCode: result.estadoTramitacion,
+              statusDescription: result.descripcion,
+              rejectionReason: result.motivo,
+            },
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
@@ -993,25 +1058,6 @@ interface IFrihetClientWithEInvoice extends IFrihetClient {
  * Falls back to 404-stub if CF endpoints not yet deployed.
  */
 interface IFrihetClientWithDay4EInvoice extends IFrihetClient {
-  faceSubmit(params: {
-    invoiceId: string;
-    mode: "mock" | "sandbox" | "production";
-  }): Promise<{
-    registroFACe: string;
-    status: "submitted" | "error";
-    submittedAt: string;
-    mode: string;
-  }>;
-
-  faceStatus(params: {
-    invoiceId: string;
-  }): Promise<{
-    registroFACe: string;
-    statusCode: string;
-    statusDescription: string;
-    rejectionReason?: string;
-  }>;
-
   ticketbaiSubmit(params: {
     invoiceId: string;
     sandbox: boolean;

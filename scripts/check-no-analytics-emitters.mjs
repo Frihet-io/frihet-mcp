@@ -273,7 +273,7 @@ export const APPROVED_STATIC_BINDINGS = Object.freeze({
  * reproduced after shadowing `fetch`, so partial function hashes are not enough.
  */
 export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
-  "src/client.ts": "f5acb3b21841cfe2be027b17346b3f3135419b7ef3fe5c37b9582c3817202476", // W4 ERP parity methods reuse existing transports, fixed authority and idempotency handling
+  "src/client.ts": "11bb841b01f75dcfd2c47644bb88bc1ad1b97c5f5a9667be42861e1754141097", // Peppol export routing fields only; existing request transport, authority and retry/idempotency handling unchanged
   "workers/remote-mcp/src/claude-public-surface.ts": "ed303aa306f9a06e37e0c8a1ebaf8b861cc3c548e360dcd05210294009f61ed8", // consent copy separates invoice usage from optional analytics; no new sink
   "workers/remote-mcp/src/oauth-profile.ts": "d404aaf7c51a6fe675e7d1daae2317f7ea72b9e70b83f687b9359f857e6107b8", // #246: strict versioned admission policy and verified identity boundary, no new sink
   "src/observability.ts": "18ab9f86c3605e28d6af2bd85ee2633ddf12a11a329f80c25703dfc6eb90a8aa",
@@ -294,9 +294,9 @@ export const APPROVED_LOCKFILE_HASHES = Object.freeze({
   "workers/remote-mcp/package-lock.json": "a2cc5bf5a695a7c709e040b0fd81cf51ab76bab4c014fe1a9c8f713edde24a88",
 });
 export const APPROVED_CONFIG_FILE_HASHES = Object.freeze({
-  "workers/remote-mcp/wrangler.claude.toml": "280c8a3dbac7e9e03421f9f22159c451b6326e05d3ab2e78708d7dbe1c643d5c", // dedicated Claude provider alias and isolated OAUTH_KV namespace 274c7aaa85a04d44b4dc77f5f1dd7ca2
+  "workers/remote-mcp/wrangler.claude.toml": "c9915d0c6d35f4b394c2f26e960ecbec09902d1e8ac45464859fb2bfb4c06ed5", // same provider/namespace; automatic invocation URL logs disabled, sanitized application logs retained
   "workers/api-proxy/wrangler.toml": "ad6b87b998712fde47e0cbf97225c17e8cbfd078c688cb50377263a844fee8d2",
-  "workers/remote-mcp/wrangler.toml": "c04ee0033b2d0c53cebfd562ccc3da27810bd1ef5b49e52beeb5d50b218100e5",
+  "workers/remote-mcp/wrangler.toml": "84501df271444774a31d02887da921d69de4d1b0ddcffbdbfa413c8b61aa69c9", // automatic invocation URL logs disabled for full and inherited OpenAI profiles
 });
 export const APPROVED_PUBLISHED_FILE_HASHES = Object.freeze({
   "assets/banner.svg": "2b32a68014580c334f8b180d8812d842c744a9a59bd2298a586bb95bd6179ebc",
