@@ -630,19 +630,37 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         const plannedEndpoint = `/v1/invoices/${invoiceId}/face/submit`;
         const resolvedMode = mode ?? "production";
         try {
-          const result = await (_client as IFrihetClientWithDay4EInvoice).faceSubmit({ invoiceId, mode: resolvedMode });
+          const response = await _client.faceSubmit({ invoiceId, mode: resolvedMode });
+          const receipt = faceSubmitOutput.safeParse(response);
+          if (!receipt.success || !receipt.data.numeroRegistro.trim()) {
+            return {
+              isError: true,
+              _meta: { "io.frihet/operationOutcomeUnknown": true },
+              content: [getContent("FACe returned an incomplete receipt. The submission outcome is unknown. Use face_status to verify the existing record or contact support; do not send the invoice again based on this response.")],
+            };
+          }
+          const result = receipt.data;
           return {
             content: [
               mutateContent(
-                `FACe submission queued:\n` +
+                (result._demo === true
+                  ? `Simulated FACe receipt — no real submission was made.\n`
+                  : result.idempotent === true
+                    ? `Existing FACe receipt — original mode: ${typeof result.mode === "string" ? result.mode : "unknown"}.\n`
+                    : `FACe receipt — requested mode: ${resolvedMode}${resolvedMode === "sandbox" ? " (pre-production)" : resolvedMode === "mock" ? " (simulation requested)" : ""}.\n`) +
+                (result._demo === true ? "" :
+                  `  Effective mode: ${typeof result.mode === "string" ? result.mode : "unknown"}; this receipt alone is not proof of a live portal submission.\n`) +
                 `  Invoice: ${invoiceId}\n` +
-                `  Mode: ${resolvedMode}\n` +
-                `  Registro: ${result.registroFACe}\n` +
-                `  Status: ${result.status}\n\n` +
-                `Use face_status with invoiceId to poll the portal for confirmation.`,
+                `  Registro: ${result.numeroRegistro}\n` +
+                `  Status: ${result.status}\n` +
+                `  Result code: ${result.codigo}\n` +
+                `  Description: ${result.descripcion}\n` +
+                (result.idempotent === true ? `  Existing receipt returned; no new submission.\n` : "") +
+                `\n` +
+                `Use face_status with invoiceId to consult the recorded state; verify the original environment separately.`,
               ),
             ],
-            structuredContent: result as unknown as Record<string, unknown>,
+            structuredContent: { ...result, registroFACe: result.numeroRegistro },
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
@@ -689,19 +707,35 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       withToolLogging("face_status", async () => {
         const plannedEndpoint = `/v1/invoices/${invoiceId}/face/status`;
         try {
-          const result = await (_client as IFrihetClientWithDay4EInvoice).faceStatus({ invoiceId });
+          const response = await _client.faceStatus({ invoiceId });
+          const receipt = faceStatusOutput.safeParse(response);
+          if (!receipt.success || !receipt.data.numeroRegistro.trim()) {
+            return {
+              isError: true,
+              _meta: { "io.frihet/operationOutcomeUnknown": true },
+              content: [getContent("FACe returned an incomplete status receipt. The current status is unknown. Verify the existing record with support; do not send the invoice again based on this response.")],
+            };
+          }
+          const result = receipt.data;
           return {
             content: [
               getContent(
-                `FACe status:\n` +
+                (result._demo === true ? `Simulated FACe status — no real submission was made.\n` : `FACe recorded state only — mode: ${typeof result.mode === "string" ? result.mode : "unknown"}; no live portal attribution.\n`) +
                 `  Invoice: ${invoiceId}\n` +
-                `  Registro: ${result.registroFACe}\n` +
-                `  Status code: ${result.statusCode}\n` +
-                `  Description: ${result.statusDescription}\n` +
-                (result.rejectionReason ? `  Rejection reason: ${result.rejectionReason}\n` : ""),
+                `  Registro: ${result.numeroRegistro}\n` +
+                `  Processing status: ${result.estadoTramitacion ?? "unknown"}\n` +
+                `  Status code: ${result.codigo ?? "unknown"}\n` +
+                `  Description: ${result.descripcion ?? "not provided"}\n` +
+                (result.motivo ? `  Rejection reason: ${result.motivo}\n` : ""),
               ),
             ],
-            structuredContent: result as unknown as Record<string, unknown>,
+            structuredContent: {
+              ...result,
+              registroFACe: result.numeroRegistro,
+              statusCode: result.estadoTramitacion,
+              statusDescription: result.descripcion,
+              rejectionReason: result.motivo,
+            },
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
@@ -993,25 +1027,6 @@ interface IFrihetClientWithEInvoice extends IFrihetClient {
  * Falls back to 404-stub if CF endpoints not yet deployed.
  */
 interface IFrihetClientWithDay4EInvoice extends IFrihetClient {
-  faceSubmit(params: {
-    invoiceId: string;
-    mode: "mock" | "sandbox" | "production";
-  }): Promise<{
-    registroFACe: string;
-    status: "submitted" | "error";
-    submittedAt: string;
-    mode: string;
-  }>;
-
-  faceStatus(params: {
-    invoiceId: string;
-  }): Promise<{
-    registroFACe: string;
-    statusCode: string;
-    statusDescription: string;
-    rejectionReason?: string;
-  }>;
-
   ticketbaiSubmit(params: {
     invoiceId: string;
     sandbox: boolean;

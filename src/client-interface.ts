@@ -160,8 +160,8 @@ export interface IFrihetClient {
     format: import("./client.js").McpEInvoiceExportFormat;
     signed?: boolean;
   }): Promise<import("./client.js").EInvoiceExportResult>;
-  faceSubmit(params: { invoiceId: string; mode: "mock" | "sandbox" | "production" }): Promise<{ registroFACe: string; status: "submitted" | "error"; submittedAt: string; mode: string }>;
-  faceStatus(params: { invoiceId: string }): Promise<{ registroFACe: string; statusCode: string; statusDescription: string; rejectionReason?: string }>;
+  faceSubmit(params: { invoiceId: string; mode: "mock" | "sandbox" | "production" }): Promise<{ status: "submitted"; numeroRegistro: string; codigo: string; descripcion: string; idempotent?: boolean }>;
+  faceStatus(params: { invoiceId: string }): Promise<{ numeroRegistro: string; estadoTramitacion: string | null; codigo: string | null; descripcion: string | null; motivo: string | null }>;
   ticketbaiSubmit(params: { invoiceId: string; sandbox: boolean }): Promise<{ tbaiId: string; territory: "bizkaia" | "gipuzkoa" | "araba"; status: "submitted" | "accepted" | "rejected" | "error"; sandbox: boolean; qrUrl?: string }>;
   ticketbaiStatus(params: { invoiceId: string }): Promise<{ tbaiId: string; territory: "bizkaia" | "gipuzkoa" | "araba"; status: "submitted" | "accepted" | "rejected" | "error"; rejectionReason?: string; error?: string }>;
   // kSeFSubmit omitted — always-stub (public KSeF endpoint not yet exposed)
