@@ -523,7 +523,7 @@ test("sliding window: refreshing daily for 45 days stays valid and renews the ke
   }
   assert.equal(calls.length, 45, "one renewal per refresh");
   assert.ok(calls.every((call) => call.method === "PATCH"
-    && JSON.stringify(call.body) === JSON.stringify({ uid: USER_ID, keyId: BINDING.keyId })));
+    && JSON.stringify(Object.entries(call.body).sort()) === JSON.stringify([["keyId", BINDING.keyId], ["uid", USER_ID]])));
   const api = await h.callMcp(String((await h.token(refreshForm(clientId, refreshToken))).body.access_token));
   assert.equal(api.status, 200, "the connection still works at day 45");
 });

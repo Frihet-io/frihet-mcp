@@ -55,11 +55,9 @@ test("renewOAuthApiKey sends an owner-bound PATCH with the service secret only, 
     seen = { url: "", init };
     return new Response("{}", { status: 200 });
   });
-  assert.deepEqual(JSON.parse(String(seen?.init?.body)), {
-    uid: CLAUDE.uid,
-    keyId: KEY_ID,
-    correlationId: CLAUDE_CORRELATION,
-  });
+  // Claude with a bound correlation: body is STILL exactly the contract keys.
+  assert.deepEqual(Object.keys(JSON.parse(String(seen?.init?.body))).sort(), [...OAUTH_PROVISIONING_CONTRACT.renewRequestKeys]);
+  assert.deepEqual(JSON.parse(String(seen?.init?.body)), { uid: CLAUDE.uid, keyId: KEY_ID });
 });
 
 test("renewOAuthApiKey refuses untrusted URLs, weak secrets, bad keyIds, bad correlations and the full profile before any fetch", () => {
@@ -68,8 +66,7 @@ test("renewOAuthApiKey refuses untrusted URLs, weak secrets, bad keyIds, bad cor
   assert.throws(() => renewOAuthApiKey(CLAUDE_OAUTH_API_KEY_PROVISIONING_URL, SECRET, OPENAI, never), /not trusted/u);
   assert.throws(() => renewOAuthApiKey(OAUTH_API_KEY_PROVISIONING_URL, "short", OPENAI, never), /service authentication/u);
   assert.throws(() => renewOAuthApiKey(OAUTH_API_KEY_PROVISIONING_URL, SECRET, { ...OPENAI, keyId: "bad" }, never), /identifier/u);
-  assert.throws(() => renewOAuthApiKey(CLAUDE_OAUTH_API_KEY_PROVISIONING_URL, SECRET, { ...CLAUDE, correlationId: "nope" }, never), /correlation/u);
-  assert.throws(() => renewOAuthApiKey(OAUTH_API_KEY_PROVISIONING_URL, SECRET, {
+    assert.throws(() => renewOAuthApiKey(OAUTH_API_KEY_PROVISIONING_URL, SECRET, {
     uid: "u", keyId: KEY_ID, accessProfile: "full", oauthResource: "https://mcp.frihet.io",
   }, never), /exact OpenAI or Claude/u);
 });

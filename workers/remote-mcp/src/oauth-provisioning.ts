@@ -327,9 +327,6 @@ export function renewOAuthApiKey(
   if (!new RegExp(OAUTH_PROVISIONING_CONTRACT.keyIdPattern, "u").test(binding.keyId)) {
     throw new Error("OAuth API-key identifier is invalid");
   }
-  if (binding.correlationId !== undefined && !UUID_V4_PATTERN.test(binding.correlationId)) {
-    throw new Error("OAuth API-key correlation is invalid");
-  }
   return fetchImpl(provisioningUrl, {
     method: OAUTH_PROVISIONING_CONTRACT.renewMethod,
     redirect: "manual",
@@ -338,13 +335,9 @@ export function renewOAuthApiKey(
       "Content-Type": "application/json",
       "x-frihet-oauth-key": serviceSecret,
     },
-    body: JSON.stringify({
-      uid: binding.uid,
-      keyId: binding.keyId,
-      ...(binding.accessProfile === "claude" && binding.correlationId !== undefined
-        ? { correlationId: binding.correlationId }
-        : {}),
-    }),
+    // Exactly renewRequestKeys for EVERY profile (the ERP rejects any other
+    // key set); the endpoint, not the body, selects the profile.
+    body: JSON.stringify({ keyId: binding.keyId, uid: binding.uid }),
   }).then(rejectRedirectResponse);
 }
 
