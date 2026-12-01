@@ -12,14 +12,6 @@ type FetchImplementation = (
 const OAUTH_LIFECYCLE_TIMEOUT_MS = 10_000;
 // Renewal runs while the 60 s token-family lease is held; stay far below it.
 const OAUTH_RENEWAL_TIMEOUT_MS = 5_000;
-const OAUTH_RENEWAL_RESPONSE_KEYS = ["expiresAt", "keyId"] as const;
-/**
- * Hard ceiling on a connection's life, from authorization. The grant (KV) and
- * token family (DO) are fixed to it at code exchange; refresh cannot extend
- * them (library 0.3.0 rejects `refreshTokenTTL` on refresh). Only the ERP key
- * slides, as the idle clock. Keep <= the DO init bound of 366 days.
- */
-export const OAUTH_GRANT_ABSOLUTE_CAP_SECONDS = 365 * 24 * 60 * 60;
 const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const FULL_MCP_OAUTH_RESOURCE = "https://mcp.frihet.io";
 
@@ -31,7 +23,7 @@ const FULL_MCP_OAUTH_RESOURCE = "https://mcp.frihet.io";
  * cannot turn this into inert documentation.
  */
 export const OAUTH_PROVISIONING_CONTRACT = {
-  contractVersion: "2026-09-04",
+  contractVersion: "2026-12-01",
   candidateRequestKeys: ["correlationId", "uid"],
   recoveryRequestKeys: [
     "correlationId",
@@ -44,6 +36,11 @@ export const OAUTH_PROVISIONING_CONTRACT = {
   responseKeys: ["apiKey", "expiresAt", "keyId"],
   candidateLifetimeDays: 30,
   legacyLifetimeDays: 365,
+  renewMethod: "PATCH",
+  renewRequestKeys: ["keyId", "uid"],
+  renewResponseKeys: ["expiresAt", "keyId"],
+  renewSlidingDays: 30,
+  renewAbsoluteCapDays: 365,
   keyIdPattern: "^[A-Za-z0-9]{20}$",
   bindings: {
     openai: "https://openai-mcp.frihet.io",
@@ -80,6 +77,15 @@ export const OAUTH_PROVISIONING_CONTRACT = {
     },
   },
 } as const;
+
+/**
+ * Hard ceiling on a connection's life, from authorization. The grant (KV) and
+ * token family (DO) are fixed to it at code exchange; refresh cannot extend
+ * them (library 0.3.0 rejects `refreshTokenTTL` on refresh). Only the ERP key
+ * slides, as the idle clock. Keep <= the DO init bound of 366 days.
+ */
+export const OAUTH_GRANT_ABSOLUTE_CAP_SECONDS =
+  OAUTH_PROVISIONING_CONTRACT.renewAbsoluteCapDays * 24 * 60 * 60;
 
 /** Separate authority golden; the OpenAI contract above stays unchanged. */
 export const CLAUDE_OAUTH_PROVISIONING_CONTRACT = {
@@ -325,7 +331,7 @@ export function renewOAuthApiKey(
     throw new Error("OAuth API-key correlation is invalid");
   }
   return fetchImpl(provisioningUrl, {
-    method: "PATCH",
+    method: OAUTH_PROVISIONING_CONTRACT.renewMethod,
     redirect: "manual",
     signal: AbortSignal.timeout(OAUTH_RENEWAL_TIMEOUT_MS),
     headers: {
@@ -355,8 +361,8 @@ export function parseRenewedOAuthApiKey(
   if (!isRecord(payload)) return undefined;
   const keys = Object.keys(payload).sort();
   if (
-    keys.length !== OAUTH_RENEWAL_RESPONSE_KEYS.length
-    || keys.some((key, index) => key !== OAUTH_RENEWAL_RESPONSE_KEYS[index])
+    keys.length !== OAUTH_PROVISIONING_CONTRACT.renewResponseKeys.length
+    || keys.some((key, index) => key !== OAUTH_PROVISIONING_CONTRACT.renewResponseKeys[index])
   ) {
     return undefined;
   }
@@ -373,7 +379,7 @@ export function parseRenewedOAuthApiKey(
     || !Number.isFinite(currentMs)
     || expiresAtMs < currentMs
     || remainingMs <= 60_000
-    || remainingMs > (OAUTH_PROVISIONING_CONTRACT.candidateLifetimeDays + 1) * 24 * 60 * 60 * 1000
+    || remainingMs > (OAUTH_PROVISIONING_CONTRACT.renewSlidingDays + 1) * 24 * 60 * 60 * 1000
   ) {
     return undefined;
   }

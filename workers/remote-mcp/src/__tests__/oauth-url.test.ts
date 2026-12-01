@@ -59,7 +59,7 @@ const WRONG_PROFILE_BINDING = {
 
 test("OAuth provisioning golden matches the ERP two-phase contract", () => {
   assert.deepEqual(OAUTH_PROVISIONING_CONTRACT, {
-    contractVersion: "2026-09-04",
+    contractVersion: "2026-12-01",
     candidateRequestKeys: ["correlationId", "uid"],
     recoveryRequestKeys: [
       "correlationId",
@@ -72,6 +72,11 @@ test("OAuth provisioning golden matches the ERP two-phase contract", () => {
     responseKeys: ["apiKey", "expiresAt", "keyId"],
     candidateLifetimeDays: 30,
     legacyLifetimeDays: 365,
+    renewMethod: "PATCH",
+    renewRequestKeys: ["keyId", "uid"],
+    renewResponseKeys: ["expiresAt", "keyId"],
+    renewSlidingDays: 30,
+    renewAbsoluteCapDays: 365,
     keyIdPattern: "^[A-Za-z0-9]{20}$",
     bindings: {
       openai: "https://openai-mcp.frihet.io",

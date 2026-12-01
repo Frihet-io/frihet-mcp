@@ -9,6 +9,7 @@ import {
 } from "../api-url.ts";
 import {
   OAUTH_GRANT_ABSOLUTE_CAP_SECONDS,
+  OAUTH_PROVISIONING_CONTRACT,
   parseRenewedOAuthApiKey,
   renewOAuthApiKey,
   renewOAuthApiKeyBestEffort,
@@ -46,6 +47,9 @@ test("renewOAuthApiKey sends an owner-bound PATCH with the service secret only, 
   assert.ok(seen?.init?.signal, "bounded by a timeout");
   assert.deepEqual(seen?.init?.headers, { "Content-Type": "application/json", "x-frihet-oauth-key": SECRET });
   assert.deepEqual(JSON.parse(String(seen?.init?.body)), { uid: OPENAI.uid, keyId: KEY_ID });
+  // Wire parity with the ERP golden: method and request keys are the contract's.
+  assert.equal(seen?.init?.method, OAUTH_PROVISIONING_CONTRACT.renewMethod);
+  assert.deepEqual(Object.keys(JSON.parse(String(seen?.init?.body))).sort(), [...OAUTH_PROVISIONING_CONTRACT.renewRequestKeys]);
 
   await renewOAuthApiKey(CLAUDE_OAUTH_API_KEY_PROVISIONING_URL, SECRET, CLAUDE, async (_url, init) => {
     seen = { url: "", init };
@@ -133,6 +137,7 @@ test("source pins: index.ts renews only on refresh, after reserve, and never ret
 
 test("the grant cap, the DO fallback and the DO init bound agree (365 days <= 366)", () => {
   assert.equal(OAUTH_GRANT_ABSOLUTE_CAP_SECONDS, 365 * 24 * 60 * 60);
+  assert.equal(OAUTH_PROVISIONING_CONTRACT.renewAbsoluteCapDays, 365);
   const family = readFileSync(fileURLToPath(new URL("../oauth-token-family.ts", import.meta.url)), "utf8");
   assert.match(family, /const REFRESH_TOKEN_TTL_MS = 365 \* 24 \* 60 \* 60 \* 1000;/u);
   const store = readFileSync(fileURLToPath(new URL("../oauth-state-store.ts", import.meta.url)), "utf8");
