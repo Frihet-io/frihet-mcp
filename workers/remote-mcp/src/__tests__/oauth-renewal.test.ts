@@ -13,6 +13,7 @@ import {
   parseRenewedOAuthApiKey,
   renewOAuthApiKey,
   renewOAuthApiKeyBestEffort,
+  shouldRenewOAuthApiKey,
 } from "../oauth-provisioning.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -143,4 +144,16 @@ test("the grant cap, the DO fallback and the DO init bound agree (365 days <= 36
   assert.match(family, /const REFRESH_TOKEN_TTL_MS = 365 \* 24 \* 60 \* 60 \* 1000;/u);
   const store = readFileSync(fileURLToPath(new URL("../oauth-state-store.ts", import.meta.url)), "utf8");
   assert.match(store, /expiresAtMs > Date\.now\(\) \+ 366 \* 24 \* 60 \* 60 \* 1000/u);
+});
+
+test("shouldRenewOAuthApiKey: renew only when the key is below 29 days AND the grant covers a full window; unknown grant fails closed", () => {
+  const now = 1_800_000_000_000;
+  const key = (days: number) => new Date(now + days * DAY_MS).toISOString();
+  assert.equal(shouldRenewOAuthApiKey(key(20), now + 300 * DAY_MS, now), true);
+  assert.equal(shouldRenewOAuthApiKey(key(28.9), now + 300 * DAY_MS, now), true);
+  assert.equal(shouldRenewOAuthApiKey(key(29), now + 300 * DAY_MS, now), false, "hourly refreshes stay off the authority");
+  assert.equal(shouldRenewOAuthApiKey(key(1), now + 30 * DAY_MS, now), true, "grant covers exactly one window");
+  assert.equal(shouldRenewOAuthApiKey(key(1), now + 30 * DAY_MS - 1, now), false, "the key must never outlive its grant");
+  assert.equal(shouldRenewOAuthApiKey(key(1), undefined, now), false);
+  assert.equal(shouldRenewOAuthApiKey("not a date", now + 300 * DAY_MS, now), false);
 });

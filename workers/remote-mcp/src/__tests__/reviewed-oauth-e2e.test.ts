@@ -32,6 +32,7 @@ import { OAuthStateStore } from "../oauth-state-store.ts";
 import {
   OAUTH_GRANT_ABSOLUTE_CAP_SECONDS,
   renewOAuthApiKeyBestEffort,
+  shouldRenewOAuthApiKey,
 } from "../oauth-provisioning.ts";
 import { OAuthTokenFamilyExchange } from "../oauth-token-family.ts";
 
@@ -463,7 +464,11 @@ function slidingCallback(
     if (exchange) await exchange.reserve(options as never, BINDING);
     let nextProps = props;
     let ttl = 3600;
-    if (options.grantType === "refresh_token") {
+    if (
+      options.grantType === "refresh_token"
+      && exchange
+      && shouldRenewOAuthApiKey(props.apiKeyExpiresAt, exchange.grantExpiryMs)
+    ) {
       const renewed = await renewOAuthApiKeyBestEffort(
         { FRIHET_OAUTH_API_KEY: SERVICE_SECRET, FRIHET_API_BASE: "https://api.frihet.io" },
         BINDING,
@@ -524,7 +529,7 @@ test("sliding window: refreshing daily for 45 days stays valid and renews the ke
     assert.equal(result.settlement.revokeGrant, false, `day ${day}`);
     refreshToken = result.body.refresh_token;
   }
-  assert.equal(calls.length, 45, "one renewal per refresh");
+  assert.ok(calls.length > 0 && calls.length < 45, `renewal is rare, not per refresh (${calls.length})`);
   assert.ok(calls.every((call) => call.method === "PATCH"
     && JSON.stringify(Object.entries(call.body).sort()) === JSON.stringify([["keyId", BINDING.keyId], ["uid", USER_ID]])));
   const api = await h.callMcp(String((await h.token(refreshForm(clientId, refreshToken))).body.access_token));
@@ -541,7 +546,8 @@ test("sliding window: more than 30 days idle fails because the key expired, with
   now = t0 + 31 * DAY_MS;
   const idle = await h.token(refreshForm(clientId, first.body.refresh_token));
   assert.notEqual(idle.settlement.response.status, 200);
-  assert.equal(calls.length, 0, "an expired key is never resurrected by a call");
+  assert.equal(idle.settlement.revokeGrant, false, "fails before reserve: no lease, no revocation");
+  assert.equal(calls.length, 0, "an expired key is never resurrected, and nothing (renew or DELETE) was called");
 });
 
 for (const [label, authority] of [
@@ -580,9 +586,13 @@ for (const [label, authority] of [
 }
 
 test("a replayed refresh token never reaches the renewal authority and still revokes", async (context) => {
+  const t0 = Date.now();
+  let now = t0;
+  context.mock.method(Date, "now", () => now);
   const calls: AuthorityCall[] = [];
   const h = await harness(slidingCallback(context, okRenewal, calls));
   const { clientId, first } = await exchangeCode(h);
+  now = t0 + 2 * DAY_MS; // key now below the renewal threshold
   const spent = first.body.refresh_token;
   const second = await h.token(refreshForm(clientId, spent));
   assert.equal(second.settlement.response.status, 200);

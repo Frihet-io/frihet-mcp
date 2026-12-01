@@ -295,6 +295,11 @@ test("Claude public routes use their own descriptor and fail closed before provi
     assert.equal((await request(path, "POST")).status, 405, path);
   }
   assert.match(await (await request("/privacy")).text(), /Anthropic receives the MCP tool inputs and results/u);
+  for (const path of ["/privacy", "/support"]) {
+    const html = await (await request(path)).text();
+    assert.match(html, /Access expires after 30 days without use, and no later than 365 days after you connect/u, path);
+    assert.doesNotMatch(html, /expire within 30 days/u, path);
+  }
   for (const path of ["/openapi.json", "/agents.json", "/llms-full.txt", "/releases.json", "/favicon.ico", "/privacy/other", "/api/v1/invoices"]) {
     for (const method of ["GET", "HEAD", "OPTIONS", "POST"]) {
       assert.equal((await request(path, method)).status, 404, `${method} ${path}`);

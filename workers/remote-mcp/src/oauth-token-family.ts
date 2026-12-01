@@ -357,6 +357,7 @@ export class OAuthTokenFamilyExchange {
   private readonly acceptedResources: readonly string[];
   /** Grant resource read in reserve(); settle() requires the response to echo it. */
   private grantResource?: unknown;
+  private grantExpiresAtMs?: number;
 
   private constructor(
     kind: OAuthTokenKind,
@@ -473,6 +474,14 @@ export class OAuthTokenFamilyExchange {
     throw new OAuthTokenFamilyGuardError(replay ? "replay" : "revoked", revokedBinding ?? apiKeyBinding);
   }
 
+  /**
+   * Expiry of the KV grant read by `reserve` (ms), or undefined when it was
+   * absent or unreadable. Sliding renewal must never outlive it.
+   */
+  get grantExpiryMs(): number | undefined {
+    return this.grantExpiresAtMs;
+  }
+
   /** Called only from the provider's already-validated token callback. */
   async reserve(
     options: TokenExchangeCallbackOptions,
@@ -496,6 +505,9 @@ export class OAuthTokenFamilyExchange {
       ),
     ]);
     this.grantResource = grant?.resource;
+    this.grantExpiresAtMs = typeof grant?.expiresAt === "number" && Number.isSafeInteger(grant.expiresAt)
+      ? grant.expiresAt * 1000
+      : undefined;
     const currentProviderHash = this.kind === "authorization_code"
       ? grant?.authCodeId
       : grant?.refreshTokenId;

@@ -87,6 +87,44 @@ export const OAUTH_PROVISIONING_CONTRACT = {
 export const OAUTH_GRANT_ABSOLUTE_CAP_SECONDS =
   OAUTH_PROVISIONING_CONTRACT.renewAbsoluteCapDays * 24 * 60 * 60;
 
+/**
+ * Renew only when the key has less than this left. The idle tolerance of a
+ * connection is then 29-30 days (what the consent copy promises), and an
+ * ordinary hourly refresh never touches the authority: about one PATCH a day.
+ */
+const OAUTH_RENEWAL_REMAINING_MS = 29 * 24 * 60 * 60 * 1000;
+
+/**
+ * Pure renewal gate. The key must never outlive its grant, and the authority
+ * extends a key by up to one sliding window, so the grant has to cover a full
+ * window past now. An unknown grant expiry means no renewal (fail closed).
+ */
+export function shouldRenewOAuthApiKey(
+  keyExpiresAt: string,
+  grantExpiresAtMs: number | undefined,
+  now = Date.now(),
+): boolean {
+  const keyMs = Date.parse(keyExpiresAt);
+  if (!Number.isFinite(keyMs) || grantExpiresAtMs === undefined) return false;
+  return keyMs - now < OAUTH_RENEWAL_REMAINING_MS
+    && grantExpiresAtMs - now >= OAUTH_PROVISIONING_CONTRACT.renewSlidingDays * 24 * 60 * 60 * 1000;
+}
+
+function logOAuthRenewal(
+  binding: { keyId: string; accessProfile: string },
+  outcome: "renewed" | "failed",
+  detail: { reason: string; status?: number },
+): void {
+  // Class and status only: never the secret, the raw key or a full keyId.
+  console.error(JSON.stringify({
+    component: "oauth-renewal",
+    outcome,
+    profile: binding.accessProfile,
+    keyIdPrefix: binding.keyId.slice(0, 4),
+    ...detail,
+  }));
+}
+
 /** Separate authority golden; the OpenAI contract above stays unchanged. */
 export const CLAUDE_OAUTH_PROVISIONING_CONTRACT = {
   contractVersion: "2026-10-10",
@@ -402,9 +440,21 @@ export async function renewOAuthApiKeyBestEffort(
       resolveOAuthServiceSecret(env, binding.accessProfile),
       binding,
     );
-    if (response.status !== 200) return undefined;
-    return parseRenewedOAuthApiKey(await response.json(), binding, currentExpiresAt);
-  } catch {
+    if (response.status !== 200) {
+      logOAuthRenewal(binding, "failed", { reason: "http_status", status: response.status });
+      return undefined;
+    }
+    const renewed = parseRenewedOAuthApiKey(await response.json(), binding, currentExpiresAt);
+    if (renewed === undefined) {
+      logOAuthRenewal(binding, "failed", { reason: "invalid_response" });
+      return undefined;
+    }
+    logOAuthRenewal(binding, "renewed", { reason: "ok", status: 200 });
+    return renewed;
+  } catch (error) {
+    logOAuthRenewal(binding, "failed", {
+      reason: error instanceof Error ? error.name : "unknown_error",
+    });
     return undefined;
   }
 }

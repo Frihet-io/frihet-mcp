@@ -94,6 +94,7 @@ import { isUuidV4, type OAuthApiKeyBinding } from "./oauth-state-store.js";
 import {
   OAUTH_GRANT_ABSOLUTE_CAP_SECONDS,
   renewOAuthApiKeyBestEffort,
+  shouldRenewOAuthApiKey,
 } from "./oauth-provisioning.js";
 import {
   BoundedRequestBodyError,
@@ -1191,7 +1192,11 @@ function createGuardedOpenAIProvider(exchange: OAuthTokenFamilyExchange, env: En
         throw new ClaudeAdmissionPolicyError();
       }
       await exchange.reserve(options, apiKeyBinding);
-      if (options.grantType === GrantType.REFRESH_TOKEN && typeof reviewedProps.apiKeyExpiresAt === "string") {
+      if (
+        options.grantType === GrantType.REFRESH_TOKEN
+        && typeof reviewedProps.apiKeyExpiresAt === "string"
+        && shouldRenewOAuthApiKey(reviewedProps.apiKeyExpiresAt, exchange.grantExpiryMs)
+      ) {
         // Only after reserve (a replay never gets here). Best-effort and
         // non-throwing by construction: a throw now would revoke the family.
         const renewedExpiresAt = await renewOAuthApiKeyBestEffort(
