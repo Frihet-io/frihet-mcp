@@ -393,7 +393,6 @@ export async function renewOAuthApiKeyBestEffort(
   env: OAuthServiceSecrets & { FRIHET_API_BASE?: string },
   binding: OAuthProvisioningBinding & { keyId: string; correlationId?: string },
   currentExpiresAt: string,
-  fetchImpl: FetchImplementation = globalThis.fetch,
 ): Promise<string | undefined> {
   try {
     if (binding.accessProfile === "full") return undefined;
@@ -402,7 +401,6 @@ export async function renewOAuthApiKeyBestEffort(
       resolveOAuthApiKeyUrl(env.FRIHET_API_BASE, binding.accessProfile),
       resolveOAuthServiceSecret(env, binding.accessProfile),
       binding,
-      fetchImpl,
     );
     if (response.status !== 200) return undefined;
     return parseRenewedOAuthApiKey(await response.json(), binding, currentExpiresAt);

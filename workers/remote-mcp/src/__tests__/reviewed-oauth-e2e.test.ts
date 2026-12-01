@@ -442,9 +442,17 @@ const SERVICE_SECRET = "s".repeat(40);
 type AuthorityCall = { method: string; body: Record<string, unknown> };
 
 function slidingCallback(
+  context: { mock: { method: (...args: never[]) => unknown } },
   authority: (call: AuthorityCall) => Promise<Response>,
   calls: AuthorityCall[],
 ): CallbackFactory {
+  // The production leaf takes no injectable fetch (the analytics gate forbids
+  // passing a network primitive), so the authority is faked at globalThis.fetch.
+  (context.mock.method as (o: object, n: string, f: unknown) => unknown)(globalThis, "fetch", async (_url: unknown, init?: RequestInit) => {
+    const call = { method: String(init?.method), body: JSON.parse(String(init?.body)) as Record<string, unknown> };
+    calls.push(call);
+    return authority(call);
+  });
   return async (exchange, options) => {
     const props = options.props as Record<string, unknown> & { apiKeyExpiresAt: string };
     // validateReviewedTokenExchange: an expired/near-expiry key is refused
@@ -460,11 +468,6 @@ function slidingCallback(
         { FRIHET_OAUTH_API_KEY: SERVICE_SECRET, FRIHET_API_BASE: "https://api.frihet.io" },
         BINDING,
         props.apiKeyExpiresAt,
-        async (_url, init) => {
-          const call = { method: String(init?.method), body: JSON.parse(String(init?.body)) as Record<string, unknown> };
-          calls.push(call);
-          return authority(call);
-        },
       );
       if (renewed) nextProps = { ...props, apiKeyExpiresAt: renewed };
     }
@@ -511,7 +514,7 @@ test("sliding window: refreshing daily for 45 days stays valid and renews the ke
   let now = t0;
   context.mock.method(Date, "now", () => now);
   const calls: AuthorityCall[] = [];
-  const h = await harness(slidingCallback(okRenewal, calls));
+  const h = await harness(slidingCallback(context, okRenewal, calls));
   const { clientId, first } = await exchangeCode(h);
   let refreshToken = first.body.refresh_token;
   for (let day = 1; day <= 45; day += 1) {
@@ -533,7 +536,7 @@ test("sliding window: more than 30 days idle fails because the key expired, with
   let now = t0;
   context.mock.method(Date, "now", () => now);
   const calls: AuthorityCall[] = [];
-  const h = await harness(slidingCallback(okRenewal, calls));
+  const h = await harness(slidingCallback(context, okRenewal, calls));
   const { clientId, first } = await exchangeCode(h);
   now = t0 + 31 * DAY_MS;
   const idle = await h.token(refreshForm(clientId, first.body.refresh_token));
@@ -561,7 +564,7 @@ for (const [label, authority] of [
     let now = t0;
     context.mock.method(Date, "now", () => now);
     const calls: AuthorityCall[] = [];
-    const h = await harness(slidingCallback(authority, calls));
+    const h = await harness(slidingCallback(context, authority, calls));
     const { clientId, first } = await exchangeCode(h);
     now = t0 + 2 * DAY_MS;
     const result = await h.token(refreshForm(clientId, first.body.refresh_token));
@@ -578,7 +581,7 @@ for (const [label, authority] of [
 
 test("a replayed refresh token never reaches the renewal authority and still revokes", async (context) => {
   const calls: AuthorityCall[] = [];
-  const h = await harness(slidingCallback(okRenewal, calls));
+  const h = await harness(slidingCallback(context, okRenewal, calls));
   const { clientId, first } = await exchangeCode(h);
   const spent = first.body.refresh_token;
   const second = await h.token(refreshForm(clientId, spent));
@@ -612,7 +615,7 @@ test("library 0.3.0 pins: a refresh that returns refreshTokenTTL is invalid_requ
   assert.equal(refused.settlement.response.status, 400);
 
   // Right shape: grant expiry is the cap, set once at the code exchange.
-  const good = await harness(slidingCallback(okRenewal, []));
+  const good = await harness(slidingCallback(context, okRenewal, []));
   await exchangeCode(good);
   const grants = [...good.kv.values].filter(([key]) => key.startsWith("grant:"));
   assert.equal(grants.length, 1);

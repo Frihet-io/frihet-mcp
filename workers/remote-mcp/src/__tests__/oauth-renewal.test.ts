@@ -96,11 +96,13 @@ test("parseRenewedOAuthApiKey accepts only the exact tuple and never moves expir
   }
 });
 
-test("renewOAuthApiKeyBestEffort never throws, whatever the environment or authority does", async () => {
+test("renewOAuthApiKeyBestEffort never throws, whatever the environment or authority does", async (context) => {
   const current = inDays(5);
   const ok = async () => new Response(JSON.stringify({ keyId: KEY_ID, expiresAt: inDays(30) }), { status: 200 });
-  assert.ok(await renewOAuthApiKeyBestEffort(ENV, OPENAI, current, ok));
-  assert.ok(await renewOAuthApiKeyBestEffort(ENV, CLAUDE, current, ok));
+  let impl: (url: string | URL | Request, init?: RequestInit) => Promise<Response> = ok;
+  context.mock.method(globalThis, "fetch", (url: string | URL | Request, init?: RequestInit) => impl(url, init));
+  assert.ok(await renewOAuthApiKeyBestEffort(ENV, OPENAI, current));
+  assert.ok(await renewOAuthApiKeyBestEffort(ENV, CLAUDE, current));
   const fails: Array<[string, Parameters<typeof renewOAuthApiKeyBestEffort>[0], () => Promise<Response>]> = [
     ["missing secret", { FRIHET_API_BASE: ENV.FRIHET_API_BASE }, ok],
     ["bad api base", { ...ENV, FRIHET_API_BASE: "not a url" }, ok],
@@ -110,14 +112,16 @@ test("renewOAuthApiKeyBestEffort never throws, whatever the environment or autho
     ["bad json", ENV, async () => new Response("{", { status: 200 })],
   ];
   for (const [label, env, fetchImpl] of fails) {
-    assert.equal(await renewOAuthApiKeyBestEffort(env, OPENAI, current, fetchImpl), undefined, label);
+    impl = fetchImpl;
+    assert.equal(await renewOAuthApiKeyBestEffort(env, OPENAI, current), undefined, label);
   }
+  impl = ok;
   assert.equal(await renewOAuthApiKeyBestEffort(
-    { ...ENV, FRIHET_CLAUDE_OAUTH_API_KEY: SECRET }, CLAUDE, current, ok,
+    { ...ENV, FRIHET_CLAUDE_OAUTH_API_KEY: SECRET }, CLAUDE, current,
   ), undefined, "claude secret must differ from openai");
   assert.equal(await renewOAuthApiKeyBestEffort(ENV, {
     uid: "u", keyId: KEY_ID, accessProfile: "full", oauthResource: "https://mcp.frihet.io",
-  }, current, ok), undefined, "full has no authority");
+  }, current), undefined, "full has no authority");
 });
 
 test("source pins: index.ts renews only on refresh, after reserve, and never returns refreshTokenTTL on refresh", () => {
