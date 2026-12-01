@@ -116,7 +116,7 @@ function logOAuthRenewal(
   detail: { reason: string; status?: number },
 ): void {
   // Class and status only: never the secret, the raw key or a full keyId.
-  console.error(JSON.stringify({
+  (outcome === "renewed" ? console.info : console.error)(JSON.stringify({
     component: "oauth-renewal",
     outcome,
     profile: binding.accessProfile,

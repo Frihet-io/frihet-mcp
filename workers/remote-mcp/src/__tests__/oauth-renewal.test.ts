@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { OAUTH_PROVIDER_REVIEW_OPTIONS } from "../../../../src/openai-review-oauth.ts";
 import {
   OAUTH_API_KEY_PROVISIONING_URL,
   CLAUDE_OAUTH_API_KEY_PROVISIONING_URL,
@@ -175,4 +176,19 @@ test("a failing renewal logs safely even when the binding's keyId is not a strin
     assert.equal(result, undefined);
   }
   assert.ok(logged.mock.calls.length >= 4, "each failure was logged, none threw");
+});
+
+test("the provider default refreshTokenTTL equals the absolute connection cap the callback sets", () => {
+  assert.equal(OAUTH_PROVIDER_REVIEW_OPTIONS.refreshTokenTTL, OAUTH_GRANT_ABSOLUTE_CAP_SECONDS);
+});
+
+test("a successful renewal is logged at info level, only failures use console.error", async (context) => {
+  const info = context.mock.method(console, "info", () => {});
+  const error = context.mock.method(console, "error", () => {});
+  context.mock.method(globalThis, "fetch", async () =>
+    new Response(JSON.stringify({ keyId: KEY_ID, expiresAt: inDays(30) }), { status: 200 }));
+  assert.ok(await renewOAuthApiKeyBestEffort(ENV, OPENAI, inDays(5)));
+  assert.equal(info.mock.calls.length, 1);
+  assert.match(String(info.mock.calls[0].arguments[0]), /"outcome":"renewed"/u);
+  assert.equal(error.mock.calls.length, 0);
 });

@@ -62,7 +62,7 @@ test("real Worker OAuth options remain byte-compatible with the reviewed routes"
     clientRegistrationEndpoint: "/register",
     scopesSupported: [...OPENAI_REVIEW_OAUTH_SCOPES],
     accessTokenTTL: 3600,
-    refreshTokenTTL: 2592000,
+    refreshTokenTTL: 31_536_000,
     allowPlainPKCE: false,
     resourceMetadata: {
       resource: OPENAI_REVIEW_ORIGIN,
