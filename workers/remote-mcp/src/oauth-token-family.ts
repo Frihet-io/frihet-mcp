@@ -8,7 +8,10 @@ import type {
   OAuthTokenKind,
 } from "./oauth-state-store.js";
 
-const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+// Absolute connection cap (see OAUTH_GRANT_ABSOLUTE_CAP_SECONDS). The code
+// exchange grant has no expiresAt yet, so a new family falls back to it; the
+// state store bounds init to <= 366 days. Idle expiry is the sliding ERP key.
+const REFRESH_TOKEN_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 const MAX_TOKEN_RESPONSE_BYTES = 16 * 1024;
 const INTERNAL_ORIGIN = "https://oauth-state.internal";
 const REVIEWED_SCOPE = OPENAI_REVIEW_OAUTH_SCOPES.join(" ");

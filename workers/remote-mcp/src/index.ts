@@ -92,6 +92,10 @@ import {
 } from "./oauth-token-family.js";
 import { isUuidV4, type OAuthApiKeyBinding } from "./oauth-state-store.js";
 import {
+  OAUTH_GRANT_ABSOLUTE_CAP_SECONDS,
+  renewOAuthApiKeyBestEffort,
+} from "./oauth-provisioning.js";
+import {
   BoundedRequestBodyError,
   readBoundedTextRequest,
 } from "./bounded-request-body.js";
@@ -1128,8 +1132,12 @@ function buildReviewedTokenExchangeResult(
     newProps: reviewedProps,
     accessTokenScope: [...OPENAI_REVIEW_OAUTH_SCOPES],
     accessTokenTTL: Math.min(3600, credentialTtlSeconds),
+    // Library 0.3.0 answers invalid_request when a REFRESH callback returns
+    // refreshTokenTTL (oauth-provider.js: "cannot be changed during refresh"),
+    // so only the code exchange sets it. It is the absolute connection cap, not
+    // the 30-day key: the key is the sliding idle clock, renewed on refresh.
     ...(options.grantType === GrantType.AUTHORIZATION_CODE
-      ? { refreshTokenTTL: credentialTtlSeconds }
+      ? { refreshTokenTTL: OAUTH_GRANT_ABSOLUTE_CAP_SECONDS }
       : {}),
   };
 }
@@ -1183,6 +1191,26 @@ function createGuardedOpenAIProvider(exchange: OAuthTokenFamilyExchange, env: En
         throw new ClaudeAdmissionPolicyError();
       }
       await exchange.reserve(options, apiKeyBinding);
+      if (options.grantType === GrantType.REFRESH_TOKEN && typeof reviewedProps.apiKeyExpiresAt === "string") {
+        // Only after reserve (a replay never gets here). Best-effort and
+        // non-throwing by construction: a throw now would revoke the family.
+        const renewedExpiresAt = await renewOAuthApiKeyBestEffort(
+          env,
+          apiKeyBinding,
+          reviewedProps.apiKeyExpiresAt,
+        );
+        if (renewedExpiresAt !== undefined) {
+          const renewedTtl = Math.floor((Date.parse(renewedExpiresAt) - Date.now()) / 1000)
+            - OAUTH_KEY_EXPIRY_SAFETY_SECONDS;
+          if (renewedTtl >= 1) {
+            return buildReviewedTokenExchangeResult(
+              options,
+              { ...reviewedProps, apiKeyExpiresAt: renewedExpiresAt },
+              renewedTtl,
+            );
+          }
+        }
+      }
       return buildReviewedTokenExchangeResult(
         options,
         reviewedProps,

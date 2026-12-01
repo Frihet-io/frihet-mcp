@@ -29,6 +29,10 @@ import {
   validateOAuthBoundary,
 } from "../../../../src/openai-review-oauth.ts";
 import { OAuthStateStore } from "../oauth-state-store.ts";
+import {
+  OAUTH_GRANT_ABSOLUTE_CAP_SECONDS,
+  renewOAuthApiKeyBestEffort,
+} from "../oauth-provisioning.ts";
 import { OAuthTokenFamilyExchange } from "../oauth-token-family.ts";
 
 const PROVIDER_IMPORT_LINE = 'import { WorkerEntrypoint } from "cloudflare:workers";';
@@ -210,7 +214,12 @@ async function s256(value: string): Promise<string> {
   return Buffer.from(digest).toString("base64url");
 }
 
-async function harness() {
+type CallbackFactory = (
+  exchange: OAuthTokenFamilyExchange | undefined,
+  options: { props: unknown; grantType?: string },
+) => Promise<Record<string, unknown>>;
+
+async function harness(callbackFactory?: CallbackFactory) {
   const { OAuthProvider, getOAuthApi } = await loadLockedProvider();
   const kv = new FakeKv();
   const namespace = new FakeDurableObjectNamespace();
@@ -220,7 +229,8 @@ async function harness() {
     ...OAUTH_PROVIDER_REVIEW_OPTIONS,
     apiHandler: { fetch: async () => new Response("reviewed-mcp") },
     defaultHandler: { fetch: async () => new Response("not found", { status: 404 }) },
-    tokenExchangeCallback: async (options: { props: unknown }) => {
+    tokenExchangeCallback: async (options: { props: unknown; grantType?: string }) => {
+      if (callbackFactory) return callbackFactory(exchange, options);
       if (exchange) await exchange.reserve(options as never, BINDING);
       return {
         accessTokenProps: options.props,
@@ -253,18 +263,31 @@ async function harness() {
       OPENAI_REVIEW_OAUTH_RESOURCES,
     );
     assert.ok(exchange, "token family guard must engage");
-    const response = await provider(exchange).fetch(
-      new Request(`${OPENAI_REVIEW_ORIGIN}/token`, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: form.toString(),
-      }),
-      env,
-      ctx,
-    );
-    const settlement = await exchange.settle(response);
+    let settlement: Awaited<ReturnType<OAuthTokenFamilyExchange["settle"]>>;
+    let raw: { status: number; body: Record<string, unknown> } | undefined;
+    try {
+      const response = await provider(exchange).fetch(
+        new Request(`${OPENAI_REVIEW_ORIGIN}/token`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          body: form.toString(),
+        }),
+        env,
+        ctx,
+      );
+      raw = { status: response.status, body: await response.clone().json() as Record<string, unknown> };
+      settlement = await exchange.settle(response);
+    } catch (error) {
+      // index.ts: a throw is settled by the guard; with no validated lease it
+      // is a plain invalid_grant that carries no revocation authority.
+      const thrown = await exchange.settleThrown(error);
+      settlement = thrown ?? {
+        response: new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 }),
+        revokeGrant: exchange.hasValidatedCredential(),
+      } as typeof settlement;
+    }
     const body = await settlement.response.clone().json() as Record<string, unknown>;
-    return { settlement, body };
+    return { settlement, body, raw };
   }
 
   async function authorize(resource: string): Promise<{ clientId: string; code: string }> {
@@ -340,7 +363,7 @@ async function harness() {
     return buildOpenAIUserInfo(await helpers.unwrapToken(accessToken));
   }
 
-  return { authorize, token, callMcp, userInfo };
+  return { authorize, token, callMcp, userInfo, kv };
 }
 
 for (const resource of OPENAI_REVIEW_OAUTH_RESOURCES) {
@@ -404,4 +427,195 @@ test("a /token resource outside the authorized grant is refused without issuing 
   assert.equal(result.settlement.response.status, 400);
   assert.equal("access_token" in result.body, false);
   assert.equal("refresh_token" in result.body, false);
+});
+
+// ---------------------------------------------------------------------------
+// Sliding renewal (W1-W3). The callback below mirrors index.ts
+// createGuardedOpenAIProvider: validate -> reserve -> (refresh only) best-effort
+// renew -> result with refreshTokenTTL ONLY on the code exchange. The renewal
+// leaf itself (renewOAuthApiKeyBestEffort) is the production function.
+// ---------------------------------------------------------------------------
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const SERVICE_SECRET = "s".repeat(40);
+
+type AuthorityCall = { method: string; body: Record<string, unknown> };
+
+function slidingCallback(
+  authority: (call: AuthorityCall) => Promise<Response>,
+  calls: AuthorityCall[],
+): CallbackFactory {
+  return async (exchange, options) => {
+    const props = options.props as Record<string, unknown> & { apiKeyExpiresAt: string };
+    // validateReviewedTokenExchange: an expired/near-expiry key is refused
+    // BEFORE reserve (no lease, no revocation).
+    if (Date.parse(props.apiKeyExpiresAt) - Date.now() <= 60_000) {
+      throw new Error("Reviewed OAuth credential lifetime is invalid");
+    }
+    if (exchange) await exchange.reserve(options as never, BINDING);
+    let nextProps = props;
+    let ttl = 3600;
+    if (options.grantType === "refresh_token") {
+      const renewed = await renewOAuthApiKeyBestEffort(
+        { FRIHET_OAUTH_API_KEY: SERVICE_SECRET, FRIHET_API_BASE: "https://api.frihet.io" },
+        BINDING,
+        props.apiKeyExpiresAt,
+        async (_url, init) => {
+          const call = { method: String(init?.method), body: JSON.parse(String(init?.body)) as Record<string, unknown> };
+          calls.push(call);
+          return authority(call);
+        },
+      );
+      if (renewed) nextProps = { ...props, apiKeyExpiresAt: renewed };
+    }
+    ttl = Math.min(3600, Math.floor((Date.parse(nextProps.apiKeyExpiresAt) - Date.now()) / 1000) - 60);
+    return {
+      accessTokenProps: nextProps,
+      newProps: nextProps,
+      accessTokenScope: [...OPENAI_REVIEW_OAUTH_SCOPES],
+      accessTokenTTL: ttl,
+      ...(options.grantType === "authorization_code"
+        ? { refreshTokenTTL: OAUTH_GRANT_ABSOLUTE_CAP_SECONDS }
+        : {}),
+    };
+  };
+}
+
+const okRenewal = async (): Promise<Response> =>
+  new Response(JSON.stringify({
+    keyId: BINDING.keyId,
+    expiresAt: new Date(Date.now() + 30 * DAY_MS).toISOString(),
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
+
+async function exchangeCode(h: Awaited<ReturnType<typeof harness>>) {
+  const { clientId, code } = await h.authorize(OPENAI_REVIEW_MCP_RESOURCE);
+  const first = await h.token(new URLSearchParams({
+    grant_type: "authorization_code",
+    code,
+    client_id: clientId,
+    redirect_uri: REDIRECT_URI,
+    code_verifier: CODE_VERIFIER,
+  }));
+  assert.equal(first.settlement.response.status, 200, JSON.stringify(first.body));
+  return { clientId, first };
+}
+
+const refreshForm = (clientId: string, refreshToken: unknown) => new URLSearchParams({
+  grant_type: "refresh_token",
+  refresh_token: String(refreshToken),
+  client_id: clientId,
+});
+
+test("sliding window: refreshing daily for 45 days stays valid and renews the key each time", async (context) => {
+  const t0 = Date.now();
+  let now = t0;
+  context.mock.method(Date, "now", () => now);
+  const calls: AuthorityCall[] = [];
+  const h = await harness(slidingCallback(okRenewal, calls));
+  const { clientId, first } = await exchangeCode(h);
+  let refreshToken = first.body.refresh_token;
+  for (let day = 1; day <= 45; day += 1) {
+    now = t0 + day * DAY_MS;
+    const result = await h.token(refreshForm(clientId, refreshToken));
+    assert.equal(result.settlement.response.status, 200, `day ${day}: ${JSON.stringify(result.body)}`);
+    assert.equal(result.settlement.revokeGrant, false, `day ${day}`);
+    refreshToken = result.body.refresh_token;
+  }
+  assert.equal(calls.length, 45, "one renewal per refresh");
+  assert.ok(calls.every((call) => call.method === "PATCH"
+    && JSON.stringify(call.body) === JSON.stringify({ uid: USER_ID, keyId: BINDING.keyId })));
+  const api = await h.callMcp(String((await h.token(refreshForm(clientId, refreshToken))).body.access_token));
+  assert.equal(api.status, 200, "the connection still works at day 45");
+});
+
+test("sliding window: more than 30 days idle fails because the key expired, with no renewal and no revocation call", async (context) => {
+  const t0 = Date.now();
+  let now = t0;
+  context.mock.method(Date, "now", () => now);
+  const calls: AuthorityCall[] = [];
+  const h = await harness(slidingCallback(okRenewal, calls));
+  const { clientId, first } = await exchangeCode(h);
+  now = t0 + 31 * DAY_MS;
+  const idle = await h.token(refreshForm(clientId, first.body.refresh_token));
+  assert.notEqual(idle.settlement.response.status, 200);
+  assert.equal(calls.length, 0, "an expired key is never resurrected by a call");
+});
+
+for (const [label, authority] of [
+  ["a 500", async () => new Response("boom", { status: 500 })],
+  ["a 404", async () => new Response("{}", { status: 404 })],
+  ["a network error", async () => { throw new Error("connect failed"); }],
+  ["a timeout abort", async () => { throw new DOMException("timed out", "TimeoutError"); }],
+  ["a 200 with a foreign keyId", async () => new Response(JSON.stringify({
+    keyId: "ZzZzZzZzZzZzZzZzZzZz",
+    expiresAt: new Date(Date.now() + 30 * DAY_MS).toISOString(),
+  }), { status: 200 })],
+  ["a 200 with an expiry beyond one window", async () => new Response(JSON.stringify({
+    keyId: BINDING.keyId,
+    expiresAt: new Date(Date.now() + 90 * DAY_MS).toISOString(),
+  }), { status: 200 })],
+  ["a 200 with a non-JSON body", async () => new Response("<html>", { status: 200 })],
+] as const) {
+  test(`a failing renewal (${label}) neither revokes nor throws: refresh succeeds with the current props`, async (context) => {
+    const t0 = Date.now();
+    let now = t0;
+    context.mock.method(Date, "now", () => now);
+    const calls: AuthorityCall[] = [];
+    const h = await harness(slidingCallback(authority, calls));
+    const { clientId, first } = await exchangeCode(h);
+    now = t0 + 2 * DAY_MS;
+    const result = await h.token(refreshForm(clientId, first.body.refresh_token));
+    assert.equal(result.settlement.response.status, 200, JSON.stringify(result.body));
+    assert.equal(result.settlement.revokeGrant, false);
+    assert.equal(calls.length, 1);
+    assert.deepEqual(calls.map((call) => call.method), ["PATCH"], "no DELETE");
+    // The family is intact: the next refresh still works.
+    const again = await h.token(refreshForm(clientId, result.body.refresh_token));
+    assert.equal(again.settlement.response.status, 200);
+    assert.equal(again.settlement.revokeGrant, false);
+  });
+}
+
+test("a replayed refresh token never reaches the renewal authority and still revokes", async (context) => {
+  const calls: AuthorityCall[] = [];
+  const h = await harness(slidingCallback(okRenewal, calls));
+  const { clientId, first } = await exchangeCode(h);
+  const spent = first.body.refresh_token;
+  const second = await h.token(refreshForm(clientId, spent));
+  assert.equal(second.settlement.response.status, 200);
+  assert.equal(calls.length, 1);
+  const replay = await h.token(refreshForm(clientId, spent));
+  assert.notEqual(replay.settlement.response.status, 200);
+  assert.equal(replay.settlement.revokeGrant, true, "replay keeps revoking the connection");
+  assert.equal(calls.length, 1, "the replay did not renew");
+});
+
+test("library 0.3.0 pins: a refresh that returns refreshTokenTTL is invalid_request, the code exchange pins the grant to the 365-day cap", async (context) => {
+  const t0 = Date.now();
+  context.mock.method(Date, "now", () => t0);
+  // Wrong shape (what a naive implementation would do): TTL on refresh too.
+  const bad = await harness(async (exchange, options) => {
+    if (exchange) await exchange.reserve(options as never, BINDING);
+    return {
+      accessTokenProps: options.props,
+      newProps: options.props,
+      accessTokenScope: [...OPENAI_REVIEW_OAUTH_SCOPES],
+      accessTokenTTL: 3600,
+      refreshTokenTTL: OAUTH_GRANT_ABSOLUTE_CAP_SECONDS,
+    };
+  });
+  const { clientId, first } = await exchangeCode(bad);
+  const refused = await bad.token(refreshForm(clientId, first.body.refresh_token));
+  assert.equal(refused.raw?.status, 400, "raw library response");
+  assert.equal(refused.raw?.body.error, "invalid_request");
+  assert.match(String(refused.raw?.body.error_description), /refreshTokenTTL cannot be changed/u);
+  assert.equal(refused.settlement.response.status, 400);
+
+  // Right shape: grant expiry is the cap, set once at the code exchange.
+  const good = await harness(slidingCallback(okRenewal, []));
+  await exchangeCode(good);
+  const grants = [...good.kv.values].filter(([key]) => key.startsWith("grant:"));
+  assert.equal(grants.length, 1);
+  const expiresAt = (JSON.parse(grants[0]![1]) as { expiresAt: number }).expiresAt;
+  assert.equal(expiresAt, Math.floor(t0 / 1000) + OAUTH_GRANT_ABSOLUTE_CAP_SECONDS);
 });

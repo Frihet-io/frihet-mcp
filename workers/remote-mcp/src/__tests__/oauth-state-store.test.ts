@@ -1164,7 +1164,7 @@ test("token family supersede rejects another identity and malformed bodies witho
   assert.equal(state.storage.values.has("oauth_token_family_cleanup"), false);
 });
 
-test("grant replacement: a retried commit keeps the outbox, and the horizon ends it without another hand-off", async (context) => {
+test("grant replacement: a retried commit keeps the outbox past 31 days (sliding keys renew), and the 366-day horizon ends it without another hand-off", async (context) => {
   const t0 = 1_800_000_000_000;
   let now = t0;
   context.mock.method(Date, "now", () => now);
@@ -1190,9 +1190,19 @@ test("grant replacement: a retried commit keeps the outbox, and the horizon ends
   assert.equal((await stateJson(store, "/commit", commit)).outcome, "committed");
   assert.deepEqual(state.storage.values.get("oauth_grant_replacement"), afterOneAttempt);
 
+  // Sliding renewal: a replaced grant can still refresh, and so keep its key
+  // alive, long after 31 days. Abandoning it there would orphan a live key.
   now = t0 + 31 * 24 * 60 * 60 * 1000;
   await store.alarm();
-  assert.equal(handOffs, 1, "no hand-off past the horizon");
+  assert.equal(handOffs, 2, "the hand-off is still retried at day 31");
+  assert.ok(state.storage.values.has("oauth_grant_replacement"), "outbox survives day 31");
+  now = t0 + 200 * 24 * 60 * 60 * 1000;
+  await store.alarm();
+  assert.equal(handOffs, 3, "and at day 200");
+
+  now = t0 + 366 * 24 * 60 * 60 * 1000;
+  await store.alarm();
+  assert.equal(handOffs, 3, "no hand-off past the absolute-cap horizon");
   assert.equal(state.storage.values.has("oauth_grant_replacement"), false);
   const lines = logged.mock.calls.map((call) => String(call.arguments[0]));
   assert.ok(lines.some((line) => line.includes("\"outcome\":\"abandoned\"")), lines.join("\n"));
