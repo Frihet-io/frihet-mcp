@@ -157,3 +157,22 @@ test("shouldRenewOAuthApiKey: renew only when the key is below 29 days AND the g
   assert.equal(shouldRenewOAuthApiKey(key(1), undefined, now), false);
   assert.equal(shouldRenewOAuthApiKey("not a date", now + 300 * DAY_MS, now), false);
 });
+
+test("the OpenAI privacy notice no longer promises 30-day refresh tokens and carries the new date", () => {
+  const source = readFileSync(fileURLToPath(new URL("../index.ts", import.meta.url)), "utf8");
+  assert.doesNotMatch(source, /refresh tokens no later than 30 days/u);
+  assert.match(source, /access to the connector expires after about 30 days without use, and no later than 365 days after you connect/u);
+  assert.match(source, /OPENAI_PRIVACY_LAST_UPDATED = "December 1, 2026"/u);
+});
+
+test("a failing renewal logs safely even when the binding's keyId is not a string", async (context) => {
+  const logged = context.mock.method(console, "error", () => {});
+  context.mock.method(globalThis, "fetch", async () => new Response("x", { status: 500 }));
+  for (const keyId of [undefined, null, 42, {}] as unknown[]) {
+    const result = await renewOAuthApiKeyBestEffort(
+      ENV, { ...OPENAI, keyId } as never, inDays(5),
+    );
+    assert.equal(result, undefined);
+  }
+  assert.ok(logged.mock.calls.length >= 4, "each failure was logged, none threw");
+});

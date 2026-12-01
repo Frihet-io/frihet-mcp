@@ -120,7 +120,7 @@ function logOAuthRenewal(
     component: "oauth-renewal",
     outcome,
     profile: binding.accessProfile,
-    keyIdPrefix: binding.keyId.slice(0, 4),
+    keyIdPrefix: String(binding.keyId).slice(0, 4),
     ...detail,
   }));
 }

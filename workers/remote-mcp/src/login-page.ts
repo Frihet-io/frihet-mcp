@@ -80,7 +80,7 @@ export function getLoginPage(opts: {
         Review each tool and approve its actual effect before use.
         Payment transfers, deferred operations and unsafe deletion/delivery workflows are excluded.
         Deposit refunds are bookkeeping entries, not payment transfers. Access expires after
-        30 days without use, and no later than 365 days after you connect; reconnect if it expires. Disconnect revokes the grant
+        about 30 days without use, and no later than 365 days after you connect; reconnect if it expires. Disconnect revokes the grant
         and schedules cleanup of its backend credential.`
     : openAIProfile
     ? `This reviewed connector has no dedicated fields for government or banking identifiers
