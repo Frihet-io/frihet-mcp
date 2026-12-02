@@ -2,7 +2,7 @@
   "consumer": "frihet-mcp",
   "pinnedProjection": {
     "source": "workers/remote-mcp/public/openapi.json",
-    "fingerprint": "628807ba34f2b3c523812408200d3743b96417d40667702cc2ad53e1892ac066",
+    "fingerprint": "57a4a9b5c92272f714f624c07c62d0295216f58ca1759b9ac34e9ad1389f8503",
     "openapiVersion": "3.1.0",
     "infoVersion": "2026-03-18",
     "rootSecurity": [
@@ -10,7 +10,7 @@
         "ApiKeyAuth": []
       }
     ],
-    "frozenAt": "2026-11-28"
+    "frozenAt": "2026-12-02"
   },
   "required": [
     {
@@ -86,6 +86,24 @@
         "403",
         "404",
         "429"
+      ]
+    },
+    {
+      "operationId": "convertQuote",
+      "method": "POST",
+      "path": "/v1/quotes/{quoteId}/convert",
+      "security": "required",
+      "responseCodes": [
+        "200",
+        "201",
+        "400",
+        "401",
+        "403",
+        "404",
+        "409",
+        "422",
+        "429",
+        "500"
       ]
     },
     {
