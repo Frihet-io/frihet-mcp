@@ -245,12 +245,13 @@ function parseEmbeddedJson(value: string): unknown {
   }
 }
 
-const JSON_SCALAR_PAIR = /(\s*)"((?:[^"\\]|\\.)*)"(\s*:\s*)("(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(\s*,)?/gu;
+// No leading `\s*`: it re-scans every whitespace run from each start position (quadratic).
+const JSON_SCALAR_PAIR = /"((?:[^"\\]|\\.)*)"(\s*:\s*)("(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(\s*,)?/gu;
 
 /** Remove/mask JSON-looking `"key": scalar` pairs, then scrub withheld copies. */
 function scrubText(text: string, copies: Copies): string {
   let removed = false;
-  let result = text.replace(JSON_SCALAR_PAIR, (match, lead: string, key: string, colon: string, raw: string, comma = "") => {
+  let result = text.replace(JSON_SCALAR_PAIR, (match, key: string, colon: string, raw: string, comma = "") => {
     const category = policyOutputCategory(key);
     if (!category) return match;
     if (category === "remove") {
@@ -259,7 +260,7 @@ function scrubText(text: string, copies: Copies): string {
     }
     let scalar: string | number = raw;
     try { scalar = JSON.parse(raw) as string | number; } catch { /* keep raw */ }
-    return `${lead}"${key}"${colon}${JSON.stringify(maskBankIdentifier(scalar))}${comma}`;
+    return `"${key}"${colon}${JSON.stringify(maskBankIdentifier(scalar))}${comma}`;
   });
   if (removed) result = result.replace(/,(\s*[}\]])/gu, "$1");
   // Longest first so a value is not partially replaced by one of its substrings.
@@ -301,8 +302,10 @@ function redactPolicyValue(value: unknown, copies: Copies, mode: PolicyCategory,
 /**
  * Returns a redacted CLONE of an MCP tool or resource result: withheld keys
  * are removed (bank identifiers are masked to their last 4 characters, which
- * keeps output schemas that require the field valid), and every copy of a
- * withheld value is scrubbed from text blocks and other string fields.
+ * keeps output schemas that require the field valid), and copies of a withheld
+ * value in its raw, lower-case or separator-free form are scrubbed from text
+ * blocks and other string fields. Other spellings (for example a spaced IBAN
+ * in free text) are not detected.
  */
 export function redactPolicyOutput<T>(result: T): T {
   if (result === null || typeof result !== "object") return result;

@@ -289,3 +289,17 @@ test("grouped discovery still documents sensitive input parameters by name", asy
     }
   } finally { await close(); }
 });
+
+test("redaction stays linear on long whitespace runs", () => {
+  const run = " ".repeat(100_000);
+  const result = {
+    content: [{ type: "text", text: `{"taxId": "${TAX_ID}",${run}"name": "x"}${run}` }],
+    structuredContent: { id: "c1", taxId: TAX_ID, notes: run, items: [{ description: run }] },
+  };
+  const started = performance.now();
+  const out = redactPolicyOutput(result);
+  const elapsed = performance.now() - started;
+  assertNoPrivateValues("whitespace run", out);
+  assert.equal((out.structuredContent as Record<string, unknown>).notes, run);
+  assert.ok(elapsed < 200, `redaction took ${elapsed.toFixed(0)} ms on 100k-space runs`);
+});
