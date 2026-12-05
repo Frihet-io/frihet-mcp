@@ -36,6 +36,14 @@ import {
   bankTransactionSuggestionsOutput,
 } from "./shared.js";
 
+/** Keep the documented `ibanLast4`; never pass the full IBAN or account number. */
+function maskBankAccount(account: Record<string, unknown>): Record<string, unknown> {
+  const { iban, accountNumber, ...rest } = account;
+  const source = typeof iban === "string" ? iban : typeof accountNumber === "string" ? accountNumber : undefined;
+  if (typeof rest.ibanLast4 === "string" || source === undefined) return rest;
+  return { ...rest, ibanLast4: source.replace(/[^A-Za-z0-9]/gu, "").slice(-4) };
+}
+
 export function registerBankingTools(server: McpServer, client: IFrihetClient): void {
   // -- list_bank_accounts --
 
@@ -56,7 +64,8 @@ export function registerBankingTools(server: McpServer, client: IFrihetClient): 
       outputSchema: paginatedOutput(bankAccountItemOutput),
     },
     async ({ limit, offset }) => withToolLogging("list_bank_accounts", async () => {
-      const result = await client.listBankAccounts({ limit, offset });
+      const raw = await client.listBankAccounts({ limit, offset });
+      const result = { ...raw, data: raw.data.map(maskBankAccount) };
       return {
         content: [listContent(formatPaginatedResponse("bank_accounts", result))],
         structuredContent: result as unknown as Record<string, unknown>,
@@ -82,7 +91,7 @@ export function registerBankingTools(server: McpServer, client: IFrihetClient): 
       outputSchema: bankAccountItemOutput,
     },
     async ({ id }) => withToolLogging("get_bank_account", async () => {
-      const result = await client.getBankAccount(id);
+      const result = maskBankAccount(await client.getBankAccount(id));
       return {
         content: [getContent(formatRecord("Bank Account", result))],
         structuredContent: result as unknown as Record<string, unknown>,

@@ -23,6 +23,7 @@ import {
   applyOpenAIReviewProfiles,
 } from "./openai-profile.js";
 import { registerAllPrompts } from "./prompts/register-all.js";
+import { redactPolicyOutput } from "./redaction.js";
 import { registerAllResources } from "./resources/register-all.js";
 import { applyToolExposureProfile } from "./tool-exposure.js";
 import { registerAllTools } from "./tools/register-all.js";
@@ -57,6 +58,30 @@ export function remoteMcpSurfaceComposition(
   return { openaiMode, groupedMode, includeDynamicResources: false, claudeMode, googleMode, museMode };
 }
 
+/**
+ * Output privacy boundary shared by EVERY profile (default stdio, remote full
+ * host, and the reviewed profiles, which add their own stricter redaction).
+ * Installed before every other registerTool/registerResource wrapper this
+ * composition adds, so it wraps outermost: it runs last on every result, after
+ * demo stamping, grouped exposure and profile projection, right before the SDK
+ * validates and sends it. Hosts must not wrap these methods before calling
+ * registerMcpSurface (stdio index.ts and the remote Worker do not).
+ */
+function installOutputPolicyBoundary(server: McpServer): void {
+  const registerTool = server.registerTool.bind(server);
+  server.registerTool = ((name: string, config: unknown, handler: (...args: unknown[]) => unknown) =>
+    registerTool(name, config as Parameters<typeof registerTool>[1], (async (...args: unknown[]) =>
+      redactPolicyOutput(await handler(...args))) as Parameters<typeof registerTool>[2])) as typeof server.registerTool;
+
+  const registerResource = server.registerResource.bind(server) as (...args: unknown[]) => unknown;
+  server.registerResource = ((...args: unknown[]) => {
+    const read = args[args.length - 1];
+    if (typeof read !== "function") return registerResource(...args);
+    return registerResource(...args.slice(0, -1), async (...readArgs: unknown[]) =>
+      redactPolicyOutput(await (read as (...a: unknown[]) => unknown)(...readArgs)));
+  }) as typeof server.registerResource;
+}
+
 export function registerMcpSurface(
   server: McpServer,
   client: IFrihetClient,
@@ -66,6 +91,7 @@ export function registerMcpSurface(
   if (activeModes > 1) {
     throw new Error("FRIHET_OPENAI_MODE, FRIHET_CLAUDE_MODE, FRIHET_GOOGLE_MODE, and FRIHET_MUSE_MODE are mutually exclusive");
   }
+  installOutputPolicyBoundary(server);
   if (options.claudeMode) {
     // Directory reads annotations.title. Install before grouped discovery eagerly
     // registers its meta-tools, and clone annotations to preserve shared hints.
