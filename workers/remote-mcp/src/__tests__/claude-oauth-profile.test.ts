@@ -122,6 +122,9 @@ test("Claude UserInfo rejects tokens with another issuer, audience, profile or i
 test("Claude consent denies e-invoicing permission and discloses VeriFactu submission", () => {
   const html = getLoginPage({ stateKey: "test-state", clientId: "test-client", firebaseProjectId: "test-project", accessProfile: "claude", clientName: "Claude test", redirectUri: "https://claude.ai/api/mcp/auth_callback" });
   for (const text of ["no e-invoicing permission", "30 days", "webhook", "fiscal", "https://claude-mcp.frihet.io/privacy"]) assert.ok(html.includes(text), text);
+  // Sliding renewal: the old "expire within 30 days" promise is false.
+  assert.match(html, /Access expires after\s+about 30 days without use, and no later than 365 days after you connect/u);
+  assert.doesNotMatch(html, /expire\s+within 30 days/u);
   assert.doesNotMatch(html, /einvoice:write|entire e-invoicing family|submit e-invoices/u);
   assert.doesNotMatch(html, /complete e-invoicing API family|including exports, submission/u);
   assert.doesNotMatch(html, /fiscal sends[^.]*not available/iu);

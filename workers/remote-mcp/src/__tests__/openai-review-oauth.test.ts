@@ -62,7 +62,7 @@ test("real Worker OAuth options remain byte-compatible with the reviewed routes"
     clientRegistrationEndpoint: "/register",
     scopesSupported: [...OPENAI_REVIEW_OAUTH_SCOPES],
     accessTokenTTL: 3600,
-    refreshTokenTTL: 2592000,
+    refreshTokenTTL: 31_536_000,
     allowPlainPKCE: false,
     resourceMetadata: {
       resource: OPENAI_REVIEW_ORIGIN,
@@ -463,7 +463,7 @@ test("reviewed provider cannot resolve direct API keys or cross host/scope/auth 
   assert.match(workerSource, /!boundaryProfile\.acceptedResources\.includes\(reviewedProps\.oauthAudience\)/u);
   assert.match(workerSource, /reviewedProps\.authMethod !== "oauth"/u);
   assert.match(workerSource, /reviewedProps\.apiKeyExpiresAt/u);
-  assert.match(workerSource, /refreshTokenTTL: credentialTtlSeconds/u);
+  assert.match(workerSource, /refreshTokenTTL: OAUTH_GRANT_ABSOLUTE_CAP_SECONDS/u);
   assert.match(workerSource, /function createGuardedOpenAIProvider/u);
   assert.match(workerSource, /await exchange\.reserve\(options, apiKeyBinding\)/u);
   assert.match(workerSource, /selectedProvider\.fetch\(providerRequest, env, ctx\)/u);

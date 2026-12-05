@@ -10,6 +10,8 @@ type FetchImplementation = (
 ) => Promise<Response>;
 
 const OAUTH_LIFECYCLE_TIMEOUT_MS = 10_000;
+// Renewal runs while the 60 s token-family lease is held; stay far below it.
+const OAUTH_RENEWAL_TIMEOUT_MS = 5_000;
 const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const FULL_MCP_OAUTH_RESOURCE = "https://mcp.frihet.io";
 
@@ -21,7 +23,7 @@ const FULL_MCP_OAUTH_RESOURCE = "https://mcp.frihet.io";
  * cannot turn this into inert documentation.
  */
 export const OAUTH_PROVISIONING_CONTRACT = {
-  contractVersion: "2026-09-04",
+  contractVersion: "2026-12-01",
   candidateRequestKeys: ["correlationId", "uid"],
   recoveryRequestKeys: [
     "correlationId",
@@ -34,6 +36,11 @@ export const OAUTH_PROVISIONING_CONTRACT = {
   responseKeys: ["apiKey", "expiresAt", "keyId"],
   candidateLifetimeDays: 30,
   legacyLifetimeDays: 365,
+  renewMethod: "PATCH",
+  renewRequestKeys: ["keyId", "uid"],
+  renewResponseKeys: ["expiresAt", "keyId"],
+  renewSlidingDays: 30,
+  renewAbsoluteCapDays: 365,
   keyIdPattern: "^[A-Za-z0-9]{20}$",
   bindings: {
     openai: "https://openai-mcp.frihet.io",
@@ -70,6 +77,53 @@ export const OAUTH_PROVISIONING_CONTRACT = {
     },
   },
 } as const;
+
+/**
+ * Hard ceiling on a connection's life, from authorization. The grant (KV) and
+ * token family (DO) are fixed to it at code exchange; refresh cannot extend
+ * them (library 0.3.0 rejects `refreshTokenTTL` on refresh). Only the ERP key
+ * slides, as the idle clock. Keep <= the DO init bound of 366 days.
+ */
+export const OAUTH_GRANT_ABSOLUTE_CAP_SECONDS =
+  OAUTH_PROVISIONING_CONTRACT.renewAbsoluteCapDays * 24 * 60 * 60;
+
+/**
+ * Renew only when the key has less than this left. The idle tolerance of a
+ * connection is then 29-30 days (what the consent copy promises), and an
+ * ordinary hourly refresh never touches the authority: about one PATCH a day.
+ */
+const OAUTH_RENEWAL_REMAINING_MS = 29 * 24 * 60 * 60 * 1000;
+
+/**
+ * Pure renewal gate. The key must never outlive its grant, and the authority
+ * extends a key by up to one sliding window, so the grant has to cover a full
+ * window past now. An unknown grant expiry means no renewal (fail closed).
+ */
+export function shouldRenewOAuthApiKey(
+  keyExpiresAt: string,
+  grantExpiresAtMs: number | undefined,
+  now = Date.now(),
+): boolean {
+  const keyMs = Date.parse(keyExpiresAt);
+  if (!Number.isFinite(keyMs) || grantExpiresAtMs === undefined) return false;
+  return keyMs - now < OAUTH_RENEWAL_REMAINING_MS
+    && grantExpiresAtMs - now >= OAUTH_PROVISIONING_CONTRACT.renewSlidingDays * 24 * 60 * 60 * 1000;
+}
+
+function logOAuthRenewal(
+  binding: { keyId: string; accessProfile: string },
+  outcome: "renewed" | "failed",
+  detail: { reason: string; status?: number },
+): void {
+  // Class and status only: never the secret, the raw key or a full keyId.
+  (outcome === "renewed" ? console.info : console.error)(JSON.stringify({
+    component: "oauth-renewal",
+    outcome,
+    profile: binding.accessProfile,
+    keyIdPrefix: String(binding.keyId).slice(0, 4),
+    ...detail,
+  }));
+}
 
 /** Separate authority golden; the OpenAI contract above stays unchanged. */
 export const CLAUDE_OAUTH_PROVISIONING_CONTRACT = {
@@ -285,6 +339,124 @@ export function revokeOAuthApiKey(
     },
     body: JSON.stringify({ uid: binding.uid, keyId: binding.keyId }),
   }).then(rejectRedirectResponse);
+}
+
+/**
+ * Renew one exact bound key's idle window (PATCH, service secret only, like
+ * DELETE). The authority extends the SAME key; it never mints, so the raw
+ * credential is neither sent nor returned. The timeout sits far below the
+ * 60 s token-family in-flight lease: a hung authority must not outlive it.
+ */
+export function renewOAuthApiKey(
+  provisioningUrl: string,
+  serviceSecret: string,
+  binding: OAuthProvisioningBinding & { keyId: string; correlationId?: string },
+  fetchImpl: FetchImplementation = globalThis.fetch,
+): Promise<Response> {
+  if (!isExactCandidateBinding(binding)) {
+    throw new Error("OAuth API-key renewal requires an exact OpenAI or Claude profile binding");
+  }
+  if (!isTrustedOAuthApiKeyUrl(provisioningUrl, binding.accessProfile)) {
+    throw new Error("OAuth API-key lifecycle authority is not trusted");
+  }
+  if (!isValidOAuthServiceSecret(serviceSecret)) {
+    throw new Error("OAuth API-key service authentication is not configured");
+  }
+  if (!new RegExp(OAUTH_PROVISIONING_CONTRACT.keyIdPattern, "u").test(binding.keyId)) {
+    throw new Error("OAuth API-key identifier is invalid");
+  }
+  return fetchImpl(provisioningUrl, {
+    method: OAUTH_PROVISIONING_CONTRACT.renewMethod,
+    redirect: "manual",
+    signal: AbortSignal.timeout(OAUTH_RENEWAL_TIMEOUT_MS),
+    headers: {
+      "Content-Type": "application/json",
+      "x-frihet-oauth-key": serviceSecret,
+    },
+    // Exactly renewRequestKeys for EVERY profile (the ERP rejects any other
+    // key set); the endpoint, not the body, selects the profile.
+    body: JSON.stringify({ keyId: binding.keyId, uid: binding.uid }),
+  }).then(rejectRedirectResponse);
+}
+
+/**
+ * Accept only the authority's exact renewal tuple: same keyId, a well-formed
+ * expiry that never moves backwards, is at most one sliding window ahead and
+ * still leaves a usable credential.
+ */
+export function parseRenewedOAuthApiKey(
+  payload: unknown,
+  binding: { keyId: string },
+  currentExpiresAt: string,
+): string | undefined {
+  if (!isRecord(payload)) return undefined;
+  const keys = Object.keys(payload).sort();
+  if (
+    keys.length !== OAUTH_PROVISIONING_CONTRACT.renewResponseKeys.length
+    || keys.some((key, index) => key !== OAUTH_PROVISIONING_CONTRACT.renewResponseKeys[index])
+  ) {
+    return undefined;
+  }
+  const { keyId, expiresAt } = payload;
+  const expiresAtMs = typeof expiresAt === "string" ? Date.parse(expiresAt) : Number.NaN;
+  const currentMs = Date.parse(currentExpiresAt);
+  const remainingMs = expiresAtMs - Date.now();
+  if (
+    keyId !== binding.keyId
+    || typeof expiresAt !== "string"
+    || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(expiresAt)
+    || !Number.isFinite(expiresAtMs)
+    || new Date(expiresAtMs).toISOString() !== expiresAt
+    || !Number.isFinite(currentMs)
+    || expiresAtMs < currentMs
+    || remainingMs <= 60_000
+    || remainingMs > (OAUTH_PROVISIONING_CONTRACT.renewSlidingDays + 1) * 24 * 60 * 60 * 1000
+  ) {
+    return undefined;
+  }
+  return expiresAt;
+}
+
+/**
+ * Best-effort sliding renewal for a refresh that already holds its lease.
+ *
+ * NEVER throws and never returns anything but a validated new expiry: the
+ * token-family guard revokes the whole connection when the token callback
+ * throws after `reserve`, so a transient authority outage (network, 4xx, 5xx,
+ * timeout, odd body, missing config) must degrade to "keep the current props",
+ * not to a dead connection. Callers invoke it only after `reserve`, so a
+ * replayed refresh never reaches the authority.
+ */
+export async function renewOAuthApiKeyBestEffort(
+  env: OAuthServiceSecrets & { FRIHET_API_BASE?: string },
+  binding: OAuthProvisioningBinding & { keyId: string; correlationId?: string },
+  currentExpiresAt: string,
+): Promise<string | undefined> {
+  try {
+    if (binding.accessProfile === "full") return undefined;
+    const { resolveOAuthApiKeyUrl } = await import("./api-url.js");
+    const response = await renewOAuthApiKey(
+      resolveOAuthApiKeyUrl(env.FRIHET_API_BASE, binding.accessProfile),
+      resolveOAuthServiceSecret(env, binding.accessProfile),
+      binding,
+    );
+    if (response.status !== 200) {
+      logOAuthRenewal(binding, "failed", { reason: "http_status", status: response.status });
+      return undefined;
+    }
+    const renewed = parseRenewedOAuthApiKey(await response.json(), binding, currentExpiresAt);
+    if (renewed === undefined) {
+      logOAuthRenewal(binding, "failed", { reason: "invalid_response" });
+      return undefined;
+    }
+    logOAuthRenewal(binding, "renewed", { reason: "ok", status: 200 });
+    return renewed;
+  } catch (error) {
+    logOAuthRenewal(binding, "failed", {
+      reason: error instanceof Error ? error.name : "unknown_error",
+    });
+    return undefined;
+  }
 }
 
 /**
