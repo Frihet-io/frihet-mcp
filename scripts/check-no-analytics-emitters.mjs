@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "65cbf7c8253c5abf7a7fac7712e47e3c98bd786db53a7579425ad095179f4b75", // adds paginated-metadata-contract.test.js and purchase-orders tests to the reviewed test script; all other scripts, deps, lifecycle and network settings unchanged
+  "package.json": "59b42fd9af8decbbb132364c7b41077bf8a100d3e725d96501aeca59692bca70", // adds the default-profile output privacy test to `test` only; earlier: paginated-metadata-contract.test.js and purchase-orders tests; all other scripts, deps, lifecycle and network settings unchanged
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({

@@ -6,9 +6,13 @@
  * identity documents, internal trace/user identifiers, webhook signing secrets,
  * and auth tokens.
  *
- * Two consumers:
- *   - openai-profile.ts — strips these from tool I/O in OpenAI-safe mode
- *     (in-place DELETE of the live response the user receives).
+ * Consumers:
+ *   - server-composition.ts — applies the narrower policy subset
+ *     (redactPolicyOutput: tax ids, bank identifiers, secrets, credentials) to
+ *     every tool and resource result in EVERY profile, default included.
+ *   - openai-profile.ts / google-profile.ts / muse-profile.ts /
+ *     claude-output-privacy.ts — additionally strip the full list below from
+ *     tool I/O on the reviewed profiles.
  *   - observability.ts  — redacts these from every Langfuse trace payload
  *     (non-mutating CLONE) so an external observability service never stores a
  *     taxId / secret / IBAN, regardless of profile mode.
@@ -135,6 +139,180 @@ export const SENSITIVE_FIELD_NAMES: readonly string[] = [
   // government identifiers even when the canonical fields are removed.
   "searchTokens", "search_tokens",
 ];
+
+/* ------------------------------------------------------------------ */
+/*  Output policy boundary — applied to EVERY server profile           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Categories the published privacy policy withholds from MCP clients in every
+ * profile: government tax identifiers, bank account identifiers, signing
+ * secrets and authentication credentials. Narrower than SENSITIVE_FIELD_NAMES
+ * on purpose: payment links, request ids and document numbers stay available
+ * on the full profile.
+ *
+ * Keys match on their trailing words, case- and separator-insensitive, so
+ * `clientTaxId`, `VAT_NUMBER`, `buyer-nif`, `apiKeySecret` and `pfxPassword`
+ * are covered while `ibanLast4`, `taxRate` or `vatPayable` are not.
+ */
+const POLICY_TAX_ID_SUFFIXES = new Set([
+  "taxid", "taxidnormalized", "vatnumber", "vatid", "vatno", "nif", "cif", "nie", "dni",
+  // A Spanish national identity document number is the holder's NIF.
+  "iddocument", "nationalid",
+]);
+const POLICY_BANK_SUFFIXES = new Set(["iban", "accountnumber", "bankaccount"]);
+const POLICY_CREDENTIAL_SUFFIXES = new Set([
+  "secret", "secrets", "password", "apikey", "accesstoken", "refreshtoken", "idtoken",
+  "privatekey", "authorization", "otp",
+]);
+
+type PolicyCategory = "remove" | "mask" | undefined;
+
+function keyWords(key: string): string[] {
+  return key
+    .replace(/([a-z0-9])([A-Z])/gu, "$1 $2")
+    .replace(/([A-Z]+)([A-Z][a-z])/gu, "$1 $2")
+    .toLowerCase()
+    .split(/[^a-z0-9]+/u)
+    .filter(Boolean);
+}
+
+/** Classify an output key: removed (tax id / credential), masked (bank) or kept. */
+export function policyOutputCategory(key: string): PolicyCategory {
+  const words = keyWords(key);
+  for (let i = 0; i < words.length; i++) {
+    const suffix = words.slice(i).join("");
+    if (POLICY_BANK_SUFFIXES.has(suffix)) return "mask";
+    if (POLICY_TAX_ID_SUFFIXES.has(suffix) || POLICY_CREDENTIAL_SUFFIXES.has(suffix)) return "remove";
+  }
+  return undefined;
+}
+
+/** Bank identifiers keep only their last 4 alphanumeric characters. */
+export function maskBankIdentifier(value: string | number): string {
+  const tail = String(value).replace(/[^A-Za-z0-9]/gu, "").slice(-4);
+  return `****${tail}`;
+}
+
+/** Minimum length for scrubbing a withheld value out of other strings: tax ids
+ * and IBANs are longer; shorter values are still removed from their own key. */
+const MIN_SCRUB_LENGTH = 8;
+const MAX_POLICY_DEPTH = 32;
+
+/** Withheld value → replacement, in raw, lower-case and alphanumeric forms. */
+type Copies = Map<string, string>;
+
+function addCopy(copies: Copies, value: string | number, replacement: string): void {
+  const raw = String(value);
+  for (const form of [raw, raw.toLowerCase(), raw.replace(/[^A-Za-z0-9]/gu, ""), raw.replace(/[^A-Za-z0-9]/gu, "").toLowerCase()]) {
+    if (form.length >= MIN_SCRUB_LENGTH && !copies.has(form)) copies.set(form, replacement);
+  }
+}
+
+function collectCopies(value: unknown, copies: Copies, mode: PolicyCategory, depth: number): void {
+  if (depth > MAX_POLICY_DEPTH) return;
+  if (typeof value === "string") {
+    if (mode) addCopy(copies, value, mode === "mask" ? maskBankIdentifier(value) : REDACTED);
+    const parsed = parseEmbeddedJson(value);
+    if (parsed !== undefined) collectCopies(parsed, copies, mode, depth + 1);
+    return;
+  }
+  if (typeof value === "number") {
+    if (mode) addCopy(copies, value, mode === "mask" ? maskBankIdentifier(value) : REDACTED);
+    return;
+  }
+  if (value === null || typeof value !== "object") return;
+  if (Array.isArray(value)) {
+    for (const item of value) collectCopies(item, copies, mode, depth + 1);
+    return;
+  }
+  // A bank key masks its scalar value only; an object under it is classified
+  // by its own keys (`bankAccount: { iban, holder }` keeps the holder).
+  const inherited = mode === "mask" ? undefined : mode;
+  for (const [key, item] of Object.entries(value)) {
+    collectCopies(item, copies, inherited ?? policyOutputCategory(key), depth + 1);
+  }
+}
+
+function parseEmbeddedJson(value: string): unknown {
+  const trimmed = value.trim();
+  if (!(trimmed.startsWith("{") || trimmed.startsWith("["))) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    return parsed !== null && typeof parsed === "object" ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// No leading `\s*`: it re-scans every whitespace run from each start position (quadratic).
+const JSON_SCALAR_PAIR = /"((?:[^"\\]|\\.)*)"(\s*:\s*)("(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(\s*,)?/gu;
+
+/** Remove/mask JSON-looking `"key": scalar` pairs, then scrub withheld copies. */
+function scrubText(text: string, copies: Copies): string {
+  let removed = false;
+  let result = text.replace(JSON_SCALAR_PAIR, (match, key: string, colon: string, raw: string, comma = "") => {
+    const category = policyOutputCategory(key);
+    if (!category) return match;
+    if (category === "remove") {
+      removed = true;
+      return "";
+    }
+    let scalar: string | number = raw;
+    try { scalar = JSON.parse(raw) as string | number; } catch { /* keep raw */ }
+    return `"${key}"${colon}${JSON.stringify(maskBankIdentifier(scalar))}${comma}`;
+  });
+  if (removed) result = result.replace(/,(\s*[}\]])/gu, "$1");
+  // Longest first so a value is not partially replaced by one of its substrings.
+  for (const [copy, replacement] of [...copies].sort((a, b) => b[0].length - a[0].length)) {
+    if (result.includes(copy)) result = result.split(copy).join(replacement);
+  }
+  return result;
+}
+
+function redactPolicyValue(value: unknown, copies: Copies, mode: PolicyCategory, depth: number): unknown {
+  if (depth > MAX_POLICY_DEPTH) return REDACTED;
+  if (typeof value === "string") {
+    if (mode === "mask") return maskBankIdentifier(value);
+    const parsed = parseEmbeddedJson(value);
+    if (parsed !== undefined) {
+      const redacted = redactPolicyValue(parsed, copies, mode, depth + 1);
+      // Re-serialize only when something was withheld: an untouched string
+      // stays byte-identical (number formatting, big integers, spacing).
+      if (JSON.stringify(redacted) !== JSON.stringify(parsed)) {
+        return JSON.stringify(redacted, null, value.includes("\n") ? 2 : undefined);
+      }
+    }
+    return scrubText(value, copies);
+  }
+  if (typeof value === "number") return mode === "mask" ? maskBankIdentifier(value) : value;
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map((item) => redactPolicyValue(item, copies, mode, depth + 1));
+  const out: Record<string, unknown> = {};
+  const inherited = mode === "mask" ? undefined : mode;
+  for (const [key, item] of Object.entries(value)) {
+    const category = inherited ?? policyOutputCategory(key);
+    // Booleans and null carry no identifier (`hasSecret: true`, `iban: null`).
+    if (category === "remove" && item !== null && typeof item !== "boolean") continue;
+    out[key] = redactPolicyValue(item, copies, category, depth + 1);
+  }
+  return out;
+}
+
+/**
+ * Returns a redacted CLONE of an MCP tool or resource result: withheld keys
+ * are removed (bank identifiers are masked to their last 4 characters, which
+ * keeps output schemas that require the field valid), and copies of a withheld
+ * value in its raw, lower-case or separator-free form are scrubbed from text
+ * blocks and other string fields. Other spellings (for example a spaced IBAN
+ * in free text) are not detected.
+ */
+export function redactPolicyOutput<T>(result: T): T {
+  if (result === null || typeof result !== "object") return result;
+  const copies: Copies = new Map();
+  collectCopies(result, copies, undefined, 0);
+  return redactPolicyValue(result, copies, undefined, 0) as T;
+}
 
 /** Recursively removes named fields from an object/array tree, IN PLACE. */
 export function deepRedact(obj: unknown, fields: readonly string[] = SENSITIVE_FIELD_NAMES): void {

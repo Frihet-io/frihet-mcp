@@ -775,7 +775,8 @@ export const webhookItemOutput = z.object({
   _demoNotice: z.string().optional(),
 }).strict();
 
-/** Create alone may echo the caller-supplied signing secret once. */
+/** The API may echo the signing secret on create; the shared output boundary
+ * (redactPolicyOutput) withholds it, so `secret` is optional and never sent. */
 export const webhookCreateOutput = webhookItemOutput.extend({
   secret: z.string().optional(),
 }).strict();
