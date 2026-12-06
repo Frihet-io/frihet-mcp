@@ -4,7 +4,7 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
-## [2.0.3] — Release candidate
+## [2.0.3] — 2026-12-06
 
 ### Added
 
@@ -14,13 +14,14 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 - Updated Spanish fiscal read guidance for RDL 43/2026: Modelo 130 uses the requested period and year-to-date limits; the calendar distinguishes REDA from ordinary IVA, IGIC and IPSI. These guidance changes do not submit fiscal filings.
 - Clarified that creating an invoice draft counts toward monthly invoice usage even when analytics are declined. The underlying Frihet service may send the invoice-creation event to PostHog only under the connected account's separate analytics choice.
-- Added bounded remediation hints for 409/422 API errors and refreshed the source OpenAPI projection and offline cross-surface authority for the 163-operation catalogue. These are source-candidate changes; this changelog does not assert a hosted Worker deployment or directory acceptance.
+- Added bounded remediation hints for 409/422 API errors and refreshed the source OpenAPI projection and offline cross-surface authority for the 163-operation catalogue. This changelog does not assert a hosted Worker deployment or directory acceptance.
 - Disabled automatic Worker invocation URL logs while retaining sanitized application logs; this source privacy policy covers the full and inherited OpenAI profiles plus the isolated Claude configuration (#307).
 - Corrected FACe receipt interpretation and status-envelope handling: canonical registry and processing fields are preserved, incomplete receipts remain uncertain, and replay without a reported original mode does not claim a live or simulated submission (#308).
 - Exposed and forwarded the four existing optional participant/reference fields for Peppol XML export. Participant IDs are explicit, stored reference/PO fallbacks remain with the ERP, and XML preparation does not issue or send the invoice (#309).
 - Routed photos and PDFs of receipts and incoming supplier invoices to capture in Frihet Expenses. The README and bundled expenses skills look up recorded expenses with `get_expense` or `list_expenses`, continue pending captures in the app, and keep `create_expense` behind verified fields and explicit authorization (#310).
 - Applied one output privacy boundary to tool and resource results in every server profile: the default stdio profile, the remote full host, and the reviewed profiles, which keep their stricter redaction on top. Government tax identifiers, signing secrets, and credentials are removed; bank identifiers keep only their last 4 characters; copies of withheld values are scrubbed from text and embedded JSON. `list_bank_accounts` and `get_bank_account` return `ibanLast4`, and the client and vendor list descriptions state that tax IDs are not included. Other contact fields, such as email, are unchanged (#312).
-- **Release projections now agree on 2.0.3 for the npm candidate.** The catalogue has 163 canonical operations. `localFull` exposes 168 tool names, 11 resources, and 10 prompts; `remoteGrouped` exposes 171 tool names, 7 resources, and 10 prompts; `openaiFull` remains 33 tool names, 0 resources, and 0 prompts. The package, lockfile, and MCP Registry source descriptor carry the candidate version; published directory pins remain subject to their own release process.
+- Scrubbed copies of withheld tax and bank identifiers from free-text fields, such as document notes and descriptions, and from text blocks in every server profile, including profiles that apply their own stricter field removal (#313).
+- **Release projections now agree on 2.0.3 for the npm package.** The catalogue has 163 canonical operations. `localFull` exposes 168 tool names, 11 resources, and 10 prompts; `remoteGrouped` exposes 171 tool names, 7 resources, and 10 prompts; `openaiFull` remains 33 tool names, 0 resources, and 0 prompts. The package, lockfile, and MCP Registry source descriptor carry 2.0.3; published directory pins remain subject to their own release process.
 
 ## [2.0.2] — 2026-11-09
 
