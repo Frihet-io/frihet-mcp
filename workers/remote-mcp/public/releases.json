@@ -53,7 +53,7 @@
       "toolNamesCount": 171,
       "resourcesCount": 7,
       "promptsCount": 10,
-      "notes": "Release candidate only: five new canonical operations, updated Spanish fiscal guidance, conditional invoice analytics disclosure, and bounded 409/422 remediation. No npm publication or Worker deployment is asserted. Automatic Worker invocation URL logs are disabled while sanitized application logs remain (#307). FACe canonical receipts and unknown-mode replays are interpreted faithfully (#308). Peppol XML export forwards optional explicit participant IDs and reference/PO fields without issuing or sending invoices (#309)."
+      "notes": "Release candidate only: five new canonical operations, updated Spanish fiscal guidance, conditional invoice analytics disclosure, and bounded 409/422 remediation. No npm publication or Worker deployment is asserted. Automatic Worker invocation URL logs are disabled while sanitized application logs remain (#307). FACe canonical receipts and unknown-mode replays are interpreted faithfully (#308). Peppol XML export forwards optional explicit participant IDs and reference/PO fields without issuing or sending invoices (#309). Receipt and incoming supplier invoice capture is routed to Frihet Expenses (#310). One output privacy boundary in every server profile removes tax identifiers, secrets and credentials and masks bank identifiers to their last 4 characters (#312)."
     },
     {
       "version": "2.0.2",
