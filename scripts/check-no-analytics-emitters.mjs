@@ -303,7 +303,7 @@ export const APPROVED_PUBLISHED_FILE_HASHES = Object.freeze({
   "assets/banner-light.svg": "4e9a087513a09a507b37578d80ef967f533b924a21dd39b14f4ec674f9d7a5b6",
   "assets/logo-400.png": "5d9da4692a5f34cef61c59a40521a10c9bbe5d70a39e67f34dd49ec05b2da2dd",
   "docs/agent-onboarding.json": "17ea0400ced9f6494dbfe766a9ee86b7fcc011213e2d8f054b0ac1f35f7d3dbe", // W4 tool inventory and conditional issuance effects; no new emitter
-  "README.md": "c570989bee0e4204bb099ebd9c91b95708eb6c7fb0286c36f8814e519a028c39", // supplier receipt routing and first-party how-to links; no runtime emitter
+  "README.md": "3acf4dc6ae9bc2987920e746ef4ffc3d66d2c0bdd3b8ea08bf3cbc39a4a439c3", // truthful VeriFactu/IGIC/TicketBAI/payroll-prep boundaries (#4222); no runtime emitter
   "LICENSE": "4114205a864bbaf10b8c6fe8659cb7504562447c47c500fe4d0032dcf3aa2c97",
 });
 export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({

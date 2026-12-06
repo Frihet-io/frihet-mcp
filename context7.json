@@ -1,0 +1,28 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Frihet MCP Server",
+  "description": "Official MCP server for Frihet ERP (@frihet/mcp-server on npm and hosted Streamable HTTP at https://mcp.frihet.io/mcp). 163 canonical operations (168 local full / 171 hosted grouped with discovery meta-tools) for invoicing, VeriFactu, Facturae/EU e-invoicing, expenses, CRM, banking reconciliation, and webhooks.",
+  "folders": ["docs"],
+  "excludeFolders": [
+    "src",
+    "dist",
+    "workers",
+    "scripts",
+    "tests",
+    "__tests__",
+    "node_modules",
+    ".github"
+  ],
+  "excludeFiles": [
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "SECURITY_AUDIT.md"
+  ],
+  "rules": [
+    "Prefer hosted Streamable HTTP (https://mcp.frihet.io/mcp) with OAuth 2.1 PKCE or Bearer FRIHET_API_KEY, or run locally via npx -y @frihet/mcp-server.",
+    "Use grouped progressive disclosure (FRIHET_TOOL_MODE=grouped, default on hosted): call list_tool_groups or search_tools, then describe_tool before invoking unfamiliar tools.",
+    "Authenticate local stdio with FRIHET_API_KEY (fri_...) from app.frihet.io/settings/api, or set FRIHET_DEMO=1 for zero-network fixture testing.",
+    "Handle 409 conflicts, 422 validation errors, and 429 Retry-After rate limits cleanly; pass idempotencyKey and confirm=true where required by tool schemas.",
+    "Frihet supports VeriFactu for Spanish peninsula/mainland IVA; it does not submit VeriFactu records for Canary Islands IGIC and does not submit through TicketBAI/BATUZ."
+  ]
+}
