@@ -36,7 +36,7 @@
       "install": "npm install @frihet/mcp-server",
       "npm": "@frihet/mcp-server",
       "status": "live",
-      "version": "2.0.2"
+      "version": "2.0.3"
     },
     "sdk": {
       "install": "npm install @frihet/sdk",
@@ -45,13 +45,22 @@
       "version": "0.1.0"
     }
   },
-  "releasedAt": "2026-11-09",
+  "releasedAt": "2026-12-06",
   "releases": [
+    {
+      "version": "2.0.3",
+      "date": "2026-12-06",
+      "mcpToolCount": 163,
+      "toolNamesCount": 171,
+      "resourcesCount": 7,
+      "promptsCount": 10,
+      "notes": "Five new canonical operations, updated Spanish fiscal guidance, conditional invoice analytics disclosure, and bounded 409/422 remediation. Automatic Worker invocation URL logs are disabled while sanitized application logs remain (#307). FACe canonical receipts and unknown-mode replays are interpreted faithfully (#308). Peppol XML export forwards optional explicit participant IDs and reference/PO fields without issuing or sending invoices (#309). Receipt and incoming supplier invoice capture is routed to Frihet Expenses (#310). One output privacy boundary in every server profile removes tax identifiers, secrets and credentials and masks bank identifiers to their last 4 characters (#312). Copies of withheld identifiers are also scrubbed from free-text fields and text blocks in every profile (#313)."
+    },
     {
       "version": "2.0.2",
       "date": "2026-11-09",
-      "mcpToolCount": 163,
-      "toolNamesCount": 171,
+      "mcpToolCount": 158,
+      "toolNamesCount": 166,
       "resourcesCount": 7,
       "promptsCount": 10,
       "notes": "Purchase-order read tools (list_purchase_orders, get_purchase_order; ADR 0027 S2, #223), dedicated invoice portal payment link MCP contract (get_invoice_payment_link, #281), ChatGPT 1.0.3 candidate package (#259), and MPP M0-M4 sell-side sandbox eligibility (#271)."
@@ -172,5 +181,5 @@
       "version": "1.7.0-beta.1"
     }
   ],
-  "version": "2.0.2"
+  "version": "2.0.3"
 }
