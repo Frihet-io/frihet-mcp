@@ -388,3 +388,214 @@ test("every profile scrubs copies of withheld values from document notes and des
     } finally { await close(); }
   }
 });
+
+test("every profile scrubs formatted tax IDs, spaced/dashed IBANs, domestic bodies, and prefix variants without false positives", async () => {
+  const ES_IBAN = "ES9121000418450200051332";
+  const ES_DOMESTIC = "21000418450200051332";
+  const DE_DOMESTIC = "370400440532013000";
+  const PREFIXED_NIF = "ESB99887766";
+  const BARE_NIF = "B99887766";
+  const DOTTED_DNI = "12.345.678-Z";
+
+  const formattedLeaks = [
+    "B-99.887.766",
+    "B 99 887 766",
+    "b-99.887.766",
+    "ES-B-99.887.766",
+    "ESB99887766",
+    "B99887766",
+    DOTTED_DNI,
+    "12345678Z",
+    "ES91 2100 0418 4502 0005 1332",
+    "ES91-2100-0418-4502-0005-1332",
+    "ES91.2100.0418.4502.0005.1332",
+    ES_IBAN,
+    ES_DOMESTIC,
+    "2100-0418-45-0200051332",
+    "2100 0418 45 0200051332",
+    "DE89 3704 0044 0532 0130 00",
+    "3704 0044 0532 0130 00",
+    DE_DOMESTIC,
+  ];
+
+  // 1. Direct unit coverage on redactPolicyOutput: stored country-prefixed NIF,
+  //    bare NIF receiving prefixed text, formatted IBANs & domestic bodies,
+  //    plus false-positive protection on normal invoice numbers/dates/amounts/IDs.
+  const directInput = {
+    content: [{
+      type: "text",
+      text: [
+        "Invoice F-2026-0001 dated 2026-12-06 amount 1234.56 EUR (998877.66)",
+        "Pay to B-99.887.766 / b 99 887 766 / ES-B-99.887.766 / 12.345.678-Z",
+        "Wire: ES91 2100 0418 4502 0005 1332 or ES91-2100-0418-4502-0005-1332",
+        "CCC: 21000418450200051332 / 2100-0418-45-0200051332 / 3704 0044 0532 0130 00",
+        "Keep short=1332 order=1234567890 ref=F-2026-0001",
+      ].join("\n"),
+    }],
+    structuredContent: {
+      id: "inv_synthetic_1",
+      documentNumber: "F-2026-0001",
+      taxId: PREFIXED_NIF,
+      altTaxId: BARE_NIF,
+      dni: NESTED_NIF,
+      iban: ES_IBAN,
+      secondaryIban: "DE89 3704 0044 0532 0130 00",
+      shortPin: "1234",
+      notes: "Pay to B-99.887.766 or ES91 2100 0418 4502 0005 1332 (CCC 2100 0418 45 0200051332); keep F-2026-0001, 2026-12-06, 1234.56, 1234",
+    },
+  };
+  const directOut = redactPolicyOutput(directInput);
+  assertNoPrivateValues("direct formatted variants", directOut, formattedLeaks);
+  const directNotes = (directOut.structuredContent as Record<string, unknown>).notes as string;
+  assert.match(directNotes, /^Pay to \[redacted\] or \*\*\*\*1332 \(CCC \*\*\*\*1332\); keep F-2026-0001, 2026-12-06, 1234\.56, 1234$/u);
+  const directText = (directOut.content as Array<{ text: string }>)[0]!.text;
+  assert.match(directText, /Invoice F-2026-0001 dated 2026-12-06 amount 1234\.56 EUR \(998877\.66\)/u);
+  assert.match(directText, /Keep short=1332 order=1234567890 ref=F-2026-0001/u);
+
+  // Bare stored tax ID must still scrub country-prefixed variants in free text,
+  // while leaving prose prepositions like "Pay to " intact.
+  const bareStored = redactPolicyOutput({
+    structuredContent: {
+      id: "c_bare",
+      taxId: BARE_NIF,
+      accountNumber: ES_DOMESTIC,
+      notes: "Pay to B-99.887.766 or VAT ESB99887766 / ES-B-99.887.766; IBAN ES91 2100 0418 4502 0005 1332",
+    },
+  });
+  assertNoPrivateValues("bare stored variants", bareStored, [
+    "B-99.887.766", "ESB99887766", "ES-B-99.887.766", BARE_NIF, ES_IBAN, ES_DOMESTIC, "ES91 2100 0418 4502 0005 1332",
+  ]);
+  assert.equal(
+    (bareStored.structuredContent as Record<string, unknown>).notes,
+    "Pay to [redacted] or VAT [redacted] / [redacted]; IBAN ****1332",
+  );
+
+  // Token-boundary guard: withheld values must not scrub inside longer alphanumeric
+  // tokens such as a 10-digit order number or an extended reference code.
+  const boundaryGuard = redactPolicyOutput({
+    structuredContent: {
+      id: "c_num",
+      taxId: "12345678",
+      altTaxId: BARE_NIF,
+      notes: "Order 1234567890 ref order_B998877660 dated 2026-12-06 amount 1234.56; exact 12345678 and B-99.887.766",
+    },
+  });
+  assert.equal(
+    (boundaryGuard.structuredContent as Record<string, unknown>).notes,
+    "Order 1234567890 ref order_B998877660 dated 2026-12-06 amount 1234.56; exact [redacted] and [redacted]",
+  );
+
+  // 2. End-to-end across default, Claude, and remote/full server profiles.
+  const formattedApi = new Proxy({}, {
+    get: (_target, method) => async () => {
+      if (method === "getClient") {
+        return {
+          id: "client_fmt",
+          name: "Synthetic Formatted SL",
+          taxId: PREFIXED_NIF,
+          nif: NESTED_NIF,
+          bankAccount: { iban: ES_IBAN, holder: "Synthetic Formatted SL" },
+          notes: "Order INV-9001 dated 2026-12-06 amount 1234.56; CIF B-99.887.766, DNI 12.345.678-Z, IBAN ES91 2100 0418 4502 0005 1332, CCC 2100-0418-45-0200051332",
+        };
+      }
+      if (method === "getInvoice") {
+        return {
+          id: "inv_fmt",
+          documentNumber: "F-2026-0001",
+          clientName: "Synthetic Formatted SL",
+          clientTaxId: BARE_NIF,
+          iban: ES_IBAN,
+          date: "2026-12-06",
+          total: 1234.56,
+          notes: "Order INV-9001 VAT ESB99887766 / B 99 887 766; transfer ES91-2100-0418-4502-0005-1332 or 21000418450200051332",
+          items: [{ description: "Service ES-B-99.887.766", quantity: 1, unitPrice: 1234.56 }],
+        };
+      }
+      return { id: "synthetic" };
+    },
+  }) as IFrihetClient;
+
+  const profileMatrix: Array<[string, McpSurfaceComposition]> = [
+    ["default local", localMcpSurfaceComposition(false, false)],
+    ["default local (grouped)", localMcpSurfaceComposition(false, true)],
+    ["remote full host (full)", remoteMcpSurfaceComposition(false, false)],
+    ["remote full host (grouped)", remoteMcpSurfaceComposition(false, true)],
+    ["local Claude", localMcpSurfaceComposition(false, true, true)],
+    ["remote Claude", remoteMcpSurfaceComposition(false, true, true)],
+    ["remote OpenAI", remoteMcpSurfaceComposition(true, false)],
+    ["local Google", localMcpSurfaceComposition(false, false, false, true)],
+    ["local Muse", localMcpSurfaceComposition(false, false, false, false, true)],
+  ];
+
+  for (const [label, composition] of profileMatrix) {
+    const { client, close } = await connect(formattedApi, composition);
+    try {
+      for (const [tool, id] of [["get_client", "client_fmt"], ["get_invoice", "inv_fmt"]] as const) {
+        const result = await client.callTool({ name: tool, arguments: { id } });
+        assert.notEqual(result.isError, true, `${label} ${tool} failed: ${JSON.stringify(result.content)}`);
+        assertNoPrivateValues(`${label} ${tool}`, result, formattedLeaks);
+        const serialized = JSON.stringify(result);
+        if (!label.includes("OpenAI")) {
+          assert.match(serialized, /Order INV-9001/, `${label} ${tool} dropped benign order reference`);
+        }
+        if (tool === "get_invoice") {
+          assert.match(serialized, /1234\.56/, `${label} ${tool} dropped benign amount`);
+          if (label.startsWith("default") || label.startsWith("remote full")) {
+            assert.match(serialized, /F-2026-0001/, `${label} ${tool} dropped benign invoice number`);
+          }
+        }
+      }
+    } finally { await close(); }
+  }
+});
+
+test("get_invoice_einvoice scope exception: unredacted XML/PDF on unreviewed profiles, excluded on reviewed profiles", async () => {
+  const E_INVOICE_NIF = "B99887766";
+  const E_INVOICE_IBAN = "ES9121000418450200051332";
+  const einvoiceApi = new Proxy({}, {
+    get: (_target, method) => async () => {
+      if (method === "getInvoiceEInvoice") {
+        return {
+          id: "inv_einvoice_1",
+          contentType: "application/xml",
+          sizeBytes: 120,
+          xml: `<Invoice><SellerTaxID>${E_INVOICE_NIF}</SellerTaxID><IBAN>${E_INVOICE_IBAN}</IBAN></Invoice>`,
+          filename: "inv_einvoice_1.xml",
+        };
+      }
+      return { id: "synthetic" };
+    },
+  }) as IFrihetClient;
+
+  for (const [label, composition] of [
+    ["default local", localMcpSurfaceComposition(false, false)],
+    ["remote full host", remoteMcpSurfaceComposition(false, false)],
+  ] as const) {
+    const { client, close } = await connect(einvoiceApi, composition);
+    try {
+      const listed = (await client.listTools()).tools;
+      const tool = listed.find((entry) => entry.name === "get_invoice_einvoice");
+      assert.ok(tool, `${label} must expose get_invoice_einvoice`);
+      assert.match(tool.description ?? "", /tax IDs and IBANs unredacted/iu);
+
+      const result = await client.callTool({ name: "get_invoice_einvoice", arguments: { id: "inv_einvoice_1" } });
+      assert.notEqual(result.isError, true, JSON.stringify(result.content));
+      const structured = result.structuredContent as { xml?: string };
+      assert.ok(structured.xml?.includes(E_INVOICE_NIF), `${label} must preserve seller tax ID in e-invoice XML`);
+      assert.ok(structured.xml?.includes(E_INVOICE_IBAN), `${label} must preserve IBAN in e-invoice XML`);
+    } finally { await close(); }
+  }
+
+  for (const [label, composition] of [
+    ["local Claude", localMcpSurfaceComposition(false, true, true)],
+    ["remote OpenAI", remoteMcpSurfaceComposition(true, false)],
+    ["local Google", localMcpSurfaceComposition(false, false, false, true)],
+    ["local Muse", localMcpSurfaceComposition(false, false, false, false, true)],
+  ] as const) {
+    const { client, close } = await connect(einvoiceApi, composition);
+    try {
+      const listed = (await client.listTools()).tools.map((entry) => entry.name);
+      assert.equal(listed.includes("get_invoice_einvoice"), false, `${label} must exclude get_invoice_einvoice`);
+    } finally { await close(); }
+  }
+});

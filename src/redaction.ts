@@ -10,6 +10,10 @@
  *   - server-composition.ts — applies the narrower policy subset
  *     (redactPolicyOutput: tax ids, bank identifiers, secrets, credentials) to
  *     every tool and resource result in EVERY profile, default included.
+ *     Explicit scope exception: `get_invoice_einvoice` (exposed only on
+ *     unreviewed/full profiles; excluded from reviewed profiles) intentionally
+ *     returns the stored e-invoice XML or Factur-X PDF artifact, which
+ *     legally requires seller/buyer tax IDs and payment IBANs unredacted.
  *   - openai-profile.ts / google-profile.ts / muse-profile.ts /
  *     claude-output-privacy.ts — additionally strip the full list below from
  *     tool I/O on the reviewed profiles.
@@ -151,6 +155,12 @@ export const SENSITIVE_FIELD_NAMES: readonly string[] = [
  * on purpose: payment links, request ids and document numbers stay available
  * on the full profile.
  *
+ * Explicit scope exception: `get_invoice_einvoice` (exposed only on the
+ * default/full profiles and excluded from OpenAI, Claude, Google, and Muse
+ * reviewed profiles) returns the raw e-invoice XML or Factur-X PDF artifact,
+ * where seller/buyer tax identifiers and bank identifiers are legally mandated
+ * and left intact.
+ *
  * Keys match on their trailing words, case- and separator-insensitive, so
  * `clientTaxId`, `VAT_NUMBER`, `buyer-nif`, `apiKeySecret` and `pfxPassword`
  * are covered while `ibanLast4`, `taxRate` or `vatPayable` are not.
@@ -167,6 +177,7 @@ const POLICY_CREDENTIAL_SUFFIXES = new Set([
 ]);
 
 type PolicyCategory = "remove" | "mask" | undefined;
+type PolicyKind = "tax" | "credential" | "bank" | undefined;
 
 function keyWords(key: string): string[] {
   return key
@@ -177,15 +188,21 @@ function keyWords(key: string): string[] {
     .filter(Boolean);
 }
 
-/** Classify an output key: removed (tax id / credential), masked (bank) or kept. */
-export function policyOutputCategory(key: string): PolicyCategory {
+function policyKind(key: string): PolicyKind {
   const words = keyWords(key);
   for (let i = 0; i < words.length; i++) {
     const suffix = words.slice(i).join("");
-    if (POLICY_BANK_SUFFIXES.has(suffix)) return "mask";
-    if (POLICY_TAX_ID_SUFFIXES.has(suffix) || POLICY_CREDENTIAL_SUFFIXES.has(suffix)) return "remove";
+    if (POLICY_BANK_SUFFIXES.has(suffix)) return "bank";
+    if (POLICY_TAX_ID_SUFFIXES.has(suffix)) return "tax";
+    if (POLICY_CREDENTIAL_SUFFIXES.has(suffix)) return "credential";
   }
   return undefined;
+}
+
+/** Classify an output key: removed (tax id / credential), masked (bank) or kept. */
+export function policyOutputCategory(key: string): PolicyCategory {
+  const kind = policyKind(key);
+  return kind === "bank" ? "mask" : kind ? "remove" : undefined;
 }
 
 /** Bank identifiers keep only their last 4 alphanumeric characters. */
@@ -199,38 +216,104 @@ export function maskBankIdentifier(value: string | number): string {
 const MIN_SCRUB_LENGTH = 8;
 const MAX_POLICY_DEPTH = 32;
 
-/** Withheld value → replacement, in raw, lower-case and alphanumeric forms. */
-type Copies = Map<string, string>;
+interface NormalizedCopy {
+  readonly form: string;
+  readonly replacement: string;
+  readonly kind: Exclude<PolicyKind, undefined>;
+}
 
-function addCopy(copies: Copies, value: string | number, replacement: string): void {
-  const raw = String(value);
-  for (const form of [raw, raw.toLowerCase(), raw.replace(/[^A-Za-z0-9]/gu, ""), raw.replace(/[^A-Za-z0-9]/gu, "").toLowerCase()]) {
-    if (form.length >= MIN_SCRUB_LENGTH && !copies.has(form)) copies.set(form, replacement);
+/** Withheld values collected for free-text scrubbing. */
+interface Copies {
+  /** Exact / lowercased forms containing non-separator punctuation (e.g. `_`). */
+  readonly exact: Map<string, string>;
+  /** Separator-free lowercased alphanumeric forms (plus prefix-stripped forms). */
+  readonly normalized: Map<string, NormalizedCopy>;
+}
+
+function createCopies(): Copies {
+  return { exact: new Map(), normalized: new Map() };
+}
+
+function isAlnumCode(code: number): boolean {
+  return (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function isAsciiLetterCode(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function isDigitCode(code: number): boolean {
+  return code >= 48 && code <= 57;
+}
+
+function isFormattingSeparatorCode(code: number): boolean {
+  // Space, tab, NBSP, hyphen, dot.
+  return code === 32 || code === 9 || code === 160 || code === 45 || code === 46;
+}
+
+function addNormalizedCopy(
+  copies: Copies,
+  form: string,
+  kind: Exclude<PolicyKind, undefined>,
+  replacement: string,
+): void {
+  if (form.length < MIN_SCRUB_LENGTH) return;
+  if (!copies.normalized.has(form)) {
+    copies.normalized.set(form, { form, replacement, kind });
   }
 }
 
-function collectCopies(value: unknown, copies: Copies, mode: PolicyCategory, depth: number): void {
+function addCopy(
+  copies: Copies,
+  value: string | number,
+  kind: Exclude<PolicyKind, undefined>,
+  replacement: string,
+): void {
+  const raw = String(value);
+  if (/[^A-Za-z0-9 .\-\t\u00a0]/u.test(raw)) {
+    for (const form of [raw, raw.toLowerCase()]) {
+      if (form.length >= MIN_SCRUB_LENGTH && !copies.exact.has(form)) {
+        copies.exact.set(form, replacement);
+      }
+    }
+  }
+  const alnum = raw.replace(/[^A-Za-z0-9]/gu, "").toLowerCase();
+  addNormalizedCopy(copies, alnum, kind, replacement);
+  if (kind === "tax") {
+    // Strip optional 2-letter ISO country prefix (e.g. ESB99887766 -> b99887766)
+    // when the remaining domestic tax identifier still meets MIN_SCRUB_LENGTH.
+    const vatBody = /^[a-z]{2}([a-z0-9]+)$/u.exec(alnum);
+    if (vatBody) addNormalizedCopy(copies, vatBody[1]!, kind, replacement);
+  } else if (kind === "bank") {
+    // Strip IBAN country + 2 check digits (e.g. ES912100... -> 2100...) so
+    // domestic account bodies appearing without the IBAN prefix are masked.
+    const ibanBody = /^[a-z]{2}\d{2}([a-z0-9]+)$/u.exec(alnum);
+    if (ibanBody) addNormalizedCopy(copies, ibanBody[1]!, kind, replacement);
+  }
+}
+
+function collectCopies(value: unknown, copies: Copies, kind: PolicyKind, depth: number): void {
   if (depth > MAX_POLICY_DEPTH) return;
   if (typeof value === "string") {
-    if (mode) addCopy(copies, value, mode === "mask" ? maskBankIdentifier(value) : REDACTED);
+    if (kind) addCopy(copies, value, kind, kind === "bank" ? maskBankIdentifier(value) : REDACTED);
     const parsed = parseEmbeddedJson(value);
-    if (parsed !== undefined) collectCopies(parsed, copies, mode, depth + 1);
+    if (parsed !== undefined) collectCopies(parsed, copies, kind, depth + 1);
     return;
   }
   if (typeof value === "number") {
-    if (mode) addCopy(copies, value, mode === "mask" ? maskBankIdentifier(value) : REDACTED);
+    if (kind) addCopy(copies, value, kind, kind === "bank" ? maskBankIdentifier(value) : REDACTED);
     return;
   }
   if (value === null || typeof value !== "object") return;
   if (Array.isArray(value)) {
-    for (const item of value) collectCopies(item, copies, mode, depth + 1);
+    for (const item of value) collectCopies(item, copies, kind, depth + 1);
     return;
   }
   // A bank key masks its scalar value only; an object under it is classified
   // by its own keys (`bankAccount: { iban, holder }` keeps the holder).
-  const inherited = mode === "mask" ? undefined : mode;
+  const inherited = kind === "bank" ? undefined : kind;
   for (const [key, item] of Object.entries(value)) {
-    collectCopies(item, copies, inherited ?? policyOutputCategory(key), depth + 1);
+    collectCopies(item, copies, inherited ?? policyKind(key), depth + 1);
   }
 }
 
@@ -248,6 +331,79 @@ function parseEmbeddedJson(value: string): unknown {
 // No leading `\s*`: it re-scans every whitespace run from each start position (quadratic).
 const JSON_SCALAR_PAIR = /"((?:[^"\\]|\\.)*)"(\s*:\s*)("(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(\s*,)?/gu;
 
+interface SpanReplacement {
+  readonly start: number;
+  readonly end: number;
+  readonly replacement: string;
+}
+
+function overlapsExisting(ranges: readonly SpanReplacement[], start: number, end: number): boolean {
+  for (const r of ranges) {
+    if (start < r.end && end > r.start) return true;
+  }
+  return false;
+}
+
+/**
+ * Determine the original start offset for a normalized match inside a chunk,
+ * enforcing token boundaries and allowing an attached 2-letter ISO country
+ * prefix (for tax IDs) or 4-char IBAN header (for bank accounts) when the
+ * stored withheld value omitted that prefix.
+ */
+function resolveMatchStart(
+  result: string,
+  origIndices: readonly number[],
+  matchNormStart: number,
+  kind: Exclude<PolicyKind, undefined>,
+): number | undefined {
+  const directStart = origIndices[matchNormStart]!;
+  if (kind === "tax" && matchNormStart >= 2) {
+    const p0 = origIndices[matchNormStart - 2]!;
+    const p1 = origIndices[matchNormStart - 1]!;
+    const beforePrefixOk = p0 === 0 || !isAlnumCode(result.charCodeAt(p0 - 1));
+    if (
+      beforePrefixOk
+      && isAsciiLetterCode(result.charCodeAt(p0))
+      && isAsciiLetterCode(result.charCodeAt(p1))
+    ) {
+      const gap = result.slice(p1 + 1, directStart);
+      // Include glued ISO prefix (ESB99887766) or hyphen/dot-joined uppercase
+      // ISO prefix (ES-B-99.887.766) without consuming prose words like "to ".
+      if (
+        gap === ""
+        || (
+          (gap === "-" || gap === ".")
+          && result.charCodeAt(p0) >= 65 && result.charCodeAt(p0) <= 90
+          && result.charCodeAt(p1) >= 65 && result.charCodeAt(p1) <= 90
+        )
+      ) {
+        return p0;
+      }
+    }
+  }
+  if (kind === "bank" && matchNormStart >= 4) {
+    const p0 = origIndices[matchNormStart - 4]!;
+    const p1 = origIndices[matchNormStart - 3]!;
+    const p2 = origIndices[matchNormStart - 2]!;
+    const p3 = origIndices[matchNormStart - 1]!;
+    const beforePrefixOk = p0 === 0 || !isAlnumCode(result.charCodeAt(p0 - 1));
+    if (
+      beforePrefixOk
+      && isAsciiLetterCode(result.charCodeAt(p0))
+      && isAsciiLetterCode(result.charCodeAt(p1))
+      && isDigitCode(result.charCodeAt(p2))
+      && isDigitCode(result.charCodeAt(p3))
+    ) {
+      const gap = result.slice(p3 + 1, directStart);
+      if (gap.length <= 2) return p0;
+    }
+  }
+  if (directStart === 0 || !isAlnumCode(result.charCodeAt(directStart - 1))) {
+    return directStart;
+  }
+  return undefined;
+}
+
 /** Remove/mask JSON-looking `"key": scalar` pairs, then scrub withheld copies. */
 function scrubText(text: string, copies: Copies): string {
   let removed = false;
@@ -263,11 +419,86 @@ function scrubText(text: string, copies: Copies): string {
     return `"${key}"${colon}${JSON.stringify(maskBankIdentifier(scalar))}${comma}`;
   });
   if (removed) result = result.replace(/,(\s*[}\]])/gu, "$1");
-  // Longest first so a value is not partially replaced by one of its substrings.
-  for (const [copy, replacement] of [...copies].sort((a, b) => b[0].length - a[0].length)) {
-    if (result.includes(copy)) result = result.split(copy).join(replacement);
+  if (copies.exact.size === 0 && copies.normalized.size === 0) return result;
+
+  const replacements: SpanReplacement[] = [];
+
+  // 1. Exact / punctuated secrets (longest first) with alphanumeric boundaries.
+  if (copies.exact.size > 0) {
+    const sortedExact = [...copies.exact].sort((a, b) => b[0].length - a[0].length);
+    for (const [copy, replacement] of sortedExact) {
+      let from = 0;
+      const startsAlnum = isAlnumCode(copy.charCodeAt(0));
+      const endsAlnum = isAlnumCode(copy.charCodeAt(copy.length - 1));
+      while (from <= result.length - copy.length) {
+        const idx = result.indexOf(copy, from);
+        if (idx === -1) break;
+        const end = idx + copy.length;
+        from = idx + 1;
+        if (startsAlnum && idx > 0 && isAlnumCode(result.charCodeAt(idx - 1))) continue;
+        if (endsAlnum && end < result.length && isAlnumCode(result.charCodeAt(end))) continue;
+        if (!overlapsExisting(replacements, idx, end)) {
+          replacements.push({ start: idx, end, replacement });
+        }
+      }
+    }
   }
-  return result;
+
+  // 2. Separator-tolerant, case-folded, prefix-aware normalized scan per chunk.
+  if (copies.normalized.size > 0) {
+    const sortedNormalized = [...copies.normalized.values()].sort((a, b) => b.form.length - a.form.length);
+    const n = result.length;
+    let i = 0;
+    while (i < n) {
+      if (!isAlnumCode(result.charCodeAt(i))) {
+        i++;
+        continue;
+      }
+      const chars: string[] = [];
+      const origIndices: number[] = [];
+      while (i < n) {
+        const code = result.charCodeAt(i);
+        if (isAlnumCode(code)) {
+          chars.push(result[i]!.toLowerCase());
+          origIndices.push(i);
+          i++;
+        } else if (isFormattingSeparatorCode(code)) {
+          i++;
+        } else {
+          break;
+        }
+      }
+      if (chars.length < MIN_SCRUB_LENGTH) continue;
+      const norm = chars.join("");
+      for (const entry of sortedNormalized) {
+        if (entry.form.length > norm.length) continue;
+        let from = 0;
+        while (from <= norm.length - entry.form.length) {
+          const matchStart = norm.indexOf(entry.form, from);
+          if (matchStart === -1) break;
+          from = matchStart + 1;
+          const matchLast = matchStart + entry.form.length - 1;
+          const endIdx = origIndices[matchLast]! + 1;
+          if (endIdx < n && isAlnumCode(result.charCodeAt(endIdx))) continue;
+          const startIdx = resolveMatchStart(result, origIndices, matchStart, entry.kind);
+          if (startIdx === undefined) continue;
+          if (!overlapsExisting(replacements, startIdx, endIdx)) {
+            replacements.push({ start: startIdx, end: endIdx, replacement: entry.replacement });
+          }
+        }
+      }
+    }
+  }
+
+  if (replacements.length === 0) return result;
+  replacements.sort((a, b) => a.start - b.start);
+  let out = "";
+  let cursor = 0;
+  for (const r of replacements) {
+    out += result.slice(cursor, r.start) + r.replacement;
+    cursor = r.end;
+  }
+  return out + result.slice(cursor);
 }
 
 function redactPolicyValue(value: unknown, copies: Copies, mode: PolicyCategory, depth: number): unknown {
@@ -303,13 +534,15 @@ function redactPolicyValue(value: unknown, copies: Copies, mode: PolicyCategory,
  * Returns a redacted CLONE of an MCP tool or resource result: withheld keys
  * are removed (bank identifiers are masked to their last 4 characters, which
  * keeps output schemas that require the field valid), and copies of a withheld
- * value in its raw, lower-case or separator-free form are scrubbed from text
- * blocks and other string fields. Other spellings (for example a spaced IBAN
- * in free text) are not detected.
+ * value — including case-folded, separator-formatted (spaces, hyphens, dots),
+ * country-prefix-stripped tax IDs, and IBAN domestic bodies — are scrubbed from
+ * text blocks and other string fields. `get_invoice_einvoice` is intentionally
+ * exempt from withholding seller/buyer tax IDs and IBANs inside its raw e-invoice
+ * XML or Factur-X PDF artifact (and is excluded from reviewed profiles).
  */
 export function redactPolicyOutput<T>(result: T): T {
   if (result === null || typeof result !== "object") return result;
-  const copies: Copies = new Map();
+  const copies = createCopies();
   collectCopies(result, copies, undefined, 0);
   return redactPolicyValue(result, copies, undefined, 0) as T;
 }
