@@ -174,6 +174,10 @@ export function registerMcpSurface(
     applyMuseProfile(server);
   }
 
+  // Profile wrappers above may delete withheld keys in place. Apply the same
+  // policy again closest to the handlers, while those keys still exist, so
+  // their copies in free-text fields and text blocks are scrubbed too.
+  installOutputPolicyBoundary(server);
   registerAllTools(server, client);
   applyFiscalAliases(server);
   registerAllResources(server, options.includeDynamicResources ? client : undefined);
