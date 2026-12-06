@@ -303,3 +303,88 @@ test("redaction stays linear on long whitespace runs", () => {
   assert.equal((out.structuredContent as Record<string, unknown>).notes, run);
   assert.ok(elapsed < 200, `redaction took ${elapsed.toFixed(0)} ms on 100k-space runs`);
 });
+
+// Reviewed profiles sit behind the same boundary. Each composition a host can
+// select (stdio: any mode, full or grouped; Worker: OpenAI full) must withhold
+// the identifiers through a real client call, not only keep its tool count.
+const reviewedCompositions: Array<[string, McpSurfaceComposition]> = [
+  ["remote OpenAI profile", remoteMcpSurfaceComposition(true, false)],
+];
+for (const grouped of [false, true]) {
+  const mode = grouped ? "grouped" : "full";
+  reviewedCompositions.push(
+    [`local OpenAI profile (${mode})`, localMcpSurfaceComposition(true, grouped)],
+    [`local Google profile (${mode})`, localMcpSurfaceComposition(false, grouped, false, true)],
+    [`local Muse profile (${mode})`, localMcpSurfaceComposition(false, grouped, false, false, true)],
+  );
+}
+
+for (const [label, composition] of reviewedCompositions) {
+  test(`${label}: client reads withhold tax and bank identifiers`, async () => {
+    const { client, close } = await connect(stubApi(), composition);
+    try {
+      for (const call of [
+        { name: "list_clients", arguments: {} },
+        { name: "get_client", arguments: { id: "client_synthetic" } },
+      ]) {
+        const result = await client.callTool(call);
+        assert.notEqual(result.isError, true, `${label} ${call.name} failed: ${JSON.stringify(result.content)}`);
+        assertNoPrivateValues(`${label} ${call.name}`, result);
+        assert.match(JSON.stringify(result), /Synthetic Customer SL/, `${label} ${call.name} returned no client record`);
+      }
+    } finally { await close(); }
+  });
+}
+
+// Profile wrappers that delete withheld keys in place must not stop the
+// boundary from scrubbing copies of those values in document free text.
+test("every profile scrubs copies of withheld values from document notes and descriptions", async () => {
+  const demo = new DemoFrihetClient();
+  const inject = (record: unknown): unknown =>
+    record !== null && typeof record === "object" && !Array.isArray(record) && typeof (record as { id?: unknown }).id === "string"
+      ? { ...record, clientTaxId: TAX_ID, iban: IBAN, notes: `Pay to ${IBAN}, CIF ${TAX_ID}`, description: `CIF ${TAX_ID} / ${IBAN}` }
+      : record;
+  const api = new Proxy(demo, {
+    get: (target, method) => {
+      const value = (target as unknown as Record<PropertyKey, unknown>)[method];
+      if (typeof value !== "function") return value;
+      return async (...args: unknown[]) => {
+        const result = await (value as (...a: unknown[]) => Promise<unknown>).apply(target, args);
+        const list = result as { data?: unknown[] } | null;
+        return list && Array.isArray(list.data) ? { ...list, data: list.data.map(inject) } : inject(result);
+      };
+    },
+  }) as unknown as IFrihetClient;
+  const ids = {
+    get_invoice: (await demo.listInvoices({ limit: 1 })).data[0]!.id,
+    get_quote: (await demo.listQuotes({ limit: 1 })).data[0]!.id,
+    get_expense: (await demo.listExpenses({ limit: 1 })).data[0]!.id,
+  };
+  const profiles: Array<[string, McpSurfaceComposition]> = [
+    ["default local", localMcpSurfaceComposition(false, false)],
+    ["remote full host", remoteMcpSurfaceComposition(false, false)],
+    ["local OpenAI", localMcpSurfaceComposition(true, false)],
+    ["remote OpenAI", remoteMcpSurfaceComposition(true, false)],
+    ["local Claude", localMcpSurfaceComposition(false, false, true)],
+    ["local Google", localMcpSurfaceComposition(false, false, false, true)],
+    ["local Muse", localMcpSurfaceComposition(false, false, false, false, true)],
+  ];
+  for (const [label, composition] of profiles) {
+    const { client, close } = await connect(api, composition);
+    try {
+      const listed = new Set((await client.listTools()).tools.map((tool) => tool.name));
+      let calls = 0;
+      for (const [name, args] of [
+        ["get_invoice", { id: ids.get_invoice }], ["get_quote", { id: ids.get_quote }],
+        ["get_expense", { id: ids.get_expense }], ["list_expenses", {}],
+      ] as const) {
+        if (!listed.has(name)) continue;
+        const result = await client.callTool({ name, arguments: args });
+        assert.notEqual(result.isError, true, `${label} ${name} failed: ${JSON.stringify(result.content)}`);
+        assertNoPrivateValues(`${label} ${name}`, result);
+        calls++;
+      }
+      assert.ok(calls > 0, `${label} exercised no document tool`);
+    } finally { await close(); }
+  }
+});
