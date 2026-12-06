@@ -549,7 +549,7 @@ test("every profile scrubs formatted tax IDs, spaced/dashed IBANs, domestic bodi
   }
 });
 
-test("get_invoice_einvoice scope exception: unredacted XML/PDF on unreviewed profiles, excluded on reviewed profiles", async () => {
+test("get_invoice_einvoice and einvoice_export scope exception: unredacted XML/PDF on unreviewed profiles, excluded on reviewed profiles", async () => {
   const E_INVOICE_NIF = "B99887766";
   const E_INVOICE_IBAN = "ES9121000418450200051332";
   const einvoiceApi = new Proxy({}, {
@@ -563,6 +563,16 @@ test("get_invoice_einvoice scope exception: unredacted XML/PDF on unreviewed pro
           filename: "inv_einvoice_1.xml",
         };
       }
+      if (method === "exportEInvoice") {
+        return {
+          invoiceId: "inv_einvoice_1",
+          format: "facturae",
+          signed: false,
+          filename: "inv_einvoice_1.xml",
+          contentType: "application/xml",
+          xml: `<Facturae><SellerTaxID>${E_INVOICE_NIF}</SellerTaxID><IBAN>${E_INVOICE_IBAN}</IBAN></Facturae>`,
+        };
+      }
       return { id: "synthetic" };
     },
   }) as IFrihetClient;
@@ -574,15 +584,28 @@ test("get_invoice_einvoice scope exception: unredacted XML/PDF on unreviewed pro
     const { client, close } = await connect(einvoiceApi, composition);
     try {
       const listed = (await client.listTools()).tools;
-      const tool = listed.find((entry) => entry.name === "get_invoice_einvoice");
-      assert.ok(tool, `${label} must expose get_invoice_einvoice`);
-      assert.match(tool.description ?? "", /tax IDs and IBANs unredacted/iu);
+      const getTool = listed.find((entry) => entry.name === "get_invoice_einvoice");
+      assert.ok(getTool, `${label} must expose get_invoice_einvoice`);
+      assert.match(getTool.description ?? "", /tax IDs and IBANs unredacted/iu);
 
-      const result = await client.callTool({ name: "get_invoice_einvoice", arguments: { id: "inv_einvoice_1" } });
-      assert.notEqual(result.isError, true, JSON.stringify(result.content));
-      const structured = result.structuredContent as { xml?: string };
-      assert.ok(structured.xml?.includes(E_INVOICE_NIF), `${label} must preserve seller tax ID in e-invoice XML`);
-      assert.ok(structured.xml?.includes(E_INVOICE_IBAN), `${label} must preserve IBAN in e-invoice XML`);
+      const getResult = await client.callTool({ name: "get_invoice_einvoice", arguments: { id: "inv_einvoice_1" } });
+      assert.notEqual(getResult.isError, true, JSON.stringify(getResult.content));
+      const getStructured = getResult.structuredContent as { xml?: string };
+      assert.ok(getStructured.xml?.includes(E_INVOICE_NIF), `${label} must preserve seller tax ID in get_invoice_einvoice XML`);
+      assert.ok(getStructured.xml?.includes(E_INVOICE_IBAN), `${label} must preserve IBAN in get_invoice_einvoice XML`);
+
+      const exportTool = listed.find((entry) => entry.name === "einvoice_export");
+      assert.ok(exportTool, `${label} must expose einvoice_export`);
+      assert.match(exportTool.description ?? "", /tax IDs and IBANs unredacted/iu);
+
+      const exportResult = await client.callTool({
+        name: "einvoice_export",
+        arguments: { invoiceId: "inv_einvoice_1", format: "facturae" },
+      });
+      assert.notEqual(exportResult.isError, true, JSON.stringify(exportResult.content));
+      const exportStructured = exportResult.structuredContent as { xml?: string };
+      assert.ok(exportStructured.xml?.includes(E_INVOICE_NIF), `${label} must preserve seller tax ID in einvoice_export XML`);
+      assert.ok(exportStructured.xml?.includes(E_INVOICE_IBAN), `${label} must preserve IBAN in einvoice_export XML`);
     } finally { await close(); }
   }
 
@@ -596,6 +619,71 @@ test("get_invoice_einvoice scope exception: unredacted XML/PDF on unreviewed pro
     try {
       const listed = (await client.listTools()).tools.map((entry) => entry.name);
       assert.equal(listed.includes("get_invoice_einvoice"), false, `${label} must exclude get_invoice_einvoice`);
+      assert.equal(listed.includes("einvoice_export"), false, `${label} must exclude einvoice_export`);
+    } finally { await close(); }
+  }
+});
+
+test("payroll_export strips passthrough DNI/SSN/taxId and scrubs formatted copies across default, grouped, and Claude profiles", async () => {
+  const PAYROLL_DNI = "12345678Z";
+  const PAYROLL_SSN = "987654321";
+  const PAYROLL_IBAN = "ES9121000418450200051332";
+  const PAYROLL_DOMESTIC = "21000418450200051332";
+  const payrollApi = new Proxy({}, {
+    get: (_target, method) => async () => {
+      if (method === "exportPayroll") {
+        return {
+          month: "2026-10",
+          format: "a3",
+          employees: [{
+            id: "emp_1",
+            name: "Synthetic Payroll Employee",
+            nss: "281234567840",
+            dni: PAYROLL_DNI,
+            ssn: PAYROLL_SSN,
+            irpfPct: 12,
+            salaryGrossAnnual: 36000,
+            convenioColectivo: null,
+            categoriaProfesional: null,
+            prorrateoPagasExtras: false,
+            formaPago: "transferencia",
+            iban: PAYROLL_IBAN,
+            notes: `DNI 12.345.678-Z SSN 987-65-4321 IBAN ES91 2100 0418 4502 0005 1332 CCC ${PAYROLL_DOMESTIC}`,
+          }],
+          summary: { exportedCount: 1, skippedNotReady: 0, totalGrossAnnual: 36000 },
+        };
+      }
+      return { id: "synthetic" };
+    },
+  }) as IFrihetClient;
+
+  const leaked = [
+    PAYROLL_DNI, "12.345.678-Z",
+    PAYROLL_SSN, "987-65-4321",
+    PAYROLL_IBAN, "ES91 2100 0418 4502 0005 1332", PAYROLL_DOMESTIC,
+  ];
+
+  for (const [label, composition, expectNssPresent] of [
+    ["default local", localMcpSurfaceComposition(false, false), true],
+    ["default local (grouped)", localMcpSurfaceComposition(false, true), true],
+    ["remote full host (grouped)", remoteMcpSurfaceComposition(false, true), true],
+    ["local Claude", localMcpSurfaceComposition(false, true, true), false],
+  ] as const) {
+    const { client, close } = await connect(payrollApi, composition);
+    try {
+      const result = await client.callTool({ name: "payroll_export", arguments: { format: "a3", month: "2026-10" } });
+      assert.notEqual(result.isError, true, `${label}: ${JSON.stringify(result.content)}`);
+      assertNoPrivateValues(`${label} payroll_export`, result, leaked);
+      const employee = ((result.structuredContent as Record<string, unknown>).employees as Record<string, unknown>[])[0]!;
+      assert.equal("dni" in employee, false, `${label} kept dni`);
+      assert.equal("ssn" in employee, false, `${label} kept ssn`);
+      if (expectNssPresent) {
+        assert.equal(employee.iban, "****1332");
+        assert.equal(employee.nss, "281234567840");
+      } else {
+        assert.equal("iban" in employee, false, `${label} kept iban`);
+        assert.equal("nss" in employee, false, `${label} kept nss`);
+      }
     } finally { await close(); }
   }
 });
