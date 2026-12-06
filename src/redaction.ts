@@ -10,10 +10,11 @@
  *   - server-composition.ts — applies the narrower policy subset
  *     (redactPolicyOutput: tax ids, bank identifiers, secrets, credentials) to
  *     every tool and resource result in EVERY profile, default included.
- *     Explicit scope exception: `get_invoice_einvoice` (exposed only on
- *     unreviewed/full profiles; excluded from reviewed profiles) intentionally
- *     returns the stored e-invoice XML or Factur-X PDF artifact, which
- *     legally requires seller/buyer tax IDs and payment IBANs unredacted.
+ *     Explicit scope exception: `get_invoice_einvoice` and `einvoice_export`
+ *     (exposed only on unreviewed/full profiles; excluded from reviewed
+ *     profiles) intentionally return raw e-invoice XML or Factur-X PDF
+ *     artifacts, which legally require seller/buyer tax IDs and payment IBANs
+ *     unredacted.
  *   - openai-profile.ts / google-profile.ts / muse-profile.ts /
  *     claude-output-privacy.ts — additionally strip the full list below from
  *     tool I/O on the reviewed profiles.
@@ -155,11 +156,11 @@ export const SENSITIVE_FIELD_NAMES: readonly string[] = [
  * on purpose: payment links, request ids and document numbers stay available
  * on the full profile.
  *
- * Explicit scope exception: `get_invoice_einvoice` (exposed only on the
- * default/full profiles and excluded from OpenAI, Claude, Google, and Muse
- * reviewed profiles) returns the raw e-invoice XML or Factur-X PDF artifact,
- * where seller/buyer tax identifiers and bank identifiers are legally mandated
- * and left intact.
+ * Explicit scope exception: `get_invoice_einvoice` and `einvoice_export`
+ * (exposed only on the default/full profiles and excluded from OpenAI, Claude,
+ * Google, and Muse reviewed profiles) return raw e-invoice XML or Factur-X
+ * PDF artifacts, where seller/buyer tax identifiers and bank identifiers are
+ * legally mandated for e-invoice interchange and left intact.
  *
  * Keys match on their trailing words, case- and separator-insensitive, so
  * `clientTaxId`, `VAT_NUMBER`, `buyer-nif`, `apiKeySecret` and `pfxPassword`
@@ -167,6 +168,7 @@ export const SENSITIVE_FIELD_NAMES: readonly string[] = [
  */
 const POLICY_TAX_ID_SUFFIXES = new Set([
   "taxid", "taxidnormalized", "vatnumber", "vatid", "vatno", "nif", "cif", "nie", "dni",
+  "ssn", "socialsecuritynumber",
   // A Spanish national identity document number is the holder's NIF.
   "iddocument", "nationalid",
 ]);
@@ -536,9 +538,10 @@ function redactPolicyValue(value: unknown, copies: Copies, mode: PolicyCategory,
  * keeps output schemas that require the field valid), and copies of a withheld
  * value — including case-folded, separator-formatted (spaces, hyphens, dots),
  * country-prefix-stripped tax IDs, and IBAN domestic bodies — are scrubbed from
- * text blocks and other string fields. `get_invoice_einvoice` is intentionally
- * exempt from withholding seller/buyer tax IDs and IBANs inside its raw e-invoice
- * XML or Factur-X PDF artifact (and is excluded from reviewed profiles).
+ * text blocks and other string fields. `get_invoice_einvoice` and
+ * `einvoice_export` are intentionally exempt from withholding seller/buyer
+ * tax IDs and IBANs inside their raw e-invoice XML or Factur-X PDF artifacts
+ * (and are excluded from reviewed profiles).
  */
 export function redactPolicyOutput<T>(result: T): T {
   if (result === null || typeof result !== "object") return result;
