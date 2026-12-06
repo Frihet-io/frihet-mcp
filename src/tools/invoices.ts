@@ -706,10 +706,12 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
         "Factur-X returns `application/pdf` bytes encoded in `base64`. Both include `id`, `contentType`, and `sizeBytes`. " +
         "XML larger than 5 MiB or PDF larger than 25 MiB is rejected with `413 payload_too_large`. " +
         "Only available after the invoice has been saved/sent. " +
+        "Unlike JSON tool outputs, the returned e-invoice XML/PDF artifact retains legally required seller/buyer tax IDs and IBANs unredacted. " +
         "/ Descarga el artefacto de factura electronica guardado. Los formatos XML devuelven texto UTF-8 estricto en `xml`; " +
         "Factur-X devuelve bytes `application/pdf` codificados en `base64`. Ambos incluyen `id`, `contentType` y `sizeBytes`. " +
         "XML mayor de 5 MiB o PDF mayor de 25 MiB se rechaza con `413 payload_too_large`. " +
-        "Solo disponible despues de guardar o enviar la factura.",
+        "Solo disponible despues de guardar o enviar la factura. " +
+        "A diferencia de las respuestas JSON, el artefacto XML/PDF devuelto conserva sin redaccion los identificadores fiscales e IBAN legalmente obligatorios.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         id: z.string().describe("Invoice ID / ID de la factura"),
