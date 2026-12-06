@@ -189,7 +189,7 @@ describe("anti-defang contract", () => {
     );
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],
-      "c570989bee0e4204bb099ebd9c91b95708eb6c7fb0286c36f8814e519a028c39",
+      "3acf4dc6ae9bc2987920e746ef4ffc3d66d2c0bdd3b8ea08bf3cbc39a4a439c3",
     );
     assert.deepEqual(APPROVED_PLATFORM_TELEMETRY, {
       "workers/remote-mcp/wrangler.toml|cloudflare-observability": "enabled",

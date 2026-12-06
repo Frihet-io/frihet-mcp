@@ -94,7 +94,7 @@ Real prompts, grouped by area.
 | Tax and reporting | "Prepare my quarterly tax summary" · "Give me this month's profit and loss" |
 | Webhooks | "Set up a webhook to notify https://my-app.com/hook when invoices are paid" |
 
-Beyond these, the catalogue covers banking, e-invoicing, time tracking, recurring invoices, HR and payroll, POS and more. See the [full catalogue](#full-catalogue).
+Beyond these, the catalogue covers banking reconciliation, e-invoicing, time tracking, recurring invoices, HR leave/attendance and payroll readiness, POS and more. See the [full catalogue](#full-catalogue).
 
 ---
 
@@ -336,8 +336,8 @@ At validation on 2026-11-28 the deployed origin still published 87 paths, so pay
 | `einvoice_export` | Export e-invoice data in machine-readable formats (JSON/XML) for archival or integration |
 | `face_submit` | Submit invoice to FACe (Spain B2G government e-invoicing platform) |
 | `face_status` | Poll submission status from FACe for a submitted invoice |
-| `ticketbai_submit` | Submit TicketBAI fiscal record to Basque Country tax authority (Hacienda) |
-| `ticketbai_status` | Poll TicketBAI submission status from the Basque tax authority |
+| `ticketbai_submit` | TicketBAI submission route in catalogue — Frihet does not submit through TicketBAI/BATUZ |
+| `ticketbai_status` | TicketBAI status route in catalogue — Frihet does not submit through TicketBAI/BATUZ |
 | `ksef_submit` | **NOT_DEPLOYED**: submit an invoice to KSeF (Poland). Returns a labeled "unavailable" error until activated |
 
 ### Time Tracking (6)
@@ -471,8 +471,8 @@ At validation on 2026-11-28 the deployed origin still published 87 paths, so pay
 | `get_modelo_390_summary` | Annual IVA summary (Modelo 390) |
 | `get_modelo_180_summary` | Annual withholding summary for rentals (Modelo 180) — not deployed, returns `NOT_DEPLOYED` |
 | `get_modelo_347_summary` | Annual third-party transactions >€3,005 (Modelo 347) |
-| `verifactu_status` | Get VeriFactu submission status for a fiscal record |
-| `verifactu_resubmit` | Resubmit a rejected VeriFactu fiscal record |
+| `verifactu_status` | Get VeriFactu submission status for a fiscal record (peninsula/mainland IVA; no VeriFactu submission for Canary Islands IGIC) |
+| `verifactu_resubmit` | Resubmit a rejected VeriFactu fiscal record (peninsula/mainland IVA only) |
 
 ### Vacation Rentals / Stay (5)
 
@@ -518,11 +518,13 @@ At validation on 2026-11-28 the deployed origin still published 87 paths, so pay
 | `overtime_report` | Read daily/weekly overtime, aggregate minutes/hours, and compliance alerts computed over the selected YYYY or YYYY-MM records |
 | `anomaly_list` | List attendance anomalies (missing punches, excessive overtime) |
 
-### Payroll (2)
+### Payroll Preparation (2)
+
+> Frihet does not calculate or execute payroll; these read-only tools return normalized preparation data only.
 
 | Tool | What it does |
 |------|-------------|
-| `payroll_export` | Read normalized payroll-ready employee data; the format value is an echoed destination label, not a generated file |
+| `payroll_export` | Read normalized payroll-ready employee JSON; the format value is an echoed destination label, not a generated file |
 | `payroll_checklist` | List payable employees with payroll-profile readiness, missing fields, and monthly review state |
 
 
