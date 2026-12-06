@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "b20453031739c44bca08e59ad081d41c1a5e04686af77affff9959642db2596a", // adds W4 ERP parity tests only; all other scripts, deps, lifecycle and network settings unchanged
+  "package.json": "2beca426f291c5ed3a7696757f17b3cf5a79a6fe9551dae11632606a92e047cb", // adds the default-profile output privacy test to `test` only; earlier: W4 ERP parity tests; all other scripts, deps, lifecycle and network settings unchanged
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -303,7 +303,7 @@ export const APPROVED_PUBLISHED_FILE_HASHES = Object.freeze({
   "assets/banner-light.svg": "4e9a087513a09a507b37578d80ef967f533b924a21dd39b14f4ec674f9d7a5b6",
   "assets/logo-400.png": "5d9da4692a5f34cef61c59a40521a10c9bbe5d70a39e67f34dd49ec05b2da2dd",
   "docs/agent-onboarding.json": "17ea0400ced9f6494dbfe766a9ee86b7fcc011213e2d8f054b0ac1f35f7d3dbe", // W4 tool inventory and conditional issuance effects; no new emitter
-  "README.md": "cac0ce52fd73bd52f826de8f8f4bd8f154df91c442e5945219bf5a7a87b1b024", // W4 tool/count documentation and explicit source-versus-deployed OpenAPI status; no runtime emitter
+  "README.md": "c570989bee0e4204bb099ebd9c91b95708eb6c7fb0286c36f8814e519a028c39", // supplier receipt routing and first-party how-to links; no runtime emitter
   "LICENSE": "4114205a864bbaf10b8c6fe8659cb7504562447c47c500fe4d0032dcf3aa2c97",
 });
 export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
