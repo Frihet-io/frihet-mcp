@@ -695,10 +695,19 @@ jobs:
             exit 1
           fi
           # The dist.tarball URL is what npm publishes; the tarball behind
-          # it is the artifact users install. We sha256-compare.
-          REGISTRY_TARBALL_URL="$(npm view "@frihet/mcp-server@${VERSION}" dist.tarball)"
+          # it is the artifact users install. Wait briefly for npm CDN readback
+          # propagation across replicas after OIDC publish, then sha256-compare.
+          REGISTRY_TARBALL_URL=""
+          for ATTEMPT in $(seq 1 12); do
+            REGISTRY_TARBALL_URL="$(npm view "@frihet/mcp-server@${VERSION}" dist.tarball 2>/dev/null || true)"
+            if [ -n "$REGISTRY_TARBALL_URL" ]; then
+              break
+            fi
+            echo "::notice::Waiting for npm registry propagation of @frihet/mcp-server@${VERSION} (attempt ${ATTEMPT}/12)"
+            sleep 10
+          done
           if [ -z "$REGISTRY_TARBALL_URL" ]; then
-            echo "::error::npm view returned no dist.tarball for @frihet/mcp-server@${VERSION}"
+            echo "::error::npm view returned no dist.tarball for @frihet/mcp-server@${VERSION} after 12 attempts"
             exit 1
           fi
           curl -fsSL --retry 3 --retry-delay 5 -o registry.tarball "$REGISTRY_TARBALL_URL"
@@ -727,7 +736,15 @@ jobs:
           SOURCE_COMMIT: ${{ needs.preflight.outputs.sourceCommit }}
         run: |
           set -euo pipefail
-          GIT_HEAD="$(npm view "@frihet/mcp-server@${{ inputs.version }}" gitHead || true)"
+          GIT_HEAD=""
+          for ATTEMPT in $(seq 1 6); do
+            GIT_HEAD="$(npm view "@frihet/mcp-server@${{ inputs.version }}" gitHead 2>/dev/null || true)"
+            if [ -n "$GIT_HEAD" ]; then
+              break
+            fi
+            echo "::notice::Waiting for npm gitHead propagation (attempt ${ATTEMPT}/6)"
+            sleep 5
+          done
           # npm 10.x on Node 22 returns gitHead for trusted-publisher
           # publishes; absent gitHead is a release-anchor RED.
           if [ -z "$GIT_HEAD" ]; then
