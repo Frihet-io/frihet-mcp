@@ -107,6 +107,10 @@ for (const [label, claude] of SURFACES) {
         const igic = await search(client, { query: "IGIC" });
         assert.equal(igic.count, 0);
         assert.match(igic.next, /group='fiscal'/, "IGIC negative needs a next step");
+        // Invoice/quote tools accept an IGIC rate/location as input fields that
+        // are not indexed: the miss must not read as "IGIC unsupported".
+        assert.match(igic.next, /Field-level support/);
+        assert.match(igic.next, /describe_tool/);
         assert.ok(igic.next.length <= 600);
         // Suggestions never reintroduce a hidden (not deployed) tool.
         for (const q of ["aiem", "modelo_415_summary", "frihet_aiem_calcuate"]) {
@@ -114,6 +118,10 @@ for (const [label, claude] of SURFACES) {
           assert.deepEqual(r.tools, []);
           assert.ok(!(r.suggestions ?? []).some((s) => /aiem|_41[58]_|_425_|_20[02]_/.test(s)), `${q}: ${r.suggestions}`);
         }
+        // A cut at the length cap must never forge an id: "...modelo 4201" -> 420.
+        const forged = await search(client, { query: `${"a ".repeat(123)}modelo 4201 tail` });
+        assert.equal(forged.unserved, undefined, "truncation forged a model id");
+        assert.doesNotMatch(forged.next, /Modelo 420/);
         // Pathological input stays bounded and deterministic.
         const huge = await search(client, { query: "invoice ".repeat(5000) });
         assert.ok(huge.count > 0 && huge.count <= 25);
@@ -195,6 +203,33 @@ describe("diagnostic access to unavailable tools (general surface only: Claude e
     const notDeployed = diag.tools.filter((t) => /^NOT DEPLOYED/i.test(t.summary));
     assert.ok(notDeployed.length >= 7);
     assert.ok(notDeployed.every((t) => t.available === false), "NOT DEPLOYED tool classified as available");
+  });
+});
+
+describe("honest lexical hits on the general surface", () => {
+  test("a deployed tool that mentions KSeF is returned and stays callable; the undeployed one stays hidden", async () => {
+    const { client, close } = await open(false);
+    try {
+      const r = await search(client, { query: "ksef" });
+      assert.ok(r.count >= 1);
+      assert.ok(r.tools.every((t) => t.name !== "ksef_submit" && t.capability?.callability !== "unavailable"));
+      assert.match(r.next, /1 registered tool\(s\) match but are not deployed/);
+      const diag = await search(client, { query: "ksef include:unavailable" });
+      assert.equal(diag.tools[0]!.name, "ksef_submit");
+      assert.equal(diag.tools[0]!.available, false);
+    } finally { await close(); }
+  });
+
+  test("describe_tool by exact name still answers an undeployed tool, and a typo suggests it", async () => {
+    const { client, close } = await open(false);
+    try {
+      const typo = await client.callTool({ name: "describe_tool", arguments: { name: "frihet_aiem_calcuate" } });
+      const body = JSON.parse((typo.content as Array<{ text: string }>)[0]!.text) as { suggestions: string[] };
+      assert.equal(body.suggestions[0], "frihet_aiem_calculate");
+      const d = await client.callTool({ name: "describe_tool", arguments: { name: body.suggestions[0]! } });
+      assert.ok(!d.isError);
+      assert.match((d.structuredContent as { description: string }).description, /^NOT DEPLOYED/);
+    } finally { await close(); }
   });
 });
 

@@ -836,8 +836,12 @@ function registerMetaTools(
           [...catalog.values()].filter((e) => !e.unavailable).map((e) => e.name),
         );
         const shown = rawQuery.length > 60 ? `${rawQuery.slice(0, 57)}...` : rawQuery;
+        // Only tool names/descriptions are searched. A tax regime can still be
+        // accepted as an input of a tool that never says its name (IGIC rate or
+        // location on invoice/quote tools), so a miss must not read as "unsupported".
         next =
-          `No available tool matches '${shown}'.` +
+          `No available tool matches '${shown}' by name or description.` +
+          (touchesFiscal(parsed) ? " Field-level support (e.g. a tax rate or location input on invoice/quote tools) is not searched: check describe_tool(name)." : "") +
           (suggestions.length > 0 ? ` Did you mean: ${suggestions.join(", ")}?` : "") +
           hidden +
           (touchesFiscal(parsed) ? fiscalHint : "") +
@@ -885,6 +889,8 @@ function registerMetaTools(
       const entry = catalog.get(name) ?? metaCatalog.get(name);
       if (!entry) {
         // Suggest near matches (substring first, then small edit distance).
+        // Unlike search, describe_tool may name not-deployed tools: it answers
+        // them by exact name with their NOT DEPLOYED description (pinned).
         const suggestions = suggestNames(name, [...catalog.keys(), ...metaCatalog.keys()]);
         return {
           content: [

@@ -104,7 +104,9 @@ export function indexTool<T extends DiscoverableTool>(tool: T): IndexedTool<T> {
 
 export function parseQuery(raw: string): ParsedQuery {
   // Bounded: a pathological query must not turn into O(terms x catalog x words).
-  let q = fold(raw).slice(0, 256);
+  // Cut on a word boundary: slicing inside "modelo 4201" would forge the id 420.
+  let q = fold(raw);
+  if (q.length > 256) q = q.slice(0, q.lastIndexOf(" ", 256) > 0 ? q.lastIndexOf(" ", 256) : 0);
   const diagnostic = q.includes(DIAGNOSTIC_TOKEN);
   if (diagnostic) q = q.split(DIAGNOSTIC_TOKEN).join(" ");
 
@@ -208,8 +210,9 @@ function levenshtein(a: string, b: string): number {
  * the query carries is never close: "420" must not suggest a "425"/"303" tool.
  */
 export function suggestNames(query: string, names: Iterable<string>, max = 5): string[] {
-  const q = fold(query).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64);
-  if (!q) return [];
+  const q = fold(query).replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  // Too long to be a mistyped name; truncating could also cut a number in half.
+  if (!q || q.length > 64) return [];
   const digits = q.match(/\d+/g) ?? [];
   const qTokens = q.split("_").filter((t) => t.length >= 3);
   const wholeLimit = Math.max(2, Math.floor(q.length / 4));
