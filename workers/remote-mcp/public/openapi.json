@@ -3,7 +3,7 @@
   "info": {
     "title": "Frihet API",
     "version": "2026-03-18",
-    "description": "The Frihet REST API provides programmatic access to your business data\nin Frihet, the AI-native business management platform for modern businesses.\n\n## Authentication\n\nAll API requests require an API key passed via the `X-API-Key` header.\nGenerate keys from **Settings > API Keys** in the Frihet app.\n\n```\nX-API-Key: fri_your_api_key_here\n```\n\n### API-key scopes\n\nA key without scopes (no list, or an empty one) is unrestricted. A key with a\nnon-empty scope list gets only what the list grants. On such a key, every\nrequest other than `GET` and `HEAD` needs the `write` scope (or `*`), except\nthe read-only `POST /v1/gestoria/aging` and the POS and purchase-order routes,\nwhich check their own `pos:` and `purchase-orders:` scopes. E-invoicing endpoints need an `einvoice:` scope,\nand the sends (`einvoice/export`, `face/submit`, `ticketbai/submit`) also need\n`write` or `einvoice:write`. A request without the scope it needs gets\n`403 Forbidden` with a `detail` naming that scope. The refusal happens before\nthe idempotency gate, so it does not reserve the `Idempotency-Key`.\n`GET /v1/permissions/me` reports `denied.write`, `denied.einvoice` and\n`denied.einvoiceSend` for the calling key.\n\n## Rate Limiting\n\nThe API enforces a rate limit of **100 requests per minute** per API key.\nWhen exceeded, the API returns `429 Too Many Requests` with an integer\ndelta-seconds `Retry-After` header and matching `retryAfter` JSON field.\n\nEvery authenticated response includes rate limit headers:\n\n| Header | Description |\n|--------|-------------|\n| `X-RateLimit-Limit` | Maximum requests per window (100) |\n| `X-RateLimit-Remaining` | Remaining requests in current window |\n| `X-RateLimit-Reset` | Unix timestamp (seconds) when the window resets |\n| `Retry-After` | Integer seconds until the window resets (429 responses) |\n\n## Idempotency\n\nMost POST requests accept an `Idempotency-Key` header to prevent duplicate\nresource creation from network retries. For protected routes, the key is\nreserved against the operation *before* the request is executed, and it stays\nreserved for 24 hours unless released by an explicit pre-write refusal.\n\n```\nIdempotency-Key: 550e8400-e29b-41d4-a716-446655440000\n```\n\nKeys must be at most 64 characters. We recommend UUID v4.\n\nA retry of the same operation gets one of three answers:\n\n| Situation | Response |\n|---|---|\n| The first request finished | The **original status and body**, verbatim, with `X-Idempotent-Replayed: true` |\n| The first request is still running, or its outcome could not be recorded | `409 IDEMPOTENCY_REQUEST_IN_PROGRESS` |\n| The key is live but was used for a **different** operation | `409 IDEMPOTENCY_KEY_REUSED` — the second operation is not executed |\n\nThe replayed status is the **stored** one. A `201` replays as `201`, not `200`.\nThis includes stored error responses: a request that answered `4xx` or `5xx`\nreplays that same status and body, it does not re-execute — except explicit\npre-mutation refusals on `POST /v1/pos/cash-sessions/{id}/close` (`503` when\nthe workspace POS money-authority grant is not enabled and `403 POS_INACTIVE`\nbefore the POS app is activated), which release the reservation instead of\ncaching the refusal for 24 hours.\n\n### When a retry is refused\n\nA `409 IDEMPOTENCY_REQUEST_IN_PROGRESS` after the first request already\nreturned means the outcome could not be recorded — the response was too large\nor unserializable, or the bookkeeping write failed. The API refuses rather than\nexecute a second time, because for a fiscal document a duplicate is not\nrecoverable.\n\n**Reconcile; do not simply retry with a fresh key.** Read the resource back\n(`GET` the collection, or look for the document the operation would have\ncreated) and decide from its actual state. A new key would happily create a\nsecond document, which is exactly what the first key existed to prevent.\n\nAuthentication, rate limiting, and the maximum-request-size check happen before\nthe idempotency gate. Their `401`, `429`, and `413` responses do not reserve a\nkey and are never idempotency replays. API-key scope authorization also\nhappens before replay: the `write` scope for mutations, and the fiscal-send\nscopes for `einvoice/export`, `face/submit`, and `ticketbai/submit`; a current\n`403` does not reserve or alter the key. Authorized writes and fiscal sends\nremain idempotency-protected.\n\nTwo current-state report/check routes deliberately bypass the idempotency gate:\n`POST /v1/gestoria/aging` and\n`POST /v1/portal/domain/{domain}/verify`. They ignore `Idempotency-Key` and\nalways re-evaluate current workspace membership or domain ownership/DNS/SSL.\n\nIdentity note: for every idempotency-protected `POST`, the complete received\nJSON request body and parsed query parameters are part of the operation\nidentity. Object-key order does not matter, including in nested objects, but\narray order does. The credit-note endpoint applies its documented defaults\nfirst, so omitting `fullCredit` is equivalent to sending `fullCredit: true`.\nReusing the same key and path with a different body or query returns\n`409 IDEMPOTENCY_KEY_REUSED` without executing the request.\n\n## API Versioning\n\nEvery response includes an `X-API-Version` header (e.g., `2026-03-18`)\nindicating the current API version. Monitor this header to detect changes.\n\n## Pagination\n\nList endpoints support two pagination strategies:\n\n**Offset pagination:** Use `limit` and `offset` query parameters.\nDefault limit is 50, maximum is 100.\n\n**Cursor pagination:** Use `cursor` and `limit` query parameters.\nPass the `nextCursor` value from a previous response to fetch the next page.\nCursor pagination is more efficient for large datasets and avoids skipped/duplicated\nitems when data changes between requests. When `cursor` is provided, `offset` is ignored.\n\nResponses include `total`, `limit`, `offset`, and optionally `nextCursor`.\n\n## Filtering\n\nList endpoints support filtering by `status` (where applicable), date\nranges using `from` and `to` query parameters in ISO 8601 format (`YYYY-MM-DD`),\nand resource-specific filters like `clientId`, `seriesId`, `vendorId`,\n`category`, `isActive`, and `stage`.\n\n## Field Selection\n\nAll GET endpoints support a `fields` query parameter to select specific fields.\nPass a comma-separated list of field names: `?fields=id,name,total`.\nThe `id` field is always included.\n\n## Errors\n\nAll errors follow a consistent format:\n\n```json\n{\n  \"error\": \"Human-readable error message\",\n  \"details\": [],\n  \"meta\": { \"requestId\": \"uuid\" }\n}\n```\n\nThe `details` array is only present on validation errors (Zod issues).\nThe `meta.requestId` is included on every error response for tracing.\n\n## Resources\n\n- [Documentation](https://docs.frihet.io/desarrolladores/api-rest)\n- [MCP Server](https://mcp.frihet.io)\n- [Status](https://status.frihet.io)\n",
+    "description": "The Frihet REST API provides programmatic access to your business data\nin Frihet, the AI-native business management platform for modern businesses.\n\n## Authentication\n\nAll API requests require an API key passed via the `X-API-Key` header.\nGenerate keys from **Settings > API Keys** in the Frihet app.\n\n```\nX-API-Key: fri_your_api_key_here\n```\n\n### API-key scopes\n\nA key without scopes (no list, or an empty one) is unrestricted. A key with a\nnon-empty scope list gets only what the list grants. On such a key, every\nrequest other than `GET` and `HEAD` needs the `write` scope (or `*`), except\nthe read-only `POST /v1/gestoria/aging` and the POS and purchase-order routes,\nwhich check their own `pos:` and `purchase-orders:` scopes. E-invoicing endpoints need an `einvoice:` scope,\nand the sends (`einvoice/export`, `face/submit`, `ticketbai/submit`) also need\n`write` or `einvoice:write`. A request without the scope it needs gets\n`403 Forbidden` with a `detail` naming that scope. The refusal happens before\nthe idempotency gate, so it does not reserve the `Idempotency-Key`.\n`GET /v1/permissions/me` reports `denied.write`, `denied.einvoice` and\n`denied.einvoiceSend` for the calling key.\n\n## Rate Limiting\n\nThe API enforces a rate limit of **100 requests per minute** per API key.\nWhen exceeded, the API returns `429 Too Many Requests` with an integer\ndelta-seconds `Retry-After` header and matching `retryAfter` JSON field.\n\nEvery authenticated response includes rate limit headers:\n\n| Header | Description |\n|--------|-------------|\n| `X-RateLimit-Limit` | Maximum requests per window (100) |\n| `X-RateLimit-Remaining` | Remaining requests in current window |\n| `X-RateLimit-Reset` | Unix timestamp (seconds) when the window resets |\n| `Retry-After` | Integer seconds until the window resets (429 responses) |\n\n## Idempotency\n\nMost POST requests accept an `Idempotency-Key` header to prevent duplicate\nresource creation from network retries. For protected routes, the key is\nreserved against the operation *before* the request is executed, and it stays\nreserved for 24 hours unless released by an explicit pre-write refusal.\n\n```\nIdempotency-Key: 550e8400-e29b-41d4-a716-446655440000\n```\n\nKeys must be at most 64 characters. We recommend UUID v4.\n\nA retry of the same operation gets one of three answers:\n\n| Situation | Response |\n|---|---|\n| The first request finished | The **original status and body**, verbatim, with `X-Idempotent-Replayed: true` |\n| The first request is still running, or its outcome could not be recorded | `409 IDEMPOTENCY_REQUEST_IN_PROGRESS` |\n| The key is live but was used for a **different** operation | `409 IDEMPOTENCY_KEY_REUSED` — the second operation is not executed |\n\nThe replayed status is the **stored** one. A `201` replays as `201`, not `200`.\nThis includes stored error responses: a request that answered `4xx` or `5xx`\nreplays that same status and body, it does not re-execute — except explicit\npre-mutation refusals on `POST /v1/pos/cash-sessions/{id}/close` (`503` when\nthe workspace POS money-authority grant is not enabled and `403 POS_INACTIVE`\nbefore the POS app is activated), which release the reservation instead of\ncaching the refusal for 24 hours, as well as pre-write `403 PLAN_UPGRADE_REQUIRED`\nrefusals on `POST /v1/invoices/{invoiceId}/credit-note` and recurring invoice\nwrites and pre-write precondition read failures (`500`) in the recurring\ninvoices family.\n\n### When a retry is refused\n\nA `409 IDEMPOTENCY_REQUEST_IN_PROGRESS` after the first request already\nreturned means the outcome could not be recorded — the response was too large\nor unserializable, or the bookkeeping write failed. The API refuses rather than\nexecute a second time, because for a fiscal document a duplicate is not\nrecoverable.\n\n**Reconcile; do not simply retry with a fresh key.** Read the resource back\n(`GET` the collection, or look for the document the operation would have\ncreated) and decide from its actual state. A new key would happily create a\nsecond document, which is exactly what the first key existed to prevent.\n\nAuthentication, rate limiting, and the maximum-request-size check happen before\nthe idempotency gate. Their `401`, `429`, and `413` responses do not reserve a\nkey and are never idempotency replays. API-key scope authorization also\nhappens before replay: the `write` scope for mutations, and the fiscal-send\nscopes for `einvoice/export`, `face/submit`, and `ticketbai/submit`; a current\n`403` does not reserve or alter the key. Authorized writes and fiscal sends\nremain idempotency-protected.\n\nTwo current-state report/check routes deliberately bypass the idempotency gate:\n`POST /v1/gestoria/aging` and\n`POST /v1/portal/domain/{domain}/verify`. They ignore `Idempotency-Key` and\nalways re-evaluate current workspace membership or domain ownership/DNS/SSL.\n\nIdentity note: for every idempotency-protected `POST`, the complete received\nJSON request body and parsed query parameters are part of the operation\nidentity. Object-key order does not matter, including in nested objects, but\narray order does. The credit-note endpoint applies its documented defaults\nfirst, so omitting `fullCredit` is equivalent to sending `fullCredit: true`.\nReusing the same key and path with a different body or query returns\n`409 IDEMPOTENCY_KEY_REUSED` without executing the request.\n\n## API Versioning\n\nEvery response includes an `X-API-Version` header (e.g., `2026-03-18`)\nindicating the current API version. Monitor this header to detect changes.\n\n## Pagination\n\nList endpoints support two pagination strategies:\n\n**Offset pagination:** Use `limit` and `offset` query parameters.\nDefault limit is 50, maximum is 100.\n\n**Cursor pagination:** Use `cursor` and `limit` query parameters.\nPass the `nextCursor` value from a previous response to fetch the next page.\nCursor pagination is more efficient for large datasets and avoids skipped/duplicated\nitems when data changes between requests. When `cursor` is provided, `offset` is ignored.\n\nResponses include `total`, `limit`, `offset`, and optionally `nextCursor`.\n\n## Filtering\n\nList endpoints support filtering by `status` (where applicable), date\nranges using `from` and `to` query parameters in ISO 8601 format (`YYYY-MM-DD`),\nand resource-specific filters like `clientId`, `seriesId`, `vendorId`,\n`category`, `isActive`, and `stage`.\n\n## Field Selection\n\nAll GET endpoints support a `fields` query parameter to select specific fields.\nPass a comma-separated list of field names: `?fields=id,name,total`.\nThe `id` field is always included.\n\n## Errors\n\nAll errors follow a consistent format:\n\n```json\n{\n  \"error\": \"Human-readable error message\",\n  \"details\": [],\n  \"meta\": { \"requestId\": \"uuid\" }\n}\n```\n\nThe `details` array is only present on validation errors (Zod issues).\nThe `meta.requestId` is included on every error response for tracing.\n\n## Resources\n\n- [Documentation](https://docs.frihet.io/desarrolladores/api-rest)\n- [MCP Server](https://mcp.frihet.io)\n- [Status](https://status.frihet.io)\n",
     "contact": {
       "name": "Frihet API Support",
       "url": "https://docs.frihet.io/desarrolladores/api-rest",
@@ -112,6 +112,10 @@
     {
       "name": "E-Invoicing",
       "description": "EN16931-compliant e-invoicing export and B2G submission endpoints.\nSupports 9 formats (Facturae, XRechnung-CII/UBL, Factur-X, FatturaPA, PEPPOL-BIS-3, FA-2-KSeF, UBL, CII).\nFACe (Spain B2G portal) submission and TicketBAI XML/sandbox preview pipelines (live submission to Basque Haciendas Forales is not enabled).\nRequires owner role or API key with `einvoice:*` scope.\nExport and submit also require `write` or `einvoice:write`.\n"
+    },
+    {
+      "name": "Recurring Invoices",
+      "description": "Manage recurring invoice templates (schedule creation, pause/resume, and manual invoice generation). Creating, updating, or manually running templates requires the `pro` plan or above."
     }
   ],
   "paths": {
@@ -649,16 +653,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/WriteScopeForbidden"
-          },
-          "409": {
-            "description": "The invoice cannot be created in the requested state.\nINVOICE_STATUS_DIRECT_PAYMENT_FORBIDDEN: invoices cannot be created\ndirectly with status `paid` or `partial`. Payment Authority V1\n(`POST /v1/invoices/{id}/paid`) is required.\nINVOICE_STATUS_DIRECT_MUTATION_FORBIDDEN: invoices cannot be created\nwith terminal or derived statuses such as `cancelled` or `overdue`.\nCOMPLETE_INVOICE_RECIPIENT_TAX_ID_REQUIRED (`reason`\ncompany_without_tax_id): an invoice created in an issued status, with or\nwithout a supplied number, has no `clientTaxId` (neither in the request nor\non the client record) while its client record declares `clientType`\ncompany. Nothing is written.\nISSUER_TAX_ID_REQUIRED: the workspace fiscal profile carries no tax id,\nso an invoice created in an issued status cannot be issued.\nISSUER_TAX_ID_INVALID: the fiscal profile tax id is Spanish-shaped (DNI,\nNIE or CIF, optional `ES` prefix, spaces and hyphens ignored) and its\ncontrol character is wrong. No invoice is written and no fiscal number is\nconsumed in either case.\nRECIPIENT_TAX_ID_INVALID (this refusal answers 422, `reason`\ncontrol_character, `field` clientTaxId): the recipient tax id is\nSpanish-shaped and its control character is wrong. A recipient id that is\nnot Spanish-shaped (a foreign id, an EU VAT id of another country) is not\nchecksum-validated here, and a missing recipient id keeps its own rules.\nNo invoice is written and no fiscal number is consumed. The client\nfind-or-create runs in its own transaction, before the invoice one, so a\nclient row may already exist when the refusal happens (it is built from\nthe request's own tax id, which this check validated).\n",
+            "description": "Bad request - invalid parameters or request body (Zod `details`, including\n`clientName or clientId is required`). INVALID_CLIENT_ID: `clientId` is not\na valid client document id. Nothing is written.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -667,8 +662,34 @@
               }
             }
           },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WriteScopeForbidden"
+          },
+          "404": {
+            "description": "CLIENT_NOT_FOUND: `clientId` names no client of this workspace. Nothing is\nwritten and no number is consumed.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The invoice cannot be created in the requested state.\nINVOICE_STATUS_DIRECT_PAYMENT_FORBIDDEN: invoices cannot be created\ndirectly with status `paid` or `partial`. Payment Authority V1\n(`POST /v1/invoices/{id}/paid`) is required.\nINVOICE_STATUS_DIRECT_MUTATION_FORBIDDEN: invoices cannot be created\nwith terminal or derived statuses such as `cancelled` or `overdue`.\nCOMPLETE_INVOICE_RECIPIENT_TAX_ID_REQUIRED (`reason`\ncompany_without_tax_id): an invoice created in an issued status, with or\nwithout a supplied number, has no `clientTaxId` (neither in the request nor\non the client record) while its client record declares `clientType`\ncompany. Nothing is written.\nISSUER_TAX_ID_REQUIRED: the workspace fiscal profile carries no tax id,\nso an invoice created in an issued status cannot be issued.\nISSUER_TAX_ID_INVALID: the fiscal profile tax id is Spanish-shaped (DNI,\nNIE or CIF, optional `ES` prefix, spaces and hyphens ignored) and its\ncontrol character is wrong. No invoice is written and no fiscal number is\nconsumed in either case.\nRECIPIENT_TAX_ID_INVALID (this refusal answers 422, `reason`\ncontrol_character, `field` clientTaxId): the recipient tax id is\nSpanish-shaped and its control character is wrong. A recipient id that is\nnot Spanish-shaped (a foreign id, an EU VAT id of another country) is not\nchecksum-validated here, and a missing recipient id keeps its own rules.\nNo invoice is written and no fiscal number is consumed. The client\nfind-or-create runs in its own transaction, before the invoice one, so a\nclient row may already exist when the refusal happens (it is built from\nthe request's own tax id, which this check validated).\nCLIENT_NAME_AMBIGUOUS: only `clientName` was sent and several clients of the\nworkspace match it (case-, spacing- and Unicode-insensitive; accents are kept).\nThe body carries sanitized `candidates` (id, name, stage, hasEmail, createdAt;\nat most 10), `candidateCount` and `hint`. Retry with `clientId` set to one of\nthe candidate ids (with a new `Idempotency-Key`). Nothing is written and no\nnumber is consumed.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientResolutionConflictError"
+                }
+              }
+            }
+          },
           "422": {
-            "description": "The invoice cannot be created in the requested state: the recipient tax id\nis Spanish-shaped (DNI, NIE or CIF, optional `ES` prefix, spaces and hyphens\nignored) and its control character is wrong. `code`\nRECIPIENT_TAX_ID_INVALID, `reason` control_character, `field` clientTaxId.\nA recipient id that is not Spanish-shaped (a foreign id, an EU VAT id of\nanother country) is not checksum-validated here, and a missing recipient id\nkeeps its own rules. No invoice is written and no fiscal number is\nconsumed; the client find-or-create runs in its own transaction, before the\ninvoice one, so a client row may already exist.\nThe invoice cannot be issued in the requested series.\nUNKNOWN_SERIES_ID (`field` `seriesId`): the `seriesId` sent is\nwell-formed but the workspace has no series with that id. Nothing is\nwritten — no invoice and no counter change. Send a `seriesId` from\n`GET /v1/series`, or omit it to use the workspace's default series.\nThe id `default` is always accepted: it names the global\nnumbering space.",
+            "description": "The invoice cannot be created in the requested state: the recipient tax id\nis Spanish-shaped (DNI, NIE or CIF, optional `ES` prefix, spaces and hyphens\nignored) and its control character is wrong. `code`\nRECIPIENT_TAX_ID_INVALID, `reason` control_character, `field` clientTaxId.\nA recipient id that is not Spanish-shaped (a foreign id, an EU VAT id of\nanother country) is not checksum-validated here, and a missing recipient id\nkeeps its own rules. No invoice is written and no fiscal number is\nconsumed; the client find-or-create runs in its own transaction, before the\ninvoice one, so a client row may already exist.\nThe invoice cannot be issued in the requested series.\nUNKNOWN_SERIES_ID (`field` `seriesId`): the `seriesId` sent is\nwell-formed but the workspace has no series with that id. Nothing is\nwritten — no invoice and no counter change. Send a `seriesId` from\n`GET /v1/series`, or omit it to use the workspace's default series.\nThe id `default` is always accepted: it names the global\nnumbering space.\nCLIENT_NOT_FOUND_BY_NAME: only `clientName` was sent with\n`createClientIfMissing` false and no client of the workspace matches it.\nNothing is written and no number is consumed.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1738,7 +1759,7 @@
             "$ref": "#/components/responses/NotFound"
           },
           "409": {
-            "description": "The expense is anchored in a closed fiscal year (`PERIOD_CLOSED`).\nHard-deletes that would mutate a closed-period GL are refused\nuntil the year-end closing is reversed (there is no API endpoint\nfor that: `/v1/periods/{fiscalYear}/reopen` answers 501). The\ntop-level `fiscalYear` carries the blocking label and `date` the\nstored `date` or `paidDate` that triggered the guard. A row whose\nstored date is missing or cannot be anchored to a fiscal year is\nrefused fail-closed as `PERIOD_CLOSED` with a top-level\n`reason` of `missing_date_anchor` or `invalid_date_anchor`.\nDeleting an expense that does not exist answers 404 (it used to\nbe an idempotent 204).\n",
+            "description": "The expense cannot be deleted; nothing is written. `error` carries\nthe code. The checks run in this order and the first that applies\nanswers:\n- `PERIOD_CLOSED`: the expense is anchored in a closed fiscal year.\n  Hard-deletes that would mutate a closed-period GL are refused\n  until the year-end closing is reversed (there is no API endpoint\n  for that: `/v1/periods/{fiscalYear}/reopen` answers 501). The\n  top-level `fiscalYear` carries the blocking label and `date` the\n  stored `date` or `paidDate` that triggered the guard. A row whose\n  stored date is missing or cannot be anchored to a fiscal year is\n  refused fail-closed with a top-level `reason` of\n  `missing_date_anchor` or `invalid_date_anchor`.\n- `PO_BILLED_EXPENSE_NOT_DELETABLE`: the expense was billed from a\n  purchase order.\n- `EXPENSE_BOOKED_NOT_DELETABLE` (`reason` `booked_invoice_number`):\n  the expense has a vendor invoice number, so it is booked.\n- `EXPENSE_BILLED_INVOICE_NOT_DELETABLE`: the expense is billed on an\n  invoice that is no longer an unissued draft (`reason`\n  `billed_invoice_issued`, with the top-level `billedInvoiceId`), or\n  its invoice reference is not a valid ID (`reason`\n  `invalid_billed_invoice_id`).\n- `EXPENSE_LEDGER_POSTED_NOT_DELETABLE` (`reason`\n  `live_journal_entries`): the expense is posted to the ledger and the\n  API does not reverse journal entries. To remove it, delete it in the\n  app, which reverses the journal in the same step.\nDeleting an expense that does not exist answers 404 (it used to\nbe an idempotent 204).\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -3229,13 +3250,50 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/BadRequest"
+            "description": "Bad request - invalid parameters or request body (Zod `details`, including\n`clientName or clientId is required`). INVALID_CLIENT_ID: `clientId` is not\na valid client document id. Nothing is written.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
             "$ref": "#/components/responses/WriteScopeForbidden"
+          },
+          "404": {
+            "description": "CLIENT_NOT_FOUND: `clientId` names no client of this workspace. Nothing is\nwritten and no number is consumed.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "CLIENT_NAME_AMBIGUOUS: only `clientName` was sent and several clients of the\nworkspace match it (case-, spacing- and Unicode-insensitive; accents are kept).\nThe body carries sanitized `candidates` (id, name, stage, hasEmail, createdAt;\nat most 10), `candidateCount` and `hint`. Retry with `clientId` set to one of\nthe candidate ids (with a new `Idempotency-Key`). Nothing is written and no\nnumber is consumed.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientResolutionConflictError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "CLIENT_NOT_FOUND_BY_NAME: only `clientName` was sent with\n`createClientIfMissing` false and no client of the workspace matches it.\nNothing is written and no number is consumed.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -9162,6 +9220,633 @@
           }
         }
       }
+    },
+    "/v1/recurring/invoices": {
+      "get": {
+        "operationId": "listRecurringInvoices",
+        "summary": "List recurring invoice templates",
+        "description": "Retrieve recurring invoice templates for the workspace, ordered newest first.",
+        "tags": [
+          "Recurring Invoices"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Offset"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Filter templates by status (`active` or `paused`).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "paused"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List of recurring invoice templates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "total",
+                    "limit",
+                    "offset",
+                    "hasMore",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/RecurringInvoiceTemplate"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "limit": {
+                      "type": "integer"
+                    },
+                    "offset": {
+                      "type": "integer"
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createRecurringInvoice",
+        "summary": "Create a recurring invoice template",
+        "description": "Create a new recurring invoice template.\n\nRequirements:\n  * Write scope on the API key (`write` or `*`). Otherwise `403 Forbidden`.\n  * Effective workspace plan `pro` or above. Otherwise\n    `403 PLAN_UPGRADE_REQUIRED` (evaluated after request validation and\n    before any write; releases any `Idempotency-Key` so retrying after\n    upgrading executes fresh).\n\nPre-write precondition read failures (`500`) also release any\n`Idempotency-Key` so transient read failures do not lock out retries.\n",
+        "tags": [
+          "Recurring Invoices"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringInvoiceCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recurring invoice template created",
+            "headers": {
+              "X-Idempotent-Replayed": {
+                "$ref": "#/components/headers/X-Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RecurringInvoiceTemplate"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Write scope missing on the API key (`Forbidden`), or the effective\nplan is below `pro` (`PLAN_UPGRADE_REQUIRED`). Nothing is written and\nany `Idempotency-Key` is released.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Recurring invoices require the pro plan or above.",
+                  "code": "PLAN_UPGRADE_REQUIRED",
+                  "meta": {
+                    "requestId": "550e8400-e29b-41d4-a716-446655440000"
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Idempotency key conflict (`IDEMPOTENCY_KEY_REUSED` or `IDEMPOTENCY_REQUEST_IN_PROGRESS`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/v1/recurring/invoices/{templateId}": {
+      "get": {
+        "operationId": "getRecurringInvoice",
+        "summary": "Get a recurring invoice template",
+        "description": "Retrieve a single recurring invoice template by ID.",
+        "tags": [
+          "Recurring Invoices"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TemplateId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recurring invoice template details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RecurringInvoiceTemplate"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateRecurringInvoice",
+        "summary": "Update a recurring invoice template",
+        "description": "Partially update an existing recurring invoice template.\n\nRequirements:\n  * Write scope on the API key (`write` or `*`). Otherwise `403 Forbidden`.\n  * Effective workspace plan `pro` or above. Otherwise\n    `403 PLAN_UPGRADE_REQUIRED`.\n\nThe plan gate runs after `400` request validation and **before** the\ntemplate existence check, so a workspace below `pro` receives\n`403 PLAN_UPGRADE_REQUIRED` rather than `404` even when `templateId` does\nnot exist.\n",
+        "tags": [
+          "Recurring Invoices"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TemplateId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringInvoiceUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recurring invoice template updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/RecurringInvoiceTemplate"
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Write scope missing on the API key (`Forbidden`), or the effective\nplan is below `pro` (`PLAN_UPGRADE_REQUIRED`). Evaluated before checking\nwhether `templateId` exists.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Recurring invoices require the pro plan or above.",
+                  "code": "PLAN_UPGRADE_REQUIRED",
+                  "meta": {
+                    "requestId": "550e8400-e29b-41d4-a716-446655440000"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteRecurringInvoice",
+        "summary": "Delete a recurring invoice template",
+        "description": "Permanently delete a recurring invoice template.",
+        "tags": [
+          "Recurring Invoices"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TemplateId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Recurring invoice template deleted"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WriteScopeForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/v1/recurring/invoices/{templateId}/pause": {
+      "post": {
+        "operationId": "pauseRecurringInvoice",
+        "summary": "Pause a recurring invoice template",
+        "description": "Pause an active recurring invoice template so scheduled generation stops until resumed.",
+        "tags": [
+          "Recurring Invoices"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TemplateId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recurring invoice template paused",
+            "headers": {
+              "X-Idempotent-Replayed": {
+                "$ref": "#/components/headers/X-Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "status",
+                        "pausedAt"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "paused"
+                          ]
+                        },
+                        "pausedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WriteScopeForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Idempotency key conflict (`IDEMPOTENCY_KEY_REUSED` or `IDEMPOTENCY_REQUEST_IN_PROGRESS`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/v1/recurring/invoices/{templateId}/resume": {
+      "post": {
+        "operationId": "resumeRecurringInvoice",
+        "summary": "Resume a recurring invoice template",
+        "description": "Reactivate a paused recurring invoice template and ensure `nextRunDate` is not in the past.",
+        "tags": [
+          "Recurring Invoices"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TemplateId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recurring invoice template resumed",
+            "headers": {
+              "X-Idempotent-Replayed": {
+                "$ref": "#/components/headers/X-Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "status",
+                        "resumedAt",
+                        "nextRunDate"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "active"
+                          ]
+                        },
+                        "resumedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "nextRunDate": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/ResponseMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/WriteScopeForbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Idempotency key conflict (`IDEMPOTENCY_KEY_REUSED` or `IDEMPOTENCY_REQUEST_IN_PROGRESS`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
+    },
+    "/v1/recurring/invoices/{templateId}/run": {
+      "post": {
+        "operationId": "runRecurringInvoice",
+        "summary": "Manually generate an invoice from a recurring template",
+        "description": "Generate an invoice immediately from an active recurring invoice template.\n\nRequirements:\n  * Write scope on the API key (`write` or `*`). Otherwise `403 Forbidden`.\n  * Effective workspace plan `pro` or above. Otherwise\n    `403 PLAN_UPGRADE_REQUIRED` (evaluated after `400` validation and\n    before template lookup; releases any `Idempotency-Key` so retrying\n    after upgrading executes fresh).\n\nPre-write precondition read failures (`500`) also release any\n`Idempotency-Key` so transient read failures do not lock out retries.\n",
+        "tags": [
+          "Recurring Invoices"
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/TemplateId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringInvoiceRunRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Invoice generated from recurring template",
+            "headers": {
+              "X-Idempotent-Replayed": {
+                "$ref": "#/components/headers/X-Idempotent-Replayed"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringInvoiceRunResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "description": "Write scope missing on the API key (`Forbidden`), or the effective\nplan is below `pro` (`PLAN_UPGRADE_REQUIRED`). Evaluated before checking\nwhether `templateId` exists; nothing is written and any\n`Idempotency-Key` is released.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                },
+                "example": {
+                  "error": "Recurring invoices require the pro plan or above.",
+                  "code": "PLAN_UPGRADE_REQUIRED",
+                  "meta": {
+                    "requestId": "550e8400-e29b-41d4-a716-446655440000"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "description": "Idempotency key conflict or issuance precondition failure when `draftOnly` is `false`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -9311,6 +9996,15 @@
         "in": "path",
         "required": true,
         "description": "Deposit unique identifier",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "TemplateId": {
+        "name": "templateId",
+        "in": "path",
+        "required": true,
+        "description": "Recurring invoice template unique identifier",
         "schema": {
           "type": "string"
         }
@@ -10355,7 +11049,6 @@
       "InvoiceFields": {
         "type": "object",
         "required": [
-          "clientName",
           "items"
         ],
         "properties": {
@@ -10504,7 +11197,14 @@
           },
           {
             "type": "object",
+            "description": "Send `clientName` or `clientId` (at least one). With `clientId` the stored\nclient supplies the snapshot and `clientName` may be omitted.\n",
             "properties": {
+              "createClientIfMissing": {
+                "type": "boolean",
+                "default": true,
+                "writeOnly": true,
+                "description": "Create-only, never persisted. Applies when only `clientName` is sent.\nA name resolves case-, spacing- and Unicode-insensitively (accents are\nkept). Exactly one match is reused; several matches return\n`409 CLIENT_NAME_AMBIGUOUS` with sanitized `candidates` (id, name, stage,\nhasEmail, createdAt) before any number is reserved; no match creates a\nclient unless this is `false`, which returns `422 CLIENT_NOT_FOUND_BY_NAME`.\nIn a workspace with more than 2000 clients, a client whose stored name\ndiffers from the request only in case, spacing or Unicode composition\nmay not be found by name; send `clientId` to be exact.\n"
+              },
               "provisionalDraft": {
                 "type": "boolean",
                 "default": false,
@@ -10553,6 +11253,9 @@
         "allOf": [
           {
             "type": "object",
+            "required": [
+              "clientName"
+            ],
             "properties": {
               "id": {
                 "type": "string",
@@ -11390,14 +12093,25 @@
       "QuoteCreate": {
         "type": "object",
         "required": [
-          "clientName",
           "items"
         ],
+        "description": "Send `clientName` or `clientId` (at least one). With `clientId` the stored\nclient supplies the snapshot and `clientName` may be omitted.\n",
         "properties": {
+          "clientId": {
+            "type": "string",
+            "description": "Client document ID of this workspace. Takes precedence over `clientName`.",
+            "example": "client_abc123"
+          },
           "clientName": {
             "type": "string",
             "description": "Client name",
             "example": "Acme Corp"
+          },
+          "createClientIfMissing": {
+            "type": "boolean",
+            "default": true,
+            "writeOnly": true,
+            "description": "Create-only, never persisted. Applies when only `clientName` is sent and\nresolves the name as on invoices: one match is reused, several return\n`409 CLIENT_NAME_AMBIGUOUS`, none creates a client unless this is `false`,\nwhich returns `422 CLIENT_NOT_FOUND_BY_NAME`.\n"
           },
           "items": {
             "type": "array",
@@ -11426,6 +12140,9 @@
         "allOf": [
           {
             "type": "object",
+            "required": [
+              "clientName"
+            ],
             "properties": {
               "id": {
                 "type": "string",
@@ -13067,6 +13784,53 @@
           }
         }
       },
+      "ClientResolutionConflictError": {
+        "description": "Error body of a create that resolves its client by name. On 409\nCLIENT_NAME_AMBIGUOUS it also carries the sanitized candidates.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Error"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "candidates": {
+                "type": "array",
+                "description": "Only on 409 CLIENT_NAME_AMBIGUOUS. Sanitized matching clients (at most 10).",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "stage": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "hasEmail": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              },
+              "candidateCount": {
+                "type": "integer",
+                "description": "Only on 409 CLIENT_NAME_AMBIGUOUS. Total number of matching clients."
+              },
+              "hint": {
+                "type": "string",
+                "description": "Only on 409 CLIENT_NAME_AMBIGUOUS. How to retry."
+              }
+            }
+          }
+        ]
+      },
       "ReservationStatus": {
         "type": "string",
         "enum": [
@@ -13507,6 +14271,306 @@
                 "type": "string"
               }
             }
+          }
+        }
+      },
+      "ResponseMeta": {
+        "type": "object",
+        "required": [
+          "requestId",
+          "timestamp"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RecurringInvoiceLineItem": {
+        "type": "object",
+        "required": [
+          "description",
+          "quantity",
+          "unitPrice"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "readOnly": true
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.0001,
+            "maximum": 1000000
+          },
+          "unitPrice": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10000000
+          }
+        }
+      },
+      "RecurringInvoiceCreate": {
+        "type": "object",
+        "required": [
+          "templateName",
+          "clientId",
+          "frequency",
+          "lineItems"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "templateName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "clientId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "clientName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "biweekly",
+              "monthly",
+              "quarterly",
+              "semiannual",
+              "annual",
+              "yearly"
+            ]
+          },
+          "lineItems": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/RecurringInvoiceLineItem"
+            }
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "taxRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 10000
+          }
+        }
+      },
+      "RecurringInvoiceUpdate": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": false,
+        "properties": {
+          "templateName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "biweekly",
+              "monthly",
+              "quarterly",
+              "semiannual",
+              "annual",
+              "yearly"
+            ]
+          },
+          "lineItems": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/RecurringInvoiceLineItem"
+            }
+          },
+          "taxRate": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 10000
+          }
+        }
+      },
+      "RecurringInvoiceTemplate": {
+        "type": "object",
+        "required": [
+          "id",
+          "templateName",
+          "clientId",
+          "frequency",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "templateName": {
+            "type": "string"
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "clientName": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecurringInvoiceLineItem"
+            }
+          },
+          "frequency": {
+            "type": "string",
+            "enum": [
+              "daily",
+              "weekly",
+              "biweekly",
+              "monthly",
+              "quarterly",
+              "semiannual",
+              "annual"
+            ]
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "nextRunDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "taxRate": {
+            "type": "number"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "invoicesGenerated": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "paused"
+            ]
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastRunDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "pausedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "resumedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "RecurringInvoiceRunRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "draftOnly": {
+            "type": "boolean",
+            "default": true,
+            "description": "When `true` (default), generates an unissued draft invoice; when `false`, issues the invoice as `sent`."
+          }
+        }
+      },
+      "RecurringInvoiceRunResult": {
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "success",
+              "invoiceId",
+              "templateId",
+              "status",
+              "triggeredAt"
+            ],
+            "properties": {
+              "success": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "invoiceId": {
+                "type": "string"
+              },
+              "templateId": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "draft",
+                  "sent"
+                ]
+              },
+              "triggeredAt": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
           }
         }
       }
