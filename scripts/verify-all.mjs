@@ -38,7 +38,10 @@ export const STEPS = [
     "node --test scripts/__tests__/analytics-tripwire.test.mjs",
     "node scripts/check-no-analytics-emitters.mjs",
   ] },
-  { workflow: "ci.yml", ci: "Build", run: ["npm run build"] },
+  // `prep` runs before the CI lines and is not part of the parity comparison: CI starts from a
+  // fresh checkout, but locally tsc never deletes stale dist/__tests__/*.js, so a deleted test
+  // suite would keep running (and keep the count gate green) without this.
+  { workflow: "ci.yml", ci: "Build", prep: ["rm -rf dist"], run: ["npm run build"] },
   { workflow: "ci.yml", ci: "Analytics tripwire (published build artifacts)", run: ["node scripts/check-no-analytics-emitters.mjs --built"] },
   { workflow: "ci.yml", ci: "Test", count: "root", run: ["npm test"] },
   { workflow: "ci.yml", ci: "Cursor plugin packaging and source startup", run: ["node --test scripts/__tests__/cursor-plugin-package.test.mjs"] },
@@ -100,7 +103,7 @@ async function main(argv) {
   let failed = false;
   for (const step of STEPS) {
     if (failed) { rows.push([step, "not run", 0]); continue; }
-    let script = step.run?.join("\n");
+    let script = [...(step.prep ?? []), ...(step.run ?? [])].join("\n") || undefined;
     let skip = step.install && skipInstall ? "--skip-install" : null;
     if (step.kind === "actionlint") {
       script = actionlintScript();
