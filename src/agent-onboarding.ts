@@ -27,6 +27,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 import { CAPABILITY_META_KEY, type PublicCapabilityTruth } from "./capability-truth.js";
+import { WRITE_EFFECTS } from "./effect-policy.js";
 import type { IFrihetClient } from "./client-interface.js";
 import {
   localMcpSurfaceComposition,
@@ -34,6 +35,10 @@ import {
 } from "./server-composition.js";
 
 export const AGENT_ONBOARDING_CONTRACT_VERSION = 1;
+
+/** Profiles whose own live descriptors decide what confirm input an agent sees. */
+export const AGENT_ONBOARDING_PROFILES = ["general", "claude", "openai"] as const;
+export type AgentOnboardingProfile = (typeof AGENT_ONBOARDING_PROFILES)[number];
 
 /** Where an API key actually comes from — a deep link, not a navigation
  *  instruction, so the human has one click instead of a hunt.
@@ -128,7 +133,24 @@ export interface AgentOnboardingDescriptor {
   };
   humanAuthority: {
     rule: string;
-    confirmRequired: readonly string[];
+    /**
+     * Per profile, from that profile's own live descriptors. `required`: tools whose
+     * schema requires `confirm`. `conditional`: tools with an optional `confirm`
+     * that is required only for the listed values. A tool absent from a profile's
+     * lists has NO confirm input on that profile: it is not a promise that the
+     * call is safe, and the human-authority rule still applies to it.
+     */
+    confirmByProfile: Record<
+      AgentOnboardingProfile,
+      {
+        required: readonly string[];
+        conditional: readonly {
+          tool: string;
+          /** Any one fires the requirement. `except`: field present with a value outside `values`; `present`: field supplied. */
+          triggers: readonly { field: string; rule: "except" | "present"; values: readonly string[] }[];
+        }[];
+      }
+    >;
     externalSideEffects: readonly { tool: string; effects: readonly string[] }[];
   };
   errors: readonly { condition: string; meaning: string; agentAction: string }[];
@@ -138,7 +160,7 @@ interface CapturedTool {
   name: string;
   annotations: Record<string, boolean>;
   capability?: PublicCapabilityTruth;
-  hasConfirm: boolean;
+  confirm: "required" | "optional" | "none";
 }
 
 function makeRegistrationClient(): IFrihetClient {
@@ -148,17 +170,17 @@ function makeRegistrationClient(): IFrihetClient {
   ) as IFrihetClient;
 }
 
-/** True when the tool's JSON Schema declares a top-level `confirm` property.
+/** How the tool's JSON Schema declares a top-level `confirm`.
  *  Derived, never hand-listed — a new confirm guard shows up in the descriptor
  *  on the next generate, and the gate fails until it is committed. */
-function declaresConfirm(inputSchema: unknown): boolean {
-  if (typeof inputSchema !== "object" || inputSchema === null) return false;
-  const properties = (inputSchema as { properties?: unknown }).properties;
-  if (typeof properties !== "object" || properties === null) return false;
-  return Object.hasOwn(properties, "confirm");
+function confirmKind(inputSchema: unknown): CapturedTool["confirm"] {
+  if (typeof inputSchema !== "object" || inputSchema === null) return "none";
+  const { properties, required } = inputSchema as { properties?: unknown; required?: unknown };
+  if (typeof properties !== "object" || properties === null || !Object.hasOwn(properties, "confirm")) return "none";
+  return Array.isArray(required) && required.includes("confirm") ? "required" : "optional";
 }
 
-async function captureLocalFullSurface(): Promise<{
+async function captureLocalFullSurface(profile: AgentOnboardingProfile = "general"): Promise<{
   tools: CapturedTool[];
   resources: number;
   prompts: number;
@@ -170,7 +192,7 @@ async function captureLocalFullSurface(): Promise<{
   registerMcpSurface(
     server,
     makeRegistrationClient(),
-    localMcpSurfaceComposition(false, false),
+    localMcpSurfaceComposition(profile === "openai", false, profile === "claude"),
   );
 
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -195,15 +217,16 @@ async function captureLocalFullSurface(): Promise<{
           name: tool.name,
           annotations: (tool.annotations ?? {}) as Record<string, boolean>,
           ...(capability ? { capability } : {}),
-          hasConfirm: declaresConfirm(tool.inputSchema),
+          confirm: confirmKind(tool.inputSchema),
         };
       })
       .sort((left, right) => left.name.localeCompare(right.name));
 
-    const [resources, prompts] = await Promise.all([
-      client.listResources(),
-      client.listPrompts(),
-    ]);
+    // Reviewed profiles publish no resources or prompts (the methods are absent).
+    const [resources, prompts] =
+      profile === "general"
+        ? await Promise.all([client.listResources(), client.listPrompts()])
+        : [{ resources: [] }, { prompts: [] }];
     return {
       tools,
       resources: resources.resources.length,
@@ -217,9 +240,23 @@ async function captureLocalFullSurface(): Promise<{
 export async function captureAgentOnboardingDescriptor(): Promise<AgentOnboardingDescriptor> {
   const { tools, resources, prompts } = await captureLocalFullSurface();
 
-  const confirmRequired = tools
-    .filter((tool) => tool.hasConfirm)
-    .map((tool) => tool.name);
+  const confirmByProfile = {} as AgentOnboardingDescriptor["humanAuthority"]["confirmByProfile"];
+  for (const profile of AGENT_ONBOARDING_PROFILES) {
+    const surface = profile === "general" ? tools : (await captureLocalFullSurface(profile)).tools;
+    confirmByProfile[profile] = {
+      required: surface.filter((tool) => tool.confirm === "required").map((tool) => tool.name),
+      conditional: surface
+        .filter((tool) => tool.confirm === "optional")
+        .map((tool) => ({
+          tool: tool.name,
+          triggers: (WRITE_EFFECTS[tool.name]?.when ?? []).map((trigger) => ({
+            field: trigger.field,
+            rule: trigger.rule,
+            values: trigger.rule === "except" ? [...trigger.values] : [],
+          })),
+        })),
+    };
+  }
 
   const externalSideEffects = tools
     .filter((tool) => (tool.capability?.externalSideEffects.length ?? 0) > 0)
@@ -330,7 +367,7 @@ export async function captureAgentOnboardingDescriptor(): Promise<AgentOnboardin
     },
     humanAuthority: {
       rule: "Do not call a tool with non-empty externalSideEffects, and do not set confirm=true, without an explicit human instruction for that specific action.",
-      confirmRequired,
+      confirmByProfile,
       externalSideEffects,
     },
     errors: [

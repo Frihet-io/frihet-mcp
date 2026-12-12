@@ -1,0 +1,53 @@
+# Effect policy
+
+Which tools can change the world, and which guarantee lives where.
+
+## What `confirm: true` is
+
+A **local interlock**. A guarded tool refuses any call without a literal `confirm: true`, before its handler or the API client runs. It is **not** proof that a person approved the action: the model supplies the field itself. Agents must set it only after the user has explicitly authorized that exact call; the server cannot verify that, and does not pretend to.
+
+Annotations (`destructiveHint`, `openWorldHint`, ...) are hints for clients. They authorize nothing and are not enforced. `openWorldHint` alone does not make a tool destructive.
+
+`tools/list` is a projection of the registry, not an access list. Anything registered is callable by name. Profiles withhold a tool by never registering it, so the SDK refuses the call before any handler runs.
+
+## Where it applies
+
+The policy is installed in the general composition: the npm/stdio server and the remote full host. **It is not installed in the hosted Claude and OpenAI profiles**, whose reviewed descriptors are frozen. Nothing in this document applies to a Claude-profile agent unless its own tool schema carries a `confirm` input; `docs/agent-onboarding.json` lists, per profile, exactly which tools do.
+
+This is a behaviour change for clients of the general composition: 21 tools that used to run without `confirm` (for example `delete_client`, `delete_expense`, `send_einvoice`, `create_webhook`) now refuse until `confirm: true` is passed.
+
+## Classification
+
+`WRITE_EFFECTS` in `src/effect-policy.ts` classifies every non-read tool of the general composition; `src/__tests__/effect-policy.test.ts` fails, in every composition, if a write tool is unclassified or the map goes stale.
+
+| Class | Tools | Interlocked |
+|---|---|---|
+| read | 87 | n/a |
+| reversible_modify | 38 | 2 (`leave_approve`, `leave_reject`) |
+| permanent_delete | 13 | 13 |
+| external_communication | 12 | 8, plus 2 conditional (`create_quote`, `update_quote`) |
+| fiscal_effect | 15 | 12, plus 2 conditional (`create_invoice`, `update_invoice`) |
+| privilege_change | 3 | 3 |
+
+38 tools always require `confirm`: 17 already declared it and enforce it in their own handler (the policy leaves those untouched, so their own refusal text runs), 21 gain it from the policy (`applyEffectPolicy`, wired in `registerMcpSurface`). 4 tools are **argument-conditional** and fail closed: `create_invoice` and `update_invoice` require `confirm: true` when `status` is present and is anything other than `draft`, or when `documentNumber` is supplied; `create_quote` and `update_quote` when `status` is present and is not `draft`. For them `confirm` is an optional input; a call with no status (or `draft`) and no `documentNumber` runs with no friction.
+
+Why these triggers (backend claims, cited and not verified in this repo): the OpenAPI description of `PATCH /v1/invoices/{invoiceId}` in `workers/remote-mcp/public/openapi.json` says "Setting status to sent on an unfinal placeholder draft performs synchronous issuance: numbering, counter advancement and field updates commit in one transaction"; `cancelled` is the effect `delete_invoice` guards. No source says whether `paid` or `overdue` (or a quote's `accepted`, `rejected`, `expired`) are harmless, so every non-draft status fails closed instead of guessing. `documentNumber` is documented by this repo's own tool schema as "honored verbatim", i.e. a caller-supplied number fixes the fiscal number.
+
+Deliberately without an interlock in this slice (39 tools: the low-risk creates and updates, plus): `test_webhook` (a synthetic event to an endpoint the workspace already configured), `create_credit_note` (a draft document), `frihet_portal_domain_add` (its inverse `frihet_portal_domain_remove` is guarded because removal takes the white-label portal down for clients) and `frihet_portal_onboard_link_generate`. Per the ERP callable `functions/src/clientSelfOnboard.ts` (Frihet-ERP, an external repository, read on 12 Dec 2026 and not verified here), that tool returns a link and sends no email. Left open on purpose, to decide later: `sync_channel` (exchanges data with an external booking channel; its retry semantics are not documented in this repo), `create_recurring_invoice` and `resume_recurring_invoice` (they arm a schedule that later issues invoices; no source here says whether a run needs further authorization). These are open questions, not guarantees. `create_webhook` and `update_webhook` are guarded because they take a caller-supplied URL that then receives business events.
+
+## Where each guarantee lives
+
+| Guarantee | Lives in |
+|---|---|
+| Refuse a guarded call without `confirm === true`, before the handler | MCP server, general composition: `applyEffectPolicy` (`src/effect-policy.ts`) |
+| `confirm` is a required boolean in the descriptor and in grouped discovery | MCP server, general composition: same module; grouped marker in `src/tool-exposure.ts` |
+| Reviewed OpenAI surface: every write requires `confirm`; invoices and quotes are forced to draft | MCP server: `src/openai-profile.ts` (profile wrapper) |
+| Claude profile | No MCP-side interlock for the tools listed below |
+| A profile's withheld tools are not callable | MCP server: profile `registerTool` interceptors never register them |
+| Input validation, no secrets in errors | MCP server: SDK schema validation; `handleToolError` in `src/tools/shared.ts` |
+| Authentication, API-key scope, workspace/tenant and per-resource authorization | Backend (Frihet ERP). The MCP forwards the credential and surfaces a 403/404 sanitized |
+| Whether a delete is reversible, cascades, or is refused | Backend |
+
+## Claude profile: no MCP-side interlock, pending a contract decision
+
+The Claude descriptors are frozen, so no `confirm` input is added there. The Claude profile therefore has **no MCP-side interlock** for these 15 tools: `create_webhook`, `delete_client_contact`, `delete_client_note`, `delete_deposit`, `delete_product`, `delete_vendor`, `delete_webhook`, `frihet_gl_entry_approve`, `frihet_gl_entry_reject`, `frihet_portal_domain_remove`, `invite_team_member`, `leave_approve`, `leave_reject`, `update_team_member_role`, `update_webhook`; nor for the non-draft status paths and the `documentNumber` path of `create_invoice` and `update_invoice`, nor for the non-draft status path of `create_quote` and `update_quote`. Adding a `confirm` input to the Claude contract is an open decision, tracked in [issue #214](https://github.com/Frihet-io/frihet-mcp/issues/214) and pinned by `CLAUDE_PENDING_CONTRACT_DECISION` in the test. OpenAI is not affected: its reviewed schemas have no `status` input and every write requires `confirm`.

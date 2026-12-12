@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "a853b0750e3096d7ca31669953f788ca2fd62b62d8ef7f270b30f7a137240375", // wires seven orphan suites + test-wiring gate into `test` only (#326); earlier: default-profile output privacy test; all other scripts, deps, lifecycle and network settings unchanged
+  "package.json": "cbae3f05a80c34cd10b222f9d474915c29ab35ad344bf3991321ce90a25ca9ee", // adds effect-policy test to `test` only (#329); deps, lifecycle and network settings unchanged
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -302,7 +302,7 @@ export const APPROVED_PUBLISHED_FILE_HASHES = Object.freeze({
   "assets/banner.svg": "2b32a68014580c334f8b180d8812d842c744a9a59bd2298a586bb95bd6179ebc",
   "assets/banner-light.svg": "4e9a087513a09a507b37578d80ef967f533b924a21dd39b14f4ec674f9d7a5b6",
   "assets/logo-400.png": "5d9da4692a5f34cef61c59a40521a10c9bbe5d70a39e67f34dd49ec05b2da2dd",
-  "docs/agent-onboarding.json": "17ea0400ced9f6494dbfe766a9ee86b7fcc011213e2d8f054b0ac1f35f7d3dbe", // W4 tool inventory and conditional issuance effects; no new emitter
+  "docs/agent-onboarding.json": "12caf5f6e6c41e361127b1d60356974a08cdae3a1a72647b958afc9d73b4c446", // effect policy: confirmByProfile conditional entries now carry their triggers (non-draft status, supplied documentNumber); no new emitter
   "README.md": "3acf4dc6ae9bc2987920e746ef4ffc3d66d2c0bdd3b8ea08bf3cbc39a4a439c3", // truthful VeriFactu/IGIC/TicketBAI/payroll-prep boundaries (#4222); no runtime emitter
   "LICENSE": "4114205a864bbaf10b8c6fe8659cb7504562447c47c500fe4d0032dcf3aa2c97",
 });
