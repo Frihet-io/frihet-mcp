@@ -38,7 +38,7 @@ A manual demo connection needs no key:
 ```
 
 The pinned version must be available on npm before installation. The local full
-source profile contains 158 canonical operations and five aliases (163 tool
+source profile contains 163 canonical operations and five aliases (168 tool
 names). Demo uses fixed synthetic fixtures; exposed writes are simulations and
 are not saved. For a read-only review, ask the agent to call reads only and apply
 a host tool allowlist if supported.

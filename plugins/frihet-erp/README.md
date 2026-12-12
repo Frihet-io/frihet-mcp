@@ -7,8 +7,8 @@ receivables and other available business operations. The publisher is
 ## Included
 
 - `mcp.json` starts the local stdio server pinned to `@frihet/mcp-server@3.0.0`.
-  Its full source catalogue contains **158 canonical operations plus five fiscal
-  aliases: 163 tool names**. Availability still depends on the connected version,
+  Its full source catalogue contains **163 canonical operations plus five fiscal
+  aliases: 168 tool names**. Availability still depends on the connected version,
   workspace configuration, permissions and each tool's capability metadata.
 - `skills/` contains eight guided workflows: `frihet-mcp`, `clientes`, `cobros`,
   `documentos`, `gastos`, `operaciones`, `revision-mensual` and `tesoreria`.

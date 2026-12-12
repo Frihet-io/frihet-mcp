@@ -7,8 +7,8 @@ This directory contains public listing copy, official manifests, SDK toolkits, a
 - **npm Package:** `@frihet/mcp-server`
 - **MCP Server Identity:** `io.frihet/erp`
 - **Remote Streamable HTTP Endpoint:** `https://mcp.frihet.io/mcp`
-- **Canonical Catalogue:** 158 operations
-- **Local Full Surface:** 163 tool names, 11 resources, 10 prompts
+- **Canonical Catalogue:** 163 operations
+- **Local Full Surface:** 168 tool names, 11 resources, 10 prompts
 - **Grouped Remote Surface:** 166 tool names, 7 resources, 10 prompts
 - **Safety Invariant:** All agent-triggered document creations are non-destructive and strictly in **`draft`** status; irreversible fiscal submissions (AEAT, VeriFactu, TicketBAI) and real-money movements require explicit human confirmation in Frihet ERP web dashboard.
 
@@ -40,7 +40,7 @@ Lifecycle states follow a strict, evidence-based taxonomy:
 | **Docker MCP Registry** | `docker/mcp-registry#1711` | Docker Desktop & MCP Toolkit | Official containerized `@frihet/mcp-server` entry | **`SUBMITTED`** (PR #1711 open) |
 | **Meta Muse Connector** | `src/muse-profile.ts` | Meta Muse (candidate) | Curated 18-tool source profile | **`SOURCE_PREPARED`** (Profile and manifest) |
 | **Google Connected Apps** | `src/google-profile.ts` | Gemini & Google Search | Curated 18-tool profile, forced draft | **`PREVIEW_APPLIED`** (Form 46 preview access) |
-| **Official MCP Registry** | `server.json` | MCP ecosystem standard | Full (158 ops) / Draft invariant (`io.frihet/erp@3.0.0`) | **`PUBLISHED_VERIFIED`** |
+| **Official MCP Registry** | `server.json` | MCP ecosystem standard | Full (163 ops) / Draft invariant (`io.frihet/erp@3.0.0`) | **`PUBLISHED_VERIFIED`** |
 | **Vercel AI SDK** | `marketplace/vercel-ai/` | Next.js & TypeScript agents | Curated 10 tools, Zod schemas, Idempotency | **`CONTRACT_TESTED`** |
 | **Google Genkit** | `marketplace/genkit/` | Gemini & Firebase workflows | Curated 10 tools, Zod schemas, Idempotency | **`CONTRACT_TESTED`** |
 | **Microsoft AutoGen** | `marketplace/autogen/` | Python enterprise multi-agent | v0.4+ / v0.2 compatible, Pydantic validation | **`CONTRACT_TESTED`** |
