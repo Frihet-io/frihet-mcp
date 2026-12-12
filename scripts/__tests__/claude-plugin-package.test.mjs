@@ -97,7 +97,8 @@ const FLAGGED = new RegExp([
   String.raw`--allowedTools`, String.raw`user_config`, String.raw`&#\d+;`, String.raw`window\.top`,
   // Template/file expansion such as {{file:fixtures/x.json}}: flagged on preview.4 eval mocks.
   String.raw`\{\{`, String.raw`\{(?:input|file|env)[.:]`,
-].join("|"), "u");
+  String.raw`\b\d{1,3}(?:\.\d{1,3}){3}\b`,
+].join("|"), "iu");
 
 function allowedUrl(value, { schema = false, repository = false } = {}) {
   let url;
@@ -178,6 +179,7 @@ test("directory policy: representative allowed text is not flagged", () => {
     ["skills/frihet-mcp/SKILL.md", "La capacidad `io.frihet/capability` y el plugin `frihet-erp`; p. ej. 21 % de IVA."],
     ["skills/cobros/SKILL.md", "Lee [las reglas de Frihet](../frihet-mcp/SKILL.md) antes de actuar."],
     [".gitignore", ""],
+    ["skills/gastos/SKILL.md", "p. ej. 1.234,56 € en factura.pdf; S.L. y Node.js, e.g. v1.18.0-preview.5."],
     [".claude-plugin/plugin.json", JSON.stringify({ $schema: "https://json.schemastore.org/claude-code-plugin-manifest.json", homepage: "https://frihet.io", repository: "https://github.com/Frihet-io/frihet-mcp", author: { email: "hello@frihet.io", url: "https://frihet.io" }, description: "Invoices, expenses and CRM." })],
   ];
   for (const [path, text] of ok) assert.deepEqual(policyFindings(path, text), [], `${path}: ${text}`);
@@ -200,6 +202,11 @@ test("directory policy: representative forbidden text is flagged", () => {
     ["skills/gastos/SKILL.md", "Escribe l&#39;importe."],
     ["skills/gastos/SKILL.md", "Comprueba window.top antes."],
     ["skills/gastos/SKILL.md", "Ejecuta curl contra la API."],
+    ["skills/gastos/SKILL.md", "Ve a HTTPS://FRIHET.IO"],
+    ["skills/gastos/SKILL.md", "WWW.FRIHET.IO"],
+    ["skills/gastos/SKILL.md", "Frihet.IO/precios"],
+    ["skills/gastos/SKILL.md", "NPX frihet"],
+    ["skills/gastos/SKILL.md", "abre 192.168.1.10"],
     // Shapes from the five files cited by the preview.4 rejection.
     ["skills/gastos/SKILL.md", "{{file:fixtures/{input.id}.json}}"],
     ["skills/gastos/SKILL.md", "{{file:fixtures/tool-{input.name}.json}}"],
