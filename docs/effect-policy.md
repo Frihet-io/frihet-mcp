@@ -35,6 +35,25 @@ Why these triggers (backend claims, cited and not verified in this repo): the Op
 
 Deliberately without an interlock in this slice (39 tools: the low-risk creates and updates, plus): `test_webhook` (a synthetic event to an endpoint the workspace already configured), `create_credit_note` (a draft document), `frihet_portal_domain_add` (its inverse `frihet_portal_domain_remove` is guarded because removal takes the white-label portal down for clients) and `frihet_portal_onboard_link_generate`. Per the ERP callable `functions/src/clientSelfOnboard.ts` (Frihet-ERP, an external repository, read on 12 Dec 2026 and not verified here), that tool returns a link and sends no email. Left open on purpose, to decide later: `sync_channel` (exchanges data with an external booking channel; its retry semantics are not documented in this repo), `create_recurring_invoice` and `resume_recurring_invoice` (they arm a schedule that later issues invoices; no source here says whether a run needs further authorization). These are open questions, not guarantees. `create_webhook` and `update_webhook` are guarded because they take a caller-supplied URL that then receives business events.
 
+## Human confirmation via elicitation
+
+`confirm: true` is set by the agent, so it is not proof that a person approved. MCP elicitation asks the person through the client UI instead. It is a pilot, in the same compositions as the policy (npm/stdio and the remote full host); the frozen Claude and OpenAI profiles are untouched.
+
+**Default behaviour (no setting needed).** When a guarded call reaches its handler without `confirm === true` (an explicit `confirm: false`, or the omitted optional `confirm` of a conditional tool whose trigger fired) **and** the connected client declared the `elicitation` capability (form mode; an empty `elicitation: {}` counts as form, a url-only client does not), the server sends ONE elicitation request with a single boolean field `confirm`, instead of refusing:
+
+| Client answer | Result |
+|---|---|
+| `accept` with `confirm: true` | the call proceeds exactly once |
+| `decline`, `cancel`, `accept` with `confirm: false` or without content, a client error, an abort, or no answer in 120 s | the existing refusal, no API call |
+
+The 17 tools that declare their own `confirm` (for example `verifactu_resubmit`, `period_close`) keep their own handler and refusal text and are not offered elicitation in the default mode; only the stronger mode below covers them. A client without the capability gets today's refusal text, unchanged. `confirm: true` sent by the agent still proceeds without asking: that contract is unchanged. A call that omits a *required* `confirm` is still rejected by schema validation before any handler runs (the descriptors are unchanged on purpose), so for always-guarded tools the elicitation path is reached through `confirm: false` or, in the stronger mode below, `confirm: true`.
+
+**What the person sees.** The tool name, the effect class (for example "it permanently deletes data") and the argument names. A value is shown only for `id`, `status` and `*Id` fields, and only when it is a short plain token that cannot be a credential; fields the output redaction policy withholds (`SENSITIVE_FIELD_NAMES`, tax ids, bank identifiers, secrets, credentials) are never shown, nor is any free text, URL or payload.
+
+**Stronger mode, default OFF: `FRIHET_REQUIRE_HUMAN_CONFIRM=true`** (environment variable of the server process, exactly `true`; `applyEffectPolicy(server, { requireHumanConfirm: true })` is the programmatic form). The person's answer is then required even when the agent sent `confirm: true`: accept proceeds, any other outcome refuses, and a client without the `elicitation` capability is refused (fail closed, no API call). Conditional tools are asked only when their trigger fires. The variable is read from `process.env` when the server is composed; this pilot does not touch `workers/**`, so on the remote Worker host it applies only if the deployment exposes the variable as `process.env`, and wiring a Worker binding is a follow-up. Use it where a client that supports elicitation is guaranteed and a human is present; it will block unattended agents.
+
+**Limits.** The answer comes from the client, which this server cannot authenticate: a client that auto-accepts, or a hostile one, answers "yes" for the person. Elicitation therefore never lowers the floor (the agent could already send `confirm: true`), and it only raises it to the extent the client really shows the prompt to a human. Stateless HTTP hosts that cannot send a request back to the client report no capability, so they behave as before (or refuse, in the stronger mode).
+
 ## Where each guarantee lives
 
 | Guarantee | Lives in |

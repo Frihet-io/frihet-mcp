@@ -4,6 +4,10 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Human confirmation via MCP elicitation (pilot, general compositions only; non-breaking). A guarded call that reaches its handler without `confirm: true` now asks the person through the client when the client declared the `elicitation` capability (accept with `confirm: true` proceeds once; decline, cancel, error or timeout refuse with zero API calls). Clients without the capability and `confirm: true` from the agent behave exactly as before. New opt-in stronger mode `FRIHET_REQUIRE_HUMAN_CONFIRM=true` (default off) requires the person's answer even with `confirm: true` and refuses clients that cannot elicit. The elicitation text never carries secrets or payloads. See `docs/effect-policy.md` "Human confirmation via elicitation".
+
 ### Changed
 
 - **BREAKING for clients of the general composition (npm/stdio and the remote full host).** Added an invocation-time effect policy (`src/effect-policy.ts`). 21 more tools now refuse a call without `confirm: true`, before the API client runs, joining the 17 that already did: permanent deletes such as `delete_client` and `delete_expense`, `send_einvoice`, `ksef_submit`, `gestoria_message_send`, `gestoria_template_bulk_send`, `invite_team_member`, `update_team_member_role`, `create_webhook`, `update_webhook`, and the leave and GL approvals. Callers that invoked these without `confirm` must now pass `confirm: true`. `create_invoice` and `update_invoice` take an optional `confirm`, required when `status` is present and not `draft` or when `documentNumber` is supplied; `create_quote` and `update_quote` when `status` is present and not `draft`. Calls with no status or a draft status are unchanged. `confirm: true` is an interlock, not proof of human approval.
