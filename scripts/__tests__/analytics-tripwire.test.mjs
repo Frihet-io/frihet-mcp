@@ -186,7 +186,7 @@ describe("anti-defang contract", () => {
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],
-      "569ec5327defe360e23831db5ac64c624dec8f074083d0172ab66f2f91e45e13",
+      "06cf00082079e06791345a9d757e0fac8bcd7611f67627ccd7d252501beab047", // #347: published-SoT parser accepts 3.0.0 wrappers; AST-only, no network sink
     );
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],
