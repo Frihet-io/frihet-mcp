@@ -194,7 +194,7 @@ test("directory policy: representative forbidden text is flagged", () => {
     ["README.md", "Arranca con --allowedTools para ir más rápido."],
     ["README.md", "Escribe a frihet.io/contacto."],
     ["skills/gastos/SKILL.md", "Más detalle en [la guía](https://docs.frihet.io/gastos)."],
-    ["skills/gastos/SKILL.md", "Usa la clave ${user_config.api_key}."],
+    ["skills/gastos/SKILL.md", "Usa la clave ${user_config.workspace}."],
     ["skills/gastos/SKILL.md", "Configura un hook PreToolUse."],
     ["skills/gastos/SKILL.md", "Añade la regla a CLAUDE.md."],
     ["skills/gastos/SKILL.md", "Escribe l&#39;importe."],
