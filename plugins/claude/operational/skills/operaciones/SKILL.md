@@ -1,10 +1,10 @@
 ---
 name: operaciones
 description: >-
-  Work with Frihet team, time tracking, leave, POS, kitchen and hospitality
-  records. Use for equipo, vacaciones, fichajes, partes de horas, TPV, cocina,
-  alojamientos or operational review. Discovers available actions and verifies
-  scope before changing employee or operational records.
+  Review team hours, leave requests and day-to-day operations in Frihet. Use
+  for equipo, vacaciones, fichajes, partes de horas, TPV, cocina,
+  alojamientos, POS, kitchen, hospitality or operational review. Check
+  available modules and permissions before any change.
 license: MIT
 ---
 

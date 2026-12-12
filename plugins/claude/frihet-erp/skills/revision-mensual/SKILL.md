@@ -1,10 +1,10 @@
 ---
 name: revision-mensual
 description: >-
-  Review a month's business records in a connected Frihet workspace. Use for
-  revisión mensual, cierre mensual, monthly review, month summary or resumen del
-  mes. Separates billed, collected and outstanding amounts by currency and reports
-  gaps without claiming accounting or fiscal close.
+  Compare monthly billing, collections and expenses by currency in Frihet. Use
+  for revisión mensual, cierre mensual, monthly review, month summary or
+  resumen del mes. Separate outstanding balances and flag missing records
+  before drawing conclusions. A review does not close the books.
 license: MIT
 ---
 
@@ -17,6 +17,11 @@ Define el periodo y la empresa. Revisa resúmenes y registros disponibles, pági
 moneda y significado de cada importe. No mezcles borradores con facturación
 emitida, facturado con cobrado ni total original con saldo después de pagos
 parciales. Identifica abonos, cancelaciones y gastos pendientes de validar.
+
+Para atribuir un cobro al mes, comprueba la fecha y el importe del pago.
+Un importe pagado acumulado sin fecha no permite situar el cobro en ese mes.
+Explica la fecha de corte de los saldos y distingue el saldo actual del histórico.
+Si falta una fecha o una página, conserva los importes comprobables por separado.
 
 Entrega un resumen por moneda con facturado, cobrado, pendiente y gastos solo
 cuando se puedan comprobar. Incluye la cobertura, los registros de origen,

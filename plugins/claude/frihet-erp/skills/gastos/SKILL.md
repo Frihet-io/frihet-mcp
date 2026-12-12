@@ -1,10 +1,10 @@
 ---
 name: gastos
 description: >-
-  Review and record expenses and vendors in Frihet. Use for registrar gasto,
-  revisar gastos, proveedores, gastos duplicados, a photo or PDF of a receipt
-  or incoming supplier invoice, expense entry or supplier review. Distinguishes
-  a proposed expense from an authorized saved record.
+  Spot possible duplicate expenses and review suppliers in Frihet. Use for
+  revisar gastos, registrar gasto, proveedores, gastos duplicados, expense
+  entry, supplier review or a receipt photo or PDF. Guide receipt uploads in
+  the app and verify any authorized expense entry.
 license: MIT
 ---
 
@@ -23,8 +23,11 @@ extraídos y el original en la app antes de confirmar.
 Para revisar, resuelve periodo y empresa, recorre `list_expenses` y consulta
 `get_expense` cuando falte detalle. Agrupa por categoría, proveedor y moneda
 comprobada. Señala los justificantes o datos que quedan por revisar en la app
-y los posibles duplicados con sus IDs. Una coincidencia por sí sola no prueba
-un duplicado.
+y los posibles duplicados con sus IDs. Compara fecha, proveedor, importe,
+moneda y referencia del justificante si consta. Para cada pareja, indica qué
+coincide, qué difiere y qué debe comprobar la persona. Evita marcar como
+duplicados dos cargos solo por compartir importe. Una revisión no autoriza
+guardar, modificar ni eliminar registros.
 
 Para registrar un gasto autorizado, confirma descripción, importe en la unidad
 del esquema, fecha y proveedor. Busca coincidencias antes de crearlo. No des
