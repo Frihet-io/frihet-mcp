@@ -2,7 +2,7 @@
   "consumer": "frihet-mcp",
   "pinnedProjection": {
     "source": "workers/remote-mcp/public/openapi.json",
-    "fingerprint": "57a4a9b5c92272f714f624c07c62d0295216f58ca1759b9ac34e9ad1389f8503",
+    "fingerprint": "8365f514ea02d7044cd6ec18e25f6326f0c08367f6912cddb81c4ae27c9f43fe",
     "openapiVersion": "3.1.0",
     "infoVersion": "2026-03-18",
     "rootSecurity": [
@@ -10,7 +10,7 @@
         "ApiKeyAuth": []
       }
     ],
-    "frozenAt": "2026-12-02"
+    "frozenAt": "2026-12-12"
   },
   "required": [
     {
@@ -262,6 +262,7 @@
         "400",
         "401",
         "403",
+        "404",
         "409",
         "422",
         "429",
@@ -344,6 +345,24 @@
         "400",
         "401",
         "403",
+        "404",
+        "409",
+        "422",
+        "429",
+        "500"
+      ]
+    },
+    {
+      "operationId": "createRecurringInvoice",
+      "method": "POST",
+      "path": "/v1/recurring/invoices",
+      "security": "required",
+      "responseCodes": [
+        "201",
+        "400",
+        "401",
+        "403",
+        "409",
         "429",
         "500"
       ]
@@ -561,6 +580,21 @@
       "responseCodes": [
         "200",
         "204",
+        "401",
+        "403",
+        "404",
+        "429",
+        "500"
+      ]
+    },
+    {
+      "operationId": "deleteRecurringInvoice",
+      "method": "DELETE",
+      "path": "/v1/recurring/invoices/{templateId}",
+      "security": "required",
+      "responseCodes": [
+        "204",
+        "400",
         "401",
         "403",
         "404",
@@ -949,6 +983,20 @@
       "security": "required",
       "responseCodes": [
         "200",
+        "401",
+        "404",
+        "429",
+        "500"
+      ]
+    },
+    {
+      "operationId": "getRecurringInvoice",
+      "method": "GET",
+      "path": "/v1/recurring/invoices/{templateId}",
+      "security": "required",
+      "responseCodes": [
+        "200",
+        "400",
         "401",
         "404",
         "429",
@@ -1366,6 +1414,19 @@
       ]
     },
     {
+      "operationId": "listRecurringInvoices",
+      "method": "GET",
+      "path": "/v1/recurring/invoices",
+      "security": "required",
+      "responseCodes": [
+        "200",
+        "400",
+        "401",
+        "429",
+        "500"
+      ]
+    },
+    {
       "operationId": "listReservations",
       "method": "GET",
       "path": "/v1/reservations",
@@ -1608,6 +1669,22 @@
       ]
     },
     {
+      "operationId": "pauseRecurringInvoice",
+      "method": "POST",
+      "path": "/v1/recurring/invoices/{templateId}/pause",
+      "security": "required",
+      "responseCodes": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "404",
+        "409",
+        "429",
+        "500"
+      ]
+    },
+    {
       "operationId": "refundDeposit",
       "method": "POST",
       "path": "/v1/deposits/{depositId}/refund",
@@ -1648,6 +1725,38 @@
         "400",
         "401",
         "404",
+        "500"
+      ]
+    },
+    {
+      "operationId": "resumeRecurringInvoice",
+      "method": "POST",
+      "path": "/v1/recurring/invoices/{templateId}/resume",
+      "security": "required",
+      "responseCodes": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "404",
+        "409",
+        "429",
+        "500"
+      ]
+    },
+    {
+      "operationId": "runRecurringInvoice",
+      "method": "POST",
+      "path": "/v1/recurring/invoices/{templateId}/run",
+      "security": "required",
+      "responseCodes": [
+        "201",
+        "400",
+        "401",
+        "403",
+        "404",
+        "409",
+        "429",
         "500"
       ]
     },
@@ -1940,6 +2049,21 @@
       "operationId": "updateQuote",
       "method": "PUT",
       "path": "/v1/quotes/{quoteId}",
+      "security": "required",
+      "responseCodes": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "404",
+        "429",
+        "500"
+      ]
+    },
+    {
+      "operationId": "updateRecurringInvoice",
+      "method": "PATCH",
+      "path": "/v1/recurring/invoices/{templateId}",
       "security": "required",
       "responseCodes": [
         "200",
