@@ -347,3 +347,62 @@ describe("5. empty search is a bounded orientation", () => {
     });
   }
 });
+
+describe("6. verb intent: the tool that fulfils the verb outranks destructive/charging tools", () => {
+  const names = async (client: Client, query: string) => (await search(client, { query })).tools.map((t) => t.name);
+  const READ = /^(list|get|search|report)_|^global_search$/;
+
+  for (const [label, claude] of SURFACES) {
+    test(`${label}: create intent (ES + EN)`, async () => {
+      const { client, close } = await open(claude);
+      try {
+        for (const q of ["registrar gasto", "record an expense"]) {
+          const top = await names(client, q);
+          const at = top.indexOf("create_expense");
+          assert.ok(at >= 0 && at <= 1, `${q}: create_expense at ${at}: ${top.slice(0, 5)}`);
+          const firstDelete = top.findIndex((n) => n.startsWith("delete_"));
+          assert.ok(firstDelete === -1 || firstDelete > at, `${q}: delete_* above create_expense: ${top.slice(0, 5)}`);
+        }
+      } finally { await close(); }
+    });
+
+    test(`${label}: overdue/pending intent (ES + EN)`, async () => {
+      const { client, close } = await open(claude);
+      try {
+        for (const q of ["factura vencida", "overdue invoices"]) {
+          const top = (await names(client, q)).slice(0, 5);
+          assert.ok(top.slice(0, 3).some((n) => READ.test(n)), `${q}: no list/report tool in top 3: ${top}`);
+          assert.notEqual(top[0], "apply_late_fee", `${q}: apply_late_fee first`);
+          const fee = top.indexOf("apply_late_fee");
+          const firstRead = top.findIndex((n) => READ.test(n));
+          assert.ok(fee === -1 || firstRead < fee, `${q}: apply_late_fee above the list tool: ${top}`);
+        }
+      } finally { await close(); }
+    });
+  }
+
+  test("an explicitly requested destructive verb still finds the delete tool (general: delete_client)", async () => {
+    const { client, close } = await open(false);
+    try {
+      for (const q of ["borrar cliente", "delete client"]) {
+        const top = (await names(client, q)).slice(0, 3);
+        assert.ok(top.includes("delete_client"), `${q}: ${top}`);
+      }
+    } finally { await close(); }
+    const claude = await open(true);
+    try {
+      for (const q of ["borrar cliente", "delete client"]) {
+        assert.ok((await names(claude.client, q))[0]!.startsWith("delete_"), q);
+      }
+    } finally { await claude.close(); }
+  });
+
+  test("a bare verb and apply-intent keep plain lexical behaviour", async () => {
+    const { client, close } = await open(true);
+    try {
+      assert.ok((await names(client, "delete")).length > 0);
+      assert.equal((await names(client, "apply late fee"))[0], "apply_late_fee");
+      assert.equal((await names(client, "late fee"))[0], "apply_late_fee");
+    } finally { await close(); }
+  });
+});
