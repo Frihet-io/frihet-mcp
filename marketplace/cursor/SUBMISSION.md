@@ -1,11 +1,11 @@
 # Cursor marketplace public contract
 
 The repository marketplace manifest points to `plugins/frihet-erp`. The Cursor
-plugin pins the local stdio server to `@frihet/mcp-server@2.0.2` and declares its
+plugin pins the local stdio server to `@frihet/mcp-server@3.0.0` and declares its
 configuration variables in `.cursor-plugin/plugin.json` inside that directory.
 
-The canonical source catalogue contains 158 operations. The local full profile
-adds five fiscal alias names (163 tool names total) and serves eleven resources
+The canonical source catalogue contains 163 operations. The local full profile
+adds five fiscal alias names (168 tool names total) and serves eleven resources
 and ten prompts. Per-tool callability and side-effect truth is published in
 `_meta["io.frihet/capability"]`; catalogue membership alone is not an availability
 guarantee.

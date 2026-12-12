@@ -1,6 +1,6 @@
 {
   "name": "frihet-erp",
-  "version": "2.0.2",
+  "version": "3.0.0",
   "description": "AI-native ERP for Spain & the EU. Connect your assistant to invoicing, expenses, clients and business workflows in Frihet. Availability depends on your workspace configuration and permissions.",
   "author": {
     "name": "Frihet",

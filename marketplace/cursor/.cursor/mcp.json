@@ -5,7 +5,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@frihet/mcp-server@2.0.2"
+        "@frihet/mcp-server@3.0.0"
       ],
       "env": {
         "FRIHET_API_KEY": "${env:FRIHET_API_KEY}",
