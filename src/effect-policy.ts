@@ -26,11 +26,24 @@
  * write, and the Claude profile has NO MCP-side interlock for the tools that
  * lack one (a pending contract decision, see docs/effect-policy.md).
  *
+ * Human confirmation (pilot, general compositions only): when the connected
+ * client declared the MCP `elicitation` capability, a guarded call that reaches
+ * the handler without `confirm === true` asks the HUMAN through the client UI
+ * (one boolean "confirm") instead of being refused, but only where today's answer is "refuse, ask for
+ * confirm" (a conditional tool whose trigger fires with `confirm` ABSENT). An explicit `confirm: false` stays
+ * a refusal with nothing asked. Tools that declare their own `confirm` keep their own handler and are
+ * covered only by the stronger mode. `confirm: true` from the
+ * agent still proceeds exactly as before, so nothing here is weaker than the
+ * interlock. With FRIHET_REQUIRE_HUMAN_CONFIRM=true the human answer is required
+ * even when the agent sent `confirm: true`, and a client that cannot elicit is
+ * refused. See docs/effect-policy.md "Human confirmation via elicitation".
+ *
  * Ordering: the check runs before the handler and so before the API client.
  * Tracing (`traceMCPTool`) wraps the handler inside this check, so a refused
  * call is not traced; only calls that reach the handler are.
  */
 
+import { ElicitResultSchema } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod/v4";
 import { confirmationRequiredError } from "./tools/shared.js";
 
@@ -263,6 +276,110 @@ function firedTrigger(when: readonly Trigger[], input: Record<string, unknown>):
   });
 }
 
+export interface EffectPolicyOptions {
+  /** Stronger mode: a human answer via elicitation is required even when the agent sent confirm=true. Default: env FRIHET_REQUIRE_HUMAN_CONFIRM is exactly "true" or "1", else off (any other non-empty value other than "false"/"0" warns once and stays off). */
+  readonly requireHumanConfirm?: boolean;
+  /** How long to wait for the human before refusing. Default 120000. */
+  readonly elicitationTimeoutMs?: number;
+}
+
+let warnedEnv = false;
+/** Exactly "true"/"1" enable; unset, "", "false", "0" disable; anything else warns once (never echoing the value) and stays OFF. */
+function envRequiresHuman(): boolean {
+  // Same env access as tool-exposure.ts: this module is also compiled for the Worker (no Node types).
+  const g = globalThis as { process?: { env?: Record<string, string | undefined> } };
+  const raw = g.process?.env?.FRIHET_REQUIRE_HUMAN_CONFIRM;
+  if (raw === "true" || raw === "1") return true;
+  if (raw !== undefined && raw !== "" && raw !== "false" && raw !== "0" && !warnedEnv) {
+    warnedEnv = true;
+    console.warn("frihet-mcp: FRIHET_REQUIRE_HUMAN_CONFIRM has an unrecognized value, human-confirm mode OFF.");
+  }
+  return false;
+}
+
+const SAFE_KEY = /^[A-Za-z][A-Za-z0-9_]{0,39}$/u;
+
+/** The enum values of a schema field (through optional/nullable wrappers), or undefined when it is not an enum. */
+function enumValues(field: unknown): readonly string[] | undefined {
+  let current = field as { unwrap?: () => unknown; options?: unknown } | undefined;
+  for (let depth = 0; depth < 4 && current !== undefined && current !== null; depth++) {
+    if (Array.isArray(current.options) && current.options.every((value) => typeof value === "string")) return current.options as string[];
+    if (typeof current.unwrap !== "function") return undefined;
+    current = current.unwrap() as typeof current;
+  }
+  return undefined;
+}
+
+interface SummaryView {
+  /** Keys the tool's own schema declares: anything else the agent sends is never named. */
+  readonly declared: ReadonlySet<string>;
+  readonly statusValues: readonly string[] | undefined;
+  /** Triggers that fired for this call; they are listed FIRST so the prompt can never hide why it was asked. */
+  readonly fired: readonly Trigger[];
+}
+
+const MAX_SUMMARY_PARTS = 12;
+
+/**
+ * What the person is shown: the FIRED trigger(s) first (`status=sent` when the value is one of the tool's enum
+ * values, `documentNumber supplied` without its value), then the other argument KEY NAMES the tool declares, then
+ * "(+N more)" when truncated. No other value is shown, ids included.
+ */
+function summarize(input: Record<string, unknown>, view: SummaryView): string {
+  const parts: string[] = [];
+  const named = new Set<string>(["confirm"]);
+  for (const trigger of view.fired) {
+    const value = input[trigger.field];
+    if (named.has(trigger.field) || !SAFE_KEY.test(trigger.field)) continue;
+    named.add(trigger.field);
+    if (trigger.rule === "present") parts.push(`${trigger.field} supplied`);
+    else if (trigger.field === "status" && typeof value === "string" && view.statusValues?.includes(value) === true) parts.push(`status=${value}`);
+    else parts.push(trigger.field);
+  }
+  const others = Object.keys(input)
+    .filter((key) => !named.has(key) && input[key] !== undefined && view.declared.has(key) && SAFE_KEY.test(key))
+    .map((key) => (key === "status" && typeof input[key] === "string" && view.statusValues?.includes(input[key] as string) === true ? `status=${input[key] as string}` : key));
+  const room = Math.max(0, MAX_SUMMARY_PARTS - parts.length);
+  parts.push(...others.slice(0, room));
+  if (others.length > room) parts.push(`(+${others.length - room} more)`);
+  return parts.length ? parts.join(", ") : "(none)";
+}
+
+type Human = "approved" | "denied" | "unavailable";
+type Extra = { sendRequest?: (...args: unknown[]) => Promise<unknown>; signal?: AbortSignal } | undefined;
+
+/** Ask the person through the client. "unavailable": the client cannot elicit (no request was sent). Anything but an explicit accept with confirm === true is "denied". */
+async function askHuman(server: unknown, name: string, effect: EffectClass, input: Record<string, unknown>, view: SummaryView, extra: Extra, timeoutMs: number): Promise<Human> {
+  const caps = (server as { server?: { getClientCapabilities?: () => { elicitation?: { form?: unknown; url?: unknown } } | undefined } })
+    .server?.getClientCapabilities?.()?.elicitation;
+  // An empty elicitation object means form mode (spec); url-only clients cannot show this.
+  if (!caps || typeof extra?.sendRequest !== "function" || (caps.form === undefined && caps.url !== undefined)) return "unavailable";
+  const message =
+    `Frihet MCP: the agent wants to run ${name} because ${EFFECT_TEXT[effect]}. Arguments: ${summarize(input, view)}. ` +
+    "Approve only if you asked for exactly this action.";
+  try {
+    const result = (await extra.sendRequest(
+      {
+        method: "elicitation/create",
+        params: {
+          mode: "form",
+          message,
+          requestedSchema: {
+            type: "object",
+            properties: { confirm: { type: "boolean", title: "Approve this action", default: false } },
+            required: ["confirm"],
+          },
+        },
+      },
+      ElicitResultSchema,
+      { timeout: timeoutMs, signal: extra.signal },
+    )) as { action: string; content?: Record<string, unknown> };
+    return result.action === "accept" && result.content?.confirm === true ? "approved" : "denied";
+  } catch {
+    return "denied"; // client error, timeout, abort: never proceed
+  }
+}
+
 /**
  * Wrap `server.registerTool` so every guarded tool refuses a call without
  * `confirm === true` BEFORE its handler, and so before the API client, runs.
@@ -280,7 +397,9 @@ function firedTrigger(when: readonly Trigger[], input: Record<string, unknown>):
  *   handler keeps its own refusal text (the SDK already rejects non-booleans).
  * - A guarded tool whose schema cannot take the field fails registration.
  */
-export function applyEffectPolicy(server: unknown): void {
+export function applyEffectPolicy(server: unknown, options: EffectPolicyOptions = {}): void {
+  const humanMode = options.requireHumanConfirm ?? envRequiresHuman();
+  const timeoutMs = options.elicitationTimeoutMs ?? 120_000;
   const target = server as {
     registerTool: (name: string, config: Record<string, unknown>, handler: (...args: unknown[]) => unknown) => unknown;
   };
@@ -288,8 +407,25 @@ export function applyEffectPolicy(server: unknown): void {
   target.registerTool = (name, config, handler) => {
     const entry = Object.hasOwn(WRITE_EFFECTS, name) ? WRITE_EFFECTS[name] : undefined;
     if (entry === undefined || entry.interlock === "none") return registerTool(name, config, handler);
-    if ("confirm" in (shapeOf(config.inputSchema) ?? {})) return registerTool(name, config, handler);
-
+    const humanRefusal = (trigger: string) =>
+      `Error: ${name}${trigger} requires the person to approve it in the client (MCP elicitation), and that approval was not given or this client cannot ask. ` +
+      "This server runs with FRIHET_REQUIRE_HUMAN_CONFIRM=true: confirm=true from the agent is not enough. No request was sent. / " +
+      `${name}${trigger} requiere la aprobacion de la persona en el cliente (elicitation) y no se dio o este cliente no puede pedirla. No se envio ninguna peticion.`;
+    const declaredShape = shapeOf(config.inputSchema) ?? {};
+    const statusValues = enumValues(declaredShape.status);
+    const declared = new Set(Object.keys(declaredShape));
+    if ("confirm" in (shapeOf(config.inputSchema) ?? {})) {
+      // Native confirm: registered untouched (handler identity, own refusal text) unless the stronger
+      // mode is on: only then does the person's answer also gate these tools, and only when the agent
+      // sent confirm=true. Anything else (false, absent) keeps the handler's own refusal, nothing asked.
+      if (entry.interlock !== "confirm" || !humanMode) return registerTool(name, config, handler);
+      return registerTool(name, config, async (args: unknown, extra: unknown) => {
+        const input = (args ?? {}) as Record<string, unknown>;
+        if (input.confirm !== true) return handler(args, extra);
+        const verdict = await askHuman(server, name, entry.effect, input, { declared, statusValues, fired: [] }, extra as Extra, timeoutMs);
+        return verdict === "approved" ? handler(args, extra) : confirmationRequiredError(humanRefusal(""));
+      });
+    }
     const when = entry.interlock === "conditional" ? entry.when : undefined;
     if (entry.interlock === "conditional" && (when === undefined || when.length === 0)) {
       throw new Error(`effect-policy: ${name} is conditional without a condition`);
@@ -311,13 +447,24 @@ export function applyEffectPolicy(server: unknown): void {
       `Se requiere confirm=true en ${name}${trigger}. confirm=true es un cierre local, no prueba de aprobacion humana: ` +
       "usalo solo tras la autorizacion expresa del usuario para esta llamada exacta. No se envio ninguna peticion.";
 
-    return registerTool(name, finalConfig, (args: unknown, extra: unknown) => {
+    return registerTool(name, finalConfig, async (args: unknown, extra: unknown) => {
       const input = (args ?? {}) as Record<string, unknown>;
       const fired = when === undefined ? undefined : firedTrigger(when, input);
-      if ((when === undefined || fired !== undefined) && input.confirm !== true) {
-        // Never echo a caller-supplied value (a document number); a status is a short enum.
-        const detail = fired === undefined ? "" : fired.rule === "present" ? ` with ${fired.field} set` : ` with ${fired.field}=${String(normalized(input[fired.field])).slice(0, 24)}`;
-        return confirmationRequiredError(refusal(detail));
+      if (when === undefined || fired !== undefined) {
+        const view: SummaryView = { declared, statusValues, fired: when === undefined ? [] : when.filter((trigger) => firedTrigger([trigger], input) !== undefined) };
+        // Floor: an explicit confirm (false, null, a string...) is today's refusal and stays one, nothing asked.
+        // A person is asked only where today's answer is "refuse, ask for confirm" (confirm absent), or, in the
+        // stronger mode, where the agent sent confirm=true.
+        const agentConfirmed = input.confirm === true;
+        const mayAsk = input.confirm === undefined || (humanMode && agentConfirmed);
+        if (!agentConfirmed || humanMode) {
+          const verdict = mayAsk ? await askHuman(server, name, entry.effect, input, view, extra as Extra, timeoutMs) : "denied";
+          if (verdict !== "approved") {
+            // Never echo a caller-supplied value (a document number); a status is a short enum.
+            const detail = fired === undefined ? "" : fired.rule === "present" ? ` with ${fired.field} set` : ` with ${fired.field}=${String(normalized(input[fired.field])).slice(0, 24)}`;
+            return confirmationRequiredError(humanMode && agentConfirmed ? humanRefusal(detail) : refusal(detail));
+          }
+        }
       }
       // The flag belongs to this layer; handlers that forward their input must not see it.
       const forwarded = { ...input };
