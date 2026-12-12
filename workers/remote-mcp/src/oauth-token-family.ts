@@ -8,7 +8,10 @@ import type {
   OAuthTokenKind,
 } from "./oauth-state-store.js";
 
-const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+// Absolute connection cap (see OAUTH_GRANT_ABSOLUTE_CAP_SECONDS). The code
+// exchange grant has no expiresAt yet, so a new family falls back to it; the
+// state store bounds init to <= 366 days. Idle expiry is the sliding ERP key.
+const REFRESH_TOKEN_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 const MAX_TOKEN_RESPONSE_BYTES = 16 * 1024;
 const INTERNAL_ORIGIN = "https://oauth-state.internal";
 const REVIEWED_SCOPE = OPENAI_REVIEW_OAUTH_SCOPES.join(" ");
@@ -354,6 +357,7 @@ export class OAuthTokenFamilyExchange {
   private readonly acceptedResources: readonly string[];
   /** Grant resource read in reserve(); settle() requires the response to echo it. */
   private grantResource?: unknown;
+  private grantExpiresAtMs?: number;
 
   private constructor(
     kind: OAuthTokenKind,
@@ -470,6 +474,14 @@ export class OAuthTokenFamilyExchange {
     throw new OAuthTokenFamilyGuardError(replay ? "replay" : "revoked", revokedBinding ?? apiKeyBinding);
   }
 
+  /**
+   * Expiry of the KV grant read by `reserve` (ms), or undefined when it was
+   * absent or unreadable. Sliding renewal must never outlive it.
+   */
+  get grantExpiryMs(): number | undefined {
+    return this.grantExpiresAtMs;
+  }
+
   /** Called only from the provider's already-validated token callback. */
   async reserve(
     options: TokenExchangeCallbackOptions,
@@ -493,6 +505,9 @@ export class OAuthTokenFamilyExchange {
       ),
     ]);
     this.grantResource = grant?.resource;
+    this.grantExpiresAtMs = typeof grant?.expiresAt === "number" && Number.isSafeInteger(grant.expiresAt)
+      ? grant.expiresAt * 1000
+      : undefined;
     const currentProviderHash = this.kind === "authorization_code"
       ? grant?.authCodeId
       : grant?.refreshTokenId;

@@ -92,6 +92,11 @@ import {
 } from "./oauth-token-family.js";
 import { isUuidV4, type OAuthApiKeyBinding } from "./oauth-state-store.js";
 import {
+  OAUTH_GRANT_ABSOLUTE_CAP_SECONDS,
+  renewOAuthApiKeyBestEffort,
+  shouldRenewOAuthApiKey,
+} from "./oauth-provisioning.js";
+import {
   BoundedRequestBodyError,
   readBoundedTextRequest,
 } from "./bounded-request-body.js";
@@ -746,7 +751,7 @@ const OPENAI_SUPPORT_HTML = `<!doctype html>
 const OPENAI_PRIVACY_RECIPIENTS_HTML = `<h2>Recipients and external effects</h2><p>Data is processed by Frihet and its necessary service providers: Cloudflare for the connector edge and operational security logging; Google Cloud/Firebase for Frihet infrastructure and authentication; the provider of the AI assistant the user connected, which receives the selected tool inputs and reviewed result fields when the user invokes a tool — for example, OpenAI for ChatGPT and Codex, or Anthropic for Claude; PostHog's analytics service for invoice-creation analytics only with the connected account's separate consent in Frihet (Frihet user identifier, invoice identifier, document number and source); and Novu when an invoice or expense creation generates a notification for an eligible workspace admin or accountant. This reviewed host does not send MCP tool telemetry to Langfuse. Novu delivery can include the recipient's Frihet identifier and, when stored, name/email, plus the workspace name and relevant document number, client name, expense description, or vendor name. If the workspace owner has separately configured active Frihet webhooks, one of the ten disclosed webhook-capable writes may deliver one or more full business events to those owner-designated endpoints. Those deliveries are outside the reviewed MCP response schema and can contain the complete underlying record, including fields this connector does not return to the AI assistant; disable the webhooks in Frihet before using write tools if those deliveries are not wanted. An invoice draft counts toward monthly invoice usage. For a referred workspace, its first invoice or expense may update existing referral records and award activation credits to the referring Frihet account.</p>`;
 
 // Update at release time; rendered in the privacy notice header.
-const OPENAI_PRIVACY_LAST_UPDATED = "October 8, 2026";
+const OPENAI_PRIVACY_LAST_UPDATED = "December 1, 2026";
 
 const OPENAI_PRIVACY_HTML = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -758,7 +763,7 @@ const OPENAI_PRIVACY_HTML = `<!doctype html>
 <p>The sign-in page offers email/password and, when enabled for the Frihet project, Google, GitHub, or Microsoft sign-in through Firebase Authentication. Firebase and the selected identity provider process authentication credentials directly. The Frihet connector receives a Firebase ID token after successful sign-in; it does not receive the user's password, and authentication credentials are not sent to the AI assistant provider as MCP tool input or output.</p>
 <p>The reviewed MCP schema has no dedicated input or output fields for precise postal addresses, government or banking identifiers, authentication secrets, raw document files, webhook configuration, or regulated filing/export payloads. User-entered names, labels, descriptions, line items, notes, and activity text may nevertheless contain personal data; do not place passwords, credentials, payment-card data, government identifiers, health data, or other special-category data in those free-text fields when you intend to access them through an AI assistant.</p>
 ${OPENAI_PRIVACY_RECIPIENTS_HTML}
-<h2>Retention</h2><p>Business records remain while the Frihet account exists. Cancelling a paid subscription downgrades the workspace and does not itself delete the account. An account-deletion request starts a 30-day grace and export period; after that period Frihet begins deletion, subject to technical completion and any records that must be retained for as long as law requires. OAuth authorization state is automatically deleted after 10 minutes. OAuth access tokens expire no later than one hour, refresh tokens no later than 30 days, and the bound backend credential no later than its grant; any can end sooner through expiry or revocation. Cloudflare security logs, PostHog analytics events, and Novu delivery records follow the provider-configured retention period needed for security, analytics, delivery, and troubleshooting, after which they are deleted or anonymized under the applicable Frihet and provider settings. Current provider-retention details are available through the privacy contact above. Anonymized aggregated usage data may be retained without a fixed end date. OpenAI and Anthropic each process the interactions in their own assistants under their own published privacy terms.</p>
+<h2>Retention</h2><p>Business records remain while the Frihet account exists. Cancelling a paid subscription downgrades the workspace and does not itself delete the account. An account-deletion request starts a 30-day grace and export period; after that period Frihet begins deletion, subject to technical completion and any records that must be retained for as long as law requires. OAuth authorization state is automatically deleted after 10 minutes. OAuth access tokens expire no later than one hour, access to the connector expires after about 30 days without use, and no later than 365 days after you connect, and the bound backend credential no later than its grant; any can end sooner through expiry or revocation. Cloudflare security logs, PostHog analytics events, and Novu delivery records follow the provider-configured retention period needed for security, analytics, delivery, and troubleshooting, after which they are deleted or anonymized under the applicable Frihet and provider settings. Current provider-retention details are available through the privacy contact above. Anonymized aggregated usage data may be retained without a fixed end date. OpenAI and Anthropic each process the interactions in their own assistants under their own published privacy terms.</p>
 <h2>User controls</h2><p>Users can choose which tool to invoke, decline any write, revoke OAuth access, edit or delete eligible workspace records, disable existing webhooks in Frihet, request a data export, or exercise access, rectification, erasure, objection, portability, and restriction rights by emailing <a href="mailto:ayuda@frihet.io">ayuda@frihet.io</a>.</p>
 <p><a href="${OPENAI_SUPPORT_URL}">Connector support and scope</a> · <a href="${LEGAL_TERMS_URL}">Terms</a></p>
 </main></body></html>`;
@@ -1128,8 +1133,12 @@ function buildReviewedTokenExchangeResult(
     newProps: reviewedProps,
     accessTokenScope: [...OPENAI_REVIEW_OAUTH_SCOPES],
     accessTokenTTL: Math.min(3600, credentialTtlSeconds),
+    // Library 0.3.0 answers invalid_request when a REFRESH callback returns
+    // refreshTokenTTL (oauth-provider.js: "cannot be changed during refresh"),
+    // so only the code exchange sets it. It is the absolute connection cap, not
+    // the 30-day key: the key is the sliding idle clock, renewed on refresh.
     ...(options.grantType === GrantType.AUTHORIZATION_CODE
-      ? { refreshTokenTTL: credentialTtlSeconds }
+      ? { refreshTokenTTL: OAUTH_GRANT_ABSOLUTE_CAP_SECONDS }
       : {}),
   };
 }
@@ -1183,6 +1192,30 @@ function createGuardedOpenAIProvider(exchange: OAuthTokenFamilyExchange, env: En
         throw new ClaudeAdmissionPolicyError();
       }
       await exchange.reserve(options, apiKeyBinding);
+      if (
+        options.grantType === GrantType.REFRESH_TOKEN
+        && typeof reviewedProps.apiKeyExpiresAt === "string"
+        && shouldRenewOAuthApiKey(reviewedProps.apiKeyExpiresAt, exchange.grantExpiryMs)
+      ) {
+        // Only after reserve (a replay never gets here). Best-effort and
+        // non-throwing by construction: a throw now would revoke the family.
+        const renewedExpiresAt = await renewOAuthApiKeyBestEffort(
+          env,
+          apiKeyBinding,
+          reviewedProps.apiKeyExpiresAt,
+        );
+        if (renewedExpiresAt !== undefined) {
+          const renewedTtl = Math.floor((Date.parse(renewedExpiresAt) - Date.now()) / 1000)
+            - OAUTH_KEY_EXPIRY_SAFETY_SECONDS;
+          if (renewedTtl >= 1) {
+            return buildReviewedTokenExchangeResult(
+              options,
+              { ...reviewedProps, apiKeyExpiresAt: renewedExpiresAt },
+              renewedTtl,
+            );
+          }
+        }
+      }
       return buildReviewedTokenExchangeResult(
         options,
         reviewedProps,

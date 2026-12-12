@@ -261,6 +261,47 @@ async function initializeThroughAuthorizationCode(
   assert.equal(settled.revokeGrant, false);
 }
 
+test("a new family outlives the 30-day key window: active at day 45, dead past the 365-day cap", async (context) => {
+  const t0 = Date.now();
+  let now = t0;
+  context.mock.method(Date, "now", () => now);
+  const namespace = new FakeDurableObjectNamespace();
+  const kv = new FakeKv();
+  const grantKey = `grant:${USER_ID}:${GRANT_ID}`;
+  // Production shape at code exchange: the temp grant carries NO expiresAt, so
+  // the family expiry comes from the fallback constant under test.
+  kv.putJson(grantKey, {
+    clientId: CLIENT_ID,
+    resource: OPENAI_REVIEW_ORIGIN,
+    authCodeId: await providerHash(CODE),
+  });
+  const exchange = exchangeFor("authorization_code", CODE, namespace, kv);
+  await exchange.reserve(callbackOptions("authorization_code"), BINDING);
+  kv.putJson(grantKey, {
+    clientId: CLIENT_ID,
+    resource: OPENAI_REVIEW_ORIGIN,
+    refreshTokenId: await providerHash(REFRESH_0),
+    expiresAt: Math.floor(now / 1000) + 365 * 24 * 60 * 60,
+  });
+  assert.equal((await exchange.settle(tokenResponse())).response.status, 200);
+
+  const accessRequest = new Request("https://openai-mcp.frihet.io/mcp", {
+    headers: { Authorization: `Bearer ${ACCESS_0}` },
+  });
+  const active = () => isOAuthAccessTokenFamilyActive(
+    namespace as unknown as DurableObjectNamespace,
+    accessRequest,
+    USER_ID,
+  );
+  assert.equal(await active(), true);
+  now = t0 + 45 * 24 * 60 * 60 * 1000;
+  assert.equal(await active(), true, "the old 30-day fallback would have killed the family here");
+  now = t0 + 364 * 24 * 60 * 60 * 1000;
+  assert.equal(await active(), true);
+  now = t0 + 366 * 24 * 60 * 60 * 1000;
+  assert.equal(await active(), false, "the absolute cap still ends the connection");
+});
+
 test("generic failures before the provider callback carry no revocation authority", async () => {
   const namespace = new FakeDurableObjectNamespace();
   const kv = new FakeKv();
