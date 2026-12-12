@@ -277,7 +277,7 @@ function firedTrigger(when: readonly Trigger[], input: Record<string, unknown>):
 }
 
 export interface EffectPolicyOptions {
-  /** Stronger mode: a human answer via elicitation is required even when the agent sent confirm=true. Default: env FRIHET_REQUIRE_HUMAN_CONFIRM === "true", else off. */
+  /** Stronger mode: a human answer via elicitation is required even when the agent sent confirm=true. Default: env FRIHET_REQUIRE_HUMAN_CONFIRM is exactly "true" or "1", else off (any other non-empty value other than "false"/"0" warns once and stays off). */
   readonly requireHumanConfirm?: boolean;
   /** How long to wait for the human before refusing. Default 120000. */
   readonly elicitationTimeoutMs?: number;
@@ -308,15 +308,38 @@ function enumValues(field: unknown): readonly string[] | undefined {
   return undefined;
 }
 
-/** What the person is shown: argument KEY NAMES only, plus `status` when its value is one of the tool's enum values. No other value, ids included. */
-function summarize(input: Record<string, unknown>, statusValues: readonly string[] | undefined): string {
+interface SummaryView {
+  /** Keys the tool's own schema declares: anything else the agent sends is never named. */
+  readonly declared: ReadonlySet<string>;
+  readonly statusValues: readonly string[] | undefined;
+  /** Triggers that fired for this call; they are listed FIRST so the prompt can never hide why it was asked. */
+  readonly fired: readonly Trigger[];
+}
+
+const MAX_SUMMARY_PARTS = 12;
+
+/**
+ * What the person is shown: the FIRED trigger(s) first (`status=sent` when the value is one of the tool's enum
+ * values, `documentNumber supplied` without its value), then the other argument KEY NAMES the tool declares, then
+ * "(+N more)" when truncated. No other value is shown, ids included.
+ */
+function summarize(input: Record<string, unknown>, view: SummaryView): string {
   const parts: string[] = [];
-  for (const [key, value] of Object.entries(input)) {
-    if (key === "confirm" || value === undefined || !SAFE_KEY.test(key)) continue;
-    const showStatus = key === "status" && typeof value === "string" && statusValues?.includes(value) === true;
-    parts.push(showStatus ? `status=${value as string}` : key);
-    if (parts.length === 12) break;
+  const named = new Set<string>(["confirm"]);
+  for (const trigger of view.fired) {
+    const value = input[trigger.field];
+    if (named.has(trigger.field) || !SAFE_KEY.test(trigger.field)) continue;
+    named.add(trigger.field);
+    if (trigger.rule === "present") parts.push(`${trigger.field} supplied`);
+    else if (trigger.field === "status" && typeof value === "string" && view.statusValues?.includes(value) === true) parts.push(`status=${value}`);
+    else parts.push(trigger.field);
   }
+  const others = Object.keys(input)
+    .filter((key) => !named.has(key) && input[key] !== undefined && view.declared.has(key) && SAFE_KEY.test(key))
+    .map((key) => (key === "status" && typeof input[key] === "string" && view.statusValues?.includes(input[key] as string) === true ? `status=${input[key] as string}` : key));
+  const room = Math.max(0, MAX_SUMMARY_PARTS - parts.length);
+  parts.push(...others.slice(0, room));
+  if (others.length > room) parts.push(`(+${others.length - room} more)`);
   return parts.length ? parts.join(", ") : "(none)";
 }
 
@@ -324,13 +347,13 @@ type Human = "approved" | "denied" | "unavailable";
 type Extra = { sendRequest?: (...args: unknown[]) => Promise<unknown>; signal?: AbortSignal } | undefined;
 
 /** Ask the person through the client. "unavailable": the client cannot elicit (no request was sent). Anything but an explicit accept with confirm === true is "denied". */
-async function askHuman(server: unknown, name: string, effect: EffectClass, input: Record<string, unknown>, statusValues: readonly string[] | undefined, extra: Extra, timeoutMs: number): Promise<Human> {
+async function askHuman(server: unknown, name: string, effect: EffectClass, input: Record<string, unknown>, view: SummaryView, extra: Extra, timeoutMs: number): Promise<Human> {
   const caps = (server as { server?: { getClientCapabilities?: () => { elicitation?: { form?: unknown; url?: unknown } } | undefined } })
     .server?.getClientCapabilities?.()?.elicitation;
   // An empty elicitation object means form mode (spec); url-only clients cannot show this.
   if (!caps || typeof extra?.sendRequest !== "function" || (caps.form === undefined && caps.url !== undefined)) return "unavailable";
   const message =
-    `Frihet MCP: the agent wants to run ${name} because ${EFFECT_TEXT[effect]}. Arguments: ${summarize(input, statusValues)}. ` +
+    `Frihet MCP: the agent wants to run ${name} because ${EFFECT_TEXT[effect]}. Arguments: ${summarize(input, view)}. ` +
     "Approve only if you asked for exactly this action.";
   try {
     const result = (await extra.sendRequest(
@@ -386,7 +409,9 @@ export function applyEffectPolicy(server: unknown, options: EffectPolicyOptions 
       `Error: ${name}${trigger} requires the person to approve it in the client (MCP elicitation), and that approval was not given or this client cannot ask. ` +
       "This server runs with FRIHET_REQUIRE_HUMAN_CONFIRM=true: confirm=true from the agent is not enough. No request was sent. / " +
       `${name}${trigger} requiere la aprobacion de la persona en el cliente (elicitation) y no se dio o este cliente no puede pedirla. No se envio ninguna peticion.`;
-    const statusValues = enumValues((shapeOf(config.inputSchema) ?? {}).status);
+    const declaredShape = shapeOf(config.inputSchema) ?? {};
+    const statusValues = enumValues(declaredShape.status);
+    const declared = new Set(Object.keys(declaredShape));
     if ("confirm" in (shapeOf(config.inputSchema) ?? {})) {
       // Native confirm: registered untouched (handler identity, own refusal text) unless the stronger
       // mode is on: only then does the person's answer also gate these tools, and only when the agent
@@ -395,7 +420,7 @@ export function applyEffectPolicy(server: unknown, options: EffectPolicyOptions 
       return registerTool(name, config, async (args: unknown, extra: unknown) => {
         const input = (args ?? {}) as Record<string, unknown>;
         if (input.confirm !== true) return handler(args, extra);
-        const verdict = await askHuman(server, name, entry.effect, input, statusValues, extra as Extra, timeoutMs);
+        const verdict = await askHuman(server, name, entry.effect, input, { declared, statusValues, fired: [] }, extra as Extra, timeoutMs);
         return verdict === "approved" ? handler(args, extra) : confirmationRequiredError(humanRefusal(""));
       });
     }
@@ -424,13 +449,14 @@ export function applyEffectPolicy(server: unknown, options: EffectPolicyOptions 
       const input = (args ?? {}) as Record<string, unknown>;
       const fired = when === undefined ? undefined : firedTrigger(when, input);
       if (when === undefined || fired !== undefined) {
+        const view: SummaryView = { declared, statusValues, fired: when === undefined ? [] : when.filter((trigger) => firedTrigger([trigger], input) !== undefined) };
         // Floor: an explicit confirm (false, null, a string...) is today's refusal and stays one, nothing asked.
         // A person is asked only where today's answer is "refuse, ask for confirm" (confirm absent), or, in the
         // stronger mode, where the agent sent confirm=true.
         const agentConfirmed = input.confirm === true;
         const mayAsk = input.confirm === undefined || (humanMode && agentConfirmed);
         if (!agentConfirmed || humanMode) {
-          const verdict = mayAsk ? await askHuman(server, name, entry.effect, input, statusValues, extra as Extra, timeoutMs) : "denied";
+          const verdict = mayAsk ? await askHuman(server, name, entry.effect, input, view, extra as Extra, timeoutMs) : "denied";
           if (verdict !== "approved") {
             // Never echo a caller-supplied value (a document number); a status is a short enum.
             const detail = fired === undefined ? "" : fired.rule === "present" ? ` with ${fired.field} set` : ` with ${fired.field}=${String(normalized(input[fired.field])).slice(0, 24)}`;
