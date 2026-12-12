@@ -587,8 +587,13 @@ export function registerAllPrompts(server: McpServer): void {
       },
     },
     async ({ fiscalZone }) => {
-      const zone = fiscalZone || "peninsula";
-      const taxType = zone === "canarias" ? "IGIC" : zone === "peninsula" ? "IVA" : "IPSI";
+      // No silent mainland default: an omitted zone is resolved from the business, never from the conversation language.
+      const taxType = fiscalZone === "canarias" ? "IGIC" : fiscalZone === "peninsula" ? "IVA" : fiscalZone ? "IPSI" : "indirect tax";
+      const zoneLine = fiscalZone
+        ? `Help me process a batch of expenses (fiscal zone: ${fiscalZone}, tax: ${taxType}).\n\n`
+        : `Help me process a batch of expenses.\n\n` +
+          `First call get_business_context to read the configured tax territory (mainland IVA, Canarias IGIC, Ceuta/Melilla IPSI). ` +
+          `Ask me only if it is missing or ambiguous. Do not infer it from the language of this conversation.\n\n`;
 
       return {
         messages: [
@@ -597,7 +602,7 @@ export function registerAllPrompts(server: McpServer): void {
             content: {
               type: "text" as const,
               text:
-                `Help me process a batch of expenses (fiscal zone: ${zone}, tax: ${taxType}).\n\n` +
+                zoneLine +
                 `Before we start, read frihet://config/expense-categories to understand the 8 categories and their deductibility rules.\n\n` +
                 `For each expense I describe, do the following:\n\n` +
                 `1. CATEGORIZE\n` +
