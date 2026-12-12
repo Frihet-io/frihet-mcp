@@ -129,7 +129,11 @@ export class DemoFrihetClient implements IFrihetClient {
       && (!params?.clientId || row.clientId === params.clientId)
       && (!params?.seriesId || row.seriesId === params.seriesId),
     );
-    return demoPage(filtered, params, ["issueDate", "documentNumber", "id"]);
+    const page = params?.from || params?.to
+      ? demoPage(filtered.filter((row) => typeof row.documentNumber === "string"), params, ["issueDate", "documentNumber", "id"])
+      : demoPage(filtered.sort((a, b) => String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0), params);
+    // ERP countQuery applies the filters, without the documentNumber orderBy.
+    return { ...page, total: filtered.length };
   }
   async getInvoice(id: string): Promise<Rec> {
     return findOrStub(demoInvoices, id);
@@ -218,8 +222,19 @@ export class DemoFrihetClient implements IFrihetClient {
   }
 
   // ---------------------------------------------------------------- Quotes
-  async listQuotes(params?: { limit?: number; offset?: number }): Promise<PaginatedResponse<Rec>> {
-    return demoPage(demoQuotes, params);
+  async listQuotes(params?: Parameters<IFrihetClient["listQuotes"]>[0]): Promise<PaginatedResponse<Rec>> {
+    const filtered = demoQuotes.filter((row) =>
+      (!params?.from || (typeof row.issueDate === "string" && row.issueDate >= params.from))
+      && (!params?.to || (typeof row.issueDate === "string" && row.issueDate <= params.to))
+      && (!params?.status || row.status === params.status)
+      && (!params?.clientId || row.clientId === params.clientId)
+      && (!params?.seriesId || row.seriesId === params.seriesId),
+    );
+    const page = params?.from || params?.to
+      ? demoPage(filtered.filter((row) => typeof row.documentNumber === "string"), params, ["issueDate", "documentNumber", "id"])
+      : demoPage(filtered.sort((a, b) => String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0), params);
+    // ERP countQuery applies the filters, without the documentNumber orderBy.
+    return { ...page, total: filtered.length };
   }
   async getQuote(id: string): Promise<Rec> {
     return findOrStub(demoQuotes, id);
