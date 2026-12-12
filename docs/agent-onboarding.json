@@ -149,32 +149,60 @@
         "conditional": [
           {
             "tool": "create_invoice",
-            "field": "status",
-            "values": [
-              "sent",
-              "cancelled"
+            "triggers": [
+              {
+                "field": "status",
+                "rule": "except",
+                "values": [
+                  "draft"
+                ]
+              },
+              {
+                "field": "documentNumber",
+                "rule": "present",
+                "values": []
+              }
             ]
           },
           {
             "tool": "create_quote",
-            "field": "status",
-            "values": [
-              "sent"
+            "triggers": [
+              {
+                "field": "status",
+                "rule": "except",
+                "values": [
+                  "draft"
+                ]
+              }
             ]
           },
           {
             "tool": "update_invoice",
-            "field": "status",
-            "values": [
-              "sent",
-              "cancelled"
+            "triggers": [
+              {
+                "field": "status",
+                "rule": "except",
+                "values": [
+                  "draft"
+                ]
+              },
+              {
+                "field": "documentNumber",
+                "rule": "present",
+                "values": []
+              }
             ]
           },
           {
             "tool": "update_quote",
-            "field": "status",
-            "values": [
-              "sent"
+            "triggers": [
+              {
+                "field": "status",
+                "rule": "except",
+                "values": [
+                  "draft"
+                ]
+              }
             ]
           }
         ]

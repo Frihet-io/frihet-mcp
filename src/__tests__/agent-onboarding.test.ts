@@ -205,7 +205,7 @@ describe("agent onboarding — docs/agent-onboarding.json", () => {
       const entry = descriptor.humanAuthority.confirmByProfile[profile];
       assert.deepEqual([...entry.required].sort(), live[profile].required, profile);
       assert.deepEqual(entry.conditional.map((item) => item.tool).sort(), live[profile].optional, profile);
-      assert.ok(entry.conditional.every((item) => item.field && item.values.length > 0), `${profile}: a conditional confirm must name its trigger`);
+      assert.ok(entry.conditional.every((item) => item.triggers.length > 0), `${profile}: a conditional confirm must name its trigger`);
       assert.ok(entry.required.every((tool) => live[profile].names.has(tool)), `${profile} lists a tool it does not expose`);
     }
     assert.ok(live.general.required.length > 0, "no confirm guard found — the guard sweep is broken");

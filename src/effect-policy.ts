@@ -23,8 +23,12 @@
  * Where it applies: every composition except the reviewed OpenAI and Claude
  * profiles. Those two have frozen reviewed descriptors, so this module adds no
  * input field there; OpenAI's profile enforces its own `confirm` on every
- * write, and Claude's tools that lack one are tracked as a pending contract
- * decision (see docs/effect-policy.md).
+ * write, and the Claude profile has NO MCP-side interlock for the tools that
+ * lack one (a pending contract decision, see docs/effect-policy.md).
+ *
+ * Ordering: the check runs before the handler and so before the API client.
+ * Tracing (`traceMCPTool`) wraps the handler inside this check, so a refused
+ * call is not traced; only calls that reach the handler are.
  */
 
 import { z } from "zod/v4";
@@ -41,22 +45,26 @@ interface WriteEffect {
   readonly effect: EffectClass;
   /**
    * `confirm`: a call without `confirm === true` is refused before the handler.
-   * `conditional`: the same refusal, but only when `when.field` holds one of
-   * `when.values` (status "sent" issues a numbered invoice); every other call,
-   * drafts included, is untouched and `confirm` stays optional.
+   * `conditional`: the same refusal, but only when one `when` trigger fires;
+   * every other call is untouched and `confirm` stays optional. Triggers fail
+   * closed: "any status except draft" rather than a list of known-bad statuses,
+   * because the backend's behaviour for the unlisted ones is not documented.
    */
   readonly interlock: "confirm" | "conditional" | "none";
-  readonly when?: { readonly field: string; readonly values: readonly string[] };
+  readonly when?: readonly Trigger[];
 }
+
+/** `except`: the field is present with any value outside `values`. `present`: the field is supplied at all. */
+type Trigger =
+  | { readonly field: string; readonly rule: "except"; readonly values: readonly string[] }
+  | { readonly field: string; readonly rule: "present" };
+const notDraft: Trigger = { field: "status", rule: "except", values: ["draft"] };
+const supplied = (field: string): Trigger => ({ field, rule: "present" });
 
 const rm = (): WriteEffect => ({ effect: "reversible_modify", interlock: "none" });
 const guarded = (effect: EffectClass): WriteEffect => ({ effect, interlock: "confirm" });
 const unguarded = (effect: EffectClass): WriteEffect => ({ effect, interlock: "none" });
-const whenStatus = (effect: EffectClass, ...values: string[]): WriteEffect => ({
-  effect,
-  interlock: "conditional",
-  when: { field: "status", values },
-});
+const conditional = (effect: EffectClass, ...when: Trigger[]): WriteEffect => ({ effect, interlock: "conditional", when });
 
 /**
  * Every non-read tool of the general composition. A new write tool that is not
@@ -89,13 +97,15 @@ export const WRITE_EFFECTS: Readonly<Record<string, WriteEffect>> = {
   // A caller-supplied url receives business events: data egress to any endpoint.
   create_webhook: guarded("external_communication"),
   update_webhook: guarded("external_communication"),
-  // Open-world but no interlock: a synthetic event to an endpoint the workspace
-  // already configured, and an idempotent channel resync.
+  // Open-world but no interlock in this slice: a synthetic event to an endpoint
+  // the workspace already configured; sync_channel pushes/pulls with an external
+  // booking channel and is left open for a later decision (see the PR).
   test_webhook: unguarded("external_communication"),
   sync_channel: unguarded("external_communication"),
-  // status "sent" marks a quote as sent, bypassing send_quote's recipient-bound path.
-  create_quote: whenStatus("external_communication", "sent"),
-  update_quote: whenStatus("external_communication", "sent"),
+  // Any non-draft status moves the quote through its lifecycle (sent, accepted,
+  // ...), bypassing send_quote's recipient-bound path.
+  create_quote: conditional("external_communication", notDraft),
+  update_quote: conditional("external_communication", notDraft),
 
   // fiscal_effect
   issue_invoice: guarded("fiscal_effect"),
@@ -111,10 +121,17 @@ export const WRITE_EFFECTS: Readonly<Record<string, WriteEffect>> = {
   period_close: guarded("fiscal_effect"),
   period_reopen: guarded("fiscal_effect"),
   create_credit_note: unguarded("fiscal_effect"),
-  // status "sent" makes the backend issue the invoice synchronously (numbering,
-  // counter) and "cancelled" is the effect delete_invoice guards.
-  create_invoice: whenStatus("fiscal_effect", "sent", "cancelled"),
-  update_invoice: whenStatus("fiscal_effect", "sent", "cancelled"),
+  // Backend claim, not verified here: the OpenAPI description of PATCH
+  // /v1/invoices/{invoiceId} (workers/remote-mcp/public/openapi.json) says
+  // "Setting status to sent on an unfinal placeholder draft performs synchronous
+  // issuance: numbering, counter advancement and field updates commit in one
+  // transaction". "cancelled" is the effect delete_invoice guards. For paid and
+  // overdue there is no documented evidence either way, so every non-draft
+  // status fails closed. A caller-supplied documentNumber is described by this
+  // repo's own tool schema as "honored verbatim", i.e. it fixes the fiscal
+  // number.
+  create_invoice: conditional("fiscal_effect", notDraft, supplied("documentNumber")),
+  update_invoice: conditional("fiscal_effect", notDraft, supplied("documentNumber")),
 
   // privilege_change
   invite_team_member: guarded("privilege_change"),
@@ -183,13 +200,15 @@ const SAFE_USE =
 
 const CONFIRM_FIELD = z.boolean().describe(`Must be true to proceed. ${SAFE_USE}`);
 
-function conditionalField(when: NonNullable<WriteEffect["when"]>) {
-  const values = when.values.join(" or ");
+const describeTrigger = (trigger: Trigger) =>
+  trigger.rule === "present" ? `${trigger.field} is supplied` : `${trigger.field} is set to anything other than ${trigger.values.join(" or ")}`;
+
+function conditionalField(when: readonly Trigger[]) {
   return z
     .boolean()
     .optional()
     .describe(
-      `Optional; must be true only when ${when.field} is ${values}. Omit it for drafts and every other value. ${SAFE_USE}`,
+      `Optional; must be true only when ${when.map(describeTrigger).join(" or ")}. Omit it otherwise. ${SAFE_USE}`,
     );
 }
 
@@ -215,19 +234,30 @@ function withConfirm(name: string, schema: unknown, field: unknown): unknown {
   throw new Error(`effect-policy: cannot add a confirm input to ${name}`);
 }
 
-// Compare the way a backend that normalizes would: "SENT" or " sent " is still sent.
+// Compare the way a backend that normalizes would: "DRAFT" or " draft " is still draft.
 const normalized = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : value);
+
+/** The first trigger that fires for this input, or undefined. Absent (undefined) never fires `except`. */
+function firedTrigger(when: readonly Trigger[], input: Record<string, unknown>): Trigger | undefined {
+  return when.find((trigger) => {
+    const value = input[trigger.field];
+    if (value === undefined) return false;
+    return trigger.rule === "present" || !trigger.values.includes(normalized(value) as string);
+  });
+}
 
 /**
  * Wrap `server.registerTool` so every guarded tool refuses a call without
- * `confirm === true` BEFORE its handler runs. Install it last (just before the
- * tools are registered): it then sees each tool's config first, so the
- * `confirm` field it adds is visible to grouped discovery, and its check is the
- * innermost one, so nothing downstream can strip the flag first.
+ * `confirm === true` BEFORE its handler, and so before the API client, runs.
+ * Installed just before the tools register, it is the first wrapper to see each
+ * tool's config, so the `confirm` field it adds is visible to grouped discovery.
+ * At call time its check runs first; the tracing wrapper sits between it and the
+ * handler, so a refused call is not traced (only calls that reach the handler are).
  *
  * - `confirm` tools: required boolean, refused unless exactly `true`.
- * - `conditional` tools: optional boolean, required only when the status holds a
- *   risky value; drafts and other values pass with no friction.
+ * - `conditional` tools: optional boolean, required when a trigger fires (status
+ *   present and not draft; a supplied documentNumber). Everything else passes
+ *   with no friction.
  * - A tool that already declares its own `confirm` is registered untouched: its
  *   handler keeps its own refusal text (the SDK already rejects non-booleans).
  * - A guarded tool whose schema cannot take the field fails registration.
@@ -243,12 +273,12 @@ export function applyEffectPolicy(server: unknown): void {
     if ("confirm" in (shapeOf(config.inputSchema) ?? {})) return registerTool(name, config, handler);
 
     const when = entry.interlock === "conditional" ? entry.when : undefined;
-    if (entry.interlock === "conditional" && when === undefined) {
+    if (entry.interlock === "conditional" && (when === undefined || when.length === 0)) {
       throw new Error(`effect-policy: ${name} is conditional without a condition`);
     }
     const suffix = when
-      ? ` Setting ${when.field} to ${when.values.join(" or ")} requires confirm=true (local interlock; set only after the user authorizes this exact action). ` +
-        `/ Poner ${when.field} en ${when.values.join(" o ")} requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario).`
+      ? ` Requires confirm=true when ${when.map(describeTrigger).join(" or ")} (local interlock; set only after the user authorizes this exact action). ` +
+        "/ Requiere confirm=true en ese caso (cierre local; solo tras la autorizacion expresa del usuario)."
       : " Requires confirm=true (local interlock; set only after the user authorizes this exact action). " +
         "/ Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).";
     const finalConfig = {
@@ -265,9 +295,11 @@ export function applyEffectPolicy(server: unknown): void {
 
     return registerTool(name, finalConfig, (args: unknown, extra: unknown) => {
       const input = (args ?? {}) as Record<string, unknown>;
-      const risky = when === undefined || when.values.includes(normalized(input[when.field]) as string);
-      if (risky && input.confirm !== true) {
-        return confirmationRequiredError(refusal(when ? ` with ${when.field}=${String(normalized(input[when.field]))}` : ""));
+      const fired = when === undefined ? undefined : firedTrigger(when, input);
+      if ((when === undefined || fired !== undefined) && input.confirm !== true) {
+        // Never echo a caller-supplied value (a document number); a status is a short enum.
+        const detail = fired === undefined ? "" : fired.rule === "present" ? ` with ${fired.field} set` : ` with ${fired.field}=${String(normalized(input[fired.field])).slice(0, 24)}`;
+        return confirmationRequiredError(refusal(detail));
       }
       // The flag belongs to this layer; handlers that forward their input must not see it.
       const forwarded = { ...input };

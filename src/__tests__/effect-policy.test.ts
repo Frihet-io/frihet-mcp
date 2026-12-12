@@ -183,7 +183,7 @@ describe("effect classification is a gate", () => {
           for (const tool of withConfirm.filter((candidate) => GUARDED.includes(candidate.name))) assert.match(tool.description ?? "", /Requires confirm=true/u, tool.name);
           // Conditional tools are not collapsed with a marker (confirm is optional); describe_tool carries the rule.
           const described = await call(client, "describe_tool", { name: "create_invoice" });
-          assert.match(textOf(described), /Setting status to sent or cancelled requires confirm=true/u);
+          assert.match(textOf(described), /Requires confirm=true when status is set to anything other than draft or documentNumber is supplied/u);
         }
       } finally {
         await close();
@@ -278,17 +278,19 @@ describe("zero effect without the interlock", () => {
 });
 
 describe("argument-conditional interlock: statuses that issue, cancel or send", () => {
+  // Fail closed: ANY status other than draft needs confirm. There is no backend evidence that
+  // paid/overdue (or a quote's accepted/rejected/expired) are harmless, so they are not exempted.
   const RISKY: Record<string, string[]> = {
-    create_invoice: ["sent", "cancelled"],
-    update_invoice: ["sent", "cancelled"],
-    create_quote: ["sent"],
-    update_quote: ["sent"],
+    create_invoice: ["sent", "cancelled", "paid", "overdue"],
+    update_invoice: ["sent", "cancelled", "paid", "overdue"],
+    create_quote: ["sent", "accepted", "rejected", "expired"],
+    update_quote: ["sent", "accepted", "rejected", "expired"],
   };
   const SAFE: Record<string, string[]> = {
-    create_invoice: ["draft", "paid", "overdue"],
-    update_invoice: ["draft", "paid", "overdue"],
-    create_quote: ["draft", "accepted", "rejected", "expired"],
-    update_quote: ["draft", "accepted", "rejected", "expired"],
+    create_invoice: ["draft"],
+    update_invoice: ["draft"],
+    create_quote: ["draft"],
+    update_quote: ["draft"],
   };
   const withStatus = (tool: ToolDescriptor, status: string | undefined, confirm?: unknown) => {
     const args = validArgs(tool, confirm);
@@ -344,6 +346,35 @@ describe("argument-conditional interlock: statuses that issue, cancel or send", 
     });
   }
 
+  test("a caller-supplied documentNumber fixes the fiscal number: refused without confirm (0 calls), 1 call with it", async () => {
+    const { api, calls } = recordingApi();
+    const { client, tools, close } = await connect(api, "general");
+    try {
+      for (const name of ["create_invoice", "update_invoice"]) {
+        const tool = tools.find((candidate) => candidate.name === name)!;
+        for (const confirm of [undefined, false]) for (const attempt of [1, 2]) {
+          const result = await call(client, name, { ...validArgs(tool, confirm), documentNumber: "SECRET-NUM-1" });
+          assert.equal(result.isError, true, `${name} #${attempt}`);
+          assert.doesNotMatch(textOf(result), /SECRET-NUM-1/u, "a caller-supplied number must not be echoed");
+        }
+        assert.equal(calls.length, 0);
+        // Also with a draft status: the number, not the status, is the trigger.
+        assert.equal((await call(client, name, { ...validArgs(tool, undefined), status: "draft", documentNumber: "X-1" })).isError, true);
+        assert.equal(calls.length, 0);
+        const ok = await call(client, name, { ...validArgs(tool, true), documentNumber: "X-1" });
+        assert.notEqual((ok as { _meta?: Record<string, unknown> })._meta?.["io.frihet/confirmationRequired"], true);
+        assert.equal(calls.length, 1, name);
+        assert.ok(!calls[0]!.includes("confirm"));
+        calls.length = 0;
+        await call(client, name, validArgs(tool, undefined));
+        assert.equal(calls.length, 1, `${name} without documentNumber stays frictionless`);
+        calls.length = 0;
+      }
+    } finally {
+      await close();
+    }
+  });
+
   test("over HTTP: a sent/cancelled invoice or sent quote sends no request without confirm, and the body never carries the flag", async () => {
     const originalFetch = globalThis.fetch;
     const requests: Array<{ method: string; path: string; body: string }> = [];
@@ -353,7 +384,7 @@ describe("argument-conditional interlock: statuses that issue, cancel or send", 
     }) as typeof fetch;
     const { client, tools, close } = await connect(new FrihetClient("fri_synthetic_not_a_credential", "https://api.example.test/v1"), "general");
     try {
-      for (const [name, status] of [["create_invoice", "sent"], ["update_invoice", "cancelled"], ["create_quote", "sent"], ["update_quote", "sent"]] as const) {
+      for (const [name, status] of [["create_invoice", "sent"], ["create_invoice", "paid"], ["update_invoice", "cancelled"], ["create_quote", "sent"], ["update_quote", "sent"]] as const) {
         const tool = tools.find((candidate) => candidate.name === name)!;
         assert.equal((await call(client, name, withStatus(tool, status, undefined))).isError, true);
         assert.equal((await call(client, name, withStatus(tool, status, false))).isError, true);
@@ -681,22 +712,27 @@ describe("applyEffectPolicy unit contract", () => {
   test("conditional tools: confirm is optional, required only for the risky status, and never forwarded", async () => {
     const { server, registered } = stub();
     const seen: unknown[] = [];
-    server.registerTool("create_invoice", { description: "d", inputSchema: { status: z.string().optional() } }, (args: unknown) => { seen.push(args); return { ok: true }; });
+    server.registerTool("create_invoice", { description: "d", inputSchema: { status: z.string().optional(), documentNumber: z.string().optional() } }, (args: unknown) => { seen.push(args); return { ok: true }; });
     const schema = registered.create_invoice!.config.inputSchema as Record<string, z.ZodType>;
     assert.equal(schema.confirm!.safeParse(undefined).success, true, "confirm must be optional");
     const handler = registered.create_invoice!.handler;
-    for (const status of ["sent", "cancelled", "SENT", " Cancelled "]) {
+    for (const status of ["sent", "cancelled", "paid", "overdue", "SENT", " Cancelled ", "unknown-status"]) {
       for (const confirm of [undefined, false, "true", 1, null]) {
         assert.equal(((await handler({ status, confirm }, {})) as { isError?: boolean }).isError, true, `${status}/${String(confirm)}`);
       }
     }
+    for (const documentNumber of ["A-1", ""]) {
+      assert.equal(((await handler({ documentNumber }, {})) as { isError?: boolean }).isError, true, `documentNumber=${documentNumber}`);
+    }
     assert.equal(seen.length, 0);
-    for (const args of [{}, { status: "draft" }, { status: "paid" }, { status: undefined, confirm: false }]) {
+    for (const args of [{}, { status: "draft" }, { status: " DRAFT " }, { status: undefined, confirm: false }]) {
       assert.deepEqual(await handler(args, {}), { ok: true });
     }
-    assert.deepEqual(await handler({ status: "sent", confirm: true }, {}), { ok: true });
+    for (const args of [{ status: "sent", confirm: true }, { status: "paid", confirm: true }, { documentNumber: "A-1", confirm: true }]) {
+      assert.deepEqual(await handler(args, {}), { ok: true });
+    }
     assert.ok(seen.every((args) => !("confirm" in (args as object))), "the interlock flag leaked to the handler");
-    assert.equal(seen.length, 5);
+    assert.equal(seen.length, 7);
   });
 
   test("unguarded and unknown tools pass through untouched", () => {
