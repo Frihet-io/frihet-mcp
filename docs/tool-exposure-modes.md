@@ -51,6 +51,16 @@ Then it adds **three discovery meta-tools** as the entry point:
 | `search_tools(query, group?, limit?)` | Tools matching a free-text query across name/title/summary/group, with their group, summary, read-only flag and input fields. Ranked, with the exact-name match on top. |
 | `describe_tool(name)` | The **full original description** and input fields for one tool, on demand. |
 
+Discovery rules (deterministic lexical index; no embeddings, no network):
+
+- `search_tools` indexes the full ES/EN description, accent-insensitive; each hit keeps the same compact shape.
+- Any standalone three-digit number (100-999, bare or with a suffix such as `420bis`), any number after a model word (`modelo`, `model`, `mod`, `m`, `n.º`) and spelled-out numbers (`cuatrocientos veinte`) are model-id attempts. Exact ids that a tool serves are served; every other attempt is reported in `unserved` and never replaced by a neighbouring model. An attempt never drops non-fiscal matches (`factura de 300 euros` still lists invoice tools plus the note). A four-digit year is not an id. Tax regimes with no deployed tool (IGIC, IPSI, AIEM, corporate tax) get an explicit negative.
+- Read-only first: `annotations.readOnlyHint` is the safety signal. A tool that changes data can lead the results only when the query's head verb (after courtesy and clitic prefixes such as `dame`, `quiero`, `anúlame`, `por favor`) is a write verb for it, or the query names it exactly. Otherwise the best read-only match leads; when no read-only tool matches, mutating matches are withheld and the answer says so. A bare noun (`devoluciones`, `recargos`) or a verb followed by a read noun (`refund status`) never unlocks one.
+- Lexical search works best in English or Spanish; a zero-hit answer says to rephrase in either or to use `list_tool_groups`.
+- Tools registered but not deployed (`NOT_DEPLOYED`) are hidden from search results. Add `include:unavailable` to the query to list them (marked `available: false`).
+- `describe_tool` also describes the three meta-tools. An unknown name, or a zero-hit search, returns close-name suggestions.
+- `search_tools` with no query, no group and no explicit `limit` returns a compact orientation instead of an alphabetical slice.
+
 The grouped remote profile serves three meta-tool descriptions plus 162 terse
 business names (157 canonical operations + 5 fiscal aliases), for 165 names in
 total. It pulls full depth only for the handful of tools it actually needs.
