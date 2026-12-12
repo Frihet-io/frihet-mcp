@@ -181,8 +181,8 @@ describe("anti-defang contract", () => {
     });
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES[".github/workflows/ci.yml"],
-      // adds one local-only `npm run check:test-counts` step (test-count gate); no network sink, no new action
-      "a36ec75262174873ab6145695d12c723cc71bc92f0a0dd417fca6c21ed632500",
+      // adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); no analytics sink, no new action
+      "b06647866aa984d6e201bb076457b302028936513a404b177a95704674d43bee",
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],
@@ -190,8 +190,8 @@ describe("anti-defang contract", () => {
     );
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],
-      // adds one "Before you push: npm run verify:all" sentence (prose only, no emitter)
-      "c3d9eea8cd1bed82d6042f798d7cfb51ca303c003ae997e4428b3d9da56d0067",
+      // adds a "Try it in Google Colab" paragraph with a static badge link (prose only, no emitter)
+      "888505f121a85686d6ce4cf76dbf48cf8a20c8189aaccec6a0901840faa63116",
     );
     assert.deepEqual(APPROVED_PLATFORM_TELEMETRY, {
       "workers/remote-mcp/wrangler.toml|cloudflare-observability": "enabled",

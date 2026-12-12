@@ -60,6 +60,10 @@ FRIHET_DEMO=1 npx -y @frihet/mcp-server
 
 Local installs need Node 22.23.4+, 24.22.1+ or 26.12.1+. Other clients are covered under [Client setup](#client-setup).
 
+**Try it in Google Colab.** Run the server in demo mode from a notebook, with no install and no key. Other notebooks in [`examples/colab`](examples/colab/README.md).
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Frihet-io/frihet-mcp/blob/main/examples/colab/01-quickstart-demo.ipynb)
+
 ---
 
 ## Distribution

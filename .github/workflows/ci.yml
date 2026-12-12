@@ -89,6 +89,15 @@ jobs:
       - name: Test count gate (no deleted suites)
         run: npm run check:test-counts
 
+      # Public "Open in Colab" notebooks (examples/colab). Static gate: no outputs,
+      # no secrets, pins == package.json, badge URLs resolve, notebook 02 read-only
+      # (set derived from the built server). Execution gate: notebook 01 runs end to
+      # end against the LOCAL build via FRIHET_MCP_CMD, in a venv with exact pins.
+      - name: Colab notebooks (static gate and headless execution)
+        run: |
+          node scripts/check-colab-notebooks.mjs
+          node scripts/run-colab-notebooks.mjs
+
       # Anti-false-green gate for the official conformance baseline (#1578
       # Phase 0). Offline on purpose: it validates the COMMITTED artifact rather
       # than re-running the harness, which needs network (npx fetches the pinned
