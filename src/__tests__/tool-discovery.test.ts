@@ -20,6 +20,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { IFrihetClient } from "../client-interface.js";
 import { CLAUDE_CANDIDATE_INSTRUCTIONS } from "../claude-profile.js";
 import { registerMcpSurface, remoteMcpSurfaceComposition } from "../server-composition.js";
+import { EMPTY_LEXICON, indexTool, parseQuery, searchIndex, type DiscoverableTool } from "../tool-discovery.js";
 import { applyToolExposureProfile } from "../tool-exposure.js";
 import { registerAllTools } from "../tools/register-all.js";
 
@@ -28,6 +29,7 @@ type Hit = {
   group: string;
   title: string;
   summary: string;
+  readOnly?: boolean;
   capability?: { callability?: string };
   available?: boolean;
 };
@@ -827,6 +829,106 @@ describe("10. reviewer items pinned individually", () => {
   });
 });
 
+
+describe("11. user-phrased recall (#331): a supplier bill is an expense, general mechanisms only", () => {
+  for (const [label, claude] of SURFACES) {
+    const names = async (client: Client, query: string) => (await search(client, { query })).tools.map((x) => x.name);
+
+    test(`${label}: a supplier bill is recorded as an expense; create_invoice (a sales invoice with a number) never leads`, async () => {
+      const { client, close } = await open(claude);
+      try {
+        for (const q of [
+          "apunta una factura de proveedor", "record a supplier bill", "registra la factura de un proveedor", "enter a vendor invoice",
+          "anota la factura de la luz", "log the electricity bill", "me ha llegado una factura de mi proveedor, guárdala",
+        ]) {
+          const got = await names(client, q);
+          assert.ok(got.slice(0, 3).includes("create_expense"), `${q} -> ${got.slice(0, 4)}`);
+          assert.notEqual(got[0], "create_invoice", `${q}: a supplier bill must not lead with the sales invoice`);
+          assert.notEqual(got[0], "create_vendor", q);
+        }
+        // The verb "bill" still invoices a customer.
+        assert.ok((await names(client, "bill my client for the consulting work")).slice(0, 3).includes("create_invoice"));
+        assert.ok((await names(client, "please invoice Globex for last month")).slice(0, 3).includes("create_invoice"));
+        // A bare supplier is still a vendor, not an expense.
+        for (const q of ["new supplier", "crear proveedor", "delete vendor"]) {
+          assert.ok(!(await names(client, q))[0]!.endsWith("_expense"), q);
+        }
+      } finally { await close(); }
+    });
+
+    test(`${label}: input field names are indexed as weak evidence ("address" finds the tool that takes it)`, async () => {
+      const { client, close } = await open(claude);
+      try {
+        assert.ok((await names(client, "update the client's address")).slice(0, 3).includes("update_client"));
+        assert.ok((await names(client, "cambia la dirección del cliente")).slice(0, 3).includes("update_client"));
+        // A field never outranks a name/description hit: the tax summaries still lead a tax query.
+        assert.ok((await names(client, "cuánto IRPF tengo que adelantar")).slice(0, 3).some((n) => n === "get_modelo_130_summary" || n === "get_quarterly_taxes"));
+      } finally { await close(); }
+    });
+
+    test(`${label}: a question reads: no write or destructive verb inside it unlocks an action`, async () => {
+      const { client, close } = await open(claude);
+      try {
+        const ro = new Map<string, boolean>();
+        for (const t of (await search(client, { query: "include:unavailable", limit: 1000 })).tools) ro.set(t.name, t.readOnly === true);
+        for (const q of ["how much do I bill per month", "what did I pay my suppliers last quarter", "cuánto me he gastado en gasolina", "which invoices did I delete", "qué facturas me deben todavía", "who hasn't paid me yet"]) {
+          const top = (await names(client, q))[0];
+          assert.ok(top === undefined || ro.get(top) === true, `${q} led by non-read-only ${top}`);
+        }
+        // Unchanged: an imperative still unlocks its tool.
+        assert.equal((await names(client, "anula la factura"))[0], "delete_invoice");
+        // Statement-to-command rewrites ("han abonado" = mark paid) never apply to a question, and "save the PDF" is not a create.
+        for (const q of ["¿ya han abonado la factura de Marta?", "did Initech pay the invoice?", "¿vuelve a activarse la factura mensual?", "guárdame la factura en PDF", "save the invoice as a PDF", "sube el PDF de la factura"]) {
+          const top = (await names(client, q))[0];
+          assert.ok(top === undefined || ro.get(top) === true, `${q} led by non-read-only ${top}`);
+        }
+        // A command may follow a context clause ("..., clock me in") but a destructive verb must lead the query.
+        assert.equal((await names(client, "I started work, clock me in"))[0], "attendance_clock_in");
+        for (const q of ["the invoice is a duplicate, delete it", "la factura está repetida, bórrala", "that client is old, remove him"]) {
+          const top = (await names(client, q))[0];
+          assert.ok(top === undefined || ro.get(top) === true, `${q} led by non-read-only ${top}`);
+        }
+      } finally { await close(); }
+    });
+
+    test(`${label}: owed money is read from invoices, never from the client list`, async () => {
+      const { client, close } = await open(claude);
+      try {
+        for (const q of ["what do customers owe me", "lo que me deben los clientes", "who hasn't paid me yet", "quién me debe dinero", "late customer payments"]) {
+          assert.ok((await names(client, q)).slice(0, 3).some((n) => n === "list_invoices" || n === "search_invoices"), q);
+        }
+        // A tax "owe" is not an invoice "owe".
+        for (const q of ["how much VAT do I owe this quarter", "cuánto IVA pago este trimestre"]) {
+          assert.ok((await names(client, q)).slice(0, 3).some((n) => n === "get_quarterly_taxes" || n === "get_modelo_303_summary"), q);
+        }
+      } finally { await close(); }
+    });
+  }
+
+  test("an amount after \"owe on\" is not a model number (S1 stays intact)", async () => {
+    const { client, close } = await open(true);
+    try {
+      for (const q of ["I owe on 303€", "I owe on 303 EUR", "cuánto debo de 303 euros"]) assert.equal((await search(client, { query: q })).unserved, undefined, q);
+      // A typed model number is still an id attempt, owed or not.
+      assert.equal((await search(client, { query: "how much do I owe on the 303" })).tools[0]?.name, "get_modelo_303_summary");
+      assert.deepEqual((await search(client, { query: "how much do I owe on the 420" })).unserved, ["420"]);
+    } finally { await close(); }
+  });
+
+  test("a word that is a JavaScript member name is a word, not an id or a tax regime", async () => {
+    for (const claude of [true, false]) {
+      const { client, close } = await open(claude);
+      try {
+        for (const q of ["constructor", "toString invoice", "__proto__", "hasOwnProperty"]) {
+          const r = await search(client, { query: q });
+          assert.equal(r.unserved, undefined, `${q} forged an id: ${JSON.stringify(r.unserved)}`);
+          assert.doesNotMatch(r.next, /No deployed tool covers/, `${q} read as a tax regime`);
+        }
+      } finally { await close(); }
+    }
+  });
+});
+
 /* ------------------------------------------------------------------ */
 /*  Golden corpus: numeric gate for discovery quality                  */
 /* ------------------------------------------------------------------ */
@@ -979,6 +1081,39 @@ for (const fx of FIXTURES) {
         assert.equal(structOk, structN, "structural expectations must all hold");
         assert.ok(recallOk / recallN >= fx.minRecall, `ES+EN recall ${pct(recallOk, recallN)} < ${fx.minRecall * 100}%`);
       });
+    }
+
+    // The user lexicon must earn its keep: replay the fixture against the SAME index with it removed.
+    if (fx.name === "userphrased") {
+      for (const [label, claude] of SURFACES) {
+        test(`mutation on the ${label} surface: removing the user lexicon turns the recall bar red`, async (t) => {
+          const { client, close } = await open(claude);
+          const tools: DiscoverableTool[] = [];
+          try {
+            for (const h of (await search(client, { query: "include:unavailable", limit: 1000 })).tools) {
+              const d = (await client.callTool({ name: "describe_tool", arguments: { name: h.name } })).structuredContent as
+                { description: string; readOnly: boolean; inputFields: string[] };
+              tools.push({ name: h.name, group: h.group, title: h.title, summary: h.summary, description: d.description, unavailable: h.available === false, readOnly: d.readOnly === true, inputFields: d.inputFields });
+            }
+          } finally { await close(); }
+          const index = tools.map((x) => indexTool(x));
+          const recall = (lexicon?: typeof EMPTY_LEXICON) => {
+            let n = 0, ok = 0;
+            for (const e of entries) {
+              if (e.profiles && !e.profiles.includes(label) || !e.expect.anyOfTop) continue;
+              n++;
+              const top = searchIndex(index, parseQuery(e.query, lexicon)).hits.slice(0, e.expect.k).map((h) => h.item.tool.name);
+              if (top.some((x) => e.expect.anyOfTop!.includes(x))) ok++;
+            }
+            return ok / n;
+          };
+          const withLexicon = recall();
+          const without = recall(EMPTY_LEXICON);
+          t.diagnostic(`MUTATION ${label}: recall with lexicon ${(100 * withLexicon).toFixed(1)}% | without ${(100 * without).toFixed(1)}%`);
+          assert.ok(withLexicon >= fx.minRecall, `with the lexicon ${withLexicon}`);
+          assert.ok(without < fx.minRecall, `without the lexicon the bar must be red, got ${without}`);
+        });
+      }
     }
   });
 }

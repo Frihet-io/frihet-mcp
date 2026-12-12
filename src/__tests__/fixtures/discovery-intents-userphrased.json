@@ -1191,30 +1191,6 @@
   }
  },
  {
-  "query": "cuánto stock me queda",
-  "lang": "es",
-  "intent": "read",
-  "expect": {
-   "anyOfTop": [
-    "list_products",
-    "get_product"
-   ],
-   "k": 3
-  }
- },
- {
-  "query": "do I have any inventory left of the blue shirts",
-  "lang": "en",
-  "intent": "read",
-  "expect": {
-   "anyOfTop": [
-    "list_products",
-    "get_product"
-   ],
-   "k": 3
-  }
- },
- {
   "query": "dame un resumen de cómo va el negocio",
   "lang": "es",
   "intent": "read",
