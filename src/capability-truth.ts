@@ -245,6 +245,11 @@ function callabilityFor(name: string): CapabilityCallability {
   return "api_dependent";
 }
 
+/** True for tools registered but known to have no deployed backend route. */
+export function isUnavailableTool(name: string): boolean {
+  return callabilityFor(name) === "unavailable";
+}
+
 export function correctToolAnnotations(
   name: string,
   annotations: ToolAnnotations | undefined,

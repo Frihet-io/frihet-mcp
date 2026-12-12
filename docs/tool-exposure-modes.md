@@ -51,6 +51,14 @@ Then it adds **three discovery meta-tools** as the entry point:
 | `search_tools(query, group?, limit?)` | Tools matching a free-text query across name/title/summary/group, with their group, summary, read-only flag and input fields. Ranked, with the exact-name match on top. |
 | `describe_tool(name)` | The **full original description** and input fields for one tool, on demand. |
 
+Discovery rules (deterministic lexical index; no embeddings, no network):
+
+- `search_tools` indexes the full ES/EN description, accent-insensitive; each hit keeps the same compact shape.
+- A three-digit fiscal model number (`420`, `Modelo 420`, `m420`) is an exact identifier: only tools that name that model serve it, never a neighbouring model. A miss returns `count: 0`, `unserved` and a one-line next step.
+- Tools registered but not deployed (`NOT_DEPLOYED`) are hidden from search results. Add `include:unavailable` to the query to list them (marked `available: false`).
+- `describe_tool` also describes the three meta-tools. An unknown name, or a zero-hit search, returns close-name suggestions.
+- `search_tools` with no query, no group and no explicit `limit` returns a compact orientation instead of an alphabetical slice.
+
 The grouped remote profile serves three meta-tool descriptions plus 162 terse
 business names (157 canonical operations + 5 fiscal aliases), for 165 names in
 total. It pulls full depth only for the handful of tools it actually needs.

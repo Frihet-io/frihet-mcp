@@ -72,7 +72,7 @@ for (const [label, claude] of SURFACES) {
       try {
         // "REDA" lives in sentence 2 of the 303 description, never in its summary.
         const en = await search(client, { query: "REDA" });
-        assert.ok(en.tools.some((t) => t.name === "get_modelo_303_summary"), "EN sentence 2 not indexed");
+        assert.equal(en.tools[0]?.name, "get_modelo_303_summary", "EN sentence 2 not indexed or not ranked first");
         // "trimestral" exists only in the Spanish half.
         const es = await search(client, { query: "trimestral" });
         assert.ok(es.tools.some((t) => t.name === "get_modelo_303_summary"), "ES half not indexed");
@@ -106,7 +106,17 @@ for (const [label, claude] of SURFACES) {
         }
         const igic = await search(client, { query: "IGIC" });
         assert.equal(igic.count, 0);
-        assert.ok(igic.next.length > 0 && igic.next.length <= 600);
+        assert.match(igic.next, /group='fiscal'/, "IGIC negative needs a next step");
+        assert.ok(igic.next.length <= 600);
+        // Suggestions never reintroduce a hidden (not deployed) tool.
+        for (const q of ["aiem", "modelo_415_summary", "frihet_aiem_calcuate"]) {
+          const r = await search(client, { query: q });
+          assert.deepEqual(r.tools, []);
+          assert.ok(!(r.suggestions ?? []).some((s) => /aiem|_41[58]_|_425_|_20[02]_/.test(s)), `${q}: ${r.suggestions}`);
+        }
+        // Pathological input stays bounded and deterministic.
+        const huge = await search(client, { query: "invoice ".repeat(5000) });
+        assert.ok(huge.count > 0 && huge.count <= 25);
         // Existing model still resolves, and only to tools that serve it.
         const m303 = await search(client, { query: "modelo 303" });
         assert.equal(m303.tools[0]!.name, "get_modelo_303_summary");
@@ -130,7 +140,7 @@ for (const [label, claude] of SURFACES) {
           assert.notEqual(t.capability?.callability, "unavailable", `${t.name} is unavailable but listed`);
           assert.ok(!/^NOT DEPLOYED/i.test(t.summary), `${t.name} is NOT DEPLOYED but listed`);
         }
-        for (const q of ["415", "modelo 425", "aiem", "modelo 200", "ksef"]) {
+        for (const q of ["415", "modelo 425", "aiem", "modelo 200", "modelo 180"]) {
           const r = await search(client, { query: q });
           assert.equal(r.count, 0, `"${q}" surfaced an unavailable tool`);
         }

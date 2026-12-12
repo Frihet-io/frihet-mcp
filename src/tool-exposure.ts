@@ -44,6 +44,15 @@
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod/v4";
 import { READ_STAMP } from "./demo-fixtures.js";
+import { isUnavailableTool } from "./capability-truth.js";
+import {
+  indexTool,
+  parseQuery,
+  searchIndex,
+  suggestNames,
+  touchesFiscal,
+  type IndexedTool,
+} from "./tool-discovery.js";
 
 /* ------------------------------------------------------------------ */
 /*  Group taxonomy                                                     */
@@ -93,8 +102,8 @@ export const GROUPS: Record<ToolGroupId, GroupMeta> = {
     label: "Fiscal & compliance / Fiscal y cumplimiento",
     blurb:
       "Spanish/EU fiscal depth served on demand: Modelo 303/130/390/347, VeriFactu, TicketBAI, " +
-      "Facturae/FACe e-invoicing, GL audit, period close, VIES " +
-      "(Modelo 180/200/202/415/418/425, AIEM and KSeF registered but not deployed).",
+      "Facturae/FACe e-invoicing, GL audit, period close, VIES. " +
+      "Registered-but-undeployed models are hidden from search_tools.",
   },
   banking: {
     label: "Banking / Banca",
@@ -242,7 +251,8 @@ export function groupForTool(name: string): ToolGroupId {
 
 interface CatalogEntry {
   name: string;
-  group: ToolGroupId;
+  /** "discovery" only for the meta-tools, which describe_tool can describe. */
+  group: ToolGroupId | "discovery";
   title: string;
   /** First sentence of the description, single line (for terse listings). */
   summary: string;
@@ -256,6 +266,8 @@ interface CatalogEntry {
   capability?: Record<string, unknown>;
   /** Input field names, for quick schema shape without dumping zod. */
   inputFields: string[];
+  /** No deployed backend: hidden from search_tools unless `include:unavailable`. */
+  unavailable: boolean;
 }
 
 /** Collapse a long bilingual description to its first English sentence. */
@@ -445,6 +457,11 @@ export function applyToolExposureProfile(
       readOnly,
       ...(options?.capabilityTruth ? { annotations, capability } : {}),
       inputFields,
+      // Capability metadata when attached, else the same name-based truth.
+      unavailable:
+        typeof capability?.callability === "string"
+          ? capability.callability === "unavailable"
+          : isUnavailableTool(name),
     };
     catalog.set(name, entry);
     const list = groups.get(group);
@@ -522,6 +539,18 @@ const META_TOOL_NAMES = new Set([
   "describe_tool",
 ]);
 
+/**
+ * Intents offered by the empty-search orientation. Filtered at call time to
+ * those that find something on the active surface, so none is ever a dead end.
+ */
+const ORIENTATION_EXAMPLES: readonly string[] = [
+  "send invoice",
+  "modelo 303",
+  "bank transactions",
+  "create client",
+  "leave request",
+];
+
 /** Closed-world read annotation for the meta-tools. */
 const META_ANNOTATIONS: ToolAnnotations = {
   readOnlyHint: true,
@@ -560,6 +589,30 @@ function registerMetaTools(
 ): void {
   const { catalog, groups } = handle;
   const demoStamp = demoMode ? READ_STAMP : {};
+  // The meta-tools describe themselves (not counted in `catalog`/totalTools).
+  const metaCatalog = new Map<string, CatalogEntry>();
+  const registerMeta = (name: string, config: { title: string; description: string; inputSchema: unknown; [key: string]: unknown }, handler: unknown) => {
+    metaCatalog.set(name, {
+      name,
+      group: "discovery",
+      title: config.title,
+      summary: firstSentence(config.description),
+      description: config.description,
+      readOnly: true,
+      ...(capabilityTruth
+        ? { annotations: META_ANNOTATIONS as Record<string, boolean>, capability: capabilityTruth.localDiscovery(name) as Record<string, unknown> }
+        : {}),
+      inputFields: inputSchemaFieldNames(config.inputSchema),
+      unavailable: false,
+    });
+    return originalRegisterTool(name, config, handler);
+  };
+  // Rebuilt only when the catalog grew (tools register after the meta-tools).
+  let indexed: IndexedTool<CatalogEntry>[] = [];
+  const index = () => {
+    if (indexed.length !== catalog.size) indexed = [...catalog.values()].map(indexTool);
+    return indexed;
+  };
   const oauthConfig = securitySchemes
     ? {
         securitySchemes: securitySchemes.map((scheme) => ({
@@ -643,7 +696,7 @@ function registerMetaTools(
   const describeToolOutput = securitySchemes
     ? z.object({
         name: z.string(),
-        group: z.enum(visibleGroupIds),
+        group: z.union([z.enum(visibleGroupIds), z.literal("discovery")]),
         title: z.string(),
         readOnly: z.boolean(),
         inputFields: z.array(z.string()),
@@ -652,7 +705,7 @@ function registerMetaTools(
     : z.object({}).passthrough();
 
   // -- list_tool_groups --
-  originalRegisterTool(
+  registerMeta(
     "list_tool_groups",
     {
       title: "List tool groups",
@@ -690,7 +743,7 @@ function registerMetaTools(
   );
 
   // -- search_tools --
-  originalRegisterTool(
+  registerMeta(
     "search_tools",
     {
       title: "Search tools",
@@ -713,33 +766,42 @@ function registerMetaTools(
     },
     // The SDK passes parsed args; we read defensively to stay schema-light.
     async (args: { query?: unknown; group?: unknown; limit?: unknown } = {}) => {
-      const query = typeof args.query === "string" ? args.query.trim().toLowerCase() : "";
+      const rawQuery = typeof args.query === "string" ? args.query.trim() : "";
       const groupFilter =
         typeof args.group === "string" ? (args.group as ToolGroupId) : undefined;
-      const limit =
-        typeof args.limit === "number" && args.limit > 0 ? Math.floor(args.limit) : 25;
+      const explicitLimit = typeof args.limit === "number" && args.limit > 0;
+      const limit = explicitLimit ? Math.floor(args.limit as number) : 25;
+      const parsed = parseQuery(rawQuery);
+      const entries = index();
+      const run = (q: string, group?: ToolGroupId) => searchIndex(entries, parseQuery(q), group);
 
-      const terms = query.split(/\s+/).filter(Boolean);
+      // Nothing to match, no domain, no explicit limit: orient instead of
+      // dumping the first 25 alphabetical tools.
+      if (parsed.terms.length === 0 && parsed.ids.length === 0 && !parsed.diagnostic && !groupFilter && !explicitLimit) {
+        const available = new Map<string, number>();
+        for (const { item } of run("").hits) {
+          available.set(item.tool.group, (available.get(item.tool.group) ?? 0) + 1);
+        }
+        return textResult({
+          ...demoStamp,
+          query: null,
+          group: null,
+          count: 0,
+          tools: [],
+          orientation: {
+            groups: visibleGroupIds
+              .filter((id) => (available.get(id) ?? 0) > 0)
+              .map((id) => ({ group: id, available: available.get(id) ?? 0 })),
+            examples: ORIENTATION_EXAMPLES.filter((q) => run(q).hits.length > 0),
+          },
+          next: "Pass search_tools(query) with an intent or exact tool name, or search_tools(group) to browse one domain; list_tool_groups describes the domains.",
+        });
+      }
 
-      const scored = [...catalog.values()]
-        .filter((e) => !groupFilter || e.group === groupFilter)
-        .map((e) => {
-          const haystack = `${e.name} ${e.title} ${e.summary} ${e.group}`.toLowerCase();
-          // Score = number of query terms present; name/title hits weighted up.
-          let score = 0;
-          for (const t of terms) {
-            if (!haystack.includes(t)) continue;
-            score += 1;
-            if (e.name.toLowerCase().includes(t)) score += 2;
-            if (e.title.toLowerCase().includes(t)) score += 1;
-          }
-          return { e, score };
-        })
-        // With no terms, return everything (lets agents browse a group).
-        .filter(({ score }) => terms.length === 0 || score > 0)
-        .sort((a, b) => b.score - a.score || a.e.name.localeCompare(b.e.name))
-        .slice(0, limit)
-        .map(({ e, score }) => ({
+      const outcome = searchIndex(entries, parsed, groupFilter);
+      const page = outcome.hits.slice(0, limit).map(({ item, score }) => {
+        const e = item.tool;
+        return {
           name: e.name,
           group: e.group,
           title: e.title,
@@ -749,21 +811,56 @@ function registerMetaTools(
           ...(e.capability ? { capability: e.capability } : {}),
           inputFields: e.inputFields,
           score,
-        }));
+          // Only present in diagnostic results; normal hits never grow.
+          ...(e.unavailable ? { available: false } : {}),
+        };
+      });
+
+      const hidden = outcome.hiddenUnavailable > 0
+        ? ` ${outcome.hiddenUnavailable} registered tool(s) match but are not deployed; add include:unavailable to the query to list them.`
+        : "";
+      const fiscalHint = visibleGroupIds.includes("fiscal" as ToolGroupId)
+        ? " search_tools(group='fiscal') lists the fiscal tools you can call."
+        : "";
+      let next = "describe_tool(name) for full description and input fields, then call the tool by its real name.";
+      let suggestions: string[] = [];
+      if (outcome.unserved.length > 0) {
+        const models = `Modelo ${outcome.unserved.join(", ")}`;
+        next = page.length === 0
+          ? `No available tool serves ${models}; no other model is substituted, and it cannot be prepared or read through this server.${fiscalHint}${hidden}`
+          : `${next} No available tool serves ${models}; it is not substituted.${hidden}`;
+      } else if (page.length === 0) {
+        // Only callable tools: a suggestion must not reintroduce a hidden one.
+        suggestions = suggestNames(
+          rawQuery,
+          [...catalog.values()].filter((e) => !e.unavailable).map((e) => e.name),
+        );
+        const shown = rawQuery.length > 60 ? `${rawQuery.slice(0, 57)}...` : rawQuery;
+        next =
+          `No available tool matches '${shown}'.` +
+          (suggestions.length > 0 ? ` Did you mean: ${suggestions.join(", ")}?` : "") +
+          hidden +
+          (touchesFiscal(parsed) ? fiscalHint : "") +
+          " Browse with search_tools(group) or see list_tool_groups.";
+      } else if (hidden) {
+        next += hidden;
+      }
 
       return textResult({
         ...demoStamp,
-        query: query || null,
+        query: rawQuery.toLowerCase() || null,
         group: groupFilter ?? null,
-        count: scored.length,
-        tools: scored,
-        next: "describe_tool(name) for full description and input fields, then call the tool by its real name.",
+        count: page.length,
+        tools: page,
+        ...(outcome.unserved.length > 0 ? { unserved: outcome.unserved } : {}),
+        ...(suggestions.length > 0 ? { suggestions } : {}),
+        next,
       });
     },
   );
 
   // -- describe_tool --
-  originalRegisterTool(
+  registerMeta(
     "describe_tool",
     {
       title: "Describe tool",
@@ -785,12 +882,10 @@ function registerMetaTools(
     },
     async (args: { name?: unknown } = {}) => {
       const name = typeof args.name === "string" ? args.name.trim() : "";
-      const entry = catalog.get(name);
+      const entry = catalog.get(name) ?? metaCatalog.get(name);
       if (!entry) {
-        // Suggest near matches to keep the agent unstuck.
-        const suggestions = [...catalog.keys()]
-          .filter((k) => name && k.includes(name.toLowerCase()))
-          .slice(0, 5);
+        // Suggest near matches (substring first, then small edit distance).
+        const suggestions = suggestNames(name, [...catalog.keys(), ...metaCatalog.keys()]);
         return {
           content: [
             {
