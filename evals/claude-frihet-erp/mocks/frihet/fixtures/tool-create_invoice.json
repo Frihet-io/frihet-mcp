@@ -1,7 +1,7 @@
 {
   "name": "create_invoice",
   "title": "Create Invoice",
-  "description": "Create a new invoice. Requires client name and at least one line item. The invoice number is auto-generated. Defaults to draft status and today's date. Example: clientName='Acme Corp', items=[{description:'Consulting', quantity:10, unitPrice:150}], taxRate=21, irpfRate=15 / Crea una nueva factura. Requiere nombre del cliente y al menos un concepto. El numero se genera automaticamente. Por defecto estado borrador y fecha de hoy. Soporta retencion IRPF (autonomos ES), recargo de equivalencia, serie, anticipo y descuento global. Claude omits sensitive output fields under the shared redaction policy.",
+  "description": "Create a new invoice. Requires a client (clientId of an existing client, or clientName) and at least one line item. To invoice an EXISTING client again, pass its clientId (e.g. from search_invoices/get_invoice of a previous invoice or from list_clients) — never re-type the name. A bare clientName reuses the single client with that name (case/spacing-insensitive); if several clients share it the call fails with a conflict BEFORE any number is reserved; if none matches a new client is created unless createClientIfMissing=false. To retry after a lost response, send the SAME idempotencyKey (a UUID you generate once per intended invoice). Defaults to draft status and today's date. Drafts get their invoice number when issued: a draft created without documentNumber has no number yet, so refer to it by its id; issuing it (status sent) assigns the next number. A documentNumber you pass is honored verbatim. Example: clientId='abc123', items=[{description:'Consulting', quantity:10, unitPrice:150}], taxRate=21, irpfRate=15 / Crea una nueva factura. Requiere cliente (clientId de un cliente existente o clientName) y al menos un concepto. Para volver a facturar a un cliente existente usa su clientId. Un clientName suelto reutiliza el unico cliente con ese nombre; si hay varios falla con conflicto ANTES de reservar numero; si no hay ninguno se crea uno salvo createClientIfMissing=false. Para reintentar tras perder la respuesta reenvia la MISMA idempotencyKey. Por defecto estado borrador y fecha de hoy. Los borradores reciben su numero de factura al emitirse: un borrador creado sin documentNumber aun no tiene numero, referencialo por su id. Soporta retencion IRPF (autonomos ES), recargo de equivalencia, serie, anticipo y descuento global. Claude omits sensitive output fields under the shared redaction policy.",
   "inputSchema": {
     "type": "object",
     "properties": {
@@ -23,30 +23,39 @@
         "description": "Client billing address shown on the invoice / Direccion fiscal del cliente",
         "type": "string"
       },
+      "createClientIfMissing": {
+        "description": "Only with clientName: false = fail instead of creating a client when no name matches (default true) / Solo con clientName: false = falla en lugar de crear un cliente si no hay coincidencia",
+        "type": "boolean"
+      },
+      "idempotencyKey": {
+        "description": "Retry key: reuse the SAME value to retry this exact invoice without creating a second draft / Clave de reintento",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
       "items": {
-        "description": "Line items (each with description, quantity, unitPrice) / Conceptos de la factura",
         "minItems": 1,
         "type": "array",
         "items": {
           "type": "object",
           "properties": {
             "description": {
-              "description": "Description of the line item / Descripcion del concepto",
               "type": "string",
               "minLength": 1,
-              "maxLength": 500
+              "maxLength": 500,
+              "description": "Description of the line item / Descripcion del concepto"
             },
             "quantity": {
-              "description": "Quantity / Cantidad",
               "type": "number",
               "minimum": 0.0001,
-              "maximum": 1000000
+              "maximum": 1000000,
+              "description": "Quantity / Cantidad"
             },
             "unitPrice": {
-              "description": "Unit price in EUR / Precio unitario en EUR",
               "type": "number",
               "minimum": 0,
-              "maximum": 10000000
+              "maximum": 10000000,
+              "description": "Unit price in EUR / Precio unitario en EUR"
             }
           },
           "required": [
@@ -55,7 +64,8 @@
             "unitPrice"
           ],
           "additionalProperties": false
-        }
+        },
+        "description": "Line items (each with description, quantity, unitPrice) / Conceptos de la factura"
       },
       "issueDate": {
         "description": "Issue date in ISO 8601 format (YYYY-MM-DD), defaults to today / Fecha de emision",
@@ -156,7 +166,6 @@
       }
     },
     "required": [
-      "clientName",
       "items"
     ],
     "$schema": "http://json-schema.org/draft-07/schema#"

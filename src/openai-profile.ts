@@ -307,6 +307,9 @@ const PROFILE: OpenAIProfile = {
     list_quotes:    ["fields"],
     list_vendors:   ["fields", "q"],
     create_invoice: [
+      // #4299: base-profile additions the reviewed ChatGPT contract (v6) does not offer.
+      "createClientIfMissing",
+      "idempotencyKey",
       "clientId",
       "clientTaxId",
       "clientAddress",
@@ -348,6 +351,9 @@ const PROFILE: OpenAIProfile = {
     // The base API has legacy defaults for these accounting choices. ChatGPT
     // must receive an explicit user choice instead of silently accepting them.
     create_expense: ["date", "taxDeductible"],
+    // #4299: the base tool made clientName optional (clientId can stand in); the
+    // reviewed contract has no clientId, so the name stays mandatory.
+    create_invoice: ["clientName"],
   },
 
   // ── Output fields redacted ─────────────────────────────────────────
@@ -622,7 +628,9 @@ const REVIEWED_NON_EMPTY_PATCH_TOOLS = new Set([
 ]);
 
 const PROFILE_FORCED_INPUT_VALUES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
-  create_invoice: { status: "draft" },
+  // provisionalDraft:false opts this reviewed surface out of unnumbered drafts: its contract (v6)
+  // discloses that a draft reserves a number, so its runtime effect stays as reviewed.
+  create_invoice: { status: "draft", provisionalDraft: false },
   create_quote: { status: "draft" },
 };
 
@@ -1194,6 +1202,13 @@ function requireReviewedInputFields(
   schema: unknown,
   fields: readonly string[],
 ): z.ZodObject {
+  if (
+    !(schema instanceof z.ZodObject)
+    && schema !== null && typeof schema === "object" && !Array.isArray(schema)
+  ) {
+    // A raw Zod shape (create_invoice, #4299): same semantics as the object form.
+    return requireReviewedInputFields(z.object(schema as z.ZodRawShape), fields);
+  }
   if (!(schema instanceof z.ZodObject)) {
     throw new Error("Reviewed required input fields need a Zod object schema");
   }
@@ -1202,7 +1217,10 @@ function requireReviewedInputFields(
   for (const field of fields) {
     const value = shape[field];
     if (!value) throw new Error(`Reviewed required input field is missing: ${field}`);
-    required[field] = value.nonoptional();
+    const strict = value.nonoptional();
+    // nonoptional() wraps the field and drops its description; keep it so the
+    // reviewed descriptor still carries the field's own text (#4299).
+    required[field] = value.description && !strict.description ? strict.describe(value.description) : strict;
   }
   return schema.extend(required);
 }

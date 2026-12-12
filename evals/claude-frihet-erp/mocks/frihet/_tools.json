@@ -129,10 +129,10 @@
         "type": "object",
         "properties": {
           "clientName": {
+            "description": "Client/customer name / Nombre del cliente",
             "type": "string",
             "minLength": 1,
-            "maxLength": 200,
-            "description": "Client/customer name / Nombre del cliente"
+            "maxLength": 200
           },
           "clientId": {
             "description": "Existing client ID — stored client details are used for the document / ID de cliente existente",
@@ -145,6 +145,16 @@
           "clientAddress": {
             "description": "Client billing address shown on the invoice / Direccion fiscal del cliente",
             "type": "string"
+          },
+          "createClientIfMissing": {
+            "description": "Only with clientName: false = fail instead of creating a client when no name matches (default true) / Solo con clientName: false = falla en lugar de crear un cliente si no hay coincidencia",
+            "type": "boolean"
+          },
+          "idempotencyKey": {
+            "description": "Retry key: reuse the SAME value to retry this exact invoice without creating a second draft / Clave de reintento",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
           },
           "items": {
             "minItems": 1,
@@ -279,7 +289,6 @@
           }
         },
         "required": [
-          "clientName",
           "items"
         ],
         "$schema": "http://json-schema.org/draft-07/schema#"

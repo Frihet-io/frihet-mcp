@@ -260,7 +260,32 @@ function newIdempotencyKey(): string {
  */
 function normalizeIdempotencyKey(key: string | undefined): string | undefined {
   const trimmed = key?.trim();
-  return trimmed ? trimmed : undefined;
+  if (!trimmed) return undefined;
+  if (!isSendableIdempotencyKey(trimmed)) {
+    const error = new FrihetApiError(
+      400,
+      "invalid_idempotency_key",
+      "idempotencyKey must use printable Latin-1 characters and cannot be \".\", \"..\", contain \"/\", or use the reserved \"__*__\" form.",
+    );
+    LOCAL_VALIDATION_ERRORS.add(error);
+    throw error;
+  }
+  return trimmed;
+}
+
+/**
+ * Mirrors the API's `isValidIdempotencyKey` (no control characters, no "/",
+ * not "." / "..", not "__*__") plus fetch's header rule (every character
+ * <= U+00FF). A key either side would refuse is refused here, before anything
+ * is sent, instead of surfacing as an "outcome unknown" network failure.
+ */
+function isSendableIdempotencyKey(key: string): boolean {
+  for (const ch of key) {
+    const code = ch.codePointAt(0)!;
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f) || code > 0xff) return false;
+  }
+  if (key.includes("/") || key === "." || key === "..") return false;
+  return !/^__.*__$/.test(key);
 }
 
 function normalizedContentType(contentType: string): string {
@@ -410,12 +435,18 @@ function normalizeApiError(
     ? record.meta as Record<string, unknown>
     : undefined;
   const requestId = safeRequestId(meta?.requestId);
-  const error = typeof record?.error === "string" && record.error.trim()
+  const rawError = typeof record?.error === "string" && record.error.trim()
     ? record.error
     : fallbackError;
+  // Some envelopes carry prose in `error` and the machine code in `code`
+  // (OpenAPI `Error`); the code is what static remediation is keyed on.
+  const machineCode = typeof record?.code === "string" && /^[A-Z][A-Z0-9_]{2,63}$/.test(record.code)
+    ? record.code
+    : undefined;
+  const error = machineCode && /\s/.test(rawError) ? machineCode : rawError;
   const message = typeof record?.message === "string"
     ? record.message
-    : (error !== fallbackError ? error : statusText || fallbackError);
+    : (rawError !== fallbackError ? rawError : statusText || fallbackError);
   return {
     error,
     message,
@@ -1015,8 +1046,11 @@ export class FrihetClient {
     return this.requestUnwrapped("GET", `/invoices/${pathSegment(id)}`);
   }
 
-  async createInvoice(data: Record<string, unknown>): Promise<Record<string, unknown>> {
-    return this.requestUnwrapped("POST", "/invoices", data);
+  async createInvoice(
+    data: Record<string, unknown>,
+    idempotencyKey?: string,
+  ): Promise<Record<string, unknown>> {
+    return this.requestUnwrapped("POST", "/invoices", data, undefined, idempotencyKey);
   }
 
   async updateInvoice(

@@ -124,6 +124,12 @@ export const STATIC_ERROR_CODE_REMEDIATION: Readonly<Record<string, string>> = {
     "The invoice was modified concurrently (stale revision). Read the latest invoice with get_invoice before retrying. / La factura fue modificada concurrentemente. Consulta la última versión con get_invoice antes de reintentar.",
   TRANSACTION_CONFLICT:
     "Concurrent update conflict on this record. Read the current record state before retrying. / Conflicto de actualización concurrente en este registro. Consulta el estado actual antes de reintentar.",
+  CLIENT_NAME_AMBIGUOUS:
+    "Several clients in this workspace share that name, so no draft was created and no document number was reserved. Identify the intended client (for example from its most recent invoice) and retry with its clientId (with a NEW idempotencyKey if you sent one: a key stays bound to the original request); if this connector does not accept clientId, ask the user to resolve the duplicate contacts in Frihet first. / Varios clientes comparten ese nombre: no se creó ningún borrador ni se reservó número. Identifica el cliente correcto (p. ej. por su última factura) y reintenta con su clientId (con una idempotencyKey NUEVA si enviaste una: la clave queda ligada a la petición original); si este conector no admite clientId, pide al usuario que resuelva los contactos duplicados en Frihet.",
+  CLIENT_NOT_FOUND_BY_NAME:
+    "No client matches that name and client creation was disabled, so nothing was created or numbered. Check the name or pass the clientId of an existing client. / Ningún cliente coincide con ese nombre y la creación estaba desactivada: no se creó ni numeró nada. Revisa el nombre o pasa el clientId de un cliente existente.",
+  CLIENT_NOT_FOUND:
+    "No client with that clientId exists in this workspace; if this was an invoice creation, nothing was created or numbered. Look the client up with list_clients (or from one of its previous invoices) and retry with a valid clientId, or send clientName instead. / No existe ningún cliente con ese clientId en este espacio de trabajo; si era la creación de una factura, no se creó ni numeró nada. Búscalo con list_clients (o en una factura anterior) y reintenta con un clientId válido, o envía clientName.",
   ALREADY_ISSUED:
     "This document has already been issued and cannot be issued or edited as a draft again. Read the current record or create a credit note if rectification is needed. / Este documento ya fue emitido y no puede volver a emitirse o editarse como borrador. Consulta el registro actual o crea una rectificativa si corresponde.",
   PERIOD_CLOSED:
@@ -212,7 +218,7 @@ export function handleToolError(error: unknown, toolName?: string): {
     const staticHint =
       !operationOutcomeUnknown
       && !localValidationRejected
-      && (error.statusCode === 400 || error.statusCode === 403 || error.statusCode === 409 || error.statusCode === 422)
+      && (error.statusCode === 400 || error.statusCode === 403 || error.statusCode === 404 || error.statusCode === 409 || error.statusCode === 422)
       && Object.hasOwn(STATIC_ERROR_CODE_REMEDIATION, normalizedErrorCode)
         ? STATIC_ERROR_CODE_REMEDIATION[normalizedErrorCode]
         : undefined;
