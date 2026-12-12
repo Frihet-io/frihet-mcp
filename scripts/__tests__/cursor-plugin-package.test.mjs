@@ -48,7 +48,7 @@ test("Cursor repository manifest resolves a portable Frihet plugin with declared
 });
 
 test("plugin and standalone Cursor template pin the manifest version instead of latest", () => {
-  assert.equal(manifest.version, "2.0.2"); // already published; Cursor promotion is a separate release
+  assert.equal(manifest.version, "3.0.0"); // published npm latest; the plugin pins the current local package
   assert.equal(JSON.parse(read(".cursor-plugin/marketplace.json")).metadata.version, manifest.version);
   const expectedArgs = ["-y", `@frihet/mcp-server@${manifest.version}`];
   assert.equal(server.command, "npx");
