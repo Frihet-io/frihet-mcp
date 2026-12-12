@@ -19,7 +19,7 @@ import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import type { IFrihetClient } from "../client-interface.js";
 import { applyEffectPolicy, type EffectPolicyOptions } from "../effect-policy.js";
 import { registerAllTools } from "../tools/register-all.js";
-import { localMcpSurfaceComposition, registerMcpSurface } from "../server-composition.js";
+import { localMcpSurfaceComposition, registerMcpSurface, remoteMcpSurfaceComposition } from "../server-composition.js";
 
 function recordingApi() {
   const calls: string[] = [];
@@ -44,12 +44,14 @@ interface Setup {
   options?: EffectPolicyOptions;
   /** Use the real composition (needed for the env-var path). */
   composition?: boolean;
+  grouped?: boolean;
+  local?: boolean;
 }
 
-async function connect({ elicitation = { form: {} }, answer = { action: "decline" }, options, composition }: Setup = {}) {
+async function connect({ elicitation = { form: {} }, answer = { action: "decline" }, options, composition, grouped = false, local = true }: Setup = {}) {
   const { api, calls } = recordingApi();
   const server = new McpServer({ name: "elicitation-test", version: "1.0.0" });
-  if (composition) registerMcpSurface(server, api, localMcpSurfaceComposition(false, false, false, false, false));
+  if (composition) registerMcpSurface(server, api, (local ? localMcpSurfaceComposition : remoteMcpSurfaceComposition)(false, grouped, false, false, false));
   else {
     applyEffectPolicy(server, options);
     registerAllTools(server, api);
@@ -214,11 +216,16 @@ describe("elicitation replaces the refusal when the client can ask a person", ()
         name: TOKEN, url: `https://hooks.example.test/?k=${TOKEN}`, events: ["invoice.created"], secret: `whsec_${TOKEN}`, confirm: false,
       });
       await call(client, "delete_webhook", { id: "wh_1", confirm: false });
-      assert.equal(requests.length, 3);
+      // Known credential prefixes and over-long values in an id field are withheld too.
+      for (const id of [`sk_live_${TOKEN}`.slice(0, 30), `ghp_${TOKEN}`, `eyJhbGciOi.${TOKEN}`, "x".repeat(33)]) {
+        await call(client, "delete_webhook", { id, confirm: false });
+      }
+      assert.equal(requests.length, 7);
       for (const request of requests) {
         assert.doesNotMatch(JSON.stringify(request), /FAKETOKEN|whsec_|hooks\.example|Bearer/u);
       }
       assert.match(requests[2]!.message, /id=wh_1/u, "a plain id is still shown");
+      for (const request of requests.slice(3)) assert.doesNotMatch(request.message, /id=/u);
     } finally {
       await close();
     }
@@ -348,4 +355,57 @@ describe("require-human mode (FRIHET_REQUIRE_HUMAN_CONFIRM)", () => {
       else process.env.FRIHET_REQUIRE_HUMAN_CONFIRM = previous;
     }
   });
+});
+
+describe("through the real composition (output policy, tracing, grouped discovery)", () => {
+  for (const [local, grouped] of [[true, false], [true, true], [false, false], [false, true]] as const) {
+    test(`accept proceeds once; decline refuses with zero calls (local=${local}, grouped=${grouped})`, async () => {
+      const accepted = await connect({ composition: true, local, grouped, answer: { action: "accept", content: { confirm: true } } });
+      try {
+        assert.equal(refusedByInterlock(await call(accepted.client, "delete_client", DELETE)), false);
+        assert.equal(accepted.requests.length, 1);
+        assert.equal(accepted.calls.length, 1);
+        assert.equal(refusedByInterlock(await call(accepted.client, "delete_client", { id: "c1", confirm: true })), false);
+        assert.equal(accepted.requests.length, 1, "confirm=true still proceeds without asking");
+      } finally {
+        await accepted.close();
+      }
+      const declined = await connect({ composition: true, local, grouped, answer: { action: "decline" } });
+      try {
+        assert.equal(refusedByInterlock(await call(declined.client, "delete_client", DELETE)), true);
+        assert.equal(declined.requests.length, 1);
+        assert.equal(declined.calls.length, 0);
+      } finally {
+        await declined.close();
+      }
+    });
+
+    test(`require-human: confirm=true needs the answer, native and policy tools alike (local=${local}, grouped=${grouped})`, async () => {
+      const previous = process.env.FRIHET_REQUIRE_HUMAN_CONFIRM;
+      process.env.FRIHET_REQUIRE_HUMAN_CONFIRM = "true";
+      try {
+        const accepted = await connect({ composition: true, local, grouped, answer: { action: "accept", content: { confirm: true } } });
+        try {
+          assert.equal(refusedByInterlock(await call(accepted.client, "delete_client", { id: "c1", confirm: true })), false);
+          assert.equal(refusedByInterlock(await call(accepted.client, "verifactu_resubmit", { invoiceId: "i1", confirm: true })), false);
+          assert.equal(accepted.requests.length, 2);
+          assert.ok(accepted.calls.length >= 2);
+        } finally {
+          await accepted.close();
+        }
+        const declined = await connect({ composition: true, local, grouped, answer: { action: "decline" } });
+        try {
+          assert.equal(refusedByInterlock(await call(declined.client, "delete_client", { id: "c1", confirm: true })), true);
+          assert.equal(refusedByInterlock(await call(declined.client, "verifactu_resubmit", { invoiceId: "i1", confirm: true })), true);
+          assert.equal(declined.requests.length, 2);
+          assert.equal(declined.calls.length, 0);
+        } finally {
+          await declined.close();
+        }
+      } finally {
+        if (previous === undefined) delete process.env.FRIHET_REQUIRE_HUMAN_CONFIRM;
+        else process.env.FRIHET_REQUIRE_HUMAN_CONFIRM = previous;
+      }
+    });
+  }
 });

@@ -282,8 +282,15 @@ export interface EffectPolicyOptions {
   readonly elicitationTimeoutMs?: number;
 }
 
-const envRequiresHuman = () =>
-  typeof process !== "undefined" && process.env?.FRIHET_REQUIRE_HUMAN_CONFIRM?.trim().toLowerCase() === "true";
+function envRequiresHuman(): boolean {
+  const raw = typeof process !== "undefined" ? process.env?.FRIHET_REQUIRE_HUMAN_CONFIRM?.trim().toLowerCase() : undefined;
+  if (raw === "true") return true;
+  // Only the exact string turns the stronger mode on; say so when the value looks like an attempt.
+  if (raw && !["false", "0", "off", "no"].includes(raw)) {
+    console.warn(`frihet-mcp: FRIHET_REQUIRE_HUMAN_CONFIRM="${raw.slice(0, 12)}" is not "true": human confirmation is OFF.`);
+  }
+  return false;
+}
 
 const SENSITIVE_KEYS = new Set(SENSITIVE_FIELD_NAMES.map((key) => key.toLowerCase()));
 const SAFE_KEY = /^[A-Za-z][A-Za-z0-9_]{0,39}$/u;
