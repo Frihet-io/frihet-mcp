@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "f52035079d6d2febc247f787c7550e6934e2ef1faa2caa6fbaea34cd49b660e2", // effect policy: appends dist/__tests__/effect-policy.test.js to `test` only; earlier: default-profile output privacy test, W4 ERP parity tests; all other scripts, deps, lifecycle and network settings unchanged
+  "package.json": "cbae3f05a80c34cd10b222f9d474915c29ab35ad344bf3991321ce90a25ca9ee", // adds effect-policy test to `test` only (#329); deps, lifecycle and network settings unchanged
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
