@@ -4,7 +4,8 @@
  * Skipped by default. Runs only when MCP_LIVE_TEST=true.
  *
  * Usage:
- *   MCP_LIVE_TEST=true FRIHET_API_KEY=fri_your_key npm test
+ *   npm run build && MCP_LIVE_TEST=true FRIHET_API_KEY=fri_your_key node --test dist/__tests__/einvoice-integration.test.js
+ *   (not part of `npm test`: declared live-only in scripts/__tests__/test-wiring.test.mjs)
  *
  * Manual QA path:
  *   1. Set env vars above.
