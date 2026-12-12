@@ -328,7 +328,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/__tests__/sync-openapi-retry.test.mjs": "67828e32c4fb6ad007ab0b940625f5c40edfbde22149eddf7e0de5527f78b41a",
   "scripts/analytics-tripwire.sh": "ddc434ddb44b7e7c9cb55f935d3b64c2b7e4e299fe7da1398f107e020068defd",
   "scripts/assert-publish-anchor.mjs": "3f256bb41969b75db8cb4be5cd5758a15b604f67b4770997f1ba57d22d951230",
-  "scripts/audit-mcp-refs.mjs": "569ec5327defe360e23831db5ac64c624dec8f074083d0172ab66f2f91e45e13", // W4 encodes existing locale literals with Unicode escapes; detector runtime behavior unchanged
+  "scripts/audit-mcp-refs.mjs": "06cf00082079e06791345a9d757e0fac8bcd7611f67627ccd7d252501beab047", // #347 accepts the exact 3.0.0 registerTool wrappers (effect-policy.js, server-composition.js) in the published-SoT parser; AST-only, no network sink
   "scripts/canary-mcp.mjs": "85dc19431bbd2677c944645b67e1132922c286cdb37a6332aa716a6512225243",
   "scripts/check-openai-worker-topology.mjs": "9faa435df74bda80ef9a1ecf52d322e7604f3d751c67f6ecab4213643e98172f",
   "scripts/check-openai-review-descriptor.mjs": "494acb06357f8ce080cb755b96d40b4959811223271b6d1419448e4fa76065cd",
