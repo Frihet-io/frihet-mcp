@@ -33,6 +33,8 @@ export interface IndexedTool<T extends DiscoverableTool = DiscoverableTool> {
   words: ReadonlySet<string>;
   strongIds: ReadonlySet<string>;
   weakIds: ReadonlySet<string>;
+  /** Action verb of the tool name ("create", "delete", ...), if it has a known one. */
+  verb: string | undefined;
 }
 
 export interface ParsedQuery {
@@ -41,6 +43,8 @@ export interface ParsedQuery {
   ids: string[];
   /** `include:unavailable` was present. */
   diagnostic: boolean;
+  /** Tool verbs the query asks for ("registrar gasto" -> create/add/...); empty = no verb intent. */
+  intent: string[];
 }
 
 export interface SearchOutcome<T extends DiscoverableTool> {
@@ -69,6 +73,34 @@ const FISCAL_TERMS = new Set(["igic", "ipsi", "aiem", "iva", "vat", "aeat", "atc
 export function touchesFiscal(query: ParsedQuery): boolean {
   return query.ids.length > 0 || query.terms.some((t) => FISCAL_TERMS.has(t));
 }
+
+/**
+ * Verb intent. Query words (ES/EN) map to the tool-name verbs that fulfil them.
+ * A tool whose verb fulfils the intent (and matches the noun) ranks above any
+ * other; a destructive or charge-applying tool the query did not ask for ranks
+ * last. General rule over tool-name verbs, not per-query results.
+ */
+const VERB_FAMILIES: ReadonlyArray<{ words: readonly string[]; toolVerbs: readonly string[]; keepAsTerm?: boolean }> = [
+  { words: ["create", "crear", "crea", "registrar", "registra", "record", "add", "anadir", "anade", "agregar", "agrega", "nuevo", "nueva", "new", "log", "emitir", "emite", "issue"],
+    toolVerbs: ["create", "add", "log", "issue"] },
+  { words: ["delete", "borrar", "borra", "eliminar", "elimina", "remove", "quitar", "suprimir"], toolVerbs: ["delete", "remove"] },
+  { words: ["update", "actualizar", "actualiza", "editar", "edita", "modificar", "modifica", "change", "cambiar"], toolVerbs: ["update"] },
+  { words: ["send", "enviar", "envia"], toolVerbs: ["send"] },
+  { words: ["apply", "aplicar", "aplica"], toolVerbs: ["apply"] },
+  { words: ["refund", "reembolsar", "reembolsa", "devolver"], toolVerbs: ["refund"] },
+  { words: ["cancel", "cancelar", "anular", "void"], toolVerbs: ["cancel", "void"] },
+  { words: ["reject", "rechazar"], toolVerbs: ["reject"] },
+  { words: ["list", "listar", "lista", "show", "ver", "mostrar", "muestra", "get", "obtener", "consultar", "consulta", "find", "buscar", "busca", "search", "review", "revisar", "revisa", "read", "leer", "report", "informe"],
+    toolVerbs: ["list", "get", "search", "report", "read"] },
+  // State words describe what to look at, so they stay searchable text AND imply reading.
+  { words: ["overdue", "vencida", "vencidas", "vencido", "vencidos", "pendiente", "pendientes", "unpaid", "impagada", "impagadas", "outstanding"],
+    toolVerbs: ["list", "search", "report"], keepAsTerm: true },
+];
+const KNOWN_TOOL_VERBS = new Set(VERB_FAMILIES.flatMap((f) => f.toolVerbs));
+/** Destructive or fee/charge-applying: never outrank the verb the query asked for. */
+const RISKY_TOOL_VERBS = new Set(["delete", "remove", "apply", "refund", "cancel", "void", "reject"]);
+
+const VERB_BONUS = 4;
 
 const MODEL_PREFIX = /(?<![a-z])(?:modelo|model|mod|m)[\s._-]*(\d{3})(?!\d)/g;
 const NAME_MODEL = /(?<![a-z])modelo_(\d{3})(?!\d)/g;
@@ -99,6 +131,7 @@ export function indexTool<T extends DiscoverableTool>(tool: T): IndexedTool<T> {
     words: new Set(wordsOf(`${tool.name} ${tool.title} ${tool.description}`)),
     strongIds: new Set([...idsIn(NAME_MODEL, name), ...idsIn(TEXT_MODEL, title)]),
     weakIds: new Set(idsIn(TEXT_MODEL, fold(tool.description))),
+    verb: tool.name.split("_").map(fold).find((t) => KNOWN_TOOL_VERBS.has(t)),
   };
 }
 
@@ -124,10 +157,29 @@ export function parseQuery(raw: string): ParsedQuery {
   });
   const content = terms.filter((t) => t.length >= 2 && !STOPWORDS.has(t));
   // A query of only stopwords still searches, instead of silently browsing.
+  let searchTerms = (content.length > 0 || ids.size > 0 ? content : terms).slice(0, 12);
+
+  // Verb intent: only for queries with something besides the verb to match
+  // ("registrar gasto"); a bare verb ("delete") keeps plain lexical search.
+  const intent = new Set<string>();
+  if (ids.size === 0) {
+    const verbWords = new Set<string>();
+    for (const f of VERB_FAMILIES) {
+      for (const t of searchTerms) {
+        if (!f.words.includes(t)) continue;
+        for (const v of f.toolVerbs) intent.add(v);
+        if (!f.keepAsTerm) verbWords.add(t);
+      }
+    }
+    const rest = searchTerms.filter((t) => !verbWords.has(t));
+    if (intent.size > 0 && rest.length > 0) searchTerms = rest;
+    else intent.clear();
+  }
   return {
-    terms: (content.length > 0 || ids.size > 0 ? content : terms).slice(0, 12),
+    terms: searchTerms,
     ids: [...ids].sort().slice(0, 8),
     diagnostic,
+    intent: [...intent].sort(),
   };
 }
 
@@ -182,11 +234,19 @@ export function searchIndex<T extends DiscoverableTool>(
   }
 
   const visible = query.diagnostic ? matched : matched.filter(({ item }) => !item.tool.unavailable);
-  visible.sort((a, b) => b.score - a.score || a.item.tool.name.localeCompare(b.item.tool.name));
+  // Verb-fulfilling tools get a bonus (they already matched the noun); a
+  // destructive/charging tool the query did not ask for sorts after every
+  // other match, so it can never outrank the tool that fulfils the verb.
+  const asked = (item: IndexedTool<T>) => item.verb !== undefined && query.intent.includes(item.verb);
+  const demoted = (item: IndexedTool<T>) =>
+    query.intent.length > 0 && !asked(item) && item.verb !== undefined && RISKY_TOOL_VERBS.has(item.verb);
+  const ranked = visible.map(({ item, score }) => ({ item, score: score + (asked(item) ? VERB_BONUS : 0) }));
+  ranked.sort((a, b) =>
+    Number(demoted(a.item)) - Number(demoted(b.item)) || b.score - a.score || a.item.tool.name.localeCompare(b.item.tool.name));
 
   const serving = (id: string) => visible.some(({ item }) => item.strongIds.has(id) || item.weakIds.has(id));
   return {
-    hits: visible,
+    hits: ranked,
     unserved: query.ids.filter((id) => !serving(id)),
     hiddenUnavailable: query.diagnostic ? 0 : matched.length - visible.length,
   };
