@@ -21,6 +21,7 @@ temporary directory and run from there. From the repository root:
 ```bash
 STAGED="$(node scripts/sync-claude-plugin.mjs --stage-evals)"
 claude plugin eval "$STAGED" --runs 3 --ablation none --concurrency 1 --mocks record --allow-tools 'mcp__plugin_frihet-erp_frihet__*' --trust-plugin --no-publish --output-dir /tmp/frihet-claude-plugin-evals
+rm -rf "$(dirname "$STAGED")"
 ```
 
 `scripts/__tests__/claude-plugin-package.test.mjs` checks that the staged layout
