@@ -176,12 +176,12 @@ describe("anti-defang contract", () => {
       );
     }
     assert.deepEqual(APPROVED_LOCKFILE_HASHES, {
-      "package-lock.json": "00ce47665b9f2b08ae3f987759d4b46dc21b4534a8fadf455b3625da03546fcc",
-      "workers/remote-mcp/package-lock.json": "a2cc5bf5a695a7c709e040b0fd81cf51ab76bab4c014fe1a9c8f713edde24a88",
+      "package-lock.json": "d61731b7527d0ca17beaf839adf8e4eab02953f8012e96af80cd57882e18fe33",
+      "workers/remote-mcp/package-lock.json": "13d47e01b431c8dff83e31486b7f9ba90dd05f7ab3c183484239f3f06bda855c",
     });
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES[".github/workflows/ci.yml"],
-      "1db72c5aff375d7fdce54d4247cb3ae9c034bb48e46577cfcccede14fc732e15",
+      "e54edc77dd8587cd8e806527e032872472e18d8cac2e5002cc491498d8828879",
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],

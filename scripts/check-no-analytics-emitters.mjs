@@ -137,6 +137,9 @@ export const APPROVED_PACKAGE_DEPENDENCIES = Object.freeze({
       "proxy-addr": ">=2.0.8",
       qs: ">=6.17.1 <7",
       nanoid: "5.1.16",
+      // Dependabot security: undici/ws/sharp/esbuild (dev-only wrangler toolchain) → patched versions; no new network sinks
+      miniflare: { sharp: ">=0.35.6 <0.36", undici: ">=7.30.5 <8", ws: ">=8.23.2 <9" },
+      wrangler: { esbuild: ">=0.28.2 <0.29" },
     },
     peerDependencies: {},
     resolutions: {},
@@ -290,8 +293,8 @@ export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
   "workers/remote-mcp/src/oauth-token-family.ts": "fd5b46bd1cf104beeb48ed07cc5dad29789f47d8c208b2473db4dd791a460f30", // #246: reversible policy pause checks the existing internal status without credential rotation; #205: supersede tombstones a replaced grant's family on the same internal Durable Object origin; OAuth/OIDC review: status lookup binds access tokens to the durable family tombstone and reviewed scopes
 });
 export const APPROVED_LOCKFILE_HASHES = Object.freeze({
-  "package-lock.json": "00ce47665b9f2b08ae3f987759d4b46dc21b4534a8fadf455b3625da03546fcc",
-  "workers/remote-mcp/package-lock.json": "a2cc5bf5a695a7c709e040b0fd81cf51ab76bab4c014fe1a9c8f713edde24a88",
+  "package-lock.json": "d61731b7527d0ca17beaf839adf8e4eab02953f8012e96af80cd57882e18fe33", // Dependabot security: cross-spawn → patched versions; no new network sinks
+  "workers/remote-mcp/package-lock.json": "13d47e01b431c8dff83e31486b7f9ba90dd05f7ab3c183484239f3f06bda855c", // Dependabot security: cross-spawn, undici, ws, sharp, esbuild → patched versions; no new network sinks
 });
 export const APPROVED_CONFIG_FILE_HASHES = Object.freeze({
   "workers/remote-mcp/wrangler.claude.toml": "c9915d0c6d35f4b394c2f26e960ecbec09902d1e8ac45464859fb2bfb4c06ed5", // same provider/namespace; automatic invocation URL logs disabled, sanitized application logs retained
@@ -317,7 +320,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/__tests__/claude-oauth-provider.test.mjs": "38574a639ea001da69eff795d3d9c7a22959c355a0430e6b0065328ed6e30447", // isolated Claude build and release boundary
   "scripts/check-openai-public-surface.mjs": "7ca40c8f4f06d9db2fd056e72f13916b86da6c584fbb170f24bf4f6ee2726a54", // directory-readiness: adds the /.well-known/oauth-protected-resource/mcp probe
   "scripts/__tests__/openai-public-surface.test.mjs": "190249c19229a83ea0c64ad7458e568c608addd927e5f49264e43d10f5c0c979", // directory-readiness: fixture and origin-only case for the path-inserted metadata
-  ".github/workflows/ci.yml": "1db72c5aff375d7fdce54d4247cb3ae9c034bb48e46577cfcccede14fc732e15",
+  ".github/workflows/ci.yml": "e54edc77dd8587cd8e806527e032872472e18d8cac2e5002cc491498d8828879", // Dependabot security: pre-install lockfile hash pins follow the refreshed lockfiles; no new network sinks
   "scripts/__tests__/conformance-phase0.test.mjs": "8d297ffab31b3420fbc00d2386f6f090088c958d08e4d7d7973342e1fb5b626b",
   "scripts/__tests__/conformance-provenance.test.mjs": "c12334f25dca21d4c8133a4e9c1bcbf569335b854dbfab4f73683e964cddd8ec",
   "scripts/__tests__/openai-worker-review-wire.test.mjs": "83e0ef30c411c938dfc4ca0ff08cbdc067f470cd93a1111763f3934d77f7ebd5",
