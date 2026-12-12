@@ -3,13 +3,17 @@
  *
  * A real SDK Client over InMemoryTransport declares the `elicitation`
  * capability and answers with a scripted handler. Every refusal asserts the API
- * double received ZERO calls and that exactly one elicitation request was made.
- * `confirm: true` from the agent is still only a local interlock; elicitation
- * is the path that reaches the person. Nothing here is weaker than that floor.
+ * double received ZERO calls. `confirm: true` from the agent is still only a
+ * local interlock; elicitation reaches the person, and is offered ONLY where
+ * today's answer is "refuse, ask for confirm":
+ *   - default mode: a conditional tool whose trigger fires with `confirm` ABSENT;
+ *   - require-human mode: additionally `confirm: true`.
+ * An explicit `confirm: false` is a refusal in both modes and nothing is asked,
+ * even for a client that auto-accepts.
  */
 
 import assert from "node:assert/strict";
-import { describe, test } from "node:test";
+import { describe, mock, test } from "node:test";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -18,8 +22,8 @@ import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
 import type { IFrihetClient } from "../client-interface.js";
 import { applyEffectPolicy, type EffectPolicyOptions } from "../effect-policy.js";
-import { registerAllTools } from "../tools/register-all.js";
 import { localMcpSurfaceComposition, registerMcpSurface, remoteMcpSurfaceComposition } from "../server-composition.js";
+import { registerAllTools } from "../tools/register-all.js";
 
 function recordingApi() {
   const calls: string[] = [];
@@ -36,6 +40,7 @@ function recordingApi() {
 }
 
 type Answer = { action: "accept" | "decline" | "cancel"; content?: Record<string, unknown> } | "throw" | "hang";
+const ACCEPT: Answer = { action: "accept", content: { confirm: true } };
 
 interface Setup {
   /** Client capability; `undefined` = the client does not declare elicitation. */
@@ -86,22 +91,25 @@ const textOf = (result: unknown) =>
 /** The interlock refused (a tool can still fail afterwards for reasons of its own, e.g. the empty API double). */
 const refusedByInterlock = (result: unknown) => (result as { _meta?: Record<string, unknown> })._meta?.["io.frihet/confirmationRequired"] === true;
 
-const DELETE = { id: "c1", confirm: false };
+/** Conditional tool, trigger fires (status sent), confirm ABSENT: the only default-mode ask. */
+const ISSUE = { id: "i1", status: "sent" };
+const HUMAN: EffectPolicyOptions = { requireHumanConfirm: true };
 
-describe("elicitation replaces the refusal when the client can ask a person", () => {
+describe("default mode: asked only where today's answer is refuse-and-ask-for-confirm (trigger fired, confirm absent)", () => {
   test("accept with confirm=true proceeds exactly once and never forwards the flag", async () => {
-    const { client, calls, requests, close } = await connect({ answer: { action: "accept", content: { confirm: true } } });
+    const { client, calls, requests, close } = await connect({ answer: ACCEPT });
     try {
-      const result = await call(client, "delete_client", DELETE);
+      const result = await call(client, "update_invoice", ISSUE);
       assert.equal(refusedByInterlock(result), false);
       assert.equal(requests.length, 1, "exactly one elicitation request");
       assert.equal(calls.length, 1);
       assert.ok(!calls[0]!.includes("confirm"), calls[0]);
       const message = requests[0]!.message;
-      assert.match(message, /delete_client/u);
-      assert.match(message, /permanently deletes data/u);
-      assert.match(message, /id=c1/u);
-      const schema = requests[0]!.requestedSchema as { properties: Record<string, { type: string }>; required: string[] };
+      assert.match(message, /update_invoice/u);
+      assert.match(message, /it has a fiscal or accounting effect/u);
+      assert.match(message, /status=sent/u, "status is shown when it is one of the tool's enum values");
+      assert.doesNotMatch(message, /i1/u, "no id value");
+      const schema = requests[0]!.requestedSchema as { properties: Record<string, { type: string }> };
       assert.deepEqual(Object.keys(schema.properties), ["confirm"], "a single field");
       assert.equal(schema.properties.confirm!.type, "boolean");
     } finally {
@@ -121,10 +129,10 @@ describe("elicitation replaces the refusal when the client can ask a person", ()
     test(`${label}: refused with the existing text and zero API calls`, async () => {
       const { client, calls, requests, close } = await connect({ answer });
       try {
-        const result = await call(client, "delete_client", DELETE);
+        const result = await call(client, "update_invoice", ISSUE);
         assert.equal(result.isError, true);
-        assert.match(textOf(result), /requires confirm=true because it permanently deletes data/u);
-        assert.equal((result as { _meta?: Record<string, unknown> })._meta?.["io.frihet/confirmationRequired"], true);
+        assert.match(textOf(result), /requires confirm=true because it has a fiscal or accounting effect/u);
+        assert.equal(refusedByInterlock(result), true);
         assert.equal(requests.length, 1);
         assert.equal(calls.length, 0);
       } finally {
@@ -136,9 +144,8 @@ describe("elicitation replaces the refusal when the client can ask a person", ()
   test("timeout: refused, zero API calls", async () => {
     const { client, calls, requests, close } = await connect({ answer: "hang", options: { elicitationTimeoutMs: 50 } });
     try {
-      const result = await call(client, "delete_client", DELETE);
-      assert.equal(result.isError, true);
-      assert.match(textOf(result), /requires confirm=true/u);
+      const result = await call(client, "update_invoice", ISSUE);
+      assert.equal(refusedByInterlock(result), true);
       assert.equal(requests.length, 1);
       assert.equal(calls.length, 0);
     } finally {
@@ -146,8 +153,19 @@ describe("elicitation replaces the refusal when the client can ask a person", ()
     }
   });
 
-  test("an omitted confirm on an always-guarded tool is still rejected by schema validation, before any elicitation", async () => {
-    const { client, calls, requests, close } = await connect({ answer: { action: "accept", content: { confirm: true } } });
+  test("a status without an interlock never asks", async () => {
+    const { client, calls, requests, close } = await connect({ answer: ACCEPT });
+    try {
+      assert.equal(refusedByInterlock(await call(client, "update_invoice", { id: "i1", status: "paid" })), false);
+      assert.equal(requests.length, 0);
+      assert.equal(calls.length, 1);
+    } finally {
+      await close();
+    }
+  });
+
+  test("an omitted confirm on an always-guarded tool is rejected by schema validation, before any elicitation", async () => {
+    const { client, calls, requests, close } = await connect({ answer: ACCEPT });
     try {
       const result = await call(client, "delete_client", { id: "c1" });
       assert.equal(result.isError, true);
@@ -158,37 +176,8 @@ describe("elicitation replaces the refusal when the client can ask a person", ()
     }
   });
 
-  test("conditional tool: a risky status asks the person; a safe one never does", async () => {
-    const { client, calls, requests, close } = await connect({ answer: { action: "accept", content: { confirm: true } } });
-    try {
-      assert.equal(refusedByInterlock(await call(client, "update_invoice", { id: "i1", status: "sent" })), false);
-      assert.equal(requests.length, 1);
-      assert.equal(calls.length, 1);
-      assert.match(requests[0]!.message, /update_invoice/u);
-      assert.match(requests[0]!.message, /status=sent/u);
-      await call(client, "update_invoice", { id: "i1", status: "paid" });
-      assert.equal(requests.length, 1, "no elicitation for a status without an interlock");
-      assert.equal(calls.length, 2);
-    } finally {
-      await close();
-    }
-  });
-
-  test("conditional tool: decline refuses with zero API calls", async () => {
-    const { client, calls, requests, close } = await connect({ answer: { action: "decline" } });
-    try {
-      const result = await call(client, "update_invoice", { id: "i1", status: "sent" });
-      assert.equal(result.isError, true);
-      assert.match(textOf(result), /requires confirm=true/u);
-      assert.equal(requests.length, 1);
-      assert.equal(calls.length, 0);
-    } finally {
-      await close();
-    }
-  });
-
   test("a tool with its own native confirm is not wrapped in default mode: its own refusal, nothing asked", async () => {
-    const { client, calls, requests, close } = await connect({ answer: { action: "accept", content: { confirm: true } } });
+    const { client, calls, requests, close } = await connect({ answer: ACCEPT });
     try {
       const result = await call(client, "verifactu_resubmit", { invoiceId: "i1", confirm: false });
       assert.equal(result.isError, true);
@@ -199,47 +188,42 @@ describe("elicitation replaces the refusal when the client can ask a person", ()
       await close();
     }
   });
+});
 
-  test("the elicitation message carries no secret, token or payload field", async () => {
-    const TOKEN = "FAKETOKEN-9f8e7d6c5b4a";
-    const { client, requests, close } = await connect({ answer: { action: "decline" } });
-    try {
-      await call(client, "update_webhook", {
-        id: `fri_${TOKEN}${TOKEN}`, // an id that looks like a credential is withheld
-        url: `https://hooks.example.test/in?token=${TOKEN}`,
-        secret: `whsec_${TOKEN}`,
-        name: `Bearer ${TOKEN}`,
-        metadata: { apiKey: TOKEN },
-        confirm: false,
-      });
-      await call(client, "create_webhook", {
-        name: TOKEN, url: `https://hooks.example.test/?k=${TOKEN}`, events: ["invoice.created"], secret: `whsec_${TOKEN}`, confirm: false,
-      });
-      await call(client, "delete_webhook", { id: "wh_1", confirm: false });
-      // Known credential prefixes and over-long values in an id field are withheld too.
-      for (const id of [`sk_live_${TOKEN}`.slice(0, 30), `ghp_${TOKEN}`, `eyJhbGciOi.${TOKEN}`, "x".repeat(33)]) {
-        await call(client, "delete_webhook", { id, confirm: false });
+describe("FLOOR: an explicit confirm=false is a refusal in both modes, nothing asked, even for an auto-accepting client", () => {
+  for (const [label, options] of [["default", undefined], ["require-human", HUMAN]] as const) {
+    test(`${label} mode: auto-accept + confirm=false makes 0 calls and 0 requests, with the existing text`, async () => {
+      const { client, calls, requests, close } = await connect({ answer: ACCEPT, options });
+      try {
+        for (const [name, args] of [
+          ["delete_client", { id: "c1", confirm: false }],
+          ["update_invoice", { ...ISSUE, confirm: false }],
+          ["update_quote", { id: "q1", status: "sent", confirm: false }],
+          ["verifactu_resubmit", { invoiceId: "i1", confirm: false }],
+        ] as const) {
+          const result = await call(client, name, args);
+          assert.equal(result.isError, true, name);
+          assert.match(textOf(result), /confirm=true/u, name);
+          assert.doesNotMatch(textOf(result), /FRIHET_REQUIRE_HUMAN_CONFIRM/u, `${name} must keep the existing refusal text`);
+        }
+        assert.equal(requests.length, 0);
+        assert.equal(calls.length, 0);
+      } finally {
+        await close();
       }
-      assert.equal(requests.length, 7);
-      for (const request of requests) {
-        assert.doesNotMatch(JSON.stringify(request), /FAKETOKEN|whsec_|hooks\.example|Bearer/u);
-      }
-      assert.match(requests[2]!.message, /id=wh_1/u, "a plain id is still shown");
-      for (const request of requests.slice(3)) assert.doesNotMatch(request.message, /id=/u);
-    } finally {
-      await close();
-    }
-  });
+    });
+  }
 });
 
 describe("a client without the capability behaves as before", () => {
-  test("confirm=false refuses with the existing text and sends no elicitation; confirm=true proceeds", async () => {
+  test("refusals are the existing text and nothing is asked; confirm=true proceeds", async () => {
     const { client, calls, close } = await connect({ elicitation: undefined });
     try {
-      const refused = await call(client, "delete_client", DELETE);
-      assert.equal(refused.isError, true);
-      assert.match(textOf(refused), /requires confirm=true because it permanently deletes data/u);
-      assert.equal((refused as { _meta?: Record<string, unknown> })._meta?.["io.frihet/confirmationRequired"], true);
+      for (const [name, args] of [["delete_client", { id: "c1", confirm: false }], ["update_invoice", ISSUE]] as const) {
+        const refused = await call(client, name, args);
+        assert.equal(refusedByInterlock(refused), true, name);
+        assert.match(textOf(refused), /requires confirm=true because/u);
+      }
       assert.equal(calls.length, 0);
       assert.equal(refusedByInterlock(await call(client, "delete_client", { id: "c1", confirm: true })), false);
       assert.equal(calls.length, 1);
@@ -251,7 +235,7 @@ describe("a client without the capability behaves as before", () => {
   test("a url-only elicitation client cannot show the form: refused as before, nothing asked", async () => {
     const { client, calls, requests, close } = await connect({ elicitation: { url: {} } });
     try {
-      assert.equal((await call(client, "delete_client", DELETE)).isError, true);
+      assert.equal(refusedByInterlock(await call(client, "update_invoice", ISSUE)), true);
       assert.equal(requests.length, 0);
       assert.equal(calls.length, 0);
     } finally {
@@ -260,14 +244,15 @@ describe("a client without the capability behaves as before", () => {
   });
 });
 
-describe("confirm=true from the agent keeps working without asking", () => {
-  test("default mode: no elicitation request, one API call", async () => {
+describe("confirm=true from the agent keeps working without asking (default mode)", () => {
+  test("no elicitation request, calls reach the API", async () => {
     const { client, calls, requests, close } = await connect({ answer: { action: "decline" } });
     try {
       assert.equal(refusedByInterlock(await call(client, "delete_client", { id: "c1", confirm: true })), false);
       assert.equal(refusedByInterlock(await call(client, "verifactu_resubmit", { invoiceId: "i1", confirm: true })), false);
+      assert.equal(refusedByInterlock(await call(client, "update_invoice", { ...ISSUE, confirm: true })), false);
       assert.equal(requests.length, 0);
-      assert.ok(calls.length >= 2);
+      assert.ok(calls.length >= 3);
     } finally {
       await close();
     }
@@ -275,14 +260,13 @@ describe("confirm=true from the agent keeps working without asking", () => {
 });
 
 describe("require-human mode (FRIHET_REQUIRE_HUMAN_CONFIRM)", () => {
-  const human: EffectPolicyOptions = { requireHumanConfirm: true };
-
-  test("confirm=true is not enough: the person is asked, accept proceeds once", async () => {
-    const { client, calls, requests, close } = await connect({ options: human, answer: { action: "accept", content: { confirm: true } } });
+  test("confirm=true is not enough: the person is asked, accept proceeds once, the flag is not forwarded", async () => {
+    const { client, calls, requests, close } = await connect({ options: HUMAN, answer: ACCEPT });
     try {
       assert.equal(refusedByInterlock(await call(client, "delete_client", { id: "c1", confirm: true })), false);
       assert.equal(requests.length, 1);
       assert.equal(calls.length, 1);
+      assert.ok(!calls[0]!.includes("confirm"));
       assert.equal(refusedByInterlock(await call(client, "verifactu_resubmit", { invoiceId: "i1", confirm: true })), false);
       assert.equal(requests.length, 2);
     } finally {
@@ -290,11 +274,22 @@ describe("require-human mode (FRIHET_REQUIRE_HUMAN_CONFIRM)", () => {
     }
   });
 
+  test("a conditional tool whose trigger fires with confirm absent is asked, as in default mode", async () => {
+    const { client, calls, requests, close } = await connect({ options: HUMAN, answer: ACCEPT });
+    try {
+      assert.equal(refusedByInterlock(await call(client, "update_invoice", ISSUE)), false);
+      assert.equal(requests.length, 1);
+      assert.equal(calls.length, 1);
+    } finally {
+      await close();
+    }
+  });
+
   for (const [label, answer] of [["decline", { action: "decline" }], ["cancel", { action: "cancel" }], ["accept false", { action: "accept", content: { confirm: false } }], ["error", "throw"]] as Array<[string, Answer]>) {
     test(`${label} refuses even with confirm=true, zero API calls`, async () => {
-      const { client, calls, requests, close } = await connect({ options: human, answer });
+      const { client, calls, requests, close } = await connect({ options: HUMAN, answer });
       try {
-        for (const [name, args] of [["delete_client", { id: "c1", confirm: true }], ["verifactu_resubmit", { invoiceId: "i1", confirm: true }], ["update_invoice", { id: "i1", status: "sent", confirm: true }]] as const) {
+        for (const [name, args] of [["delete_client", { id: "c1", confirm: true }], ["verifactu_resubmit", { invoiceId: "i1", confirm: true }], ["update_invoice", { ...ISSUE, confirm: true }]] as const) {
           const result = await call(client, name, args);
           assert.equal(result.isError, true, name);
           assert.match(textOf(result), /FRIHET_REQUIRE_HUMAN_CONFIRM/u, name);
@@ -308,7 +303,7 @@ describe("require-human mode (FRIHET_REQUIRE_HUMAN_CONFIRM)", () => {
   }
 
   test("a client without elicitation is refused even with confirm=true, zero API calls", async () => {
-    const { client, calls, close } = await connect({ options: human, elicitation: undefined });
+    const { client, calls, close } = await connect({ options: HUMAN, elicitation: undefined });
     try {
       const result = await call(client, "delete_client", { id: "c1", confirm: true });
       assert.equal(result.isError, true);
@@ -320,7 +315,7 @@ describe("require-human mode (FRIHET_REQUIRE_HUMAN_CONFIRM)", () => {
   });
 
   test("conditional tools stay frictionless when no trigger fires", async () => {
-    const { client, calls, requests, close } = await connect({ options: human, answer: { action: "decline" } });
+    const { client, calls, requests, close } = await connect({ options: HUMAN, answer: { action: "decline" } });
     try {
       assert.equal(refusedByInterlock(await call(client, "update_invoice", { id: "i1", status: "paid" })), false);
       assert.equal(requests.length, 0);
@@ -329,50 +324,117 @@ describe("require-human mode (FRIHET_REQUIRE_HUMAN_CONFIRM)", () => {
       await close();
     }
   });
+});
 
-  test("the env var turns it on through the real composition; any other value leaves it off", async () => {
-    const previous = process.env.FRIHET_REQUIRE_HUMAN_CONFIRM;
+describe("the elicitation message shows key names only, plus an enum status", () => {
+  test("no value of any other field is shown, ids included: a 32-char opaque value in an *Id field is absent", async () => {
+    const OPAQUE = "aB3dE5gH7jK9mN1pQ3sT5vX7zC9eF1hJ"; // 32 chars, no known prefix, plain charset
+    const TOKEN = "FAKETOKEN-9f8e7d6c5b4a";
+    assert.equal(OPAQUE.length, 32);
+    const { client, requests, close } = await connect({ options: HUMAN, answer: { action: "decline" } });
     try {
-      process.env.FRIHET_REQUIRE_HUMAN_CONFIRM = "true";
-      const on = await connect({ composition: true, elicitation: undefined });
-      try {
-        const result = await call(on.client, "delete_client", { id: "c1", confirm: true });
-        assert.equal(result.isError, true);
-        assert.equal(on.calls.length, 0);
-      } finally {
-        await on.close();
+      await call(client, "verifactu_resubmit", { invoiceId: OPAQUE, confirm: true });
+      await call(client, "delete_client", { id: OPAQUE, confirm: true });
+      await call(client, "update_webhook", {
+        id: OPAQUE,
+        url: `https://hooks.example.test/in?token=${TOKEN}`,
+        secret: `whsec_${TOKEN}`,
+        name: `Bearer ${TOKEN}`,
+        status: "active",
+        metadata: { apiKey: TOKEN },
+        confirm: true,
+      });
+      await call(client, "create_webhook", { name: TOKEN, url: `https://hooks.example.test/?k=${TOKEN}`, events: ["invoice.created"], secret: `whsec_${TOKEN}`, confirm: true });
+      await call(client, "delete_webhook", { id: "wh_1", confirm: true });
+      assert.equal(requests.length, 5);
+      for (const request of requests) {
+        assert.doesNotMatch(JSON.stringify(request), /aB3dE5gH|FAKETOKEN|whsec_|hooks\.example|Bearer|wh_1/u);
       }
-      process.env.FRIHET_REQUIRE_HUMAN_CONFIRM = "yes";
-      const off = await connect({ composition: true, elicitation: undefined });
-      try {
-        assert.equal(refusedByInterlock(await call(off.client, "delete_client", { id: "c1", confirm: true })), false);
-        assert.equal(off.calls.length, 1);
-      } finally {
-        await off.close();
-      }
+      assert.match(requests[0]!.message, /Arguments: invoiceId\./u, "key names are listed");
+      assert.match(requests[2]!.message, /status=active/u, "an enum status is shown");
+      assert.match(requests[2]!.message, /\bsecret\b/u, "a key NAME is not a secret; its value never appears");
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("FRIHET_REQUIRE_HUMAN_CONFIRM parsing", () => {
+  async function withEnv(value: string | undefined, run: () => Promise<void>) {
+    const previous = process.env.FRIHET_REQUIRE_HUMAN_CONFIRM;
+    if (value === undefined) delete process.env.FRIHET_REQUIRE_HUMAN_CONFIRM;
+    else process.env.FRIHET_REQUIRE_HUMAN_CONFIRM = value;
+    try {
+      await run();
     } finally {
       if (previous === undefined) delete process.env.FRIHET_REQUIRE_HUMAN_CONFIRM;
       else process.env.FRIHET_REQUIRE_HUMAN_CONFIRM = previous;
+    }
+  }
+
+  // Agent sends confirm=true and the client cannot elicit: refused only when the stronger mode is ON.
+  async function humanModeIsOn() {
+    const { client, calls, close } = await connect({ composition: true, elicitation: undefined });
+    try {
+      const result = await call(client, "delete_client", { id: "c1", confirm: true });
+      return refusedByInterlock(result) && calls.length === 0;
+    } finally {
+      await close();
+    }
+  }
+
+  for (const value of ["true", "1"]) {
+    test(`"${value}" enables it`, async () => {
+      await withEnv(value, async () => assert.equal(await humanModeIsOn(), true));
+    });
+  }
+  for (const value of [undefined, "", "false", "0"]) {
+    test(`${JSON.stringify(value)} leaves it off, silently`, async () => {
+      const warn = mock.method(console, "warn", () => undefined);
+      try {
+        await withEnv(value, async () => assert.equal(await humanModeIsOn(), false));
+        assert.equal(warn.mock.callCount(), 0);
+      } finally {
+        warn.mock.restore();
+      }
+    });
+  }
+
+  test("any other value leaves it off and writes ONE warning that never contains the value", async () => {
+    const warn = mock.method(console, "warn", () => undefined);
+    try {
+      for (const value of ["yes", "TRUE", " true", "secret-looking-value-123"]) {
+        await withEnv(value, async () => assert.equal(await humanModeIsOn(), false, value));
+      }
+      assert.equal(warn.mock.callCount(), 1, "one warning at startup, not one per composition");
+      const text = String(warn.mock.calls[0]!.arguments[0]);
+      assert.match(text, /unrecognized value, human-confirm mode OFF/u);
+      assert.doesNotMatch(text, /yes|TRUE|secret-looking/u);
+    } finally {
+      warn.mock.restore();
     }
   });
 });
 
 describe("through the real composition (output policy, tracing, grouped discovery)", () => {
   for (const [local, grouped] of [[true, false], [true, true], [false, false], [false, true]] as const) {
-    test(`accept proceeds once; decline refuses with zero calls (local=${local}, grouped=${grouped})`, async () => {
-      const accepted = await connect({ composition: true, local, grouped, answer: { action: "accept", content: { confirm: true } } });
+    test(`default: accept proceeds once, decline refuses, confirm=false never asks (local=${local}, grouped=${grouped})`, async () => {
+      const accepted = await connect({ composition: true, local, grouped, answer: ACCEPT });
       try {
-        assert.equal(refusedByInterlock(await call(accepted.client, "delete_client", DELETE)), false);
+        assert.equal(refusedByInterlock(await call(accepted.client, "update_invoice", ISSUE)), false);
         assert.equal(accepted.requests.length, 1);
         assert.equal(accepted.calls.length, 1);
         assert.equal(refusedByInterlock(await call(accepted.client, "delete_client", { id: "c1", confirm: true })), false);
         assert.equal(accepted.requests.length, 1, "confirm=true still proceeds without asking");
+        assert.equal(refusedByInterlock(await call(accepted.client, "delete_client", { id: "c1", confirm: false })), true);
+        assert.equal(accepted.requests.length, 1, "confirm=false asks nothing");
+        assert.equal(accepted.calls.length, 2);
       } finally {
         await accepted.close();
       }
       const declined = await connect({ composition: true, local, grouped, answer: { action: "decline" } });
       try {
-        assert.equal(refusedByInterlock(await call(declined.client, "delete_client", DELETE)), true);
+        assert.equal(refusedByInterlock(await call(declined.client, "update_invoice", ISSUE)), true);
         assert.equal(declined.requests.length, 1);
         assert.equal(declined.calls.length, 0);
       } finally {
@@ -380,15 +442,17 @@ describe("through the real composition (output policy, tracing, grouped discover
       }
     });
 
-    test(`require-human: confirm=true needs the answer, native and policy tools alike (local=${local}, grouped=${grouped})`, async () => {
+    test(`require-human: confirm=true needs the answer; confirm=false asks nothing (local=${local}, grouped=${grouped})`, async () => {
       const previous = process.env.FRIHET_REQUIRE_HUMAN_CONFIRM;
       process.env.FRIHET_REQUIRE_HUMAN_CONFIRM = "true";
       try {
-        const accepted = await connect({ composition: true, local, grouped, answer: { action: "accept", content: { confirm: true } } });
+        const accepted = await connect({ composition: true, local, grouped, answer: ACCEPT });
         try {
           assert.equal(refusedByInterlock(await call(accepted.client, "delete_client", { id: "c1", confirm: true })), false);
           assert.equal(refusedByInterlock(await call(accepted.client, "verifactu_resubmit", { invoiceId: "i1", confirm: true })), false);
           assert.equal(accepted.requests.length, 2);
+          assert.equal(refusedByInterlock(await call(accepted.client, "delete_client", { id: "c1", confirm: false })), true);
+          assert.equal(accepted.requests.length, 2, "confirm=false asks nothing");
           assert.ok(accepted.calls.length >= 2);
         } finally {
           await accepted.close();
