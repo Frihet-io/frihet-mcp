@@ -139,10 +139,15 @@ export function checkDemo(nb) {
  * Notebook 02: key only from Colab Secrets, never echoed, and only read-only tools.
  * `readOnly` / `allTools` come from the built server, see loadToolSets().
  */
-export function checkLive(nb, { readOnly, allTools }) {
+export function checkLive(nb, { readOnly, allTools, version }) {
   const p = [];
   const code = codeOf(nb);
   const all = code.join("\n");
+  // The demo can run a developer build. A process receiving a real key cannot be selected by the environment.
+  const pinned = 'StdioServerParameters(command="npx", args=["-y", "@frihet/mcp-server@' + version + '"], env={"FRIHET_API_KEY": API_KEY})';
+  const launches = all.match(/\bStdioServerParameters\s*\(/gu) ?? [];
+  if (launches.length !== 1 || !all.includes(pinned) || all.includes("FRIHET_MCP_CMD")) p.push("live notebook must use the pinned npx command");
+  if (/\bres\.content\b/u.test(all)) p.push("do not display server error payloads in the live notebook");
   if (!/userdata\.get\(\s*["']FRIHET_API_KEY["']\s*\)/u.test(all)) p.push("API key must come from userdata.get('FRIHET_API_KEY') (Colab Secrets)");
   if (/getpass|\binput\s*\(|os\.environ(?:\.get)?\s*[[(]\s*["']FRIHET_API_KEY|os\.getenv\s*\(\s*["']FRIHET_API_KEY/u.test(all)) p.push("API key must not come from input()/getpass/os.environ");
   if (/print\s*\([^)\n]*\b(?:API_KEY|params|userdata\.get)\b|\{\s*(?:API_KEY|params)\b|\brepr\s*\(\s*(?:API_KEY|params)|display\s*\(\s*(?:API_KEY|params)/u.test(all)) p.push("never print the key or the server params (they hold the key)");

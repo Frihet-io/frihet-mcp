@@ -154,6 +154,8 @@ test("a NEW notebook cannot dodge the read-only rule by not being named 02", () 
 });
 
 test("notebook 02 takes the key only from Colab Secrets and never prints it", () => {
+  expectFail(mutated(LIVE_NOTEBOOK, (nb) => { appendCode(nb, 'SERVER_CMD = os.environ.get("FRIHET_MCP_CMD")'); }), /must use the pinned npx command/u);
+  expectFail(mutated(LIVE_NOTEBOOK, (nb) => { appendCode(nb, "raise RuntimeError(res.content[0].text)"); }), /do not display server error payloads/u);
   expectFail(mutated(LIVE_NOTEBOOK, (nb) => { appendCode(nb, "import getpass; K = getpass.getpass()"); }), /must not come from input\(\)\/getpass/u);
   expectFail(mutated(LIVE_NOTEBOOK, (nb) => { appendCode(nb, 'import os; K = os.environ["FRIHET_API_KEY"]'); }), /must not come from/u);
   expectFail(mutated(LIVE_NOTEBOOK, (nb) => { appendCode(nb, "print(API_KEY)"); }), /never print the key/u);
