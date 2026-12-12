@@ -237,6 +237,94 @@ describe('unsupported published registration layouts fail closed', () => {
   });
 });
 
+describe('effect-policy.js (3.0.0) registration wrapper', () => {
+  const EFFECT = 'package/dist/effect-policy.js';
+  // Reduced from the real @frihet/mcp-server@3.0.0 dist/effect-policy.js.
+  const wrapper = (body = {}) => `export function applyEffectPolicy(server) {
+    ${body.alias ?? 'const target = server;'}
+    ${body.bind ?? 'const registerTool = target.registerTool.bind(target);'}
+    ${body.assign ?? 'target.registerTool = (name, config, handler) => {'}
+      if (config.x) return registerTool(name, config, handler);
+      ${body.extra ?? ''}
+      return registerTool(name, config, async (args, extra) => handler(args, extra));
+    };
+  }`;
+  const inspect = (source, path = EFFECT) => {
+    const { metadata, tarball } = publishedFixture({ extra: [[path, source]] });
+    return inspectPublishedArtifact(metadata, tarball);
+  };
+  const rejects = (source, path = EFFECT) =>
+    assert.throws(() => inspect(source, path), /unsupported published registerTool/);
+
+  test('the exact 3.0.0 wrapper shape is accepted and adds no canonical registration', () => {
+    const result = inspect(wrapper());
+    assert.equal(result.toolCount, 157);
+    assert.equal(result.toolNames.length, 157);
+    assert.ok(!result.toolNames.some((name) => /effect|target/.test(name)));
+  });
+  test('mutated wrapper shapes in effect-policy.js still fail closed', () => {
+    const mutations = {
+      'dynamic name': { extra: 'registerTool(toolName, config, handler);' },
+      'computed access': { extra: 'target["registerTool"]("hidden", config, handler);' },
+      'template computed access': { extra: 'target[`registerTool`]("hidden", config, handler);' },
+      'optional chaining': { extra: 'target?.registerTool("hidden", config, handler);' },
+      'optional-chained bare call': { extra: 'registerTool?.(name, config, handler);' },
+      'direct canonical-looking call': { extra: 'target.registerTool("hidden", config, handler);' },
+      'direct server call': { extra: 'server.registerTool("hidden", config, handler);' },
+      'call() indirection': { extra: 'target.registerTool.call(target, "hidden", config, handler);' },
+      'literal name on bare call': { extra: 'registerTool("hidden", config, handler);' },
+      'extra argument on bare call': { extra: 'registerTool(name, config, handler, extra);' },
+      'bound to server receiver': { bind: 'const registerTool = server.registerTool.bind(server);' },
+      'bound to another object': { bind: 'const registerTool = other.registerTool.bind(other);' },
+      'bound without bind': { bind: 'const registerTool = target.registerTool;' },
+      'destructured': { bind: 'const { registerTool } = target;' },
+      'alias of something else': { alias: 'const target = somethingElse;' },
+      'no alias': { alias: '' },
+      'duplicated alias': { alias: 'const target = server; const target2 = server; { const target = server; }' },
+      'assignment is not the 3-param wrapper': { assign: 'target.registerTool = (a, b) => {' },
+      'assignment renames params': { assign: 'target.registerTool = (name, config, other) => {' },
+      'assignment is a function expression': { assign: 'target.registerTool = function (name, config, handler) {' },
+    };
+    for (const [label, body] of Object.entries(mutations)) {
+      assert.throws(() => inspect(wrapper(body)), /unsupported published registerTool/, label);
+    }
+  });
+  test('the same wrapper shape in any other file is refused', () => {
+    for (const path of [
+      'package/dist/effect-policy2.js', 'package/dist/other.js', 'package/dist/tools/new.mjs',
+      'package/dist/effect-policy.mjs', 'package/dist/sub/effect-policy.js', 'package/dist/tools/effect-policy.js',
+    ]) {
+      rejects(wrapper(), path);
+    }
+  });
+});
+
+describe('server-composition.js (3.0.0) parenthesised wrapper', () => {
+  const PATH = 'package/dist/server-composition.js';
+  const wrap = (assign) => `function boundary(server) {
+    const registerTool = server.registerTool.bind(server);
+    ${assign}
+  }`;
+  const run = (source, path = PATH) => {
+    const { metadata, tarball } = publishedFixture({ extra: [[path, source]] });
+    return inspectPublishedArtifact(metadata, tarball);
+  };
+  test('the exact 3.0.0 parenthesised arrow is accepted without adding a registration', () => {
+    assert.equal(run(wrap('server.registerTool = ((name, config, handler) => registerTool(name, config, handler));')).toolCount, 157);
+  });
+  test('other parenthesised or relocated variants are refused', () => {
+    for (const assign of [
+      'server.registerTool = ((name, config, handler) => registerTool("hidden", config, handler));',
+      'server.registerTool = (((name, config, handler) => registerTool(name, config, handler)));',
+      'server.registerTool = (hijack);',
+      'server.registerTool = ((a, b) => registerTool(a, b));',
+      'server.registerTool = (function (name, config, handler) { return registerTool(name, config, handler); });',
+    ]) assert.throws(() => run(wrap(assign)), /unsupported published registerTool/, assign);
+    const ok = 'server.registerTool = ((name, config, handler) => registerTool(name, config, handler));';
+    assert.throws(() => run(wrap(ok), 'package/dist/claude-profile.js'), /unsupported published registerTool/);
+  });
+});
+
 describe('registry transport and archive limits', () => {
   test('both requests refuse redirects and carry a timeout signal', async () => {
     const { metadata, tarball } = publishedFixture();
