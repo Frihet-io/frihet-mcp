@@ -50,6 +50,10 @@ export const STEPS = [
     "npm test --prefix workers/remote-mcp",
   ] },
   { workflow: "ci.yml", ci: "Test count gate (no deleted suites)", run: ["npm run check:test-counts"] },
+  { workflow: "ci.yml", ci: "Colab notebooks (static gate and headless execution)", run: [
+    "node scripts/check-colab-notebooks.mjs",
+    "node scripts/run-colab-notebooks.mjs",
+  ] },
   { workflow: "ci.yml", ci: "Conformance baseline anti-false-green gate", run: ["npm run gate:conformance-baseline"] },
   { workflow: "ci.yml", ci: "Claude source profile and isolated topology", run: [
     "npm run gate:claude-candidate",
