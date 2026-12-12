@@ -1,0 +1,1622 @@
+[
+ {
+  "query": "apunta una factura de proveedor",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "record a supplier bill",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "me ha llegado la factura de la luz, anótala",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "log the receipt from the taxi ride",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "sube este ticket de gasolina",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "add what I paid for the office rent",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "apunta lo que he pagado al gestor este mes",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "I bought a laptop for work, register it",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "he comprado material de oficina, guárdalo",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "save this vendor invoice from Amazon",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "guarda el ticket del restaurante",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "enter the electricity bill",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "snap of a parking receipt, add it to my books",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pagué al proveedor 200 euros ayer",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "hazle una factura a Acme por 500 euros",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "bill my client for the consulting work",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "emite una factura al cliente por el trabajo de abril",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "I need to invoice Pedro for the logo design",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "make a copy of last month's invoice",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "duplicate_invoice",
+    "create_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "repite la factura del mes pasado para el mismo cliente",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "duplicate_invoice",
+    "create_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "me equivoqué con una factura, hazme el abono",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_credit_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "I overcharged a customer, I need to correct the invoice",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "create_credit_note",
+    "update_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "el cliente ya me ha pagado la factura",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "mark_invoice_paid"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "me pagaron lo de Acme ayer",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "mark_invoice_paid"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "got paid by the customer, close out the invoice",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "mark_invoice_paid"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "da por cobrada la última factura",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "mark_invoice_paid"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "mi cliente me ha mandado un anticipo de 1000",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "record the advance payment a client sent me",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "descuenta el anticipo de esta factura",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "apply_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "devuelve la señal a un cliente",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "refund_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "what did I pay my suppliers last quarter",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cuánto me he gastado en gasolina este año",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "show me everything I spent on software",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "enséñame los pagos a proveedores",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "show my costs from last month for the accountant",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "concilia el banco",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "match_transaction_to_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "match this bank payment with the right invoice",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "match_transaction_to_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "este ingreso del banco corresponde a la factura de Acme",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "match_transaction_to_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "which bank movements are still unmatched",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_transactions"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "qué movimientos del banco no he clasificado",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_transactions"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pon el cargo de Vodafone como gasto de telefonía",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "categorize_transaction"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "classify this card charge as travel",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "categorize_transaction"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cuánto dinero tengo en el banco",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_bank_accounts",
+    "get_bank_account"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "what's my balance across accounts",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_bank_accounts",
+    "get_bank_account"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "quiero una regla para que los pagos de Stripe se clasifiquen solos",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "frihet_bank_rule_create"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "ver mis reglas de conciliación automática",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "frihet_bank_rules_list"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "update the client's address",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "el cliente ha cambiado de correo",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cambia el NIF de Acme, estaba mal",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "Pedro moved offices, fix his address",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "corrige el teléfono de mi cliente",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "add a new customer called Lola's Bakery",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "dame de alta a un cliente nuevo",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "apunta que he hablado con el cliente hoy",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "log_client_activity",
+    "create_client_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "guárdame una nota sobre este cliente",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "I want to add a second contact person at a client",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client_contact"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "the supplier changed their email, update it",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "añade un proveedor nuevo",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "edit the supplier's tax ID",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "stop the recurring invoice",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "pause_recurring_invoice",
+    "delete_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pausa la suscripción mensual de este cliente",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "pause_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "ya no quiero facturar cada mes a Acme",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "pause_recurring_invoice",
+    "delete_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "turn the monthly billing back on",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "resume_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "reactiva la factura automática de Acme",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "resume_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "qué facturas se repiten cada mes",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_recurring_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "set up a monthly invoice for my retainer client",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "genera ahora la factura periódica sin esperar a la fecha",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "run_recurring_now"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "what do customers owe me",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "lo que me deben los clientes",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "who hasn't paid me yet",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "quién me debe dinero",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "qué clientes van tarde con el pago",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "facturas que llevan meses sin cobrar",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "late customer payments",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "how much am I owed in total",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "get_monthly_summary",
+    "get_business_context"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "mándale un recordatorio de pago a Acme",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cobra intereses de demora a este cliente moroso",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "apply_late_fee"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "show the kitchen tickets still open",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_kitchen_tickets"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "busca el gasto del ticket de Repsol",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses",
+    "global_search"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cuánto IVA pago este trimestre",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_quarterly_taxes",
+    "get_modelo_303_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "how much VAT do I owe this quarter",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_quarterly_taxes",
+    "get_modelo_303_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cuánto IRPF tengo que adelantar",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary",
+    "get_quarterly_taxes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "what's my income tax prepayment so far this year",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary",
+    "get_quarterly_taxes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "resumen anual de operaciones grandes con clientes y proveedores",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_347_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "he vendido mucho, cuánto me toca de IVA",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_quarterly_taxes",
+    "get_modelo_303_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "how much tax will I pay this month",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_monthly_summary",
+    "get_quarterly_taxes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "resumen anual del IVA para la declaración",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_390_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "invite my accountant to see the books",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "invite_team_member"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "dale acceso a mi gestor",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "invite_team_member"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "quién tiene acceso a mi cuenta",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_team_members"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "who's on my team",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_team_members"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "my accountant should only be able to view, not edit",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_team_member_role"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cambia a Laura de editora a administradora",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_team_member_role"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "ya no trabaja aquí, quítale el acceso",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "remove_team_member"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "I'm taking next week off",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "leave_request_create"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pídeme unas vacaciones en agosto",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "leave_request_create"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "I started work, clock me in",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "attendance_clock_in"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cuántas horas llevo esta semana",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_time_summary",
+    "list_time_entries"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "log 3 hours on the Acme project",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_time_entry"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "quién tiene vacaciones pendientes de aprobar",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "leave_list"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "approve Marta's vacation",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "leave_approve"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "what do I sell and at what price",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_products"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cuánto cobro por el servicio de diseño",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_products"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "add a new service to my catalog",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_product"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "sube el precio del producto un 10%",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_product"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "dame de baja ese producto",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_product"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "dame un resumen de cómo va el negocio",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_business_context",
+    "get_monthly_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "how am I doing this month",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_monthly_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "busca todo lo de Acme",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "global_search"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "find anything related to Repsol",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "global_search"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cuánto he ingresado este mes",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_monthly_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "borra la factura de prueba que hice",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cancel the quote I sent yesterday",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_quote"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "send the invoice to the customer by mail",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "hazme un presupuesto para un cliente nuevo",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_quote"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "show me the quotes that haven't been accepted",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_quotes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cuántas ventas hice en caja hoy",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_sales"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "¿ha llegado mi factura a Hacienda?",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "verifactu_status"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "who do I buy from",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_vendors"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cuántas facturas he emitido este año",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "the supplier sent a corrected amount, change that expense",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "change the category of that expense to travel",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cambia el importe del gasto de ayer",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "borra ese proveedor",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "show me everything about one customer's details",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "qué personas de contacto tengo en este cliente",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_client_contacts"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "what notes did I write about this client",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_client_notes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "elimina ese gasto, estaba duplicado",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_expense"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "apúntame una reserva para el viernes",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_reservation"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "mándale el presupuesto a Pedro",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_quote"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "descárgame la factura en PDF",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_invoice_pdf"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "give me a link so the client can pay online",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_invoice_payment_link"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "give the draft its official invoice number",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "issue_invoice"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "elimina el cliente duplicado",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_client"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "qué facturas encajan con este movimiento del banco",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_banking_transaction_suggestions"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "which purchase orders are open",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_purchase_orders"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "cuánto IGIC llevo cobrado este trimestre",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "regime": true
+  }
+ },
+ {
+  "query": "how much IGIC do I owe for my shop in Tenerife",
+  "lang": "en",
+  "intent": "unavailable",
+  "expect": {
+   "regime": true
+  }
+ },
+ {
+  "query": "tengo que presentar el 420 de mi tienda en Lanzarote",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": [
+    "420"
+   ]
+  }
+ },
+ {
+  "query": "I need to file form 420 for my Canary Islands shop",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": [
+    "420"
+   ]
+  }
+ },
+ {
+  "query": "dónde presento el modelo 303 de este trimestre",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "ids": [
+    "303"
+   ],
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "how much do I owe on the 130 this quarter",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "ids": [
+    "130"
+   ],
+   "anyOfTop": [
+    "get_modelo_130_summary"
+   ],
+   "k": 3
+  }
+ }
+]
