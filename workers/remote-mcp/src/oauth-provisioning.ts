@@ -149,6 +149,18 @@ export const OAUTH_REQUIRE_CODE: Readonly<Record<OAuthAuthorityProfile, boolean>
   claude: false,
 });
 
+/**
+ * Per-profile `honorCodes`: when false the code table is bypassed ENTIRELY and
+ * the profile's paths run the pre-R3 logic without even reading the body, so a
+ * body that happens to carry a `code` (`{"code":404}`, `{"code":null}`, ...)
+ * cannot change anything. claude: its function is frozen under directory
+ * review; its re-admission flips this in its own reviewed PR.
+ */
+export const OAUTH_HONOR_CODES: Readonly<Record<OAuthAuthorityProfile, boolean>> = Object.freeze({
+  openai: true,
+  claude: false,
+});
+
 export type OAuthAuthorityVerdict =
   | { kind: "legacy" }
   | { kind: "decided"; action: OAuthAuthorityAction; code?: OAuthAuthorityCode };
@@ -194,21 +206,23 @@ const AUTHORITY_ERROR_BODY_TIMEOUT_MS = 2_000;
 /**
  * Parse an authority failure body, bounded in bytes and time. Resolves
  * undefined for anything unusable (no body, non-UTF-8, non-JSON, oversized,
- * stalled): the caller then sees "no code". Never throws, and cancels the
- * stream it stopped reading.
+ * stalled, already consumed or locked): the caller then sees "no code". Never
+ * throws, and cancels the stream it stopped reading.
  */
 export async function readOAuthAuthorityErrorBody(response: Response): Promise<unknown> {
-  const reader = response.body?.getReader();
-  if (!reader) return undefined;
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<"timeout">((resolve) => {
-    timer = setTimeout(() => resolve("timeout"), AUTHORITY_ERROR_BODY_TIMEOUT_MS);
-  });
   try {
+    reader = response.body?.getReader();
+    if (!reader) return undefined;
+    const activeReader = reader;
+    const deadline = new Promise<"timeout">((resolve) => {
+      timer = setTimeout(() => resolve("timeout"), AUTHORITY_ERROR_BODY_TIMEOUT_MS);
+    });
     const chunks: Uint8Array[] = [];
     let total = 0;
     for (;;) {
-      const next = await Promise.race([reader.read(), deadline]);
+      const next = await Promise.race([activeReader.read(), deadline]);
       if (next === "timeout") return undefined;
       if (next.done) break;
       total += next.value.byteLength;
@@ -227,24 +241,28 @@ export async function readOAuthAuthorityErrorBody(response: Response): Promise<u
   } finally {
     if (timer !== undefined) clearTimeout(timer);
     // Not awaited: cancelling a stalled stream must not delay the answer.
-    reader.cancel().catch(() => undefined);
+    reader?.cancel().catch(() => undefined);
   }
 }
 
 /**
- * Did a keyId revocation reach "the key is gone"? 2xx always. A 404 is proof
- * when the authority says so (`OAUTH_KEY_NOT_FOUND`); a bare 404 keeps its
- * pre-R3 meaning only while `requireCode` is false, because a handler that
- * predates R3 also answers "Not found" for a wrong route. Everything else is
- * not-done and stays with the cleanup outbox's existing alarm backoff.
+ * Did a keyId revocation reach "the key is gone"? Without `honorCodes` this is
+ * main's `ok || 404`, body never read. With it: 2xx always; a 404 whose body
+ * says `OAUTH_KEY_NOT_FOUND` always; a code-less 404 still counts as gone,
+ * exactly as on main, while `requireCode` is false. Once `requireCode` flips
+ * (openai only) OAUTH_KEY_NOT_FOUND is the only 404 that counts, because a
+ * pre-R3 handler also answers "Not found" for a wrong route. Everything else
+ * is not-done and stays with the cleanup outbox's existing alarm backoff.
  */
 export async function isOAuthKeyAlreadyRevoked(
   response: Response,
   profile: OAuthAuthorityProfile,
+  honorCodes: boolean,
   requireCode: boolean,
 ): Promise<boolean> {
   if (response.ok) return true;
   if (response.status !== 404) return false;
+  if (!honorCodes) return true;
   const verdict = classifyOAuthAuthorityFailure(
     profile,
     "revoke",

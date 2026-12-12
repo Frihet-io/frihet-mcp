@@ -12,6 +12,7 @@ import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provid
 import { Hono } from "hono";
 import {
   classifyOAuthAuthorityFailure,
+  OAUTH_HONOR_CODES,
   OAUTH_REQUIRE_CODE,
   oauthProvisioningPreflightError,
   parseProvisionedOAuthApiKey,
@@ -86,18 +87,14 @@ function fullOAuthUnavailableResponse(): Response {
  * its code, or any identifier.
  */
 function authorityActionResponse(action: OAuthAuthorityAction): Response | undefined {
+  // login-page.ts prints `error` verbatim and never `error_description`, so
+  // `error` carries the human text, like "Invalid Firebase token" does.
   const headers = { "Cache-Control": "no-store", Pragma: "no-cache" };
   if (action === "retry") {
-    return Response.json({
-      error: "temporarily_unavailable",
-      error_description: "Frihet is temporarily unavailable. Try again later.",
-    }, { status: 503, headers });
+    return Response.json({ error: "Frihet is temporarily unavailable. Please try again in a moment." }, { status: 503, headers });
   }
   if (action === "reconnect") {
-    return Response.json({
-      error: "invalid_grant",
-      error_description: "Your Frihet sign-in is no longer valid. Reconnect Frihet.",
-    }, { status: 401, headers });
+    return Response.json({ error: "Your sign-in expired. Please sign in again." }, { status: 401, headers });
   }
   return undefined;
 }
@@ -702,14 +699,17 @@ app.post("/callback", async (c) => {
       // settlement below, which stays driven by the status. No code (and
       // requireCode false) is `legacy`: the answers below are untouched.
       const candidateProfile = accessProfile === "claude" ? "claude" : "openai";
-      const verdict = classifyOAuthAuthorityFailure(
-        candidateProfile,
-        "provision",
-        upstreamStatus,
-        await readOAuthAuthorityErrorBody(apiKeyResponse),
-        OAUTH_REQUIRE_CODE[candidateProfile],
-      );
-      const coded = verdict.kind === "decided" ? authorityActionResponse(verdict.action) : undefined;
+      // honorCodes=false (claude) skips this entirely: no body read, main's logic.
+      const verdict = OAUTH_HONOR_CODES[candidateProfile]
+        ? classifyOAuthAuthorityFailure(
+          candidateProfile,
+          "provision",
+          upstreamStatus,
+          await readOAuthAuthorityErrorBody(apiKeyResponse),
+          OAUTH_REQUIRE_CODE[candidateProfile],
+        )
+        : undefined;
+      const coded = verdict?.kind === "decided" ? authorityActionResponse(verdict.action) : undefined;
       // The authority rejects 400/401/403 before any credential write, and a
       // 429 never reaches it: those attempts are clean and keep their status.
       if (
