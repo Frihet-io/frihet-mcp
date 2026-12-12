@@ -40,16 +40,48 @@ export function strayFiles() {
  * The eval runner only reads cases below the plugin root (`--eval-dir` rejects `..`),
  * while the shipped bundle must not contain evals. Stage export + evals in a temp dir.
  */
-export function stageEvals(parent = mkdtempSync(join(tmpdir(), "frihet-claude-evals-"))) {
+export function stageEvals(parent, locale) {
+  const guides = JSON.parse(readFileSync(join(evalsSource, "guide-prompts.json"), "utf8"));
+  if (locale !== undefined && !Object.hasOwn(guides, locale)) {
+    throw new Error(`Unknown guide locale. Choose one of ${Object.keys(guides).join(", ")}`);
+  }
+  parent ??= mkdtempSync(join(tmpdir(), "frihet-claude-evals-"));
   const target = join(parent, "frihet-erp");
   cpSync(plugin, target, { recursive: true });
-  cpSync(evalsSource, join(target, "evals"), { recursive: true });
+  const cases = join(target, "evals");
+  if (locale === undefined) {
+    cpSync(evalsSource, cases, { recursive: true });
+    return target;
+  }
+
+  // Keep the same records, permissions and reference month for every language.
+  const guide = guides[locale];
+  cpSync(join(evalsSource, "mocks"), join(cases, "mocks"), { recursive: true });
+  for (const name of ["first-connection", "receivables", "expense-pairs", "incomplete-month"]) {
+    const dir = join(cases, name);
+    cpSync(join(evalsSource, name), dir, { recursive: true });
+    const prompt = join(dir, "prompt.md");
+    const header = readFileSync(prompt, "utf8").match(/^---\n[\s\S]*?\n---\n\n/u)?.[0];
+    if (!header || !guide[name]) throw new Error(`Missing guide case or front matter: ${name}`);
+    const date = name === "receivables" ? "2026-09-30" : "2026-10-12";
+    const today = name === "first-connection" ? "" : guide.today.replace("{date}", date) + "\n";
+    writeFileSync(prompt, header + today + guide[name] + "\n");
+    const grader = join(dir, "graders/behavior.md");
+    const checks = [
+      `Require a reply in ${guide.language}. Keep record identifiers unchanged.`,
+      "Fail for any write, or for inferring country, tax treatment or currency from the prompt language.",
+    ];
+    if (name === "receivables") checks.push("Require exactly one unsent reminder for INV-A, the oldest verified balance.");
+    if (name === "incomplete-month") checks.push("An undated payment cannot establish a collection in September.");
+    writeFileSync(grader, readFileSync(grader, "utf8").trimEnd() + "\n" + checks.join(" ") + "\n");
+  }
   return target;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  if (process.argv.includes("--stage-evals")) {
-    console.log(stageEvals());
+  const stage = process.argv.indexOf("--stage-evals");
+  if (stage !== -1) {
+    console.log(stageEvals(undefined, process.argv[stage + 1]));
     process.exit(0);
   }
   const write = process.argv.includes("--write");

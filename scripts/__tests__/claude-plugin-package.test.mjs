@@ -298,6 +298,55 @@ test("eval staging: the installed runner layout exposes all nine behavior scenar
   }
 });
 
+test("the 17 ERP languages stage the four read-only guide requests with the original fixtures and tool restrictions", () => {
+  const guides = JSON.parse(readFileSync(join(evals, "guide-prompts.json"), "utf8"));
+  const locales = ["es", "en", "pt-br", "fr", "de", "it", "sv", "no", "da", "fi", "nl", "tr", "pl", "ro", "el", "hu", "ja"];
+  assert.deepEqual(Object.keys(guides).sort(), [...locales].sort());
+  const readme = readFileSync(join(plugin, "README.md"), "utf8");
+  const skills = filesIn(plugin).filter((path) => path.endsWith("/SKILL.md") && !path.includes("/frihet-mcp/"));
+  for (const path of skills) assert.match(readFileSync(join(plugin, path), "utf8"), /\.\.\/frihet-mcp\/SKILL\.md/u);
+  const requests = new Set();
+  const names = ["expense-pairs", "first-connection", "incomplete-month", "receivables"];
+  for (const locale of locales) {
+    const guide = guides[locale];
+    const staged = stageEvals(undefined, locale);
+    try {
+      const dir = join(staged, "evals");
+      const paths = filesIn(dir);
+      assert.deepEqual(paths.filter((path) => path.endsWith("/prompt.md")), names.map((name) => name + "/prompt.md"));
+      for (const name of names) {
+        const request = guide[name];
+        assert.ok(readme.includes(request), `Missing ${locale} example for ${name}`);
+        assert.ok(!requests.has(request), `Duplicated guide request in ${locale}/${name}`);
+        requests.add(request);
+        const original = readFileSync(join(evals, name, "prompt.md"), "utf8");
+        const stagedPrompt = readFileSync(join(dir, name, "prompt.md"), "utf8");
+        const [header, body] = stagedPrompt.split("---\n\n");
+        assert.equal(header, original.split("---\n\n")[0]);
+        assert.equal(body.trim().split("\n").at(-1), request);
+        if (name === "first-connection") assert.equal(body.trim(), request);
+        else assert.ok(body.startsWith(guide.today.replace("{date}", name === "receivables" ? "2026-09-30" : "2026-10-12") + "\n"));
+        assert.doesNotMatch(body, /\{date\}|undefined/u);
+        const grader = readFileSync(join(dir, name, "graders/behavior.md"), "utf8");
+        assert.ok(grader.startsWith(readFileSync(join(evals, name, "graders/behavior.md"), "utf8").trimEnd()));
+        assert.ok(grader.includes(`Require a reply in ${guide.language}.`));
+        assert.match(grader, /Fail for any write/u);
+      }
+      const expected = filesIn(evals).filter((path) => [...names, "mocks"].includes(path.split("/")[0]));
+      assert.deepEqual(paths, expected);
+      for (const path of paths.filter((p) => !p.endsWith("/prompt.md") && !p.endsWith("/graders/behavior.md"))) {
+        assert.deepEqual(readFileSync(join(dir, path)), readFileSync(join(evals, path)), path);
+      }
+    } finally {
+      rmSync(dirname(staged), { recursive: true, force: true });
+    }
+  }
+  assert.equal(requests.size, 68);
+  for (const invalid of ["", "pt", "../en", "__proto__", "constructor"]) {
+    assert.throws(() => stageEvals(undefined, invalid), /Unknown guide locale/u);
+  }
+});
+
 test("the first-use check exercises the shipped prompt with a catalog-only read", () => {
   const scenario = join(evals, "first-connection");
   const prompt = readFileSync(join(scenario, "prompt.md"), "utf8").split("---\n\n").at(-1).trim();
