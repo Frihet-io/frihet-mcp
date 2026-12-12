@@ -272,8 +272,9 @@ function firedTrigger(when: readonly Trigger[], input: Record<string, unknown>):
  * handler, so a refused call is not traced (only calls that reach the handler are).
  *
  * - `confirm` tools: required boolean, refused unless exactly `true`.
- * - `conditional` tools: optional boolean, required when a trigger fires (a
- *   status outside the rule's list; a supplied documentNumber). Everything else passes
+ * - `conditional` tools: optional boolean, required when a trigger fires (invoices:
+ *   status sent or cancelled; quotes: any status but draft; a supplied documentNumber).
+ *   Everything else passes
  *   with no friction.
  * - A tool that already declares its own `confirm` is registered untouched: its
  *   handler keeps its own refusal text (the SDK already rejects non-booleans).

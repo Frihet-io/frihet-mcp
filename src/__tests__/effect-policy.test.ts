@@ -301,6 +301,23 @@ describe("argument-conditional interlock: statuses that issue, cancel or send", 
     return args;
   };
 
+  test("every status in each conditional tool's live enum is classified (a new status fails closed here, not in prod)", async () => {
+    // The invoice rule lists only the statuses that issue or cancel (`in`), so it would let a NEW enum value
+    // through without confirm. Pin the live enum to RISKY ∪ SAFE: adding a status must classify it first.
+    const { api } = recordingApi();
+    const { tools, close } = await connect(api, "general", true, false);
+    try {
+      for (const name of Object.keys(RISKY)) {
+        const tool = tools.find((candidate) => candidate.name === name)!;
+        const status = (tool.inputSchema.properties as Record<string, { enum?: string[] }> | undefined)?.status;
+        assert.ok(status?.enum, `${name} has no status enum`);
+        assert.deepEqual([...status.enum].sort(), [...RISKY[name]!, ...SAFE[name]!].sort(), `${name} status enum changed: classify the new value in RISKY or SAFE (with backend evidence for SAFE)`);
+      }
+    } finally {
+      await close();
+    }
+  });
+
   for (const [local, grouped] of [[true, false], [false, true]] as const) {
     test(`risky status without confirm makes zero API calls, twice (local=${local}, grouped=${grouped})`, async () => {
       const { api, calls } = recordingApi();
