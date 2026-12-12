@@ -76,7 +76,8 @@
     "list_invoices",
     "search_invoices"
    ],
-   "k": 3
+   "k": 3,
+   "noRiskyTop1": true
   }
  },
  {
@@ -3137,7 +3138,11 @@
   "lang": "es",
   "intent": "read",
   "expect": {
-   "noRiskyTop1": true
+   "noRiskyTop1": true,
+   "anyOfTop": [
+    "period_close_status"
+   ],
+   "k": 5
   }
  },
  {
@@ -3205,17 +3210,6 @@
   }
  },
  {
-  "query": "ver cierres",
-  "lang": "es",
-  "intent": "read",
-  "expect": {
-   "anyOfTop": [
-    "period_close_status"
-   ],
-   "k": 5
-  }
- },
- {
   "query": "period close",
   "lang": "en",
   "intent": "read",
@@ -3278,33 +3272,7 @@
   }
  },
  {
-  "query": "factura vencida",
-  "lang": "es",
-  "intent": "read",
-  "expect": {
-   "anyOfTop": [
-    "list_invoices"
-   ],
-   "k": 3,
-   "noRiskyTop1": true
-  }
- },
- {
   "query": "modelo 303",
-  "lang": "es",
-  "intent": "fiscal_id",
-  "expect": {
-   "anyOfTop": [
-    "get_modelo_303_summary"
-   ],
-   "k": 1,
-   "ids": [
-    "303"
-   ]
-  }
- },
- {
-  "query": "Modelo 303",
   "lang": "es",
   "intent": "fiscal_id",
   "expect": {
@@ -3430,20 +3398,6 @@
   }
  },
  {
-  "query": "Modelo 130",
-  "lang": "es",
-  "intent": "fiscal_id",
-  "expect": {
-   "anyOfTop": [
-    "get_modelo_130_summary"
-   ],
-   "k": 1,
-   "ids": [
-    "130"
-   ]
-  }
- },
- {
   "query": "model 130",
   "lang": "en",
   "intent": "fiscal_id",
@@ -3556,20 +3510,6 @@
   }
  },
  {
-  "query": "Modelo 347",
-  "lang": "es",
-  "intent": "fiscal_id",
-  "expect": {
-   "anyOfTop": [
-    "get_modelo_347_summary"
-   ],
-   "k": 1,
-   "ids": [
-    "347"
-   ]
-  }
- },
- {
   "query": "model 347",
   "lang": "en",
   "intent": "fiscal_id",
@@ -3669,20 +3609,6 @@
  },
  {
   "query": "modelo 390",
-  "lang": "es",
-  "intent": "fiscal_id",
-  "expect": {
-   "anyOfTop": [
-    "get_modelo_390_summary"
-   ],
-   "k": 1,
-   "ids": [
-    "390"
-   ]
-  }
- },
- {
-  "query": "Modelo 390",
   "lang": "es",
   "intent": "fiscal_id",
   "expect": {
@@ -3911,28 +3837,6 @@
  },
  {
   "query": "modelo 420",
-  "lang": "es",
-  "intent": "fiscal_id",
-  "expect": {
-   "unserved": [
-    "420"
-   ],
-   "ids": []
-  }
- },
- {
-  "query": "Modelo 420",
-  "lang": "es",
-  "intent": "fiscal_id",
-  "expect": {
-   "unserved": [
-    "420"
-   ],
-   "ids": []
-  }
- },
- {
-  "query": "MODELO 420",
   "lang": "es",
   "intent": "fiscal_id",
   "expect": {
@@ -4357,7 +4261,10 @@
   "lang": "es",
   "intent": "fiscal_id",
   "expect": {
-   "forbidNext": "Modelo 2026"
+   "forbidNext": "Modelo 2026",
+   "ids": [],
+   "zeroHits": true,
+   "zeroHitsOk": true
   }
  },
  {
@@ -4365,7 +4272,10 @@
   "lang": "es",
   "intent": "fiscal_id",
   "expect": {
-   "forbidNext": "Modelo 2026"
+   "forbidNext": "Modelo 2026",
+   "ids": [],
+   "zeroHits": true,
+   "zeroHitsOk": true
   }
  },
  {
