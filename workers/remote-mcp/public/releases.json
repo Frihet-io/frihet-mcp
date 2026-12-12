@@ -36,7 +36,7 @@
       "install": "npm install @frihet/mcp-server",
       "npm": "@frihet/mcp-server",
       "status": "live",
-      "version": "2.0.3"
+      "version": "3.0.0"
     },
     "sdk": {
       "install": "npm install @frihet/sdk",
@@ -45,8 +45,17 @@
       "version": "0.1.0"
     }
   },
-  "releasedAt": "2026-12-06",
+  "releasedAt": "2026-12-12",
   "releases": [
+    {
+      "version": "3.0.0",
+      "date": "2026-12-12",
+      "mcpToolCount": 163,
+      "toolNamesCount": 171,
+      "resourcesCount": 7,
+      "promptsCount": 10,
+      "notes": "BREAKING for clients of the general composition (npm/stdio and the remote full host): an invocation-time effect policy makes more tools refuse a call without confirm:true (permanent deletes, send_einvoice, ksef_submit, gestoria sends, team invitations and role changes, webhook create/update, leave and GL approvals), and create_invoice/update_invoice (sent or cancelled status, or documentNumber) and create_quote/update_quote (non-draft status) require it conditionally. confirm:true is an interlock, not proof of human approval. The hosted Claude and OpenAI profiles keep their frozen reviewed descriptors and are unchanged. search_tools in grouped mode is rebuilt on a ranked lexical index with exact fiscal-ID matching, hidden-unavailable tools, suggestions and an empty-query orientation (#328). The expense-batch prompt resolves the tax territory instead of assuming mainland (#327). create_invoice accepts clientId without clientName, createClientIfMissing and idempotencyKey, and creates unnumbered provisional drafts, numbered when issued (#322); search_tools recall for user-phrased queries (#339); optional MCP elicitation for the confirm interlock (#338). See CHANGELOG for the upgrade notes."
+    },
     {
       "version": "2.0.3",
       "date": "2026-12-06",
@@ -181,5 +190,5 @@
       "version": "1.7.0-beta.1"
     }
   ],
-  "version": "2.0.3"
+  "version": "3.0.0"
 }

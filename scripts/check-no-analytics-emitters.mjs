@@ -293,7 +293,7 @@ export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
   "workers/remote-mcp/src/oauth-token-family.ts": "fd5b46bd1cf104beeb48ed07cc5dad29789f47d8c208b2473db4dd791a460f30", // #246: reversible policy pause checks the existing internal status without credential rotation; #205: supersede tombstones a replaced grant's family on the same internal Durable Object origin; OAuth/OIDC review: status lookup binds access tokens to the durable family tombstone and reviewed scopes
 });
 export const APPROVED_LOCKFILE_HASHES = Object.freeze({
-  "package-lock.json": "d61731b7527d0ca17beaf839adf8e4eab02953f8012e96af80cd57882e18fe33", // Dependabot security: cross-spawn → patched versions; no new network sinks
+  "package-lock.json": "adbacd06731ff638aee8669a12e8e2bc8c438f028e1e5978409324bab23ca77f", // 3.0.0 release: lockfile root version 2.0.3 -> 3.0.0 on top of the Dependabot cross-spawn patch; no dependency change, no new network sinks
   "workers/remote-mcp/package-lock.json": "13d47e01b431c8dff83e31486b7f9ba90dd05f7ab3c183484239f3f06bda855c", // Dependabot security: cross-spawn, undici, ws, sharp, esbuild → patched versions; no new network sinks
 });
 export const APPROVED_CONFIG_FILE_HASHES = Object.freeze({
@@ -320,7 +320,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/__tests__/claude-oauth-provider.test.mjs": "38574a639ea001da69eff795d3d9c7a22959c355a0430e6b0065328ed6e30447", // isolated Claude build and release boundary
   "scripts/check-openai-public-surface.mjs": "7ca40c8f4f06d9db2fd056e72f13916b86da6c584fbb170f24bf4f6ee2726a54", // directory-readiness: adds the /.well-known/oauth-protected-resource/mcp probe
   "scripts/__tests__/openai-public-surface.test.mjs": "190249c19229a83ea0c64ad7458e568c608addd927e5f49264e43d10f5c0c979", // directory-readiness: fixture and origin-only case for the path-inserted metadata
-  ".github/workflows/ci.yml": "91a3e0436a7b638f4822fc4c32f59b45c231c8c6132738ccbdea36f319a8e8a4", // adds one local-only `npm run check:test-counts` step (per-package test-count gate); no network sink, no new action
+  ".github/workflows/ci.yml": "a36ec75262174873ab6145695d12c723cc71bc92f0a0dd417fca6c21ed632500", // 3.0.0 release: pre-install lockfile pin for package-lock.json follows the 3.0.0 root version (d61731b7 -> adbacd06); the rest of the file is the check:test-counts step already approved; no network sink, no new action
   "scripts/__tests__/conformance-phase0.test.mjs": "8d297ffab31b3420fbc00d2386f6f090088c958d08e4d7d7973342e1fb5b626b",
   "scripts/__tests__/conformance-provenance.test.mjs": "c12334f25dca21d4c8133a4e9c1bcbf569335b854dbfab4f73683e964cddd8ec",
   "scripts/__tests__/openai-worker-review-wire.test.mjs": "83e0ef30c411c938dfc4ca0ff08cbdc067f470cd93a1111763f3934d77f7ebd5",
