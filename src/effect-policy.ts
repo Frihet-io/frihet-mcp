@@ -286,7 +286,9 @@ export interface EffectPolicyOptions {
 let warnedEnv = false;
 /** Exactly "true"/"1" enable; unset, "", "false", "0" disable; anything else warns once (never echoing the value) and stays OFF. */
 function envRequiresHuman(): boolean {
-  const raw = typeof process !== "undefined" ? process.env?.FRIHET_REQUIRE_HUMAN_CONFIRM : undefined;
+  // Same env access as tool-exposure.ts: this module is also compiled for the Worker (no Node types).
+  const g = globalThis as { process?: { env?: Record<string, string | undefined> } };
+  const raw = g.process?.env?.FRIHET_REQUIRE_HUMAN_CONFIRM;
   if (raw === "true" || raw === "1") return true;
   if (raw !== undefined && raw !== "" && raw !== "false" && raw !== "0" && !warnedEnv) {
     warnedEnv = true;
