@@ -13,6 +13,7 @@
 
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -38,7 +39,7 @@ type SearchPayload = {
   next: string;
   suggestions?: string[];
   unserved?: string[];
-  orientation?: { groups: Array<{ group: string; toolCount: number }>; examples: string[] };
+  orientation?: { groups: Array<{ group: string; available: number }>; examples: string[] };
 };
 
 const noApi = new Proxy({}, {
@@ -402,7 +403,165 @@ describe("6. verb intent: the tool that fulfils the verb outranks destructive/ch
     try {
       assert.ok((await names(client, "delete")).length > 0);
       assert.equal((await names(client, "apply late fee"))[0], "apply_late_fee");
-      assert.equal((await names(client, "late fee"))[0], "apply_late_fee");
+      assert.ok((await names(client, "late fee")).includes("apply_late_fee"), "late fee must still find apply_late_fee");
     } finally { await close(); }
+  });
+});
+
+describe("7. risky tools never lead unless their verb is asked (default demote)", () => {
+  const RISKY_TOKENS = ["delete", "remove", "apply", "refund", "cancel", "void", "reject", "submit", "resubmit", "close", "reopen", "run"];
+  const isRisky = (name: string) => {
+    const tokens = name.split("_");
+    return RISKY_TOKENS.includes(tokens[0]!) || RISKY_TOKENS.includes(tokens[tokens.length - 1]!) || name === "send_einvoice";
+  };
+  // Independent restatement of which query words name a risky verb.
+  const ASKS: Array<[string[], RegExp]> = [
+    [["delete", "remove"], /\b(delete|borrar|borra|eliminar|elimina|remove|quitar|suprimir)\b/],
+    [["apply"], /\b(apply|aplicar|aplica)\b/],
+    [["refund"], /\b(refund|reembolsar|reembolsa|devolver)\b/],
+    [["cancel", "void"], /\b(cancel|cancelar|anular|void)\b/],
+    [["reject"], /\b(reject|rechazar)\b/],
+    [["submit", "resubmit"], /\b(submit|resubmit|presentar|presenta|reenviar|reenvia)\b/],
+    [["close", "reopen"], /\b(close|cerrar|cierra|reopen|reabrir|reabre)\b/],
+    [["run"], /\b(run|ejecutar|ejecuta)\b/],
+  ];
+  const asks = (query: string, name: string) => {
+    if (name === "send_einvoice") return /einvoice|e-invoice|electr|facturae|efactura/.test(query);
+    const tokens = name.split("_");
+    return ASKS.some(([verbs, re]) => verbs.some((v) => tokens[0] === v || tokens[tokens.length - 1] === v) && re.test(query));
+  };
+
+  const VERBS = ["", "crear", "registrar", "record", "create", "borrar", "delete", "ver", "list", "marcar", "mark", "pagar", "pay",
+    "cobrar", "charge", "fix", "arreglar", "enviar", "send", "revisar", "review", "buscar", "consultar", "actualizar", "update", "emitir"];
+  const NOUNS = ["factura", "invoice", "gasto", "expense", "cliente", "client", "deposito", "deposit", "presupuesto", "quote",
+    "proveedor", "vendor", "producto", "product", "venta", "sale", "equipo", "team", "periodo", "period", "dominio", "domain",
+    "recurrente", "recurring", "webhook", "reserva", "fichaje", "pagada", "vencida", "overdue", "paid"];
+
+  for (const [label, claude] of SURFACES) {
+    test(`${label}: verb x noun sweep, no risky tool is top-1 unless its verb is asked`, async (t) => {
+      const { client, close } = await open(claude);
+      try {
+        const bad: string[] = [];
+        let n = 0;
+        for (const v of VERBS) for (const noun of NOUNS) {
+          const q = `${v} ${noun}`.trim();
+          const top = (await search(client, { query: q })).tools[0]?.name;
+          n++;
+          if (top && isRisky(top) && !asks(q, top)) bad.push(`${q} -> ${top}`);
+        }
+        t.diagnostic(`${label}: ${n} queries, risky-top-1 violations: ${bad.length}`);
+        assert.deepEqual(bad.slice(0, 15), [], `${bad.length} violations`);
+      } finally { await close(); }
+    });
+
+    test(`${label}: pinned intents`, async () => {
+      const { client, close } = await open(claude);
+      try {
+        const top = async (q: string) => (await search(client, { query: q })).tools.map((x) => x.name);
+        const pay = await top("marcar factura pagada");
+        assert.equal(pay[0], "mark_invoice_paid", `marcar factura pagada: ${pay.slice(0, 4)}`);
+        for (const q of ["pagar factura", "cobrar factura", "charge factura", "pay invoice"]) {
+          const r = await top(q);
+          assert.ok(!r[0]!.startsWith("apply_") && !r[0]!.startsWith("delete_"), `${q}: ${r.slice(0, 4)}`);
+          assert.ok(r.slice(0, 3).includes("mark_invoice_paid"), `${q}: mark_invoice_paid not top-3: ${r.slice(0, 4)}`);
+        }
+        for (const q of ["factura", "fix factura", "pay deposit"]) {
+          const r = await top(q);
+          assert.ok(!isRisky(r[0]!), `${q} led by risky ${r[0]}`);
+        }
+        for (const q of ["send invoice", "enviar factura"]) {
+          const r = await top(q);
+          assert.equal(r[0], "send_invoice", `${q}: ${r.slice(0, 3)}`);
+          assert.ok(!r.includes("send_einvoice") || r.indexOf("send_einvoice") > 0);
+        }
+      } finally { await close(); }
+    });
+  }
+
+  test("asking for the risky verb or the regulatory topic still finds the tool first", async () => {
+    const { client, close } = await open(false);
+    try {
+      const first = async (q: string) => (await search(client, { query: q })).tools[0]?.name;
+      assert.equal(await first("apply late fee"), "apply_late_fee");
+      assert.equal(await first("aplicar recargo factura"), "apply_late_fee");
+      assert.equal(await first("refund deposit"), "refund_deposit");
+      assert.equal(await first("send einvoice"), "send_einvoice");
+      assert.equal(await first("enviar factura electronica"), "send_einvoice");
+      assert.equal(await first("send_einvoice"), "send_einvoice");
+      assert.equal(await first("close period"), "period_close");
+      assert.equal(await first("delete_invoice"), "delete_invoice");
+    } finally { await close(); }
+  });
+
+  test("locale-independent ordering: no localeCompare in the discovery index", () => {
+    assert.doesNotMatch(readFileSync(new URL("../../src/tool-discovery.ts", import.meta.url), "utf8"), /localeCompare/);
+  });
+});
+
+describe("8. model-id attempts are never fuzzy-matched", () => {
+  const NEAR = ["modelo 42O", "modelo 41", "modelo 4150", "modelo 0415", "modelo 4201", "modelo n 420", "modelo nº 420", "modelo n.º 420", "model no. 420", "MODELO 42o"];
+  for (const [label, claude] of SURFACES) {
+    test(`${label}: mangled ids return nothing and report unserved`, async () => {
+      const { client, close } = await open(claude);
+      try {
+        for (const q of NEAR) {
+          const r = await search(client, { query: q });
+          assert.equal(r.count, 0, `${q}: ${r.tools.map((x) => x.name)}`);
+          assert.ok(r.unserved && r.unserved.length === 1, `${q}: no unserved`);
+          assert.ok(r.next.length <= 600);
+          assert.doesNotMatch(r.next, /registered tool\(s\) match/, `${q}: bogus hidden note`);
+        }
+        const mixed = await search(client, { query: "modelo 303 modelo 4200" });
+        assert.deepEqual(mixed.unserved, ["4200"]);
+        assert.ok(mixed.tools.length > 0 && mixed.tools.every((x) => ["get_modelo_303_summary", "get_quarterly_taxes"].includes(x.name)));
+        for (const q of ["presentar 303 y 420", "prepare 303 and 420"]) {
+          const r = await search(client, { query: q });
+          assert.deepEqual(r.unserved, ["420"], q);
+          assert.equal(r.tools[0]!.name, "get_modelo_303_summary", q);
+          assert.ok(r.tools.every((x) => ["get_modelo_303_summary", "get_quarterly_taxes"].includes(x.name)), `${q}: ${r.tools.map((x) => x.name)}`);
+        }
+      } finally { await close(); }
+    });
+  }
+
+  test("ids beyond the cap are reported, not silently dropped", async () => {
+    const { client, close } = await open(true);
+    try {
+      const q = Array.from({ length: 10 }, (_, i) => `modelo ${900 + i}`).join(" ");
+      const r = await search(client, { query: q });
+      assert.equal(r.unserved!.length, 8);
+      assert.match(r.next, /first 8 model numbers.*2 ignored/);
+    } finally { await close(); }
+  });
+});
+
+describe("9. diagnostic token is a whole token; group counts are labelled", () => {
+  test("xinclude:unavailable / include:unavailable-ish strings are not the diagnostic", async () => {
+    const { client, close } = await open(false);
+    try {
+      for (const q of ["415 xinclude:unavailable", "415 include:unavailablex", "415 pre-include:unavailable"]) {
+        assert.equal((await search(client, { query: q })).tools.some((x) => x.name === "frihet_modelo_415_summary"), false, q);
+      }
+      assert.equal((await search(client, { query: "include:unavailable 415" })).tools[0]!.name, "frihet_modelo_415_summary");
+      assert.equal((await search(client, { query: "415 INCLUDE:UNAVAILABLE" })).tools[0]!.name, "frihet_modelo_415_summary");
+    } finally { await close(); }
+  });
+
+  test("list_tool_groups says how many registered tools search_tools hides; Claude output unchanged", async () => {
+    const general = await open(false);
+    const claude = await open(true);
+    try {
+      const g = (await general.client.callTool({ name: "list_tool_groups", arguments: {} })).structuredContent as {
+        totalTools: number; totalUnavailable?: number; groups: Array<{ group: string; toolCount: number; unavailable?: number }>;
+      };
+      const fiscal = g.groups.find((x) => x.group === "fiscal")!;
+      const hidden = (await search(general.client, { group: "fiscal", limit: 1000 })).count;
+      assert.equal(fiscal.toolCount - fiscal.unavailable!, hidden);
+      assert.equal(g.totalUnavailable, g.groups.reduce((n, x) => n + (x.unavailable ?? 0), 0));
+      assert.ok(g.totalUnavailable! >= 7);
+      const c = (await claude.client.callTool({ name: "list_tool_groups", arguments: {} })).structuredContent as { totalUnavailable?: number; groups: Array<Record<string, unknown>> };
+      assert.equal(c.totalUnavailable, undefined);
+      assert.ok(c.groups.every((x) => !("unavailable" in x)));
+    } finally { await general.close(); await claude.close(); }
   });
 });
