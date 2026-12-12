@@ -181,7 +181,8 @@ describe("anti-defang contract", () => {
     });
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES[".github/workflows/ci.yml"],
-      "e54edc77dd8587cd8e806527e032872472e18d8cac2e5002cc491498d8828879",
+      // adds one local-only `npm run check:test-counts` step (test-count gate); no network sink, no new action
+      "91a3e0436a7b638f4822fc4c32f59b45c231c8c6132738ccbdea36f319a8e8a4",
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],
@@ -189,7 +190,8 @@ describe("anti-defang contract", () => {
     );
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],
-      "3acf4dc6ae9bc2987920e746ef4ffc3d66d2c0bdd3b8ea08bf3cbc39a4a439c3",
+      // adds one "Before you push: npm run verify:all" sentence (prose only, no emitter)
+      "c3d9eea8cd1bed82d6042f798d7cfb51ca303c003ae997e4428b3d9da56d0067",
     );
     assert.deepEqual(APPROVED_PLATFORM_TELEMETRY, {
       "workers/remote-mcp/wrangler.toml|cloudflare-observability": "enabled",

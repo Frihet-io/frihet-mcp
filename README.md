@@ -640,7 +640,7 @@ npm run build   # must pass before submitting
 FRIHET_API_KEY=fri_xxx node dist/index.js
 ```
 
-Test with the [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector): `npx @modelcontextprotocol/inspector node dist/index.js`. Open an issue before large changes. Report vulnerabilities as described in [SECURITY.md](./SECURITY.md).
+Test with the [MCP Inspector](https://modelcontextprotocol.io/docs/tools/inspector): `npx @modelcontextprotocol/inspector node dist/index.js`. Before you push, run `npm run verify:all`: it runs every step of the pull-request CI workflows in the same order (including the Worker typecheck and the per-package test-count gate), so a green local run means a green CI. Open an issue before large changes. Report vulnerabilities as described in [SECURITY.md](./SECURITY.md).
 
 ---
 
