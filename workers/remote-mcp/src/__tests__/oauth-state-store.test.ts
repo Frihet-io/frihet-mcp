@@ -1300,7 +1300,10 @@ test("production OpenAI backend cleanup keeps its keyId authority and response c
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   context.mock.method(globalThis, "fetch", async (url: string | URL | Request, init?: RequestInit) => {
     calls.push({ url: String(url), init });
-    return new Response(null, { status: 404 });
+    // R3: the authority's own "no such key" is always already-revoked. A bare
+    // 404 (pre-R3) is pinned in r3-no-code-characterization.test.ts at the
+    // shipped requireCode value, so this test holds at either value.
+    return Response.json({ code: "OAUTH_KEY_NOT_FOUND" }, { status: 404 });
   });
   const state = new FakeState();
   const store = new OAuthStateStore(state as unknown as DurableObjectState, TEST_ENV, {

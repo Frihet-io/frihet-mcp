@@ -83,8 +83,8 @@ const MAIN_PROVISION: Record<number, ProvisionObserved> = {
 
 for (const profile of ["openai", "claude"] as const) {
   test(`${profile}: every no-code provisioning failure answers exactly as main did (requireCode=${OAUTH_REQUIRE_CODE[profile]})`, async (t) => {
-    // The pin only describes main while a missing code is not fatal.
-    assert.equal(OAUTH_REQUIRE_CODE[profile], false);
+    // Provisioning was already terminal for a code-less failure on main, so
+    // `stop` (requireCode=true) coincides with it: this holds at either value.
     for (const status of PROVISION_STATUSES) {
       for (const [shapeName, shape] of Object.entries(NO_CODE_SHAPES)) {
         const observed = await observeProvision(t, profile, status, shape);
@@ -120,8 +120,11 @@ const ENVS = {
 } as const;
 
 for (const profile of ["openai", "claude"] as const) {
-  test(`${profile}: keyId revocation cleanup keeps main's verdict for every no-code answer`, async (t) => {
-    assert.equal(OAUTH_REQUIRE_CODE[profile], false);
+  test(`${profile}: keyId revocation cleanup keeps main's verdict for every no-code answer (requireCode=${OAUTH_REQUIRE_CODE[profile]})`, async (t) => {
+    // The one deliberate R3 difference: with requireCode a code-less 404 is a
+    // wrong route, not proof the key is gone. claude can never take it.
+    if (profile === "claude") assert.equal(OAUTH_REQUIRE_CODE.claude, false);
+    const expected = (status: number) => MAIN_REVOKE(status) && !(status === 404 && OAUTH_REQUIRE_CODE[profile]);
     for (const status of REVOKE_STATUSES) {
       for (const [shapeName, shape] of Object.entries(NO_CODE_SHAPES)) {
         let calls = 0;
@@ -135,7 +138,7 @@ for (const profile of ["openai", "claude"] as const) {
           { OAUTH_KV: {} as KVNamespace, OAUTH_STATE: {} as DurableObjectNamespace, ...ENVS[profile] } as never,
           profile === "claude" ? CLAUDE_BINDING : OPENAI_BINDING,
         );
-        assert.equal(verdict, MAIN_REVOKE(status), `${profile} revoke ${status} ${shapeName}`);
+        assert.equal(verdict, expected(status), `${profile} revoke ${status} ${shapeName}`);
         assert.equal(calls, 1, "one DELETE, never an in-Worker retry");
         t.mock.restoreAll();
       }

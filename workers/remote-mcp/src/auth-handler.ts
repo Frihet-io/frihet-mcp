@@ -11,11 +11,15 @@
 import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
 import {
+  classifyOAuthAuthorityFailure,
+  OAUTH_REQUIRE_CODE,
   oauthProvisioningPreflightError,
   parseProvisionedOAuthApiKey,
   provisionOAuthApiKey,
+  readOAuthAuthorityErrorBody,
   reconcileOAuthApiKeyCorrelation,
   resolveOAuthServiceSecret,
+  type OAuthAuthorityAction,
   type OAuthProvisioningBinding,
 } from "./oauth-provisioning.js";
 import { resolveOAuthApiKeyUrl } from "./api-url.js";
@@ -74,6 +78,28 @@ function fullOAuthUnavailableResponse(): Response {
     status: 503,
     headers: { "Cache-Control": "no-store", Pragma: "no-cache" },
   });
+}
+
+/**
+ * The client-facing answer for an R3 authority action. `stop` has none: the
+ * existing terminal answer stands. Fixed text only: never the authority body,
+ * its code, or any identifier.
+ */
+function authorityActionResponse(action: OAuthAuthorityAction): Response | undefined {
+  const headers = { "Cache-Control": "no-store", Pragma: "no-cache" };
+  if (action === "retry") {
+    return Response.json({
+      error: "temporarily_unavailable",
+      error_description: "Frihet is temporarily unavailable. Try again later.",
+    }, { status: 503, headers });
+  }
+  if (action === "reconnect") {
+    return Response.json({
+      error: "invalid_grant",
+      error_description: "Your Frihet sign-in is no longer valid. Reconnect Frihet.",
+    }, { status: 401, headers });
+  }
+  return undefined;
 }
 
 /** Grants the user already holds for this client, listed before a new one exists. */
@@ -672,6 +698,18 @@ app.post("/callback", async (c) => {
         },
         metadata: { retryCount: lease.attempt - 1 },
       });
+      // R3: a known code may change only the client-facing answer, never the
+      // settlement below, which stays driven by the status. No code (and
+      // requireCode false) is `legacy`: the answers below are untouched.
+      const candidateProfile = accessProfile === "claude" ? "claude" : "openai";
+      const verdict = classifyOAuthAuthorityFailure(
+        candidateProfile,
+        "provision",
+        upstreamStatus,
+        await readOAuthAuthorityErrorBody(apiKeyResponse),
+        OAUTH_REQUIRE_CODE[candidateProfile],
+      );
+      const coded = verdict.kind === "decided" ? authorityActionResponse(verdict.action) : undefined;
       // The authority rejects 400/401/403 before any credential write, and a
       // 429 never reaches it: those attempts are clean and keep their status.
       if (
@@ -682,7 +720,7 @@ app.post("/callback", async (c) => {
       ) {
         return {
           settlement: "clean",
-          response: c.json(
+          response: coded ?? c.json(
             { error: "Failed to provision API key", upstreamStatus },
             upstreamStatus,
           ),
@@ -692,7 +730,7 @@ app.post("/callback", async (c) => {
       // exist under this correlation. Reconcile; never retry the same POST.
       return {
         settlement: await reconcileThisAttempt(),
-        response: c.json({ error: "Failed to provision API key", upstreamStatus }, 502),
+        response: coded ?? c.json({ error: "Failed to provision API key", upstreamStatus }, 502),
       };
     }
 

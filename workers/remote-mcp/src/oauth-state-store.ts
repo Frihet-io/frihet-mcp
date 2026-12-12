@@ -226,7 +226,7 @@ export const DEFAULT_CLEANUP_AUTHORITIES: OAuthCleanupAuthorities = {
     if (binding.accessProfile !== accessProfile) {
       throw new Error("OAuth API-key cleanup profile differs from the Worker");
     }
-    const [{ resolveOAuthApiKeyUrl }, { revokeOAuthApiKey, reconcileOAuthApiKeyCorrelation, resolveOAuthServiceSecret }] = await Promise.all([
+    const [{ resolveOAuthApiKeyUrl }, { isOAuthKeyAlreadyRevoked, OAUTH_REQUIRE_CODE, revokeOAuthApiKey, reconcileOAuthApiKeyCorrelation, resolveOAuthServiceSecret }] = await Promise.all([
       import("./api-url.js"),
       import("./oauth-provisioning.js"),
     ]);
@@ -244,7 +244,7 @@ export const DEFAULT_CLEANUP_AUTHORITIES: OAuthCleanupAuthorities = {
       resolveOAuthServiceSecret(env, accessProfile),
       binding,
     );
-    return response.ok || response.status === 404;
+    return isOAuthKeyAlreadyRevoked(response, binding.accessProfile, OAUTH_REQUIRE_CODE[binding.accessProfile]);
   },
   async revokeBackendCorrelation(env, attempt): Promise<boolean> {
     const accessProfile = resolveWorkerAccessProfile(env);
