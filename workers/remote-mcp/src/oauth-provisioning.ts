@@ -82,6 +82,197 @@ export const CLAUDE_OAUTH_PROVISIONING_CONTRACT = {
   correlationNamespace: "claude-",
 } as const;
 
+export type OAuthAuthorityEndpoint = "provision" | "revoke" | "renew";
+export type OAuthAuthorityAction = "stop" | "retry" | "reconnect";
+type OAuthAuthorityProfile = "openai" | "claude";
+type OAuthAuthorityEntry = {
+  status: number;
+  endpoints: readonly OAuthAuthorityEndpoint[];
+  profiles?: readonly string[];
+  action: OAuthAuthorityAction;
+};
+
+/**
+ * R3 closed authority error-code table (ERP 12-dic-2026): code -> HTTP status,
+ * endpoints where it occurs and Worker action. Closed: a code that is not
+ * listed, arrives on another status, endpoint or profile than listed, is
+ * `stop`. Never retry on a code this table does not vouch for.
+ *
+ * - `stop`: terminal, the existing answer. `retry`: surface a retryable error;
+ *   the Worker never re-sends (a provisioning correlation is single-use) and
+ *   background cleanup keeps its existing alarm backoff. `reconnect`: the
+ *   client must sign in again.
+ * - `profiles` narrows a code to the profile whose authority emits it.
+ * - `renew` exists in the table only: this Worker has no renewal call site.
+ * Deliberately outside the byte-mirrored contract literals above.
+ */
+export const OAUTH_AUTHORITY_CODES = Object.freeze({
+  OAUTH_METHOD_NOT_ALLOWED: { status: 405, endpoints: ["provision", "revoke", "renew"], action: "stop" },
+  OAUTH_SERVICE_UNAVAILABLE: { status: 503, endpoints: ["provision", "revoke", "renew"], action: "retry" },
+  OAUTH_SERVICE_UNAUTHORIZED: { status: 401, endpoints: ["provision", "revoke", "renew"], action: "stop" },
+  FIREBASE_TOKEN_REQUIRED: { status: 401, endpoints: ["provision"], action: "reconnect" },
+  FIREBASE_TOKEN_INVALID: { status: 401, endpoints: ["provision"], action: "reconnect" },
+  FIREBASE_TOKEN_REVOKED: { status: 401, endpoints: ["provision"], action: "reconnect" },
+  FIREBASE_TOKEN_EXPIRED: { status: 401, endpoints: ["provision"], action: "reconnect" },
+  FIREBASE_USER_DISABLED: { status: 401, endpoints: ["provision"], action: "stop" },
+  FIREBASE_USER_UNAVAILABLE: { status: 401, endpoints: ["provision"], action: "stop" },
+  FIREBASE_AUTH_UNAVAILABLE: { status: 503, endpoints: ["provision", "renew"], action: "retry" },
+  OAUTH_REQUEST_INVALID: { status: 400, endpoints: ["provision"], action: "stop" },
+  OAUTH_USER_BINDING_MISMATCH: { status: 403, endpoints: ["provision"], action: "stop" },
+  OAUTH_CORRELATION_INVALID: { status: 400, endpoints: ["provision"], action: "stop" },
+  OAUTH_REVOCATION_REQUEST_INVALID: { status: 400, endpoints: ["revoke"], action: "stop" },
+  OAUTH_RENEWAL_REQUEST_INVALID: { status: 400, endpoints: ["renew"], action: "stop" },
+  CLAUDE_QA_UNAVAILABLE: { status: 503, endpoints: ["provision", "renew"], profiles: ["claude"], action: "retry" },
+  CLAUDE_QA_UNAUTHORIZED: { status: 403, endpoints: ["provision"], profiles: ["claude"], action: "stop" },
+  FULL_OAUTH_EMAIL_UNVERIFIED: { status: 403, endpoints: ["provision"], profiles: ["full"], action: "reconnect" },
+  OAUTH_CORRELATION_CONSUMED: { status: 409, endpoints: ["provision"], action: "stop" },
+  OAUTH_KEY_NOT_FOUND: { status: 404, endpoints: ["revoke", "renew"], action: "stop" },
+  OAUTH_KEY_NOT_RENEWABLE: { status: 409, endpoints: ["renew"], action: "reconnect" },
+  OAUTH_PROVISION_FAILED: { status: 500, endpoints: ["provision"], action: "retry" },
+  OAUTH_REVOKE_FAILED: { status: 500, endpoints: ["revoke"], action: "retry" },
+  OAUTH_RENEW_FAILED: { status: 500, endpoints: ["renew"], action: "retry" },
+} as const satisfies Record<string, OAuthAuthorityEntry>);
+
+type OAuthAuthorityCode = keyof typeof OAUTH_AUTHORITY_CODES;
+
+/**
+ * Per-profile `requireCode`: when true, an authority failure WITHOUT a known
+ * code is `stop` (pre-R3 handlers answer 404 "Not found", 405 and 401 with no
+ * code); when false it keeps the behaviour that predates R3, byte for byte.
+ *
+ * openai: its function ships R3 codes; flip to true in a one-line follow-up
+ * once the ERP confirms its verify. claude: its backend is frozen and returns
+ * NO code until a separately reviewed re-admission, so this stays false.
+ */
+export const OAUTH_REQUIRE_CODE: Readonly<Record<OAuthAuthorityProfile, boolean>> = Object.freeze({
+  openai: false,
+  claude: false,
+});
+
+/**
+ * Per-profile `honorCodes`: when false the code table is bypassed ENTIRELY and
+ * the profile's paths run the pre-R3 logic without even reading the body, so a
+ * body that happens to carry a `code` (`{"code":404}`, `{"code":null}`, ...)
+ * cannot change anything. claude: its function is frozen under directory
+ * review; its re-admission flips this in its own reviewed PR.
+ */
+export const OAUTH_HONOR_CODES: Readonly<Record<OAuthAuthorityProfile, boolean>> = Object.freeze({
+  openai: true,
+  claude: false,
+});
+
+export type OAuthAuthorityVerdict =
+  | { kind: "legacy" }
+  | { kind: "decided"; action: OAuthAuthorityAction; code?: OAuthAuthorityCode };
+
+const STOP: OAuthAuthorityVerdict = Object.freeze({ kind: "decided", action: "stop" });
+const LEGACY: OAuthAuthorityVerdict = Object.freeze({ kind: "legacy" });
+
+/**
+ * Decide what an authority FAILURE means. Pure; `requireCode` has no default so
+ * no caller can silently skip the per-profile policy.
+ *
+ * `legacy` = no `code` and not required: the caller runs the pre-R3 code
+ * untouched. Everything else is decided from the closed table: exact,
+ * case-sensitive string match on an own property; known code AND exact status
+ * AND listed endpoint AND listed profile, otherwise stop.
+ */
+export function classifyOAuthAuthorityFailure(
+  profile: OAuthAuthorityProfile,
+  endpoint: OAuthAuthorityEndpoint,
+  status: number,
+  body: unknown,
+  requireCode: boolean,
+): OAuthAuthorityVerdict {
+  if (!isRecord(body) || !Object.hasOwn(body, "code")) {
+    return requireCode ? STOP : LEGACY;
+  }
+  const code = body.code;
+  if (typeof code !== "string" || !Object.hasOwn(OAUTH_AUTHORITY_CODES, code)) return STOP;
+  const entry: OAuthAuthorityEntry = OAUTH_AUTHORITY_CODES[code as OAuthAuthorityCode];
+  if (
+    entry.status !== status
+    || !entry.endpoints.includes(endpoint)
+    || (entry.profiles !== undefined && !entry.profiles.includes(profile))
+  ) {
+    return STOP;
+  }
+  return { kind: "decided", action: entry.action, code: code as OAuthAuthorityCode };
+}
+
+const AUTHORITY_ERROR_BODY_MAX_BYTES = 4096;
+const AUTHORITY_ERROR_BODY_TIMEOUT_MS = 2_000;
+
+/**
+ * Parse an authority failure body, bounded in bytes and time. Resolves
+ * undefined for anything unusable (no body, non-UTF-8, non-JSON, oversized,
+ * stalled, already consumed or locked): the caller then sees "no code". Never
+ * throws, and cancels the stream it stopped reading.
+ */
+export async function readOAuthAuthorityErrorBody(response: Response): Promise<unknown> {
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    reader = response.body?.getReader();
+    if (!reader) return undefined;
+    const activeReader = reader;
+    const deadline = new Promise<"timeout">((resolve) => {
+      timer = setTimeout(() => resolve("timeout"), AUTHORITY_ERROR_BODY_TIMEOUT_MS);
+    });
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const next = await Promise.race([activeReader.read(), deadline]);
+      if (next === "timeout") return undefined;
+      if (next.done) break;
+      total += next.value.byteLength;
+      if (total > AUTHORITY_ERROR_BODY_MAX_BYTES) return undefined;
+      chunks.push(next.value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes));
+  } catch {
+    return undefined;
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+    // Not awaited: cancelling a stalled stream must not delay the answer.
+    reader?.cancel().catch(() => undefined);
+  }
+}
+
+/**
+ * Did a keyId revocation reach "the key is gone"? Without `honorCodes` this is
+ * main's `ok || 404`, body never read. With it: 2xx always; a 404 whose body
+ * says `OAUTH_KEY_NOT_FOUND` always; a code-less 404 still counts as gone,
+ * exactly as on main, while `requireCode` is false. Once `requireCode` flips
+ * (openai only) OAUTH_KEY_NOT_FOUND is the only 404 that counts, because a
+ * pre-R3 handler also answers "Not found" for a wrong route. Everything else
+ * is not-done and stays with the cleanup outbox's existing alarm backoff.
+ */
+export async function isOAuthKeyAlreadyRevoked(
+  response: Response,
+  profile: OAuthAuthorityProfile,
+  honorCodes: boolean,
+  requireCode: boolean,
+): Promise<boolean> {
+  if (response.ok) return true;
+  if (response.status !== 404) return false;
+  if (!honorCodes) return true;
+  const verdict = classifyOAuthAuthorityFailure(
+    profile,
+    "revoke",
+    response.status,
+    await readOAuthAuthorityErrorBody(response),
+    requireCode,
+  );
+  return verdict.kind === "legacy" || verdict.code === "OAUTH_KEY_NOT_FOUND";
+}
+
 export type OAuthProvisioningBinding = { uid: string } & (
   | {
       accessProfile: "openai";

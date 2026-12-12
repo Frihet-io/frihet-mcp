@@ -11,11 +11,16 @@
 import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
 import {
+  classifyOAuthAuthorityFailure,
+  OAUTH_HONOR_CODES,
+  OAUTH_REQUIRE_CODE,
   oauthProvisioningPreflightError,
   parseProvisionedOAuthApiKey,
   provisionOAuthApiKey,
+  readOAuthAuthorityErrorBody,
   reconcileOAuthApiKeyCorrelation,
   resolveOAuthServiceSecret,
+  type OAuthAuthorityAction,
   type OAuthProvisioningBinding,
 } from "./oauth-provisioning.js";
 import { resolveOAuthApiKeyUrl } from "./api-url.js";
@@ -74,6 +79,24 @@ function fullOAuthUnavailableResponse(): Response {
     status: 503,
     headers: { "Cache-Control": "no-store", Pragma: "no-cache" },
   });
+}
+
+/**
+ * The client-facing answer for an R3 authority action. `stop` has none: the
+ * existing terminal answer stands. Fixed text only: never the authority body,
+ * its code, or any identifier.
+ */
+function authorityActionResponse(action: OAuthAuthorityAction): Response | undefined {
+  // login-page.ts prints `error` verbatim and never `error_description`, so
+  // `error` carries the human text, like "Invalid Firebase token" does.
+  const headers = { "Cache-Control": "no-store", Pragma: "no-cache" };
+  if (action === "retry") {
+    return Response.json({ error: "Frihet is temporarily unavailable. Please try again in a moment." }, { status: 503, headers });
+  }
+  if (action === "reconnect") {
+    return Response.json({ error: "Your sign-in expired. Please sign in again." }, { status: 401, headers });
+  }
+  return undefined;
 }
 
 /** Grants the user already holds for this client, listed before a new one exists. */
@@ -672,6 +695,21 @@ app.post("/callback", async (c) => {
         },
         metadata: { retryCount: lease.attempt - 1 },
       });
+      // R3: a known code may change only the client-facing answer, never the
+      // settlement below, which stays driven by the status. No code (and
+      // requireCode false) is `legacy`: the answers below are untouched.
+      const candidateProfile = accessProfile === "claude" ? "claude" : "openai";
+      // honorCodes=false (claude) skips this entirely: no body read, main's logic.
+      const verdict = OAUTH_HONOR_CODES[candidateProfile]
+        ? classifyOAuthAuthorityFailure(
+          candidateProfile,
+          "provision",
+          upstreamStatus,
+          await readOAuthAuthorityErrorBody(apiKeyResponse),
+          OAUTH_REQUIRE_CODE[candidateProfile],
+        )
+        : undefined;
+      const coded = verdict?.kind === "decided" ? authorityActionResponse(verdict.action) : undefined;
       // The authority rejects 400/401/403 before any credential write, and a
       // 429 never reaches it: those attempts are clean and keep their status.
       if (
@@ -682,7 +720,7 @@ app.post("/callback", async (c) => {
       ) {
         return {
           settlement: "clean",
-          response: c.json(
+          response: coded ?? c.json(
             { error: "Failed to provision API key", upstreamStatus },
             upstreamStatus,
           ),
@@ -692,7 +730,7 @@ app.post("/callback", async (c) => {
       // exist under this correlation. Reconcile; never retry the same POST.
       return {
         settlement: await reconcileThisAttempt(),
-        response: c.json({ error: "Failed to provision API key", upstreamStatus }, 502),
+        response: coded ?? c.json({ error: "Failed to provision API key", upstreamStatus }, 502),
       };
     }
 
