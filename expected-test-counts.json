@@ -1,7 +1,7 @@
 {
   "_comment": "Exact `# tests N` totals per package, checked by scripts/check-test-counts.mjs (CI + npm run verify:all). A drop fails; lowering a number here must happen in the same diff that removes tests. A rise prints a notice (fails under --strict). Script suites (scripts/__tests__) run inside the root `npm test`, so they are part of the root total.",
   "packages": {
-    "root": { "run": "npm test", "tests": 2090 },
+    "root": { "run": "npm test", "tests": 2145 },
     "worker": { "run": "npm test --prefix workers/remote-mcp", "tests": 361 }
   }
 }

@@ -3123,7 +3123,7 @@
       {
         "name": "duplicate_invoice",
         "title": "Duplicate Invoice",
-        "description": "Duplicate an existing invoice for a new period. Copies all line items, client data, tax rate, and notes. Strips the original ID, document number, status, and timestamps. The new invoice starts as 'draft' with today's date (or the provided date). Perfect for recurring invoices — duplicate last month's invoice and adjust if needed. / Duplica una factura existente para un nuevo periodo. Copia conceptos, cliente, impuestos y notas. La nueva factura empieza como 'borrador' con fecha de hoy. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Duplicate an existing invoice for a new period. Copies all line items, client data, tax rate, and notes. Strips the original ID, document number, status, and timestamps. The new invoice starts as 'draft' with today's date (or the provided date); drafts get their invoice number when issued. Perfect for recurring invoices — duplicate last month's invoice and adjust if needed. / Duplica una factura existente para un nuevo periodo. Copia conceptos, cliente, impuestos y notas. La nueva factura empieza como 'borrador' con fecha de hoy. Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {

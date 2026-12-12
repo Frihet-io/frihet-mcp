@@ -134,7 +134,8 @@ export class DemoFrihetClient implements IFrihetClient {
   async getInvoice(id: string): Promise<Rec> {
     return findOrStub(demoInvoices, id);
   }
-  async createInvoice(data: Rec): Promise<Rec> {
+  async createInvoice(input: Rec): Promise<Rec> {
+    const { provisionalDraft: _requestFlag, ...data } = input; // request-only flag, never part of the record
     const items = Array.isArray(data.items) ? (data.items as { quantity: number; unitPrice: number }[]) : [];
     const subtotal = Math.round(items.reduce((s, i) => s + (i.quantity || 0) * (i.unitPrice || 0), 0) * 100) / 100;
     const taxRate = typeof data.taxRate === "number" ? data.taxRate : 21;

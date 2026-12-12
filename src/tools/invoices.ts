@@ -372,7 +372,9 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
       };
       const result = await client.createInvoice(payload, idempotencyKey);
       const hints = enrichResponse("invoices", "create", result);
-      const unnumbered = typeof result.documentNumber !== "string" || result.documentNumber.trim() === "";
+      // The label follows the REQUEST (we asked for an unnumbered draft) and is only kept while the
+      // reply really carries no number; a reply for any other request is shown as returned.
+      const unnumbered = provisional && (typeof result.documentNumber !== "string" || result.documentNumber.trim() === "");
       const shown: Record<string, unknown> = { ...result };
       if (unnumbered) delete shown.documentNumber;
       const label = unnumbered

@@ -226,7 +226,7 @@ export function registerIntelligenceTools(server: McpServer, client: IFrihetClie
       description:
         "Duplicate an existing invoice for a new period. Copies all line items, client data, tax rate, and notes. " +
         "Strips the original ID, document number, status, and timestamps. " +
-        "The new invoice starts as 'draft' with today's date (or the provided date). " +
+        "The new invoice starts as 'draft' with today's date (or the provided date); drafts get their invoice number when issued. " +
         "Perfect for recurring invoices — duplicate last month's invoice and adjust if needed. " +
         "/ Duplica una factura existente para un nuevo periodo. Copia conceptos, cliente, impuestos y notas. " +
         "La nueva factura empieza como 'borrador' con fecha de hoy.",
@@ -433,6 +433,9 @@ export function registerIntelligenceTools(server: McpServer, client: IFrihetClie
         invoiceData[field] = val;
       }
       invoiceData.status = "draft";
+      // An unnumbered draft: nothing consumed, fully deletable, numbered when issued. documentNumber
+      // is never copied, so this is always the provisional case.
+      invoiceData.provisionalDraft = true;
       invoiceData.issueDate = newIssueDate || today;
 
       if (newDueDate) {
@@ -449,11 +452,17 @@ export function registerIntelligenceTools(server: McpServer, client: IFrihetClie
           delete result[nullableField];
         }
       }
+      const hasNumber = typeof result.documentNumber === "string" && result.documentNumber.trim() !== "";
+      const shown: Record<string, unknown> = { ...result };
+      if (!hasNumber) delete shown.documentNumber;
       return {
         content: [
           mutateContent(
-            formatRecord("Invoice duplicated", result) +
-            `\n\nDuplicated from invoice ${id}. Status set to 'draft'. / Duplicada de la factura ${id}. Estado: borrador.`,
+            formatRecord(hasNumber ? "Invoice duplicated" : "Draft invoice duplicated without an invoice number", shown) +
+            `\n\nDuplicated from invoice ${id}. Status set to 'draft'.` +
+            (hasNumber ? "" : " The draft has no invoice number yet: it gets its number when issued, so refer to it by its id.") +
+            ` / Duplicada de la factura ${id}. Estado: borrador.` +
+            (hasNumber ? "" : " El borrador aún no tiene número de factura: lo recibe al emitirse; referéncialo por su id."),
           ),
         ],
         structuredContent: result,

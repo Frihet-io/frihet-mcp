@@ -276,7 +276,7 @@ export const APPROVED_STATIC_BINDINGS = Object.freeze({
  * reproduced after shadowing `fetch`, so partial function hashes are not enough.
  */
 export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
-  "src/client.ts": "ba966ac5a069b097bc15e0664d205db5f96502f6e35374fd64e80696e4bb93ed", // createInvoice forwards an optional caller Idempotency-Key through the existing request transport (no new sink, destination or payload field); caller keys are validated locally before sending; API error envelopes read the machine `code` when `error` carries prose (parsing only, nothing sent); Peppol export routing fields; authority and retry handling unchanged
+  "src/client.ts": "9a4b03e40cd0aca8c34333cdf0f67f193cb80227d69b2fe85fdfe5bbf8f699b3", // createInvoice forwards an optional caller Idempotency-Key through the existing request transport (no new sink, destination or payload field); caller keys are validated locally before sending; API error envelopes read the machine `code` only for the keyed remediation codes when `error` carries prose, via the new src/error-code-remediation.ts import (parsing only, nothing sent); Peppol export routing fields; authority and retry handling unchanged
   "workers/remote-mcp/src/claude-public-surface.ts": "ed303aa306f9a06e37e0c8a1ebaf8b861cc3c548e360dcd05210294009f61ed8", // consent copy separates invoice usage from optional analytics; no new sink
   "workers/remote-mcp/src/oauth-profile.ts": "d404aaf7c51a6fe675e7d1daae2317f7ea72b9e70b83f687b9359f857e6107b8", // #246: strict versioned admission policy and verified identity boundary, no new sink
   "src/observability.ts": "18ab9f86c3605e28d6af2bd85ee2633ddf12a11a329f80c25703dfc6eb90a8aa",

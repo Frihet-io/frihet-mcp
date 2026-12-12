@@ -4,6 +4,7 @@ import type { IFrihetClient } from "../client-interface.js";
 import { applyOpenAIProfile } from "../openai-profile.js";
 import { registerAllTools } from "../tools/register-all.js";
 import { localMcpSurfaceComposition, remoteMcpSurfaceComposition } from "../server-composition.js";
+import { FrihetApiError } from "../client.js";
 import { erpServer, mcpSurface } from "./helpers/erp-parity.js";
 
 // #4299 — synthetic ids/names only. The backend double records what the tool
@@ -238,4 +239,82 @@ describe("create_invoice backend error codes never echo ids, names, messages or 
       });
     }
   }
+});
+
+describe("create_invoice unnumbered-draft label follows the request (#4299 F3)", () => {
+  test("status sent + documentNumber whose reply lacks documentNumber is NOT labelled as an unnumbered draft", async (t) => {
+    const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify({ data: { id: "inv_9", status: "sent" } })));
+    const client = await mcpSurface(t, backend);
+    const result = await client.callTool({ name: "create_invoice", arguments: { clientId: "client_A", items: ITEMS, status: "sent", documentNumber: "F-100", confirm: true } });
+    assert.equal(result.isError, undefined);
+    assert.doesNotMatch(JSON.stringify(result.content), /without an invoice number/);
+    assert.match(JSON.stringify(result.content), /Invoice created/);
+  });
+});
+
+describe("Google and Muse compositions force draft and so send provisionalDraft (#4299 F4)", () => {
+  for (const [label, make] of [
+    ["google", () => localMcpSurfaceComposition(false, false, false, true, false)],
+    ["muse", () => localMcpSurfaceComposition(false, false, false, false, true)],
+  ] as const) {
+    test(`${label}: draft create_invoice sends provisionalDraft:true`, async (t) => {
+      const { backend, requests } = await erpServer(t, (_req, res) => res.end(JSON.stringify({ data: provisionalReply })));
+      const client = await mcpSurface(t, backend, make());
+      const tool = (await client.listTools()).tools.find((x) => x.name === "create_invoice");
+      assert.ok(tool, `${label} composition exposes create_invoice`);
+      await client.callTool({ name: "create_invoice", arguments: { clientName: "Cliente Ejemplo", items: ITEMS, confirm: true } });
+      assert.equal(requests.length, 1);
+      assert.equal(sent(requests[0].body).status, "draft");
+      assert.equal(sent(requests[0].body).provisionalDraft, true);
+    });
+  }
+});
+
+// #4299 F2 — a prose `error` with a `code` is only re-keyed for the codes handleToolError knows.
+// Expectations below are what origin/main produced for the same envelopes (probed, not derived).
+describe("API error envelopes: only keyed codes are read from `code` (#4299 F2)", () => {
+  const unchanged: Array<[number, Record<string, unknown>, string, string]> = [
+    [404, { error: "Resource was not found for this key", code: "NOT_FOUND" }, "Resource was not found for this key", "Resource was not found for this key"],
+    [404, { error: "NOT_FOUND", code: "NOT_FOUND" }, "NOT_FOUND", "NOT_FOUND"],
+    [404, { error: "Document missing", code: "INVOICE_NOT_FOUND", message: "custom" }, "Document missing", "custom"],
+    [409, { error: "Period is closed", code: "PERIOD_CLOSED_UNKNOWN" }, "Period is closed", "Period is closed"],
+    [422, { error: "Bad things happened", code: "invalid_thing" }, "Bad things happened", "Bad things happened"],
+    [409, { error: "CODE_A", code: "CODE_B" }, "CODE_A", "CODE_A"],
+    [400, { error: "Validation failed", code: 5 }, "Validation failed", "Validation failed"],
+    [400, { error: "Validation failed" }, "Validation failed", "Validation failed"],
+    [400, { code: "CLIENT_NOT_FOUND" }, "http_400", "Bad Request"],
+    [500, { message: "boom", code: "INTERNAL" }, "http_500", "boom"],
+  ];
+  for (const [status, body, errorCode, message] of unchanged) {
+    test(`${status} ${JSON.stringify(body)} behaves exactly as on main`, async (t) => {
+      const { backend } = await erpServer(t, (_req, res) => { res.statusCode = status; res.end(JSON.stringify(body)); });
+      const error = await backend.getInvoice("x").then(() => undefined, (e: unknown) => e) as FrihetApiError;
+      assert.equal(error.errorCode, errorCode);
+      assert.equal(error.message, message);
+    });
+  }
+  for (const code of ["CLIENT_NOT_FOUND", "CLIENT_NAME_AMBIGUOUS", "CLIENT_NOT_FOUND_BY_NAME", "IDEMPOTENCY_KEY_REUSED", "IDEMPOTENCY_REQUEST_IN_PROGRESS"]) {
+    test(`prose error + keyed code ${code} is read from code; the prose stays the message`, async (t) => {
+      const { backend } = await erpServer(t, (_req, res) => { res.statusCode = 409; res.end(JSON.stringify({ error: "Some prose here", code })); });
+      const error = await backend.getInvoice("x").then(() => undefined, (e: unknown) => e) as FrihetApiError;
+      assert.equal(error.errorCode, code);
+      assert.equal(error.message, "Some prose here");
+    });
+  }
+
+  test("permissions_me on a prose 404 with code NOT_FOUND still returns the lookup-unavailable result (withBackendGuard, as on main)", async (t) => {
+    const { backend } = await erpServer(t, (_req, res) => { res.statusCode = 404; res.end(JSON.stringify({ error: "Resource was not found for this key", code: "NOT_FOUND" })); });
+    const client = await mcpSurface(t, backend);
+    const result = await client.callTool({ name: "permissions_me", arguments: {} });
+    assert.equal(result.isError, true);
+    assert.equal((result.structuredContent as Record<string, unknown>).error, "lookup_unavailable");
+  });
+
+  test("a 404 with a non-client code gets no client hint (the 404 allowance is CLIENT_NOT_FOUND only)", async (t) => {
+    const { backend } = await erpServer(t, (_req, res) => { res.statusCode = 404; res.end(JSON.stringify({ error: "PERIOD_CLOSED" })); });
+    const client = await mcpSurface(t, backend);
+    const result = await client.callTool({ name: "get_invoice", arguments: { id: "inv_1" } });
+    assert.equal(result.isError, true);
+    assert.doesNotMatch(JSON.stringify(result.content), /closed|clientId/i);
+  });
 });

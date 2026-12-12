@@ -24,6 +24,7 @@ import type {
   Webhook,
 } from "./types.js";
 import { safeRequestId, sanitizeServerRemediation } from "./redaction.js";
+import { ENVELOPE_PROMOTED_CODES } from "./error-code-remediation.js";
 import { logApiCall, logRetry } from "./logger.js";
 import { parseRetryAfter } from "./retry-after.js";
 import { fiscalModeloQuery } from "./fiscal-period.js";
@@ -440,7 +441,9 @@ function normalizeApiError(
     : fallbackError;
   // Some envelopes carry prose in `error` and the machine code in `code`
   // (OpenAPI `Error`); the code is what static remediation is keyed on.
-  const machineCode = typeof record?.code === "string" && /^[A-Z][A-Z0-9_]{2,63}$/.test(record.code)
+  // Only codes that carry static remediation are promoted: every other envelope keeps its
+  // historical `error` (e.g. a prose 404 with code NOT_FOUND stays prose, see withBackendGuard).
+  const machineCode = typeof record?.code === "string" && ENVELOPE_PROMOTED_CODES.has(record.code)
     ? record.code
     : undefined;
   const error = machineCode && /\s/.test(rawError) ? machineCode : rawError;
