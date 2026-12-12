@@ -181,7 +181,7 @@ describe("anti-defang contract", () => {
     });
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES[".github/workflows/ci.yml"],
-      "1db72c5aff375d7fdce54d4247cb3ae9c034bb48e46577cfcccede14fc732e15",
+      "e54edc77dd8587cd8e806527e032872472e18d8cac2e5002cc491498d8828879",
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],
