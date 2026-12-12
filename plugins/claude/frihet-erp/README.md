@@ -77,11 +77,11 @@ datos personales: utiliza solo los necesarios.
 [Soporte](https://claude-mcp.frihet.io/support) ·
 [Privacidad](https://www.frihet.io/es/privacy) ·
 [Condiciones](https://www.frihet.io/es/terms) ·
-[Contacto](mailto:hola@frihet.io)
+[Contacto](mailto:contact@frihet.io)
 
 ## Estado de esta versión
 
-`1.18.0-preview.4` es el candidato operativo para distribución. El control de
+`1.18.0-preview.5` es el candidato operativo para distribución. El control de
 admisión del piloto sigue separado del alcance del producto. Instalar el paquete
 no abre el acceso a cuentas nuevas ni acredita que el catálogo esté desplegado.
 La disponibilidad pública y la inclusión en los directorios de Anthropic requieren

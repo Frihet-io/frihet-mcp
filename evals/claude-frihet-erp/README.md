@@ -14,14 +14,21 @@ fields remain unknown, and a paid amount without a payment date does not prove
 collection in the reviewed month. These scenarios do not establish hosted OAuth,
 API acceptance, full catalogue coverage, or a measured model result until run.
 
-Run from the repository root:
+The runner only reads cases below the plugin root (`--eval-dir` rejects `..`) and
+the shipped bundle must not contain evals, so stage the export plus this suite in a
+temporary directory and run from there. From the repository root:
 
 ```bash
-claude plugin eval plugins/claude/frihet-erp --runs 3 --ablation none --concurrency 1 --mocks record --allow-tools 'mcp__plugin_frihet-erp_frihet__*' --trust-plugin --no-publish --output-dir /tmp/frihet-claude-plugin-evals
+STAGED="$(node scripts/sync-claude-plugin.mjs --stage-evals)"
+claude plugin eval "$STAGED" --runs 3 --ablation none --concurrency 1 --mocks record --allow-tools 'mcp__plugin_frihet-erp_frihet__*' --trust-plugin --no-publish --output-dir /tmp/frihet-claude-plugin-evals
 ```
+
+`scripts/__tests__/claude-plugin-package.test.mjs` checks that the staged layout
+exposes all six scenarios and that the staged plugin equals the export. Pointing
+the runner at `plugins/claude/frihet-erp` directly finds no cases.
 
 Use the authorized Claude account and its existing plan. Do not add
 `--allow-real-servers` or `--mocks off`. Reports stay local. The bundled connector
 makes the no-plugin arm unequal; do not infer an improvement from that baseline.
 Refresh `_tools.json` and detail fixtures from the exact candidate descriptors.
-Package unit tests check schema parity only; they do not execute this model suite.
+Package unit tests check schema parity and case discovery only; they do not execute this model suite.
