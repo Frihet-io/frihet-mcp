@@ -14,7 +14,7 @@ Lee [las reglas de Frihet](../frihet-mcp/SKILL.md) antes de actuar.
 
 Si la persona trae una foto o PDF de un ticket o una factura de proveedor,
 indícale que escanee o suba el archivo en Gastos. Pídele que revise los datos
-extraídos y el original en la app antes de confirmar. [Abrir Gastos en Frihet](https://app.frihet.io/expenses) · [Guía en español](https://docs.frihet.io/gastos/escaneo-ocr) · [English guide](https://docs.frihet.io/en/gastos/escaneo-ocr).
+extraídos y el original en la app antes de confirmar.
 
 - **Gasto registrado.** Usa `get_expense` si tienes el ID o `list_expenses` para localizarlo por fecha y proveedor.
 - **Captura pendiente o estado incierto.** Retoma la captura en Gastos. Usa la captura o el gasto existente para ese justificante, sin crear otro gasto ni emitir una factura de venta.

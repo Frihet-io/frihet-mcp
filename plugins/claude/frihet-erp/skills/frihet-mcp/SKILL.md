@@ -9,9 +9,8 @@ description: >-
 license: MIT
 metadata:
   author: Frihet
-  version: 1.18.0-preview.4
+  version: 1.18.0-preview.5
   mcp-server: frihet
-  documentation: https://docs.frihet.io/desarrolladores/mcp-server
 ---
 
 # Frihet: gestión de tu negocio
