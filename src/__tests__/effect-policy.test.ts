@@ -183,7 +183,7 @@ describe("effect classification is a gate", () => {
           for (const tool of withConfirm.filter((candidate) => GUARDED.includes(candidate.name))) assert.match(tool.description ?? "", /Requires confirm=true/u, tool.name);
           // Conditional tools are not collapsed with a marker (confirm is optional); describe_tool carries the rule.
           const described = await call(client, "describe_tool", { name: "create_invoice" });
-          assert.match(textOf(described), /Requires confirm=true when status is set to anything other than draft or documentNumber is supplied/u);
+          assert.match(textOf(described), /Requires confirm=true when status is set to sent or cancelled or documentNumber is supplied/u);
         }
       } finally {
         await close();
@@ -278,17 +278,19 @@ describe("zero effect without the interlock", () => {
 });
 
 describe("argument-conditional interlock: statuses that issue, cancel or send", () => {
-  // Fail closed: ANY status other than draft needs confirm. There is no backend evidence that
-  // paid/overdue (or a quote's accepted/rejected/expired) are harmless, so they are not exempted.
+  // Invoices: only the statuses the backend accepts AND that have an irreversible effect need confirm
+  // (sent issues; cancelled annuls). paid / overdue (and partial, not in this tool's enum) are rejected by
+  // the backend with a 409 and no write, so the interlock only added a round-trip (API owner, 12 Dec 2026,
+  // see #330). Quotes keep the fail-closed rule: whether quote status "sent" emails the client is unknown.
   const RISKY: Record<string, string[]> = {
-    create_invoice: ["sent", "cancelled", "paid", "overdue"],
-    update_invoice: ["sent", "cancelled", "paid", "overdue"],
+    create_invoice: ["sent", "cancelled"],
+    update_invoice: ["sent", "cancelled"],
     create_quote: ["sent", "accepted", "rejected", "expired"],
     update_quote: ["sent", "accepted", "rejected", "expired"],
   };
   const SAFE: Record<string, string[]> = {
-    create_invoice: ["draft"],
-    update_invoice: ["draft"],
+    create_invoice: ["draft", "paid", "overdue"],
+    update_invoice: ["draft", "paid", "overdue"],
     create_quote: ["draft"],
     update_quote: ["draft"],
   };
@@ -346,6 +348,24 @@ describe("argument-conditional interlock: statuses that issue, cancel or send", 
     });
   }
 
+  test("paid / overdue invoices reach the API exactly once without confirm: the backend refuses them with a 409 and writes nothing (API owner, 12 Dec 2026, see #330)", async () => {
+    const { api, calls } = recordingApi();
+    const { client, tools, close } = await connect(api, "general");
+    try {
+      for (const name of ["create_invoice", "update_invoice"]) {
+        const tool = tools.find((candidate) => candidate.name === name)!;
+        for (const status of ["paid", "overdue"]) {
+          calls.length = 0;
+          const result = await call(client, name, withStatus(tool, status, undefined));
+          assert.equal((result as { _meta?: Record<string, unknown> })._meta?.["io.frihet/confirmationRequired"], undefined, `${name} status=${status} was asked to confirm`);
+          assert.equal(calls.length, 1, `${name} status=${status} must reach the API client exactly once: ${calls.join(" | ")}`);
+        }
+      }
+    } finally {
+      await close();
+    }
+  });
+
   test("a caller-supplied documentNumber fixes the fiscal number: refused without confirm (0 calls), 1 call with it", async () => {
     const { api, calls } = recordingApi();
     const { client, tools, close } = await connect(api, "general");
@@ -384,7 +404,7 @@ describe("argument-conditional interlock: statuses that issue, cancel or send", 
     }) as typeof fetch;
     const { client, tools, close } = await connect(new FrihetClient("fri_synthetic_not_a_credential", "https://api.example.test/v1"), "general");
     try {
-      for (const [name, status] of [["create_invoice", "sent"], ["create_invoice", "paid"], ["update_invoice", "cancelled"], ["create_quote", "sent"], ["update_quote", "sent"]] as const) {
+      for (const [name, status] of [["create_invoice", "sent"], ["create_invoice", "cancelled"], ["update_invoice", "cancelled"], ["create_quote", "sent"], ["update_quote", "sent"]] as const) {
         const tool = tools.find((candidate) => candidate.name === name)!;
         assert.equal((await call(client, name, withStatus(tool, status, undefined))).isError, true);
         assert.equal((await call(client, name, withStatus(tool, status, false))).isError, true);
@@ -716,7 +736,7 @@ describe("applyEffectPolicy unit contract", () => {
     const schema = registered.create_invoice!.config.inputSchema as Record<string, z.ZodType>;
     assert.equal(schema.confirm!.safeParse(undefined).success, true, "confirm must be optional");
     const handler = registered.create_invoice!.handler;
-    for (const status of ["sent", "cancelled", "paid", "overdue", "SENT", " Cancelled ", "unknown-status"]) {
+    for (const status of ["sent", "cancelled", "SENT", " Cancelled "]) {
       for (const confirm of [undefined, false, "true", 1, null]) {
         assert.equal(((await handler({ status, confirm }, {})) as { isError?: boolean }).isError, true, `${status}/${String(confirm)}`);
       }
@@ -725,14 +745,17 @@ describe("applyEffectPolicy unit contract", () => {
       assert.equal(((await handler({ documentNumber }, {})) as { isError?: boolean }).isError, true, `documentNumber=${documentNumber}`);
     }
     assert.equal(seen.length, 0);
-    for (const args of [{}, { status: "draft" }, { status: " DRAFT " }, { status: undefined, confirm: false }]) {
+    // partial / paid / overdue: the backend answers 409 and writes nothing (API owner, 12 Dec 2026, see #330),
+    // so they reach the handler (and the API client) once each, with no confirm.
+    for (const args of [{}, { status: "draft" }, { status: " DRAFT " }, { status: undefined, confirm: false }, { status: "partial" }, { status: "paid" }, { status: "overdue" }, { status: "PAID" }]) {
       assert.deepEqual(await handler(args, {}), { ok: true });
     }
-    for (const args of [{ status: "sent", confirm: true }, { status: "paid", confirm: true }, { documentNumber: "A-1", confirm: true }]) {
+    assert.equal(seen.length, 8, "each backend-rejected status reaches the handler exactly once");
+    for (const args of [{ status: "sent", confirm: true }, { status: "cancelled", confirm: true }, { documentNumber: "A-1", confirm: true }]) {
       assert.deepEqual(await handler(args, {}), { ok: true });
     }
     assert.ok(seen.every((args) => !("confirm" in (args as object))), "the interlock flag leaked to the handler");
-    assert.equal(seen.length, 7);
+    assert.equal(seen.length, 11);
   });
 
   test("unguarded and unknown tools pass through untouched", () => {

@@ -152,9 +152,10 @@
             "triggers": [
               {
                 "field": "status",
-                "rule": "except",
+                "rule": "in",
                 "values": [
-                  "draft"
+                  "sent",
+                  "cancelled"
                 ]
               },
               {
@@ -181,9 +182,10 @@
             "triggers": [
               {
                 "field": "status",
-                "rule": "except",
+                "rule": "in",
                 "values": [
-                  "draft"
+                  "sent",
+                  "cancelled"
                 ]
               },
               {
