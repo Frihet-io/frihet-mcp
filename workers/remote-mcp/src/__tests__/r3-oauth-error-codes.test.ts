@@ -12,6 +12,7 @@ import {
   classifyOAuthAuthorityFailure,
   isOAuthKeyAlreadyRevoked,
   OAUTH_AUTHORITY_CODES,
+  OAUTH_HONOR_CODES,
   OAUTH_REQUIRE_CODE,
   readOAuthAuthorityErrorBody,
 } from "../oauth-provisioning.ts";
@@ -84,6 +85,13 @@ test("requireCode is one boolean per profile; claude stays false (frozen backend
   assert.equal(typeof OAUTH_REQUIRE_CODE.openai, "boolean");
   assert.equal(OAUTH_REQUIRE_CODE.claude, false);
   assert.equal(Object.isFrozen(OAUTH_REQUIRE_CODE), true);
+});
+
+test("honorCodes is one boolean per profile; claude stays false until its own reviewed re-admission", () => {
+  assert.deepEqual(Object.keys(OAUTH_HONOR_CODES).sort(), ["claude", "openai"]);
+  assert.equal(OAUTH_HONOR_CODES.claude, false);
+  assert.equal(OAUTH_HONOR_CODES.openai, true);
+  assert.equal(Object.isFrozen(OAUTH_HONOR_CODES), true);
 });
 
 const PROFILES = ["openai", "claude"] as const;
@@ -184,6 +192,15 @@ test("readOAuthAuthorityErrorBody: JSON in, anything unusable is undefined and n
   }
 });
 
+test("readOAuthAuthorityErrorBody: an already-consumed or locked body is undefined, not a throw", async () => {
+  const consumed = new Response('{"code":"OAUTH_SERVICE_UNAVAILABLE"}');
+  await consumed.text();
+  assert.equal(await readOAuthAuthorityErrorBody(consumed), undefined);
+  const locked = new Response('{"code":"OAUTH_SERVICE_UNAVAILABLE"}');
+  locked.body?.getReader();
+  assert.equal(await readOAuthAuthorityErrorBody(locked), undefined);
+});
+
 test("readOAuthAuthorityErrorBody: a huge body is cut off at a few KiB and cancelled", async () => {
   const response = streamed(Array.from({ length: 4000 }, () => "x".repeat(1024)));
   assert.equal(await readOAuthAuthorityErrorBody(response), undefined);
@@ -208,12 +225,35 @@ test("readOAuthAuthorityErrorBody: a stalled body gives up on a timer instead of
 // ---------------------------------------------------------------------------
 
 for (const profile of PROFILES) {
+  // honorCodes=false bypasses the table entirely: main's `ok || 404`, whatever the body says.
+  test(`isOAuthKeyAlreadyRevoked ${profile} honorCodes=false is main's verdict for every body, coded or not`, async () => {
+    const bodies: unknown[] = [
+      undefined, { error: "Not found" }, { code: 404 }, { code: "not-found" }, { code: null }, { code: "" },
+      { code: "OAUTH_KEY_NOT_FOUND" }, { code: "OAUTH_SERVICE_UNAUTHORIZED" }, { code: "OAUTH_SERVICE_UNAVAILABLE" },
+    ];
+    for (const requireCode of FLAGS) {
+      for (const status of [200, 204, 400, 401, 403, 404, 405, 409, 500, 503]) {
+        for (const body of bodies) {
+          const response = new Response(status === 204 || body === undefined ? null : JSON.stringify(body), { status });
+          assert.equal(
+            await isOAuthKeyAlreadyRevoked(response, profile, false, requireCode),
+            status < 300 || status === 404,
+            `${status} ${JSON.stringify(body)} requireCode=${requireCode}`,
+          );
+          // The table was bypassed: the body was never even read.
+          if (status !== 200 && status !== 204) assert.equal(response.bodyUsed, false);
+        }
+      }
+    }
+  });
+
   for (const requireCode of FLAGS) {
-    test(`isOAuthKeyAlreadyRevoked ${profile} requireCode=${requireCode}`, async () => {
+    test(`isOAuthKeyAlreadyRevoked ${profile} honorCodes=true requireCode=${requireCode}`, async () => {
       const answer = (status: number, body?: unknown, raw?: string) =>
         isOAuthKeyAlreadyRevoked(
           raw !== undefined ? new Response(raw, { status }) : new Response(body === undefined ? null : JSON.stringify(body), { status }),
           profile,
+          true,
           requireCode,
         );
       assert.equal(await answer(200, { revoked: true }), true);
@@ -247,7 +287,8 @@ const ENVS = {
 } as const;
 
 for (const profile of PROFILES) {
-  test(`${profile}: production revokeBackend applies the shipped requireCode (${OAUTH_REQUIRE_CODE[profile]}) to a bare 404, and a coded not-found always passes`, async (t) => {
+  test(`${profile}: production revokeBackend applies the shipped policy (honorCodes=${OAUTH_HONOR_CODES[profile]}, requireCode=${OAUTH_REQUIRE_CODE[profile]})`, async (t) => {
+    const honors = OAUTH_HONOR_CODES[profile];
     let calls = 0;
     let next = () => new Response(null, { status: 404 });
     t.mock.method(globalThis, "fetch", async () => { calls += 1; return next(); });
@@ -255,14 +296,16 @@ for (const profile of PROFILES) {
       { OAUTH_KV: {} as KVNamespace, OAUTH_STATE: {} as DurableObjectNamespace, ...ENVS[profile] } as never,
       profile === "claude" ? CLAUDE_BINDING : OPENAI_BINDING,
     );
-    assert.equal(await revoke(), !OAUTH_REQUIRE_CODE[profile]);
+    assert.equal(await revoke(), !(honors && OAUTH_REQUIRE_CODE[profile]));
     next = () => Response.json({ code: "OAUTH_KEY_NOT_FOUND" }, { status: 404 });
     assert.equal(await revoke(), true);
+    next = () => Response.json({ code: 404 }, { status: 404 });
+    assert.equal(await revoke(), !honors, "a non-table code on a 404 is main's `true` only while codes are not honoured");
     next = () => Response.json({ code: "OAUTH_SERVICE_UNAUTHORIZED" }, { status: 401 });
     assert.equal(await revoke(), false, "an unauthorized revoke may leave a live key: not done");
     next = () => Response.json({ code: "OAUTH_REVOKE_FAILED" }, { status: 500 });
     assert.equal(await revoke(), false, "retry stays with the existing alarm outbox");
-    assert.equal(calls, 4, "one DELETE per attempt: no in-Worker retry loop");
+    assert.equal(calls, 5, "one DELETE per attempt: no in-Worker retry loop");
   });
 }
 
@@ -271,10 +314,10 @@ for (const profile of PROFILES) {
 // ---------------------------------------------------------------------------
 
 const GENERIC_STOP = (status: number) => ({ error: "Failed to provision API key", upstreamStatus: status });
-const TEMPORARILY_UNAVAILABLE = (body: Record<string, unknown>) =>
-  body.error === "temporarily_unavailable" && typeof body.error_description === "string";
-const RECONNECT = (body: Record<string, unknown>) =>
-  body.error === "invalid_grant" && typeof body.error_description === "string";
+// login-page.ts prints `error` verbatim and never `error_description`: these are the
+// exact client-visible bodies (same `{ error: "<human text>" }` shape as "Invalid Firebase token").
+const RETRY_BODY = { error: "Frihet is temporarily unavailable. Please try again in a moment." };
+const RECONNECT_BODY = { error: "Your sign-in expired. Please sign in again." };
 
 async function provisionWith(
   t: Parameters<typeof createOAuthRouteHarness>[0],
@@ -297,24 +340,26 @@ async function provisionWith(
 }
 
 for (const profile of PROFILES) {
-  test(`${profile} callback: retry codes become temporarily_unavailable (no re-POST, still reconciled)`, async (t) => {
+  // Shipped policy: openai honours codes; claude runs main's logic whatever the body says.
+  const honors = OAUTH_HONOR_CODES[profile];
+
+  test(`${profile} callback (honorCodes=${honors}): retry codes answer the exact retry body (no re-POST, still reconciled)`, async (t) => {
     const cases: Array<[string, number]> = [["OAUTH_SERVICE_UNAVAILABLE", 503], ["FIREBASE_AUTH_UNAVAILABLE", 503], ["OAUTH_PROVISION_FAILED", 500]];
     if (profile === "claude") cases.push(["CLAUDE_QA_UNAVAILABLE", 503]);
     for (const [code, status] of cases) {
       const r = await provisionWith(t, profile, status, { code });
-      assert.equal(r.failed.status, 503, code);
-      assert.ok(TEMPORARILY_UNAVAILABLE(r.failed.body), JSON.stringify(r.failed.body));
-      assert.equal("redirectTo" in r.failed.body, false);
+      assert.equal(r.failed.status, honors ? 503 : 502, code);
+      assert.deepEqual(r.failed.body, honors ? RETRY_BODY : GENERIC_STOP(status), code);
       assert.equal(r.posts, 1, "the single-use correlation is never re-POSTed");
       assert.equal(r.deletes, 1, "settlement is unchanged: a 5xx may have written a key");
     }
   });
 
-  test(`${profile} callback: reconnect codes ask the client to sign in again (clean, no reconcile)`, async (t) => {
+  test(`${profile} callback (honorCodes=${honors}): reconnect codes answer the exact sign-in-again body (clean, no reconcile)`, async (t) => {
     for (const code of ["FIREBASE_TOKEN_REQUIRED", "FIREBASE_TOKEN_INVALID", "FIREBASE_TOKEN_REVOKED", "FIREBASE_TOKEN_EXPIRED"]) {
       const r = await provisionWith(t, profile, 401, { code });
       assert.equal(r.failed.status, 401, code);
-      assert.ok(RECONNECT(r.failed.body), JSON.stringify(r.failed.body));
+      assert.deepEqual(r.failed.body, honors ? RECONNECT_BODY : GENERIC_STOP(401), code);
       assert.equal(r.posts, 1);
       assert.equal(r.deletes, 0);
     }
@@ -350,6 +395,20 @@ for (const profile of PROFILES) {
       assert.equal(r.leaked(marker), false, code);
       assert.equal(r.leaked(code), false, `the code itself is not echoed either: ${code}`);
     }
+  });
+
+  test(`${profile} callback: client-visible bodies for one code per action are exactly these literals`, async (t) => {
+    const reconnect = await provisionWith(t, profile, 401, { code: "FIREBASE_TOKEN_EXPIRED" });
+    const retry = await provisionWith(t, profile, 503, { code: "OAUTH_SERVICE_UNAVAILABLE" });
+    const stop = await provisionWith(t, profile, 400, { code: "OAUTH_REQUEST_INVALID" });
+    assert.deepEqual([reconnect.failed.status, retry.failed.status, stop.failed.status], honors ? [401, 503, 400] : [401, 502, 400]);
+    assert.deepEqual(reconnect.failed.body, honors
+      ? { error: "Your sign-in expired. Please sign in again." }
+      : { error: "Failed to provision API key", upstreamStatus: 401 });
+    assert.deepEqual(retry.failed.body, honors
+      ? { error: "Frihet is temporarily unavailable. Please try again in a moment." }
+      : { error: "Failed to provision API key", upstreamStatus: 503 });
+    assert.deepEqual(stop.failed.body, { error: "Failed to provision API key", upstreamStatus: 400 });
   });
 
   test(`${profile} callback: a revoke-only code on a failed provision never turns into success`, async (t) => {

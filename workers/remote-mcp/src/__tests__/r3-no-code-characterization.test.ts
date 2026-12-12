@@ -31,6 +31,22 @@ const NO_CODE_SHAPES: Record<string, Shape> = {
   "empty object": { body: {} },
 };
 
+/**
+ * claude never honours codes (frozen backend, directory review): bodies that
+ * DO carry a `code` must still get main's logic, byte for byte, including the
+ * non-table ones a naive "has a code" check would trip on.
+ */
+const CLAUDE_CODED_SHAPES: Record<string, Shape> = {
+  "code 404": { body: { code: 404 } },
+  "code not-found": { body: { code: "not-found" } },
+  "code null": { body: { code: null } },
+  "table code (retry)": { body: { code: "OAUTH_SERVICE_UNAVAILABLE" } },
+  "table code (reconnect)": { body: { code: "FIREBASE_TOKEN_EXPIRED" } },
+  "table code (key not found)": { body: { code: "OAUTH_KEY_NOT_FOUND" } },
+};
+const shapesFor = (profile: Profile): Record<string, Shape> =>
+  profile === "claude" ? { ...NO_CODE_SHAPES, ...CLAUDE_CODED_SHAPES } : NO_CODE_SHAPES;
+
 const PROVISION_STATUSES = [400, 401, 403, 404, 405, 409, 410, 429, 500, 503] as const;
 
 type ProvisionObserved = { status: number; body: Record<string, unknown>; posts: number; deletes: number };
@@ -86,7 +102,7 @@ for (const profile of ["openai", "claude"] as const) {
     // Provisioning was already terminal for a code-less failure on main, so
     // `stop` (requireCode=true) coincides with it: this holds at either value.
     for (const status of PROVISION_STATUSES) {
-      for (const [shapeName, shape] of Object.entries(NO_CODE_SHAPES)) {
+      for (const [shapeName, shape] of Object.entries(shapesFor(profile))) {
         const observed = await observeProvision(t, profile, status, shape);
         assert.deepEqual(observed, MAIN_PROVISION[status], `${profile} ${status} ${shapeName}`);
       }
@@ -124,9 +140,9 @@ for (const profile of ["openai", "claude"] as const) {
     // The one deliberate R3 difference: with requireCode a code-less 404 is a
     // wrong route, not proof the key is gone. claude can never take it.
     if (profile === "claude") assert.equal(OAUTH_REQUIRE_CODE.claude, false);
-    const expected = (status: number) => MAIN_REVOKE(status) && !(status === 404 && OAUTH_REQUIRE_CODE[profile]);
+    const expected = (status: number) => MAIN_REVOKE(status) && !(profile === "openai" && status === 404 && OAUTH_REQUIRE_CODE.openai);
     for (const status of REVOKE_STATUSES) {
-      for (const [shapeName, shape] of Object.entries(NO_CODE_SHAPES)) {
+      for (const [shapeName, shape] of Object.entries(shapesFor(profile))) {
         let calls = 0;
         t.mock.method(globalThis, "fetch", async () => {
           calls += 1;
