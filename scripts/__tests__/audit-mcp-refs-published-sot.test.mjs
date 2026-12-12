@@ -248,6 +248,7 @@ describe('effect-policy.js (3.0.0) registration wrapper', () => {
       ${body.extra ?? ''}
       return registerTool(name, config, async (args, extra) => handler(args, extra));
     };
+    ${body.after ?? ''}
   }`;
   const inspect = (source, path = EFFECT) => {
     const { metadata, tarball } = publishedFixture({ extra: [[path, source]] });
@@ -274,6 +275,9 @@ describe('effect-policy.js (3.0.0) registration wrapper', () => {
       'call() indirection': { extra: 'target.registerTool.call(target, "hidden", config, handler);' },
       'literal name on bare call': { extra: 'registerTool("hidden", config, handler);' },
       'extra argument on bare call': { extra: 'registerTool(name, config, handler, extra);' },
+      'bound function kept under another name': { extra: 'const h = target.registerTool.bind(target); h("hidden", config, handler);' },
+      'bind invoked inline': { extra: 'target.registerTool.bind(target)("hidden", config, handler);' },
+      'bare call outside the wrapper': { after: 'registerTool(name, config, handler);' },
       'bound to server receiver': { bind: 'const registerTool = server.registerTool.bind(server);' },
       'bound to another object': { bind: 'const registerTool = other.registerTool.bind(other);' },
       'bound without bind': { bind: 'const registerTool = target.registerTool;' },

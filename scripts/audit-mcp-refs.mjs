@@ -214,6 +214,16 @@ export function inspectPublishedArtifact(metadata, tarball, requestedVersion) {
     expr.expression.expression.name.text === 'registerTool' &&
     ts.isIdentifier(expr.expression.expression.expression) &&
     expr.expression.expression.expression.text === receiver;
+  // A bare registerTool(...) call in effect-policy.js must sit inside the arrow assigned to `target.registerTool`.
+  const isInsideTargetWrapper = (node) => {
+    for (let n = node.parent; n; n = n.parent) {
+      if (ts.isArrowFunction(n) && ts.isBinaryExpression(n.parent) && n.parent.right === n &&
+          n.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(n.parent.left) &&
+          n.parent.left.name.text === 'registerTool' && ts.isIdentifier(n.parent.left.expression) &&
+          n.parent.left.expression.text === 'target') return isNameConfigHandlerArrow(n);
+    }
+    return false;
+  };
   const isAdapterBoundIdentifier = (path, node) => {
     if (!isInterceptionFile(path)) return false;
     const parent = node.parent;
@@ -222,6 +232,7 @@ export function inspectPublishedArtifact(metadata, tarball, requestedVersion) {
     }
     if (ts.isCallExpression(parent) && parent.expression === node && !parent.questionDotToken) {
       const firstArg = parent.arguments[0];
+      if (path === EFFECT_POLICY_FILE && !isInsideTargetWrapper(parent)) return false;
       return parent.arguments.length === 3 && Boolean(firstArg) && ts.isIdentifier(firstArg) && firstArg.text === 'name';
     }
     return false;
@@ -242,7 +253,14 @@ export function inspectPublishedArtifact(metadata, tarball, requestedVersion) {
           isNameConfigHandlerArrow(parent.right.expression)) return true;
       return ts.isArrowFunction(parent.right) || ts.isFunctionExpression(parent.right);
     }
-    return isRegisterToolBindCall(parent?.parent, receiver) && parent.name.text === 'bind';
+    if (!isRegisterToolBindCall(parent?.parent, receiver) || parent.name.text !== 'bind') return false;
+    // effect-policy.js: the bound function must be stored as `const registerTool = ...bind(target)`,
+    // never invoked inline or kept under another name.
+    if (path === EFFECT_POLICY_FILE) {
+      const decl = parent.parent.parent;
+      return ts.isVariableDeclaration(decl) && ts.isIdentifier(decl.name) && decl.name.text === 'registerTool' && decl.initializer === parent.parent;
+    }
+    return true;
   };
   for (const [path, bytes] of files) {
     if (!/\.(?:js|mjs|cjs|jsx)$/.test(path)) continue;
