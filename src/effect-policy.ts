@@ -54,11 +54,20 @@ interface WriteEffect {
   readonly when?: readonly Trigger[];
 }
 
-/** `except`: the field is present with any value outside `values`. `present`: the field is supplied at all. */
+/**
+ * `except`: the field is present with any value outside `values` (fail closed).
+ * `in`: the field is present with one of `values` (only for values with documented backend evidence).
+ * `present`: the field is supplied at all.
+ */
 type Trigger =
   | { readonly field: string; readonly rule: "except"; readonly values: readonly string[] }
+  | { readonly field: string; readonly rule: "in"; readonly values: readonly string[] }
   | { readonly field: string; readonly rule: "present" };
 const notDraft: Trigger = { field: "status", rule: "except", values: ["draft"] };
+// Invoices: "sent" issues (numbering, hash chain); "cancelled" annuls. partial/paid/overdue are
+// rejected by the backend with a 409 and no write (API owner, 12 Dec 2026, see #330), so they
+// reach the API without friction. The tool schema's status enum bounds the other values.
+const issuesOrCancels: Trigger = { field: "status", rule: "in", values: ["sent", "cancelled"] };
 const supplied = (field: string): Trigger => ({ field, rule: "present" });
 
 const rm = (): WriteEffect => ({ effect: "reversible_modify", interlock: "none" });
@@ -125,13 +134,15 @@ export const WRITE_EFFECTS: Readonly<Record<string, WriteEffect>> = {
   // /v1/invoices/{invoiceId} (workers/remote-mcp/public/openapi.json) says
   // "Setting status to sent on an unfinal placeholder draft performs synchronous
   // issuance: numbering, counter advancement and field updates commit in one
-  // transaction". "cancelled" is the effect delete_invoice guards. For paid and
-  // overdue there is no documented evidence either way, so every non-draft
-  // status fails closed. A caller-supplied documentNumber is described by this
-  // repo's own tool schema as "honored verbatim", i.e. it fixes the fiscal
-  // number.
-  create_invoice: conditional("fiscal_effect", notDraft, supplied("documentNumber")),
-  update_invoice: conditional("fiscal_effect", notDraft, supplied("documentNumber")),
+  // transaction". "cancelled" is the effect delete_invoice guards (VeriFactu
+  // annulment when an issuance hash exists). Per the API owner, 12 Dec 2026, see
+  // #330: partial/paid/overdue are refused with a 409 and nothing is written, so
+  // only "sent" and "cancelled" are interlocked (create with "cancelled" is also
+  // 409 backend-side; keeping it guarded costs nothing and fails closed). A
+  // caller-supplied documentNumber is stored verbatim and a number ahead of the
+  // series makes the counter jump (a gap): irreversible, so it stays interlocked.
+  create_invoice: conditional("fiscal_effect", issuesOrCancels, supplied("documentNumber")),
+  update_invoice: conditional("fiscal_effect", issuesOrCancels, supplied("documentNumber")),
 
   // privilege_change
   invite_team_member: guarded("privilege_change"),
@@ -201,7 +212,11 @@ const SAFE_USE =
 const CONFIRM_FIELD = z.boolean().describe(`Must be true to proceed. ${SAFE_USE}`);
 
 const describeTrigger = (trigger: Trigger) =>
-  trigger.rule === "present" ? `${trigger.field} is supplied` : `${trigger.field} is set to anything other than ${trigger.values.join(" or ")}`;
+  trigger.rule === "present"
+    ? `${trigger.field} is supplied`
+    : trigger.rule === "in"
+      ? `${trigger.field} is set to ${trigger.values.join(" or ")}`
+      : `${trigger.field} is set to anything other than ${trigger.values.join(" or ")}`;
 
 function conditionalField(when: readonly Trigger[]) {
   return z
@@ -242,7 +257,9 @@ function firedTrigger(when: readonly Trigger[], input: Record<string, unknown>):
   return when.find((trigger) => {
     const value = input[trigger.field];
     if (value === undefined) return false;
-    return trigger.rule === "present" || !trigger.values.includes(normalized(value) as string);
+    if (trigger.rule === "present") return true;
+    const listed = trigger.values.includes(normalized(value) as string);
+    return trigger.rule === "in" ? listed : !listed;
   });
 }
 
@@ -255,8 +272,9 @@ function firedTrigger(when: readonly Trigger[], input: Record<string, unknown>):
  * handler, so a refused call is not traced (only calls that reach the handler are).
  *
  * - `confirm` tools: required boolean, refused unless exactly `true`.
- * - `conditional` tools: optional boolean, required when a trigger fires (status
- *   present and not draft; a supplied documentNumber). Everything else passes
+ * - `conditional` tools: optional boolean, required when a trigger fires (invoices:
+ *   status sent or cancelled; quotes: any status but draft; a supplied documentNumber).
+ *   Everything else passes
  *   with no friction.
  * - A tool that already declares its own `confirm` is registered untouched: its
  *   handler keeps its own refusal text (the SDK already rejects non-booleans).

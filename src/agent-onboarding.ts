@@ -146,8 +146,8 @@ export interface AgentOnboardingDescriptor {
         required: readonly string[];
         conditional: readonly {
           tool: string;
-          /** Any one fires the requirement. `except`: field present with a value outside `values`; `present`: field supplied. */
-          triggers: readonly { field: string; rule: "except" | "present"; values: readonly string[] }[];
+          /** Any one fires the requirement. `except`: field present with a value outside `values`; `in`: field present with a value in `values`; `present`: field supplied. */
+          triggers: readonly { field: string; rule: "except" | "in" | "present"; values: readonly string[] }[];
         }[];
       }
     >;
@@ -252,7 +252,7 @@ export async function captureAgentOnboardingDescriptor(): Promise<AgentOnboardin
           triggers: (WRITE_EFFECTS[tool.name]?.when ?? []).map((trigger) => ({
             field: trigger.field,
             rule: trigger.rule,
-            values: trigger.rule === "except" ? [...trigger.values] : [],
+            values: trigger.rule === "present" ? [] : [...trigger.values],
           })),
         })),
     };
