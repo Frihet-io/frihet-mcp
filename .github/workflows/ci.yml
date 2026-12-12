@@ -83,6 +83,12 @@ jobs:
           npm run typecheck --prefix workers/remote-mcp
           npm test --prefix workers/remote-mcp
 
+      # Anti-deleted-suite gate: exact per-package `# tests N` totals live in
+      # expected-test-counts.json. A drop fails; a rise only prints a notice.
+      # Lowering a count must touch that file in the same diff.
+      - name: Test count gate (no deleted suites)
+        run: npm run check:test-counts
+
       # Anti-false-green gate for the official conformance baseline (#1578
       # Phase 0). Offline on purpose: it validates the COMMITTED artifact rather
       # than re-running the harness, which needs network (npx fetches the pinned

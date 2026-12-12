@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "97241e3eb40098e141d06ceca2d12db37a5fa540e13f647ac6e3c6f1cbb56380", // adds manual probe:destinations script only (#340); no runtime sink; deps, lifecycle and network settings unchanged
+  "package.json": "9f142cae63fd6d585bf3be2d6e069e71e2c787bdb8c4ef1af42f530d336e1fad", // adds verify:all + check:test-counts scripts and wires verify-all-parity test into `test` only; no runtime sink; earlier: manual probe:destinations script only (#340); deps, lifecycle and network settings unchanged
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -306,7 +306,7 @@ export const APPROVED_PUBLISHED_FILE_HASHES = Object.freeze({
   "assets/banner-light.svg": "4e9a087513a09a507b37578d80ef967f533b924a21dd39b14f4ec674f9d7a5b6",
   "assets/logo-400.png": "5d9da4692a5f34cef61c59a40521a10c9bbe5d70a39e67f34dd49ec05b2da2dd",
   "docs/agent-onboarding.json": "0206f43c7a27ed6d9afca119e48cf6a957522199e8cbce5bf94c7a4b7dd3c993", // #330: invoice status trigger is now rule "in" sent/cancelled (was except draft); trigger data only, no new emitter
-  "README.md": "3acf4dc6ae9bc2987920e746ef4ffc3d66d2c0bdd3b8ea08bf3cbc39a4a439c3", // truthful VeriFactu/IGIC/TicketBAI/payroll-prep boundaries (#4222); no runtime emitter
+  "README.md": "c3d9eea8cd1bed82d6042f798d7cfb51ca303c003ae997e4428b3d9da56d0067", // adds one "Before you push: npm run verify:all" sentence to Development; prose only, no emitter. Earlier: truthful VeriFactu/IGIC/TicketBAI/payroll-prep boundaries (#4222); no runtime emitter
   "LICENSE": "4114205a864bbaf10b8c6fe8659cb7504562447c47c500fe4d0032dcf3aa2c97",
 });
 export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
@@ -320,7 +320,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/__tests__/claude-oauth-provider.test.mjs": "38574a639ea001da69eff795d3d9c7a22959c355a0430e6b0065328ed6e30447", // isolated Claude build and release boundary
   "scripts/check-openai-public-surface.mjs": "7ca40c8f4f06d9db2fd056e72f13916b86da6c584fbb170f24bf4f6ee2726a54", // directory-readiness: adds the /.well-known/oauth-protected-resource/mcp probe
   "scripts/__tests__/openai-public-surface.test.mjs": "190249c19229a83ea0c64ad7458e568c608addd927e5f49264e43d10f5c0c979", // directory-readiness: fixture and origin-only case for the path-inserted metadata
-  ".github/workflows/ci.yml": "e54edc77dd8587cd8e806527e032872472e18d8cac2e5002cc491498d8828879", // Dependabot security: pre-install lockfile hash pins follow the refreshed lockfiles; no new network sinks
+  ".github/workflows/ci.yml": "91a3e0436a7b638f4822fc4c32f59b45c231c8c6132738ccbdea36f319a8e8a4", // adds one local-only `npm run check:test-counts` step (per-package test-count gate); no network sink, no new action
   "scripts/__tests__/conformance-phase0.test.mjs": "8d297ffab31b3420fbc00d2386f6f090088c958d08e4d7d7973342e1fb5b626b",
   "scripts/__tests__/conformance-provenance.test.mjs": "c12334f25dca21d4c8133a4e9c1bcbf569335b854dbfab4f73683e964cddd8ec",
   "scripts/__tests__/openai-worker-review-wire.test.mjs": "83e0ef30c411c938dfc4ca0ff08cbdc067f470cd93a1111763f3934d77f7ebd5",
