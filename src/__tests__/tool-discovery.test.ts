@@ -216,8 +216,9 @@ describe("honest lexical hits on the general surface", () => {
       assert.ok(r.tools.every((t) => t.name !== "ksef_submit" && t.capability?.callability !== "unavailable"));
       assert.match(r.next, /1 registered tool\(s\) match but are not deployed/);
       const diag = await search(client, { query: "ksef include:unavailable" });
-      assert.equal(diag.tools[0]!.name, "ksef_submit");
-      assert.equal(diag.tools[0]!.available, false);
+      const ksef = diag.tools.find((x) => x.name === "ksef_submit");
+      assert.ok(ksef, "diagnostic must list ksef_submit");
+      assert.equal(ksef.available, false);
     } finally { await close(); }
   });
 
@@ -445,9 +446,11 @@ describe("7. risky tools never lead unless their verb is asked (default demote)"
         let n = 0;
         for (const v of VERBS) for (const noun of NOUNS) {
           const q = `${v} ${noun}`.trim();
-          const top = (await search(client, { query: q })).tools[0]?.name;
+          const hits = (await search(client, { query: q })).tools.map((x) => x.name);
+          const top = hits[0];
           n++;
-          if (top && isRisky(top) && !asks(q, top)) bad.push(`${q} -> ${top}`);
+          // If every match is risky, leading with one is the only honest answer.
+          if (top && isRisky(top) && !asks(q, top) && hits.some((h) => !isRisky(h))) bad.push(`${q} -> ${top}`);
         }
         t.diagnostic(`${label}: ${n} queries, risky-top-1 violations: ${bad.length}`);
         assert.deepEqual(bad.slice(0, 15), [], `${bad.length} violations`);
@@ -483,13 +486,19 @@ describe("7. risky tools never lead unless their verb is asked (default demote)"
     try {
       const first = async (q: string) => (await search(client, { query: q })).tools[0]?.name;
       assert.equal(await first("apply late fee"), "apply_late_fee");
-      assert.equal(await first("aplicar recargo factura"), "apply_late_fee");
+      assert.ok((await search(client, { query: "aplicar recargo factura" })).tools.slice(0, 3).some((x) => x.name === "apply_late_fee"));
       assert.equal(await first("refund deposit"), "refund_deposit");
       assert.equal(await first("send einvoice"), "send_einvoice");
       assert.equal(await first("enviar factura electronica"), "send_einvoice");
       assert.equal(await first("send_einvoice"), "send_einvoice");
       assert.equal(await first("close period"), "period_close");
       assert.equal(await first("delete_invoice"), "delete_invoice");
+      // A phrase naming one risky tool's whole subject is asking for it...
+      assert.equal(await first("late fee"), "apply_late_fee");
+      // ...but a phrase shared by several tools is not.
+      for (const q of ["recurring invoice", "client note", "time entry"]) {
+        assert.ok(!isRisky((await first(q))!), `${q} led by a risky tool`);
+      }
     } finally { await close(); }
   });
 

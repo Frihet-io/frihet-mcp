@@ -670,9 +670,11 @@ function registerMetaTools(
           label: z.string(),
           blurb: z.string(),
           toolCount: z.number().int().nonnegative(),
+          unavailable: z.number().int().positive().optional(),
         })),
         totalGroups: z.number().int().nonnegative(),
         totalTools: z.number().int().nonnegative(),
+        totalUnavailable: z.number().int().positive().optional(),
         next: z.string(),
       })
     : z.object({}).passthrough();
@@ -724,19 +726,26 @@ function registerMetaTools(
         ),
     },
     async () => {
+      // toolCount counts every registered tool; `unavailable` (present only
+      // when > 0) says how many of them search_tools hides as not deployed.
+      const hiddenIn = (id: ToolGroupId) =>
+        (groups.get(id) ?? []).filter((n) => catalog.get(n)?.unavailable).length;
       const out = visibleGroupIds
         .map((id) => ({
           group: id,
           label: groupMetadata[id].label,
           blurb: groupMetadata[id].blurb,
           toolCount: groups.get(id)?.length ?? 0,
+          ...(hiddenIn(id) > 0 ? { unavailable: hiddenIn(id) } : {}),
         }))
         .filter((g) => g.toolCount > 0);
+      const totalUnavailable = out.reduce((n, g) => n + (g.unavailable ?? 0), 0);
       return textResult({
         ...demoStamp,
         groups: out,
         totalGroups: out.length,
         totalTools: catalog.size,
+        ...(totalUnavailable > 0 ? { totalUnavailable } : {}),
         next: "search_tools(query) to find tools; describe_tool(name) for full description and input fields.",
       });
     },
@@ -848,6 +857,10 @@ function registerMetaTools(
           " Browse with search_tools(group) or see list_tool_groups.";
       } else if (hidden) {
         next += hidden;
+      }
+
+      if (parsed.idsDropped > 0) {
+        next += ` Only the first ${parsed.ids.length} model numbers were considered (${parsed.idsDropped} ignored).`;
       }
 
       return textResult({
