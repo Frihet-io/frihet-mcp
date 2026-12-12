@@ -574,3 +574,113 @@ describe("9. diagnostic token is a whole token; group counts are labelled", () =
     } finally { await general.close(); await claude.close(); }
   });
 });
+
+/* ------------------------------------------------------------------ */
+/*  Golden corpus: numeric gate for discovery quality                  */
+/* ------------------------------------------------------------------ */
+
+type Expect = {
+  anyOfTop?: string[];
+  k?: number;
+  unserved?: string[];
+  ids?: string[];
+  noRiskyTop1?: boolean;
+  zeroHitsOk?: boolean;
+  negative?: boolean;
+  forbidNext?: string;
+  nextMatches?: string;
+};
+type Entry = {
+  query: string;
+  lang: "es" | "en";
+  intent: "read" | "create" | "update" | "destructive" | "fiscal_id" | "unavailable";
+  expect: Expect;
+  profiles?: Array<"general" | "claude">;
+};
+
+describe("golden corpus: discovery-intents.json scored on both surfaces", () => {
+  const corpus = JSON.parse(
+    readFileSync(new URL("../../src/__tests__/fixtures/discovery-intents.json", import.meta.url), "utf8"),
+  ) as Entry[];
+  const RISKY = ["delete", "remove", "apply", "refund", "cancel", "void", "reject", "submit", "resubmit", "close", "reopen", "run"];
+  const risky = (name: string) => {
+    const t = name.split("_");
+    return RISKY.includes(t[0]!) || RISKY.includes(t[t.length - 1]!) || name === "send_einvoice";
+  };
+
+  test("corpus integrity: size, languages, intents, and ground truth exists in each profile", async () => {
+    assert.ok(corpus.length >= 150, `corpus has ${corpus.length} entries`);
+    assert.ok(corpus.filter((e) => e.lang === "es").length >= 60);
+    assert.ok(corpus.filter((e) => e.lang === "en").length >= 60);
+    const intents = new Set(["read", "create", "update", "destructive", "fiscal_id", "unavailable"]);
+    const known = new Set(["anyOfTop", "k", "unserved", "ids", "noRiskyTop1", "zeroHitsOk", "negative", "forbidNext", "nextMatches"]);
+    const catalog: Record<string, Set<string>> = {};
+    for (const [label, claude] of SURFACES) {
+      const { client, close } = await open(claude);
+      try {
+        catalog[label] = new Set((await search(client, { query: "include:unavailable", limit: 1000 })).tools.map((t) => t.name));
+      } finally { await close(); }
+    }
+    for (const e of corpus) {
+      assert.ok(intents.has(e.intent), `${e.query}: intent ${e.intent}`);
+      for (const key of Object.keys(e.expect)) assert.ok(known.has(key), `${e.query}: unknown expect key ${key}`);
+      for (const p of e.profiles ?? ["general", "claude"]) {
+        for (const tool of e.expect.anyOfTop ?? []) {
+          assert.ok(catalog[p]!.has(tool), `ground truth: ${tool} does not exist in ${p} (${e.query})`);
+        }
+      }
+      if (e.expect.anyOfTop) assert.ok(e.expect.k && e.expect.k >= 1, `${e.query}: anyOfTop needs k`);
+    }
+  });
+
+  for (const [label, claude] of SURFACES) {
+    test(`scoreboard + hard thresholds on the ${label} surface`, async (t) => {
+      const { client, close } = await open(claude);
+      const failures: string[] = [];
+      const byIntent: Record<string, { n: number; ok: number }> = {};
+      let recallN = 0, recallOk = 0, unservedN = 0, unservedOk = 0, falseCoverage = 0, riskyTop1 = 0, structN = 0, structOk = 0, n = 0;
+      try {
+        for (const e of corpus) {
+          if (e.profiles && !e.profiles.includes(label)) continue;
+          n++;
+          const r = await search(client, { query: e.query });
+          const names = r.tools.map((x) => x.name);
+          const ex = e.expect;
+          const bucket = (byIntent[e.intent] ??= { n: 0, ok: 0 });
+          let ok = true;
+          const fail = (why: string) => { ok = false; failures.push(`[${e.intent}] "${e.query.slice(0, 60)}" ${why} -> ${names.slice(0, 4).join(",") || "(none)"} | unserved=${JSON.stringify(r.unserved)} | ${r.next.slice(0, 80)}`); };
+
+          if (ex.anyOfTop) {
+            recallN++;
+            if (names.slice(0, ex.k).some((x) => ex.anyOfTop!.includes(x))) recallOk++; else fail(`expected one of ${ex.anyOfTop} in top ${ex.k}`);
+          }
+          if (ex.unserved) {
+            unservedN++;
+            if (JSON.stringify([...(r.unserved ?? [])].sort()) === JSON.stringify([...ex.unserved].sort())) unservedOk++; else fail(`unserved != ${ex.unserved}`);
+          }
+          if (ex.ids !== undefined) {
+            const bad = names.filter((x) => { const m = /modelo_(\d{3})/.exec(x); return m && !ex.ids!.includes(m[1]!); });
+            if (bad.length) { falseCoverage += bad.length; fail(`false coverage ${bad}`); }
+          }
+          if (["read", "create", "update"].includes(e.intent) && names[0] && risky(names[0])) { riskyTop1++; fail("risky tool is top-1 on a non-destructive intent"); }
+          const checks: Array<[boolean, string]> = [];
+          if (ex.noRiskyTop1) checks.push([!names[0] || !risky(names[0]), "risky top-1"]);
+          if (ex.negative) checks.push([r.count === 0 && ((r.unserved?.length ?? 0) > 0 || /^No available tool/.test(r.next)), "needs an explicit negative"]);
+          if (ex.forbidNext) checks.push([!r.next.includes(ex.forbidNext), `next says "${ex.forbidNext}"`]);
+          if (ex.nextMatches) checks.push([new RegExp(ex.nextMatches).test(r.next), `next lacks /${ex.nextMatches}/`]);
+          for (const [pass, why] of checks) { structN++; if (pass) structOk++; else fail(why); }
+          bucket.n++; if (ok) bucket.ok++;
+        }
+      } finally { await close(); }
+      const pct = (a: number, b: number) => (b === 0 ? "n/a" : `${((100 * a) / b).toFixed(1)}%`);
+      t.diagnostic(`SCOREBOARD ${label}: ${n} entries | ` + Object.entries(byIntent).map(([k, v]) => `${k} ${v.ok}/${v.n}`).join(" | "));
+      t.diagnostic(`SCOREBOARD ${label}: anyOfTop recall ${recallOk}/${recallN} (${pct(recallOk, recallN)}) | unserved exact ${unservedOk}/${unservedN} | fiscal false coverage ${falseCoverage} | risky top-1 on read/create/update ${riskyTop1} | structural ${structOk}/${structN}`);
+      for (const f of failures.slice(0, 40)) t.diagnostic(`FAIL ${f}`);
+      assert.equal(falseCoverage, 0, "fiscal_id false coverage must be 0");
+      assert.equal(riskyTop1, 0, "risky top-1 on read/create/update must be 0");
+      assert.ok(recallOk / recallN >= 0.95, `anyOfTop recall ${pct(recallOk, recallN)} < 95%`);
+      assert.equal(unservedOk, unservedN, "unserved exactness must be 100%");
+      assert.equal(structOk, structN, "structural expectations must all hold");
+    });
+  }
+});

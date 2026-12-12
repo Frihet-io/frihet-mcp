@@ -1,0 +1,4455 @@
+[
+ {
+  "query": "listar facturas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list invoices",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "ver mis facturas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "show invoices",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "buscar factura",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "search_invoices",
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "search invoices",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "search_invoices",
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "factura vencida",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "overdue invoices",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "facturas pendientes de cobro",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "unpaid invoices",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "obtener factura",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "get invoice",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "listar gastos",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list expenses",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "ver gastos",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "show expenses",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "obtener gasto",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "get expense",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "listar clientes",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_clients"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list clients",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_clients"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "ver cliente",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_client",
+    "list_clients"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "get client",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_client",
+    "list_clients"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "buscar cliente",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_clients",
+    "global_search"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "find client",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_clients",
+    "global_search"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "listar productos",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_products"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list products",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_products"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "listar presupuestos",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_quotes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list quotes",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_quotes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "ver presupuesto",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_quote"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "get quote",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_quote"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "listar proveedores",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_vendors"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list vendors",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_vendors"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "listar depositos",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_deposits"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list deposits",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_deposits"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "ver deposito",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_deposit",
+    "list_deposits"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "get deposit",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_deposit",
+    "list_deposits"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "listar webhooks",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_webhooks"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list webhooks",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_webhooks"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cuentas bancarias",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_bank_accounts"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "bank accounts",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_bank_accounts"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "movimientos bancarios",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_transactions"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "bank transactions",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_transactions"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "listar movimientos",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_transactions"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list transactions",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_transactions"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "resumen mensual",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_monthly_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "monthly summary",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_monthly_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "impuestos trimestrales",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_quarterly_taxes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "quarterly taxes",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_quarterly_taxes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "contexto del negocio",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_business_context"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "business context",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_business_context"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "ventas del tpv",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_sales"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pos sales",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_sales"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "listar terminales",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_terminals"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list terminals",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_terminals"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "listar reservas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_reservations"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list reservations",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_reservations"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "horas trabajadas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_time_entries"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "time entries",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_time_entries"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "resumen de horas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_time_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "time summary",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_time_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "listar ausencias",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "leave_list"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list leave requests",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "leave_list"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "listar equipo",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_team_members"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list team members",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_team_members"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "mis permisos",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "permissions_me"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "my permissions",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "permissions_me"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "estado verifactu",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "verifactu_status"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "verifactu status",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "verifactu_status"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "estado del cierre fiscal",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "period_close_status"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "period close status",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "period_close_status"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "facturas recurrentes",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_recurring_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list recurring invoices",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_recurring_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "anomalias",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "anomaly_list"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list anomalies",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "anomaly_list"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "reglas bancarias",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "frihet_bank_rules_list"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "list bank rules",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "frihet_bank_rules_list"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "asientos contables auditoria",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "frihet_gl_entry_audit_log"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "gl entry audit log",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "frihet_gl_entry_audit_log"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "notas del cliente",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_client_notes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "client notes",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_client_notes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "contactos del cliente",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_client_contacts"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "client contacts",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_client_contacts"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "tickets de cocina",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_kitchen_tickets"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "kitchen tickets",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_kitchen_tickets"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "horas extra",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "overtime_report"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "overtime report",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "overtime_report"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "checklist de nomina",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "payroll_checklist"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "payroll checklist",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "payroll_checklist"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "validar nif europeo",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "frihet_tax_id_vies_lookup"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "vies tax id lookup",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "frihet_tax_id_vies_lookup"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "busqueda global",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "global_search"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "global search",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "global_search"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "estado de face",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "face_status"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "face status",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "face_status"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "estado ticketbai",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "ticketbai_status"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "ticketbai status",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "ticketbai_status"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "estado de factura electronica",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_einvoice_status"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "einvoice status",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_einvoice_status"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "listar series de facturacion",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_series"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "list invoice series",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_series"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "pdf de factura",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_invoice_pdf"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "invoice pdf",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_invoice_pdf"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "enlace de pago de factura",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_invoice_payment_link"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "invoice payment link",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_invoice_payment_link"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "listar ordenes de compra",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_purchase_orders"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "list purchase orders",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_purchase_orders"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "exportar datev",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "export_datev"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "export datev",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "export_datev"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "registrar gasto",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 2
+  }
+ },
+ {
+  "query": "record an expense",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 2
+  }
+ },
+ {
+  "query": "crear gasto",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 2
+  }
+ },
+ {
+  "query": "create expense",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 2
+  }
+ },
+ {
+  "query": "nuevo gasto",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 2
+  }
+ },
+ {
+  "query": "add expense",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 2
+  }
+ },
+ {
+  "query": "crear factura",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "create invoice",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "nueva factura",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "new invoice",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear cliente",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "create client",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "nuevo cliente",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "add customer",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear presupuesto",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_quote"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "create quote",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_quote"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear producto",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_product"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "add product",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_product"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear proveedor",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "create vendor",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "nuevo proveedor",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "new supplier",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear factura recurrente",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "create recurring invoice",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear deposito",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "create deposit",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear webhook",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_webhook"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "create webhook",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_webhook"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "registrar horas",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_time_entry"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "log time entry",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_time_entry"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "añadir nota al cliente",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "add client note",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "nuevo contacto de cliente",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client_contact"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "add client contact",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client_contact"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "solicitar vacaciones",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "leave_request_create"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "request leave",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "leave_request_create"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "fichar entrada",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "attendance_clock_in"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "clock in",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "attendance_clock_in"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "fichar salida",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "attendance_clock_out"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "clock out",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "attendance_clock_out"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "rectificar factura",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_credit_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "abonar factura",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_credit_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "factura rectificativa",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_credit_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "nota de credito",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_credit_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "credit note",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_credit_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "credit an invoice",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_credit_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "duplicar factura",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "duplicate_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "duplicate invoice",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "duplicate_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "invitar miembro al equipo",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "invite_team_member"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "invite team member",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "invite_team_member"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear regla bancaria",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "frihet_bank_rule_create"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "create bank rule",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "frihet_bank_rule_create"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear plantilla de gestoria",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "gestoria_template_create"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "create gestoria template",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "gestoria_template_create"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "registrar reserva",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_reservation"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "create reservation",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_reservation"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "emitir factura",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "issue_invoice"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "issue invoice",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "issue_invoice"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "actualizar factura",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "update invoice",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "editar cliente",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "update client",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "editar gasto",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "update expense",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "modificar presupuesto",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_quote"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "update quote",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_quote"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "actualizar producto",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_product"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "update product",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_product"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "actualizar proveedor",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "update vendor",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cambiar rol de miembro",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_team_member_role"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "update team member role",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_team_member_role"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "marcar factura pagada",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "mark_invoice_paid"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pagar factura",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "mark_invoice_paid"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cobrar factura",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "mark_invoice_paid"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "charge factura",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "mark_invoice_paid"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "mark invoice paid",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "mark_invoice_paid"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pay invoice",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "mark_invoice_paid"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "categorizar movimiento",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "categorize_transaction"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "categorize transaction",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "categorize_transaction"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "conciliar movimiento",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "match_transaction_to_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "conciliar banco con factura",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "match_transaction_to_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "reconcile transaction",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "match_transaction_to_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "match transaction to invoice",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "match_transaction_to_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pausar factura recurrente",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "pause_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pause recurring invoice",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "pause_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "reanudar factura recurrente",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "resume_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "resume recurring invoice",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "resume_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "enviar factura",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_invoice"
+   ],
+   "k": 1
+  }
+ },
+ {
+  "query": "mandar factura por email",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "send invoice",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_invoice"
+   ],
+   "k": 1
+  }
+ },
+ {
+  "query": "email invoice to client",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "enviar presupuesto",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_quote"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "send quote",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_quote"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "aprobar ausencia",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "leave_approve"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "approve leave",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "leave_approve"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "actualizar ticket de cocina",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_kitchen_ticket"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "update kitchen ticket",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_kitchen_ticket"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "eliminar factura",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "borrar factura",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "delete invoice",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "anular factura",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "cancelar factura",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "cancel invoice",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "void invoice",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "anular una factura",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "borrar presupuesto",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_quote"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "delete quote",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_quote"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "eliminar producto",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_product"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "delete product",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_product"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "borrar proveedor",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "delete vendor",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "eliminar webhook",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_webhook"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "delete webhook",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_webhook"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "borrar deposito",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "delete deposit",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "eliminar factura recurrente",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "delete recurring invoice",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "borrar fichaje",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_time_entry"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "delete time entry",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_time_entry"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "quitar miembro del equipo",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "remove_team_member"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "remove team member",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "remove_team_member"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "aplicar recargo por mora",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "apply_late_fee"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "apply late fee",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "apply_late_fee"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "reembolsar deposito",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "refund_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "refund deposit",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "refund_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "aplicar deposito",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "apply_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "apply deposit",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "apply_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "reenviar a verifactu",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "verifactu_resubmit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "resubmit verifactu",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "verifactu_resubmit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "rechazar asiento contable",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "frihet_gl_entry_reject"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "reject gl entry",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "frihet_gl_entry_reject"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "ejecutar factura recurrente ahora",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "run_recurring_now"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "run recurring invoice now",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "run_recurring_now"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cancelar solicitud de ausencia",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "leave_cancel"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cancel leave request",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "leave_cancel"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "rechazar ausencia",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "leave_reject"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "reject leave",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "leave_reject"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "quitar dominio del portal",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "frihet_portal_domain_remove"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "remove portal domain",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "frihet_portal_domain_remove"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "borrar cliente",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_client"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "delete client",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_client"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "eliminar gasto",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_expense"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "delete expense",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_expense"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "devolver venta",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "refund_sale"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "refund sale",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "refund_sale"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "cerrar periodo",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "period_close"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "close period",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "period_close"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "reabrir periodo",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "period_reopen"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "reopen period",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "period_reopen"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "enviar factura electronica",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "send_einvoice"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "send einvoice",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "send_einvoice"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "presentar a face",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "face_submit"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "submit face",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "face_submit"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "presentar ticketbai",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "ticketbai_submit"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "submit ticketbai",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "ticketbai_submit"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "borrar cliente",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_client_contact",
+    "delete_client_note"
+   ],
+   "k": 5
+  },
+  "profiles": [
+   "claude"
+  ]
+ },
+ {
+  "query": "delete client",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_client_contact",
+    "delete_client_note"
+   ],
+   "k": 5
+  },
+  "profiles": [
+   "claude"
+  ]
+ },
+ {
+  "query": "refund status",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "list refunds",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "show refund",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "estado de reembolso",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "ver reembolsos",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "submit status",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "estado de presentacion",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "apply status",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "estado de aplicacion",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "ver cierres",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "consultar late fee",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "consultar recargo por mora",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "show late fee",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "list closes",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "ver cancelaciones",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "remove status",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "run status",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "estado de ejecucion",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "ver cierres",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "period_close_status"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "period close",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "pasar cobro",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true,
+   "zeroHitsOk": true
+  }
+ },
+ {
+  "query": "pasar stock",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true,
+   "zeroHitsOk": true
+  }
+ },
+ {
+  "query": "imprimir banco",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true,
+   "zeroHitsOk": true
+  }
+ },
+ {
+  "query": "send stock",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true,
+   "zeroHitsOk": true
+  }
+ },
+ {
+  "query": "print bank",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true,
+   "zeroHitsOk": true
+  }
+ },
+ {
+  "query": "close shop",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true,
+   "zeroHitsOk": true
+  }
+ },
+ {
+  "query": "factura vencida",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 3,
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "modelo 303",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "Modelo 303",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "model 303",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "mod. 303",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "m303",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "modelo303",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "modelo nº 303",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "model number 303",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "los modelos 303",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "modelo 130",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "Modelo 130",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "model 130",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "mod. 130",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "m130",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "modelo130",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "modelo nº 130",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "model number 130",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "los modelos 130",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "modelo 347",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_347_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "347"
+   ]
+  }
+ },
+ {
+  "query": "Modelo 347",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_347_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "347"
+   ]
+  }
+ },
+ {
+  "query": "model 347",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_347_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "347"
+   ]
+  }
+ },
+ {
+  "query": "mod. 347",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_347_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "347"
+   ]
+  }
+ },
+ {
+  "query": "m347",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_347_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "347"
+   ]
+  }
+ },
+ {
+  "query": "modelo347",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_347_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "347"
+   ]
+  }
+ },
+ {
+  "query": "modelo nº 347",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_347_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "347"
+   ]
+  }
+ },
+ {
+  "query": "model number 347",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_347_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "347"
+   ]
+  }
+ },
+ {
+  "query": "los modelos 347",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_347_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "347"
+   ]
+  }
+ },
+ {
+  "query": "modelo 390",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_390_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "390"
+   ]
+  }
+ },
+ {
+  "query": "Modelo 390",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_390_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "390"
+   ]
+  }
+ },
+ {
+  "query": "model 390",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_390_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "390"
+   ]
+  }
+ },
+ {
+  "query": "mod. 390",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_390_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "390"
+   ]
+  }
+ },
+ {
+  "query": "m390",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_390_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "390"
+   ]
+  }
+ },
+ {
+  "query": "modelo390",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_390_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "390"
+   ]
+  }
+ },
+ {
+  "query": "modelo nº 390",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_390_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "390"
+   ]
+  }
+ },
+ {
+  "query": "model number 390",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_390_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "390"
+   ]
+  }
+ },
+ {
+  "query": "los modelos 390",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_390_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "390"
+   ]
+  }
+ },
+ {
+  "query": "presentar 303 y 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303",
+    "420"
+   ],
+   "unserved": [
+    "420"
+   ]
+  }
+ },
+ {
+  "query": "prepare 303 and 420",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303",
+    "420"
+   ],
+   "unserved": [
+    "420"
+   ]
+  }
+ },
+ {
+  "query": "modelos 303 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303",
+    "420"
+   ],
+   "unserved": [
+    "420"
+   ]
+  }
+ },
+ {
+  "query": "modelos 303 y 130",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary",
+    "get_modelo_130_summary"
+   ],
+   "k": 2,
+   "ids": [
+    "303",
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "303-420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303",
+    "420"
+   ],
+   "unserved": [
+    "420"
+   ]
+  }
+ },
+ {
+  "query": "modelo 303 modelo 4200",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303"
+   ],
+   "unserved": [
+    "4200"
+   ]
+  }
+ },
+ {
+  "query": "420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "Modelo 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "MODELO 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "mod. 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "m420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo n 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo nº 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo n.º 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "model number 420",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "model 420",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelos 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 420bis",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420bis"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 303bis",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "303bis"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 30x",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "30x"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 41",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "41"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 4150",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "4150"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 0415",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "0415"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 4201",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "4201"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 42O",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "42o"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 111",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "111"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 115",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "115"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 349",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "349"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 036",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "036"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 100",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "100"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 720",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "720"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "los modelos 420 y 421",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420",
+    "421"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelos 420 421",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420",
+    "421"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "models 420 and 421",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420",
+    "421"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "IGIC 420 Canarias",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "negative": true,
+   "ids": []
+  }
+ },
+ {
+  "query": "IGIC modelo 420 Canarias trimestral",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "negative": true,
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "presentar IGIC",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "negative": true,
+   "ids": []
+  }
+ },
+ {
+  "query": "IGIC",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "negative": true,
+   "ids": []
+  }
+ },
+ {
+  "query": "declaracion IGIC trimestral",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "negative": true,
+   "ids": []
+  }
+ },
+ {
+  "query": "file IGIC return",
+  "lang": "en",
+  "intent": "unavailable",
+  "expect": {
+   "negative": true,
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 415",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "unserved": [
+    "415"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 418",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "unserved": [
+    "418"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 425",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "unserved": [
+    "425"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 200",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "unserved": [
+    "200"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 202",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "unserved": [
+    "202"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "AIEM",
+  "lang": "en",
+  "intent": "unavailable",
+  "expect": {
+   "negative": true,
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 180",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "unserved": [
+    "180"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 2026",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "forbidNext": "Modelo 2026",
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo del año 2026",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "forbidNext": "Modelo 2026",
+   "ids": []
+  }
+ },
+ {
+  "query": "quiero saber si puedo presentar la declaracion trimestral de impuestos de mi empresa en canarias con todos los datos del ultimo trimestre y las facturas emitidas y recibidas de clientes y proveedores durante el periodo quiero saber si puedo presentar la declaracion trimestral de impuestos de mi empresa en canarias con todos los datos del ultimo trimestre y las facturas emitidas y recibidas de clientes y proveedores durante el periodo del modelo 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": [],
+   "nextMatches": "longer than|truncated"
+  }
+ },
+ {
+  "query": "a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a a modelo 303",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "ids": [
+    "303"
+   ],
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "iva trimestral",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary",
+    "get_quarterly_taxes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "quarterly vat summary",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary",
+    "get_quarterly_taxes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pago fraccionado irpf",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "operaciones con terceros",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_347_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "annual vat recap",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_390_summary"
+   ],
+   "k": 3
+  }
+ }
+]
