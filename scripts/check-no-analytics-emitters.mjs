@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "82a60b8cbde751b245049963cda7b11a3c6cd4ca689926e7aad5ca5c75fee2ba", // adds `probe:destinations` (manual probe script, scripts/destination-probe.mjs; not a runtime sink, not in the published package); deps, lifecycle and network settings unchanged
+  "package.json": "97241e3eb40098e141d06ceca2d12db37a5fa540e13f647ac6e3c6f1cbb56380", // adds manual probe:destinations script only (#340); no runtime sink; deps, lifecycle and network settings unchanged
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
