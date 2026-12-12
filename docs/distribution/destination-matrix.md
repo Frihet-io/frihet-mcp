@@ -38,7 +38,7 @@ Refresh: see [How to refresh this file](#how-to-refresh-this-file).
 - [#336](https://github.com/Frihet-io/frihet-mcp/issues/336): `mcp.frihet.io` cannot be redeployed. The full-profile OAuth release contract is on `hold`, and the release workflow correctly refuses `npm-and-worker`. Main-branch changes (effect policy, discovery fixes, Worker dependency patches) reach npm/stdio users only.
 - [#276](https://github.com/Frihet-io/frihet-mcp/issues/276): published drift is red. Codes: `PUBLISHED_SURFACE_DRIFT` (npm), `REGISTRY_BEHIND_NPM`, `REMOTE_VERSION_DRIFT`.
 - [#253](https://github.com/Frihet-io/frihet-mcp/issues/253): Release Control for 1.18.0, last updated 2026-11-27. Its prepared-state claims predate everything in this snapshot; do not read it as current state.
-- [#333](https://github.com/Frihet-io/frihet-mcp/issues/333): MCP-side confirm interlocks for the next Claude connector candidate. The served `claude-mcp` build (`d6258b4`) predates the effect-policy work on `main`.
+- [#333](https://github.com/Frihet-io/frihet-mcp/issues/333): MCP-side confirm interlocks for the next Claude connector candidate. `src/effect-policy.ts` does not exist at the served `claude-mcp` build (`d6258b4`).
 - [#214](https://github.com/Frihet-io/frihet-mcp/issues/214): Claude Directory tracker, including the plugin directory state (detection, scan, submission, acceptance), which this file cannot read.
 - Observed here, no public issue found: the OpenAI public-surface check exits 1 (row 5); the ref's root `.claude-plugin/plugin.json` is stale (row 6); the Cursor plugin pin lags npm (row 7); served `/.well-known/mcp` on `mcp.frihet.io` is internally inconsistent (row 3).
 
