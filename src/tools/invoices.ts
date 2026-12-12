@@ -278,16 +278,34 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
     {
       title: "Create Invoice",
       description:
-        "Create a new invoice. Requires client name and at least one line item. " +
-        "The invoice number is auto-generated. Defaults to draft status and today's date. " +
-        "Example: clientName='Acme Corp', items=[{description:'Consulting', quantity:10, unitPrice:150}], taxRate=21, irpfRate=15 " +
-        "/ Crea una nueva factura. Requiere nombre del cliente y al menos un concepto. " +
-        "El numero se genera automaticamente. Por defecto estado borrador y fecha de hoy. " +
+        "Create a new invoice. Requires a client (clientId of an existing client, or clientName) and at least one line item. " +
+        "To invoice an EXISTING client again, pass its clientId (e.g. from search_invoices/get_invoice of a previous invoice or from list_clients) — never re-type the name. " +
+        "A bare clientName reuses the single client with that name (case/spacing-insensitive); if several clients share it the call fails with a conflict BEFORE any number is reserved; " +
+        "if none matches a new client is created unless createClientIfMissing=false. " +
+        "To retry after a lost response, send the SAME idempotencyKey (a UUID you generate once per intended invoice). " +
+        "Defaults to draft status and today's date. Drafts get their invoice number when issued: a draft created without documentNumber has no number yet, so refer to it by its id; " +
+        "issuing it (status sent) assigns the next number. A documentNumber you pass is honored verbatim. " +
+        "Example: clientId='abc123', items=[{description:'Consulting', quantity:10, unitPrice:150}], taxRate=21, irpfRate=15 " +
+        "/ Crea una nueva factura. Requiere cliente (clientId de un cliente existente o clientName) y al menos un concepto. " +
+        "Para volver a facturar a un cliente existente usa su clientId. Un clientName suelto reutiliza el unico cliente con ese nombre; si hay varios falla con conflicto ANTES de reservar numero; " +
+        "si no hay ninguno se crea uno salvo createClientIfMissing=false. Para reintentar tras perder la respuesta reenvia la MISMA idempotencyKey. " +
+        "Por defecto estado borrador y fecha de hoy. Los borradores reciben su numero de factura al emitirse: un borrador creado sin documentNumber aun no tiene numero, referencialo por su id. " +
         "Soporta retencion IRPF (autonomos ES), recargo de equivalencia, serie, anticipo y descuento global.",
       annotations: CREATE_ANNOTATIONS,
       inputSchema: {
-        clientName: z.string().trim().min(1).max(200).describe("Client/customer name / Nombre del cliente"),
+        clientName: z.string().trim().min(1).max(200).optional().describe("Client/customer name / Nombre del cliente"),
         ...clientIdentityFields,
+        createClientIfMissing: z
+          .boolean()
+          .optional()
+          .describe("Only with clientName: false = fail instead of creating a client when no name matches (default true) / Solo con clientName: false = falla en lugar de crear un cliente si no hay coincidencia"),
+        idempotencyKey: z
+          .string()
+          .trim()
+          .min(1)
+          .max(64)
+          .optional()
+          .describe("Retry key: reuse the SAME value to retry this exact invoice without creating a second draft / Clave de reintento"),
         items: z
           .array(invoiceItemSchema)
           .min(1)
@@ -320,15 +338,50 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
       outputSchema: invoiceItemOutput,
     },
     async (input) => withToolLogging("create_invoice", async () => {
+      // `provisionalDraft` is not in the public schema (the SDK strips unknown keys); only a
+      // profile's forced values can set it, to opt a reviewed surface OUT (OpenAI contract v6).
+      const { idempotencyKey, provisionalDraft: profileOverride, ...body } = input as typeof input & { provisionalDraft?: unknown };
+      if (!body.clientName && !body.clientId?.trim()) {
+        return {
+          content: [{
+            type: "text" as const,
+            text: "Error: clientId or clientName is required; nothing was created. / Se requiere clientId o clientName; no se creo nada.",
+          }],
+          isError: true,
+        };
+      }
+      // A blank documentNumber is neither "absent" (which would number or defer the number) nor
+      // a usable number: refuse before anything is sent rather than guess which was meant.
+      if (body.documentNumber !== undefined && body.documentNumber.trim() === "") {
+        return {
+          content: [{
+            type: "text" as const,
+            text: "Error: documentNumber is blank; nothing was created. Omit it to let Frihet assign the number when the invoice is issued, or send the real number. / documentNumber esta vacio; no se creo nada. Omitelo para que Frihet asigne el numero al emitir la factura, o envia el numero real.",
+          }],
+          isError: true,
+        };
+      }
       const status = input.status ?? "draft";
+      // Only an exact draft without a caller number is provisional (no number, counter untouched,
+      // fully deletable). Any other status issues and numbers; a supplied number is honored verbatim.
+      const provisional = status === "draft" && body.documentNumber === undefined && profileOverride !== false;
       const payload: Record<string, unknown> = {
-        ...input,
+        ...body,
         status,
+        ...(provisional ? { provisionalDraft: true } : {}),
       };
-      const result = await client.createInvoice(payload);
+      const result = await client.createInvoice(payload, idempotencyKey);
       const hints = enrichResponse("invoices", "create", result);
+      // The label follows the REQUEST (we asked for an unnumbered draft) and is only kept while the
+      // reply really carries no number; a reply for any other request is shown as returned.
+      const unnumbered = provisional && (typeof result.documentNumber !== "string" || result.documentNumber.trim() === "");
+      const shown: Record<string, unknown> = { ...result };
+      if (unnumbered) delete shown.documentNumber;
+      const label = unnumbered
+        ? "Draft invoice created without an invoice number: the number is assigned when it is issued, so refer to it by its id / Borrador creado sin numero de factura: se asigna al emitirlo, referencialo por su id"
+        : "Invoice created";
       return {
-        content: [mutateContent(formatRecord("Invoice created", result) + hints)],
+        content: [mutateContent(formatRecord(label, shown) + hints)],
         structuredContent: { ...result } as unknown as Record<string, unknown>,
       };
     }),

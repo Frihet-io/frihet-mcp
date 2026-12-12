@@ -111,38 +111,8 @@ const UNEXPECTED_ERROR_CLASSES = new Set([
 const FORBIDDEN_FRIENDLY_MESSAGE =
   "Access denied. Reconnect Frihet or use configured credentials with permission for this action. / Acceso denegado. Vuelve a conectar Frihet o usa credenciales con permiso para esta accion.";
 
-/**
- * Static, provider-independent remediation hints keyed by normalized backend
- * `errorCode`. Never interpolate `error.message`, `error.detail`, or IDs here.
- */
-export const STATIC_ERROR_CODE_REMEDIATION: Readonly<Record<string, string>> = {
-  IDEMPOTENCY_KEY_REUSED:
-    "The same Idempotency-Key was reused with a different request payload. Reconcile the existing record before deciding whether to retry with a new key. / La misma Idempotency-Key se reutilizó con otros parámetros. Consulta el registro existente antes de decidir si reintentar con una nueva clave.",
-  INVOICE_STATUS_PRECONDITION_FAILED:
-    "The invoice status changed or does not allow this operation. Read the invoice with get_invoice before retrying. / El estado de la factura cambió o no permite esta operación. Consulta la factura con get_invoice antes de reintentar.",
-  INVOICE_REVISION_PRECONDITION_FAILED:
-    "The invoice was modified concurrently (stale revision). Read the latest invoice with get_invoice before retrying. / La factura fue modificada concurrentemente. Consulta la última versión con get_invoice antes de reintentar.",
-  TRANSACTION_CONFLICT:
-    "Concurrent update conflict on this record. Read the current record state before retrying. / Conflicto de actualización concurrente en este registro. Consulta el estado actual antes de reintentar.",
-  ALREADY_ISSUED:
-    "This document has already been issued and cannot be issued or edited as a draft again. Read the current record or create a credit note if rectification is needed. / Este documento ya fue emitido y no puede volver a emitirse o editarse como borrador. Consulta el registro actual o crea una rectificativa si corresponde.",
-  PERIOD_CLOSED:
-    "The target fiscal/accounting period is closed. Check the accounting period status before retrying in an open period. / El periodo fiscal/contable está cerrado. Comprueba el estado del periodo antes de reintentar.",
-  ORIGINAL_INVOICE_IS_DRAFT:
-    "A credit note cannot be created for a draft invoice. Issue or finalize the original invoice first, or edit/delete the draft directly. / No se puede crear una rectificativa sobre una factura en borrador. Emite primero la factura original o edita/elimina el borrador.",
-  ORIGINAL_INVOICE_FULLY_CREDITED:
-    "The original invoice has already been fully credited. Read the invoice and existing credit notes before taking further action. / La factura original ya ha sido abonada en su totalidad. Consulta la factura y sus rectificativas antes de continuar.",
-  PLAN_UPGRADE_REQUIRED:
-    "This action requires a higher Frihet workspace plan. Check current plan limits with get_business_context and upgrade the workspace plan if needed. / Esta acción requiere un plan superior de Frihet. Revisa los límites del plan actual con get_business_context.",
-  EXPENSE_LEDGER_POSTED_NOT_DELETABLE:
-    "This expense already has live entries posted to the general ledger and cannot be deleted via API or MCP. Use the Frihet web app to reverse the ledger posting and delete the expense. / Este gasto ya tiene asientos vivos contabilizados en el libro diario y no puede eliminarse por API o MCP. Usa la aplicación web de Frihet para revertir el asiento y eliminar el gasto.",
-  EXPENSE_BOOKED_NOT_DELETABLE:
-    "This expense has a vendor invoice number (booked) and cannot be deleted via API or MCP. Use the Frihet web app to manage or reverse the booked expense. / Este gasto tiene un número de factura de proveedor (contabilizado) y no puede eliminarse por API o MCP. Usa la aplicación web de Frihet para gestionarlo o revertirlo.",
-  EXPENSE_BILLED_INVOICE_NOT_DELETABLE:
-    "This expense is linked to an issued or locked invoice and cannot be deleted via API or MCP. Inspect or rectify the linked invoice in the Frihet web app first. / Este gasto está vinculado a una factura emitida o bloqueada y no puede eliminarse por API o MCP. Revisa o rectifica primero la factura vinculada en la aplicación web de Frihet.",
-  PO_BILLED_EXPENSE_NOT_DELETABLE:
-    "This expense was billed from a purchase order and cannot be deleted via API or MCP. Manage it from the originating purchase order in the Frihet web app. / Este gasto fue facturado desde un pedido de compra y no puede eliminarse por API o MCP. Gestiónalo desde el pedido de compra de origen en la aplicación web de Frihet.",
-};
+export { STATIC_ERROR_CODE_REMEDIATION } from "../error-code-remediation.js";
+import { STATIC_ERROR_CODE_REMEDIATION } from "../error-code-remediation.js";
 
 /**
  * Maps an error to a user-friendly MCP tool response with error annotations.
@@ -212,7 +182,7 @@ export function handleToolError(error: unknown, toolName?: string): {
     const staticHint =
       !operationOutcomeUnknown
       && !localValidationRejected
-      && (error.statusCode === 400 || error.statusCode === 403 || error.statusCode === 409 || error.statusCode === 422)
+      && (error.statusCode === 400 || error.statusCode === 403 || error.statusCode === 409 || error.statusCode === 422 || (error.statusCode === 404 && normalizedErrorCode === "CLIENT_NOT_FOUND"))
       && Object.hasOwn(STATIC_ERROR_CODE_REMEDIATION, normalizedErrorCode)
         ? STATIC_ERROR_CODE_REMEDIATION[normalizedErrorCode]
         : undefined;

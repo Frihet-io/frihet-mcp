@@ -111,6 +111,8 @@ function sample(schema: Record<string, unknown>): unknown {
 
 function validArgs(tool: ToolDescriptor, confirm: unknown): Record<string, unknown> {
   const args = sample(tool.inputSchema as Record<string, unknown>) as Record<string, unknown>;
+  // #4299: create_invoice needs a client, but clientName and clientId are each optional in the schema.
+  if (tool.name === "create_invoice" && args.clientName === undefined && args.clientId === undefined) args.clientName = "Cliente Ejemplo";
   if (confirm === undefined) delete args.confirm;
   else args.confirm = confirm;
   return args;

@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "9f142cae63fd6d585bf3be2d6e069e71e2c787bdb8c4ef1af42f530d336e1fad", // adds verify:all + check:test-counts scripts and wires verify-all-parity test into `test` only; no runtime sink; earlier: manual probe:destinations script only (#340); deps, lifecycle and network settings unchanged
+  "package.json": "c9637ba5ff16040aa91b6309786c979aff0ed442cb6c2e74562ed927e39d3a55", // adds the create_invoice client-identity test to `test` only; earlier: verify:all + check:test-counts scripts and wires verify-all-parity test into `test` only; no runtime sink; earlier: manual probe:destinations script only (#340); deps, lifecycle and network settings unchanged
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -276,7 +276,7 @@ export const APPROVED_STATIC_BINDINGS = Object.freeze({
  * reproduced after shadowing `fetch`, so partial function hashes are not enough.
  */
 export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
-  "src/client.ts": "11bb841b01f75dcfd2c47644bb88bc1ad1b97c5f5a9667be42861e1754141097", // Peppol export routing fields only; existing request transport, authority and retry/idempotency handling unchanged
+  "src/client.ts": "9a4b03e40cd0aca8c34333cdf0f67f193cb80227d69b2fe85fdfe5bbf8f699b3", // createInvoice forwards an optional caller Idempotency-Key through the existing request transport (no new sink, destination or payload field); caller keys are validated locally before sending; API error envelopes read the machine `code` only for the keyed remediation codes when `error` carries prose, via the new src/error-code-remediation.ts import (parsing only, nothing sent); Peppol export routing fields; authority and retry handling unchanged
   "workers/remote-mcp/src/claude-public-surface.ts": "ed303aa306f9a06e37e0c8a1ebaf8b861cc3c548e360dcd05210294009f61ed8", // consent copy separates invoice usage from optional analytics; no new sink
   "workers/remote-mcp/src/oauth-profile.ts": "d404aaf7c51a6fe675e7d1daae2317f7ea72b9e70b83f687b9359f857e6107b8", // #246: strict versioned admission policy and verified identity boundary, no new sink
   "src/observability.ts": "18ab9f86c3605e28d6af2bd85ee2633ddf12a11a329f80c25703dfc6eb90a8aa",
