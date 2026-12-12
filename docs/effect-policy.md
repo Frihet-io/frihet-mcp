@@ -35,6 +35,29 @@ Why these triggers (backend claims, cited and not verified in this repo): the Op
 
 Deliberately without an interlock in this slice (39 tools: the low-risk creates and updates, plus): `test_webhook` (a synthetic event to an endpoint the workspace already configured), `create_credit_note` (a draft document), `frihet_portal_domain_add` (its inverse `frihet_portal_domain_remove` is guarded because removal takes the white-label portal down for clients) and `frihet_portal_onboard_link_generate`. Per the ERP callable `functions/src/clientSelfOnboard.ts` (Frihet-ERP, an external repository, read on 12 Dec 2026 and not verified here), that tool returns a link and sends no email. Left open on purpose, to decide later: `sync_channel` (exchanges data with an external booking channel; its retry semantics are not documented in this repo), `create_recurring_invoice` and `resume_recurring_invoice` (they arm a schedule that later issues invoices; no source here says whether a run needs further authorization). These are open questions, not guarantees. `create_webhook` and `update_webhook` are guarded because they take a caller-supplied URL that then receives business events.
 
+## Human confirmation via elicitation
+
+`confirm: true` is set by the agent, so it is not proof that a person approved. MCP elicitation asks the person through the client UI instead. It is a pilot, in the same compositions as the policy (npm/stdio and the remote full host); the frozen Claude and OpenAI profiles are untouched.
+
+**Floor: an explicit `confirm: false` is a refusal, in both modes.** The person is asked only where today's answer is already "refuse, ask for confirm". An agent that sends `confirm: false` gets the existing refusal text, with no elicitation and no API call, even when the client would auto-accept.
+
+**Default behaviour (no setting needed).** A person is asked when the connected client declared the `elicitation` capability (form mode; an empty `elicitation: {}` counts as form, a url-only client does not) **and** the call is to a conditional tool (`create_invoice`, `update_invoice`, `create_quote`, `update_quote`) whose trigger fired with `confirm` ABSENT. The server sends ONE elicitation request with a single boolean field `confirm`, instead of refusing:
+
+| Client answer | Result |
+|---|---|
+| `accept` with `confirm: true` | the call proceeds exactly once |
+| `decline`, `cancel`, `accept` with `confirm: false` or without content, a client error, an abort, or no answer in 120 s | the existing refusal, no API call |
+
+A client without the capability gets today's refusal text, unchanged. `confirm: true` sent by the agent still proceeds without asking: that contract is unchanged. For the always-guarded tools `confirm` is a required boolean in the descriptors (unchanged on purpose), so an omitted `confirm` is rejected by schema validation before any handler runs and nothing is asked; in default mode those tools are therefore never elicited. The 17 tools that declare their own `confirm` (for example `verifactu_resubmit`, `period_close`) keep their own handler and refusal text and are not offered elicitation in default mode; only the stronger mode below covers them.
+
+**What the person sees.** The tool name, the effect class (for example "it has a fiscal or accounting effect") and the argument KEY NAMES the tool declares (a key the agent invents on a loose schema is never named). The trigger(s) that fired come first (`status=sent`, `documentNumber supplied`, never the document number), then the other key names, then "(+N more)" when the list is truncated at 12, so the prompt cannot hide why it was asked. The value of `status` is shown when it is one of the tool's enum values. No other value is shown, ids included, and no free text, URL or payload. A key name such as `secret` can appear; its value never does.
+
+**Stronger mode, default OFF: `FRIHET_REQUIRE_HUMAN_CONFIRM`.** Only the exact values `true` and `1` enable it; unset, empty, `false` and `0` leave it off. Any other value (`yes`, `TRUE`, ...) writes one warning to stderr on the first server composition ("unrecognized value, human-confirm mode OFF", never the value itself) and leaves it off, so a typo fails open: check the warning. `applyEffectPolicy(server, { requireHumanConfirm: true })` is the programmatic form. When on, the person's answer is required even when the agent sent `confirm: true`: accept proceeds, any other outcome refuses, and a client without the `elicitation` capability is refused (fail closed, no API call). It covers every guarded tool, the native-confirm ones included. Conditional tools are asked only when their trigger fires; `confirm: false` is still refused without asking. Use it where a client that supports elicitation is guaranteed and a human is present; it blocks unattended agents.
+
+**Worker host: not verified.** The variable is read from `process.env` when the server is composed. Under `nodejs_compat` the remote Worker may read it as a var; this is not verified on workerd, and it fails closed (stronger mode) if it is set. `workers/**` is untouched by this pilot, and wiring an explicit Worker binding is a follow-up (#336).
+
+**Limits.** The answer comes from the client, which this server cannot authenticate: a client that auto-accepts, or a hostile one, answers "yes" for the person. Elicitation therefore never lowers the floor (the agent could already send `confirm: true`, and a refusal for `confirm: false` is never turned into a prompt), and it only raises it to the extent the client really shows the prompt to a human. The approval is not bound to the full payload, and there is no prompt rate limit. Stateless HTTP hosts that cannot send a request back to the client report no capability, so they behave as before (or refuse, in the stronger mode).
+
 ## Where each guarantee lives
 
 | Guarantee | Lives in |
