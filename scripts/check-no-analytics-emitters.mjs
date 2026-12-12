@@ -137,6 +137,9 @@ export const APPROVED_PACKAGE_DEPENDENCIES = Object.freeze({
       "proxy-addr": ">=2.0.8",
       qs: ">=6.17.1 <7",
       nanoid: "5.1.16",
+      // Dependabot security: undici/ws/sharp/esbuild (dev-only wrangler toolchain) → patched versions; no new network sinks
+      miniflare: { sharp: ">=0.35.6 <0.36", undici: ">=7.30.5 <8", ws: ">=8.23.2 <9" },
+      wrangler: { esbuild: ">=0.28.2 <0.29" },
     },
     peerDependencies: {},
     resolutions: {},
@@ -290,8 +293,8 @@ export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
   "workers/remote-mcp/src/oauth-token-family.ts": "fd5b46bd1cf104beeb48ed07cc5dad29789f47d8c208b2473db4dd791a460f30", // #246: reversible policy pause checks the existing internal status without credential rotation; #205: supersede tombstones a replaced grant's family on the same internal Durable Object origin; OAuth/OIDC review: status lookup binds access tokens to the durable family tombstone and reviewed scopes
 });
 export const APPROVED_LOCKFILE_HASHES = Object.freeze({
-  "package-lock.json": "00ce47665b9f2b08ae3f987759d4b46dc21b4534a8fadf455b3625da03546fcc",
-  "workers/remote-mcp/package-lock.json": "a2cc5bf5a695a7c709e040b0fd81cf51ab76bab4c014fe1a9c8f713edde24a88",
+  "package-lock.json": "d61731b7527d0ca17beaf839adf8e4eab02953f8012e96af80cd57882e18fe33", // Dependabot security: cross-spawn → patched versions; no new network sinks
+  "workers/remote-mcp/package-lock.json": "13d47e01b431c8dff83e31486b7f9ba90dd05f7ab3c183484239f3f06bda855c", // Dependabot security: cross-spawn, undici, ws, sharp, esbuild → patched versions; no new network sinks
 });
 export const APPROVED_CONFIG_FILE_HASHES = Object.freeze({
   "workers/remote-mcp/wrangler.claude.toml": "c9915d0c6d35f4b394c2f26e960ecbec09902d1e8ac45464859fb2bfb4c06ed5", // same provider/namespace; automatic invocation URL logs disabled, sanitized application logs retained
