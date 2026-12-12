@@ -862,6 +862,7 @@ const FIXTURES = [
   { name: "corpus", file: "discovery-intents.json", minRecall: 0.95, minEntries: 150, minPerLang: 60 },
   { name: "held-out", file: "discovery-intents-heldout.json", minRecall: 0.85, minEntries: 200, minPerLang: 50 },
   { name: "blind4", file: "discovery-intents-blind4.json", minRecall: 0.85, minEntries: 150, minPerLang: 60 },
+  { name: "userphrased", file: "discovery-intents-userphrased.json", minRecall: 0.85, minEntries: 120, minPerLang: 55 },
 ] as const;
 
 /** readOnlyHint per tool (describe_tool): "risky" in this gate is !readOnly, not the ranker's own idea. */
