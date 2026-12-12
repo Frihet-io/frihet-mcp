@@ -15,6 +15,7 @@
     "canary:mcp:snapshot": "npm run build && node scripts/canary-mcp.mjs --snapshot",
     "conformance:phase0": "npm run build && node scripts/conformance/run-phase0.mjs",
     "conformance:phase0:check": "npm run build && node scripts/conformance/run-phase0.mjs --check",
+    "probe:destinations": "node scripts/destination-probe.mjs",
     "gate:analytics": "node --test scripts/__tests__/analytics-tripwire.test.mjs && node scripts/check-no-analytics-emitters.mjs",
     "gate:conformance-baseline": "node scripts/conformance/validate-baseline.mjs docs/conformance/phase0/baseline.json",
     "canary:inspector": "npm run canary:mcp",
