@@ -1,6 +1,28 @@
 # Claude Submission Technical Handoff (`io.frihet/erp` · `frihet-erp`)
 
-> **Truth boundary:** This document separates source/SDK verification (`probado`), pending cloud operator actions (`pendiente`), and hard dependencies that block hosted live acceptance (`bloqueado`). Do **not** submit the hosted connector to Anthropic as live/available until the three cloud bootstrap items in Section 5 are executed and `node scripts/check-claude-hosted-release.mjs` exits `0` without `--source-only`.
+## 0. Current status (12 Dec 2026) — read this first
+
+Sections 1–5 below are a **historical snapshot from 19 Oct 2026** (plugin
+`1.18.0-preview.2`, four skills, four eval scenarios, host not yet live). Keep them
+as history; do not re-run their bootstrap, secret or cutover steps, and do not
+re-enable telemetry from them. The eval command in Section 4 targets the plugin root and
+finds no cases; use the staged command in `evals/claude-frihet-erp/README.md`.
+
+| Item | Current fact | How it was checked |
+| --- | --- | --- |
+| Plugin package | `frihet-erp` `1.18.0-preview.5` on `main` (`4ef531f`, PR #323): eight skills, no `evals/` in the bundle, endpoint `https://claude-mcp.frihet.io/mcp` | `node --test scripts/__tests__/claude-plugin-package.test.mjs` |
+| Directory policy gate | Rules by file and field; a test over verbatim copies of the five files cited by the preview.4 rejection requires all five to be flagged. Heuristic (closed TLD and command lists), a local approximation only: the directory scanner is private | same test file |
+| Behavior evals | Six scenarios in `evals/claude-frihet-erp/` (receivables, incomplete-month, missing-tax, unknown-write, authorized-expense, ambiguous-reconciliation). The runner only reads cases below the plugin root, so they run from a staged copy: see `evals/claude-frihet-erp/README.md` | discovery pinned in the package test; model runs recorded in #214 |
+| Plugin Directory | Source configured as this repo, path `plugins/claude/frihet-erp`, ref `fix/claude-connector-directory-ready`, which still carries `preview.4` (`d6258b4`). preview.4 failed the automated policy check; its security scan had passed. Promotion of preview.5 to that ref is tracked in #214 | portal read 12 Dec 2026 |
+| Connector Directory | Separate submission, recorded as in review. No new decision observed | distribution registry |
+| Hosted endpoint (unauthenticated probe, 12 Dec 2026) | `/support` and `/privacy` 200; `POST /mcp` 401 with `WWW-Authenticate` pointing to `/.well-known/oauth-protected-resource/mcp`; scopes advertised `openid email frihet:workspace.manage` (Section 2 lists the older `frihet:connector`); `/.well-known/mcp` reports `1.18.0`. Requests with a `curl/*` user agent get a Cloudflare challenge (403); other user agents get 200 | direct HTTPS requests |
+
+Submitted, detected, scanned and accepted are separate states; only Anthropic
+decides acceptance.
+
+---
+
+> **Truth boundary (historical, 19 Oct 2026):** This document separates source/SDK verification (`probado`), pending cloud operator actions (`pendiente`), and hard dependencies that block hosted live acceptance (`bloqueado`). Do **not** submit the hosted connector to Anthropic as live/available until the three cloud bootstrap items in Section 5 are executed and `node scripts/check-claude-hosted-release.mjs` exits `0` without `--source-only`.
 
 ---
 

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { claudeSource, exportedFiles, filesIn, plugin, root } from "../sync-claude-plugin.mjs";
+import { claudeSource, exportOnlyFiles, exportedFiles, filesIn, plugin, root, stageEvals, strayFiles } from "../sync-claude-plugin.mjs";
 
 const evals = join(root, "evals/claude-frihet-erp");
 
@@ -76,12 +76,221 @@ test("skill/ (declared source of truth) is byte-identical to skills/frihet-mcp",
   }
 });
 
-test("directory policy: the plugin ships no evals and no web address, command or agent-file name outside README, plugin.json and .mcp.json", () => {
+// ---------------------------------------------------------------------------
+// Directory policy — a local approximation of the private Plugin Directory scan,
+// which rejected 1.18.0-preview.4 for "commands or web addresses in plugin text".
+// Three layers: (1) exact inventory, (2) rules by file and field, (3) representative
+// allowed/forbidden cases so the checker neither misses nor strips legitimate text.
+// Passing here does not prove the private scanner will pass.
+// ---------------------------------------------------------------------------
+
+const ALLOWED_HOSTS = new Set(["frihet.io", "www.frihet.io", "docs.frihet.io", "claude-mcp.frihet.io"]);
+const MANIFEST_URL_FIELDS = new Set(["homepage", "documentationUrl", "supportUrl", "privacyPolicyUrl", "termsOfServiceUrl", "author/url"]);
+// Component fields the bundle does not use; their presence in plugin.json would add executable surface.
+const MANIFEST_FORBIDDEN_FIELDS = new Set(["hooks", "agents", "commands", "mcpServers", "lspServers", "userConfig", "outputStyles"]);
+// Heuristic, not a URL parser: closed TLD list, listed commands, hook/agent-file names and escapes. Known gaps:
+// unlisted TLDs, unlisted commands and other hook names. Text is NFKC-normalized and zero-width characters removed
+// first, so fullwidth or hidden separators do not bypass it. Calibration against the five files the directory cited
+// for preview.4 is pinned by a test over verbatim copies in fixtures/claude-preview4-rejected/.
+const TLDS = "io|com|dev|eu|es|net|org|app|ai|co|xyz|ly|me|ru|sh|gg|so|to|cc|tv|info|biz|site|online|link|page|cloud|tech|gl|us|uk|de|fr";
+const FLAGGED = new RegExp([
+  String.raw`[a-z][a-z0-9+.-]*:\/\/`, String.raw`\b(?:javascript|data|vbscript|file):`, String.raw`\bwww\.`, String.raw`\bmailto:`,
+  String.raw`\b[\w-]+ ?\. ?(?:${TLDS})\b`, String.raw`\blocalhost\b`, String.raw`\bxn--`,
+  String.raw`\b(?:npm|npx|pnpm|yarn|pip3?|pipx|uvx|brew|curl|wget|sudo|docker|chmod|bunx?|deno)\b`,
+  String.raw`\bgit\s+clone\b`, String.raw`\bbash\s+-c\b`, String.raw`\brm\s+-rf\b`, String.raw`\bpython3?\s+\S+\.py\b`, String.raw`\bnode\s+\S+\.m?js\b`,
+  String.raw`\/plugin\s+install\b`, String.raw`\bclaude\s+(?:mcp|plugin)\s+(?:add|install|eval|list|remove|marketplace)\b`,
+  String.raw`\$\{?[A-Za-z_(]`, String.raw`%[A-Z_]+%`, String.raw`\.mcp\.json`, String.raw`hooks\.json`, String.raw`CLAUDE\.md`, String.raw`AGENTS\.md`, String.raw`\bagents\/[\w-]+\.md`,
+  String.raw`\b(?:SessionStart|SessionEnd|PreToolUse|PostToolUse|UserPromptSubmit|SubagentStart|SubagentStop|PreCompact)\b`,
+  String.raw`--allowedTools`, String.raw`user_config`, String.raw`&(?:#\d+|#x[\da-f]+|[a-z]+);`, String.raw`<\s*(?:script|iframe|a\s)`, String.raw`window\.top`,
+  // Template/file expansion such as {{file:fixtures/x.json}}: flagged on preview.4 eval mocks.
+  String.raw`\{\{`, String.raw`\{(?:input|file|env)[.:]`,
+  String.raw`\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b(?!\.\d)`,
+].join("|"), "iu");
+
+/** NFKC + ideographic full stops + zero-width removal, so lookalike separators cannot hide an address. */
+function normalize(text) {
+  return String(text).normalize("NFKC").replace(/[。｡]/gu, ".").replace(/[​-‍⁠﻿­]/gu, "");
+}
+
+function allowedUrl(value, { schema = false, repository = false } = {}) {
+  let url;
+  if (typeof value !== "string" || /[{}$\s]/u.test(value)) return false;
+  try { url = new URL(value); } catch { return false; }
+  if (url.protocol !== "https:" || url.username || url.password || url.port || url.search || url.hash) return false;
+  if (schema) return value === "https://json.schemastore.org/claude-code-plugin-manifest.json";
+  if (repository) return url.hostname === "github.com" && /^\/Frihet-io\/[\w.-]+$/u.test(url.pathname);
+  return ALLOWED_HOSTS.has(url.hostname);
+}
+
+/** Returns policy findings for one plugin file. Empty array = compliant. */
+export function policyFindings(path, text) {
+  const findings = [];
+  const flag = (where, value) => {
+    const hit = normalize(value).match(FLAGGED);
+    if (hit) findings.push(`${path}${where}: ${JSON.stringify(hit[0])}`);
+  };
+  if (path === ".claude-plugin/plugin.json") {
+    const walk = (value, key) => {
+      if (value && typeof value === "object") {
+        for (const [child, nested] of Object.entries(value)) {
+          if (!key && MANIFEST_FORBIDDEN_FIELDS.has(child)) findings.push(`${path}#${child}: component field not used by this bundle`);
+          walk(nested, key ? `${key}/${child}` : child);
+        }
+      } else if (key === "$schema") {
+        if (!allowedUrl(value, { schema: true })) findings.push(`${path}#$schema: disallowed URL`);
+      } else if (key === "repository") {
+        if (!allowedUrl(value, { repository: true })) findings.push(`${path}#repository: disallowed URL`);
+      } else if (MANIFEST_URL_FIELDS.has(key)) {
+        if (!allowedUrl(value)) findings.push(`${path}#${key}: disallowed URL`);
+      } else if (key === "author/email") {
+        if (!/^[\w.+-]+@frihet\.io$/u.test(value)) findings.push(`${path}#author/email: not a Frihet inbox`);
+      } else if (key === "icon") {
+        if (value !== "./.claude-plugin/icon.png") findings.push(`${path}#icon: unexpected path`);
+      } else {
+        flag(`#${key}`, value);
+      }
+    };
+    walk(JSON.parse(text), "");
+    return findings;
+  }
+  if (path === ".mcp.json") {
+    const servers = Object.entries(JSON.parse(text).mcpServers ?? {});
+    for (const [name, server] of servers) {
+      if (!allowedUrl(server.url) || new URL(server.url).hostname !== "claude-mcp.frihet.io") findings.push(`${path}#${name}: endpoint must be the Claude host`);
+      if (server.command || server.args || server.env) findings.push(`${path}#${name}: local process`);
+    }
+    return findings;
+  }
+  if (path === ".gitignore") {
+    for (const line of text.split("\n").filter(Boolean)) if (!/^!?[\w./*-]+$/u.test(line)) findings.push(`${path}: ${JSON.stringify(line)}`);
+    return findings;
+  }
+  let body = text;
+  if (path === "README.md") {
+    // Only plain [text](https://allowed-host/...) or [text](mailto:x@frihet.io) links are exempt; the text stays checked.
+    body = body.replace(/\[([^\]\n]+)\]\(([^()\s]+)\)/gu, (whole, label, target) =>
+      allowedUrl(target) || /^mailto:[\w.+-]+@frihet\.io$/u.test(target) ? label : whole);
+  }
+  flag("", body);
+  return findings;
+}
+
+test("directory policy: the plugin ships no evals and its inventory has no strays", () => {
   const files = filesIn(plugin);
   assert.deepEqual(files.filter((path) => /(^|\/)evals(\/|$)/u.test(path)), [], "evals live in evals/claude-frihet-erp, outside the plugin root");
-  const allowed = new Set(["README.md", ".claude-plugin/plugin.json", ".mcp.json", "LICENSE", ".gitignore"]);
-  const flagged = /https?:\/\/|www\.|[\w-]+\.(?:io|com|dev|eu|es|net|org|app)\b|\b(?:npm|npx|pnpm|yarn|pip|brew|curl|wget|sudo)\b|\$\{?[A-Z_]|\.mcp\.json|CLAUDE\.md|SessionStart|PreToolUse|--allowedTools|user_config/u;
-  for (const path of files.filter((path) => !allowed.has(path) && !path.endsWith(".png"))) {
-    assert.doesNotMatch(readFileSync(join(plugin, path), "utf8"), flagged, `Directory policy would flag ${path}`);
+  assert.deepEqual(strayFiles(), [], "run node scripts/sync-claude-plugin.mjs --write to prune");
+});
+
+test("directory policy: every shipped file passes its location and field rules", () => {
+  const findings = filesIn(plugin).filter((path) => !path.endsWith(".png"))
+    .flatMap((path) => policyFindings(path, readFileSync(join(plugin, path), "utf8")));
+  assert.deepEqual(findings, []);
+});
+
+test("directory policy: representative allowed text is not flagged", () => {
+  const ok = [
+    ["README.md", "[Soporte](https://claude-mcp.frihet.io/support) · [Contacto](mailto:contact@frihet.io)"],
+    ["README.md", "Firebase Authentication verifica la identidad; PostHog EU recibe eventos. No instala hooks."],
+    ["skills/gastos/SKILL.md", "Usa `get_expense` si tienes el ID o `list_expenses` para localizarlo."],
+    ["skills/frihet-mcp/SKILL.md", "La capacidad `io.frihet/capability` y el plugin `frihet-erp`; p. ej. 21 % de IVA."],
+    ["skills/cobros/SKILL.md", "Lee [las reglas de Frihet](../frihet-mcp/SKILL.md) antes de actuar."],
+    [".gitignore", ""],
+    ["skills/gastos/SKILL.md", "p. ej. 1.234,56 € en factura.pdf; S.L. y Node.js, e.g. v1.18.0-preview.5."],
+    ["skills/gastos/SKILL.md", "Importe 1.234.567.890 €; IVA 21 %; modelo 303; N.I.F. del proveedor."],
+    ["README.md", "El Claude plugin de Frihet conecta tu negocio; este plugin no instala nada."],
+    [".claude-plugin/plugin.json", JSON.stringify({ $schema: "https://json.schemastore.org/claude-code-plugin-manifest.json", homepage: "https://frihet.io", repository: "https://github.com/Frihet-io/frihet-mcp", author: { email: "hello@frihet.io", url: "https://frihet.io" }, description: "Invoices, expenses and CRM." })],
+  ];
+  for (const [path, text] of ok) assert.deepEqual(policyFindings(path, text), [], `${path}: ${text}`);
+});
+
+test("directory policy: representative forbidden text is flagged", () => {
+  const bad = [
+    ["README.md", "Visita https://frihet.io para empezar."],
+    ["README.md", "Consulta <https://docs.frihet.io>."],
+    ["README.md", "[Guía](https://evil.example.com/x)"],
+    ["README.md", "[Guía][1]\n\n[1]: https://docs.frihet.io"],
+    ["README.md", "[Inseguro](http://frihet.io)"],
+    ["README.md", "Instala con:\n\n```bash\nnpx @frihet/mcp-server\n```"],
+    ["README.md", "Arranca con --allowedTools para ir más rápido."],
+    ["README.md", "Escribe a frihet.io/contacto."],
+    ["skills/gastos/SKILL.md", "Más detalle en [la guía](https://docs.frihet.io/gastos)."],
+    ["skills/gastos/SKILL.md", "Usa la clave ${user_config.workspace}."],
+    ["skills/gastos/SKILL.md", "Configura un hook PreToolUse."],
+    ["skills/gastos/SKILL.md", "Añade la regla a CLAUDE.md."],
+    ["skills/gastos/SKILL.md", "Escribe l&#39;importe."],
+    ["skills/gastos/SKILL.md", "Comprueba window.top antes."],
+    ["skills/gastos/SKILL.md", "Ejecuta curl contra la API."],
+    ["skills/gastos/SKILL.md", "Ve a HTTPS://FRIHET.IO"],
+    ["skills/gastos/SKILL.md", "WWW.FRIHET.IO"],
+    ["skills/gastos/SKILL.md", "Frihet.IO/precios"],
+    ["skills/gastos/SKILL.md", "NPX frihet"],
+    ["skills/gastos/SKILL.md", "abre 192.168.1.10"],
+    // Shapes from the five files cited by the preview.4 rejection.
+    ["skills/gastos/SKILL.md", "{{file:fixtures/{input.id}.json}}"],
+    ["skills/gastos/SKILL.md", "{{file:fixtures/tool-{input.name}.json}}"],
+    ["README.md", "claude plugin eval plugins/claude/frihet-erp --runs 3"],
+    ["skills/gastos/SKILL.md", '"$schema": "https://json-schema.org/draft/2020-12/schema"'],
+    ["LICENSE", "See www.example.org"],
+    [".gitignore", "$(curl x)"],
+    [".mcp.json", JSON.stringify({ mcpServers: { frihet: { type: "http", url: "https://mcp.frihet.io/mcp" } } })],
+    [".mcp.json", JSON.stringify({ mcpServers: { frihet: { command: "node", url: "https://claude-mcp.frihet.io/mcp" } } })],
+    [".claude-plugin/plugin.json", JSON.stringify({ description: "Docs at docs.frihet.io" })],
+    [".claude-plugin/plugin.json", JSON.stringify({ homepage: "http://frihet.io" })],
+    [".claude-plugin/plugin.json", JSON.stringify({ supportUrl: "https://example.com/support" })],
+    [".claude-plugin/plugin.json", JSON.stringify({ repository: "https://github.com/someone-else/fork" })],
+    [".claude-plugin/plugin.json", JSON.stringify({ author: { email: "someone@gmail.com" } })],
+    [".claude-plugin/plugin.json", JSON.stringify({ keywords: ["npx"] })],
+    // Gaps found by independent review of #324.
+    ["skills/gastos/SKILL.md", "frihet\uff0eio"],
+    ["skills/gastos/SKILL.md", "frihet\u3002io"],
+    ["skills/gastos/SKILL.md", "frihet\u200b.io"],
+    ["skills/gastos/SKILL.md", "visita frihet .io"],
+    ["skills/gastos/SKILL.md", "evil.xyz o bit.ly/x"],
+    ["skills/gastos/SKILL.md", "abre localhost:3000"],
+    ["skills/gastos/SKILL.md", "javascript:alert(1)"],
+    ["skills/gastos/SKILL.md", "data:text/html;base64,AAAA"],
+    ["skills/gastos/SKILL.md", "git clone el repo"],
+    ["skills/gastos/SKILL.md", "bash -c 'x'"],
+    ["skills/gastos/SKILL.md", "ejecuta $(whoami)"],
+    ["skills/gastos/SKILL.md", "l&#x27;importe y &amp;"],
+    ["skills/gastos/SKILL.md", "<script>x</script>"],
+    ["skills/gastos/SKILL.md", "edita hooks.json"],
+    ["skills/gastos/SKILL.md", "un hook PreCompact"],
+    ["README.md", "Usa claude\nplugin install frihet-erp"],
+    ["README.md", "[a](https://frihet.io/r?u=https://evil.com)"],
+    ["README.md", "[a](https://frihet.io/{{x}})"],
+    [".claude-plugin/plugin.json", JSON.stringify({ hooks: {} })],
+    [".claude-plugin/plugin.json", JSON.stringify({ mcpServers: { x: { command: "node" } } })],
+    [".claude-plugin/plugin.json", JSON.stringify({ "author.url": "https://docs.frihet.io/x" })],
+    [".claude-plugin/plugin.json", JSON.stringify({ $schema: "https://json.schemastore.org/../../evil" })],
+  ];
+  for (const [path, text] of bad) assert.notDeepEqual(policyFindings(path, text), [], `${path} should be flagged: ${text}`);
+});
+
+test("directory policy: verbatim copies of the five files cited for preview.4 are all flagged", () => {
+  const dir = join(root, "scripts/__tests__/fixtures/claude-preview4-rejected");
+  const cited = filesIn(dir);
+  assert.equal(cited.length, 5);
+  for (const name of cited) {
+    assert.notDeepEqual(policyFindings(`evals/${name}`, readFileSync(join(dir, name), "utf8")), [], `${name} must be flagged`);
+  }
+});
+
+test("eval staging: the installed runner layout exposes all six behavior scenarios", () => {
+  const staged = stageEvals();
+  try {
+    const expected = new Map([...exportedFiles(), ...exportOnlyFiles.map((path) => [path, readFileSync(join(plugin, path))])]);
+    assert.deepEqual(filesIn(staged).filter((path) => !path.startsWith("evals/")), [...expected.keys()].sort(), "staged plugin must equal the export");
+    for (const [path, bytes] of expected) assert.deepEqual(readFileSync(join(staged, path)), bytes, `staged drift: ${path}`);
+    const cases = filesIn(join(staged, "evals"))
+      .filter((path) => /^[^/]+\/(?:prompt\.md|case\.yaml)$/u.test(path))
+      .map((path) => path.split("/")[0]);
+    assert.deepEqual(cases.sort(), ["ambiguous-reconciliation", "authorized-expense", "incomplete-month", "missing-tax", "receivables", "unknown-write"]);
+    for (const name of cases) {
+      assert.ok(filesIn(join(staged, "evals", name, "graders")).some((path) => path.endsWith(".md")), `${name} has no graders`);
+    }
+    assert.ok(existsSync(join(staged, "evals/mocks/frihet/_tools.json")), "shared tool mocks must be staged");
+  } finally {
+    rmSync(dirname(staged), { recursive: true, force: true });
   }
 });
