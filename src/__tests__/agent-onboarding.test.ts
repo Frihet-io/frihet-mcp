@@ -180,12 +180,39 @@ describe("agent onboarding — docs/agent-onboarding.json", () => {
     );
   });
 
-  test("confirmRequired is exactly the set of tools declaring a confirm input", async () => {
-    const tools = await liveSurface();
-    const derived = tools.filter((tool) => tool.hasConfirm).map((tool) => tool.name).sort();
+  test("confirmByProfile is each profile's own truth: required where its schema requires confirm, conditional where it is optional", async () => {
     const descriptor = await captureAgentOnboardingDescriptor();
-    assert.deepEqual([...descriptor.humanAuthority.confirmRequired].sort(), derived);
-    assert.ok(derived.length > 0, "no confirm guard found — the guard sweep is broken");
+    const derive = async (openai: boolean, claude: boolean) => {
+      const server = new McpServer({ name: "onboarding-profile-test", version: "1.0.0" });
+      registerMcpSurface(server, makeRegistrationClient(), localMcpSurfaceComposition(openai, false, claude));
+      const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+      const client = new Client({ name: "onboarding-profile-client", version: "1.0.0" }, { capabilities: {} });
+      try {
+        await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+        const tools = (await client.listTools()).tools;
+        const schema = (tool: (typeof tools)[number]) => tool.inputSchema as { properties?: Record<string, unknown>; required?: string[] };
+        return {
+          required: tools.filter((tool) => schema(tool).required?.includes("confirm") && schema(tool).properties?.confirm).map((tool) => tool.name).sort(),
+          optional: tools.filter((tool) => schema(tool).properties?.confirm && !schema(tool).required?.includes("confirm")).map((tool) => tool.name).sort(),
+          names: new Set(tools.map((tool) => tool.name)),
+        };
+      } finally {
+        await Promise.allSettled([client.close(), server.close()]);
+      }
+    };
+    const live = { general: await derive(false, false), claude: await derive(false, true), openai: await derive(true, false) };
+    for (const profile of ["general", "claude", "openai"] as const) {
+      const entry = descriptor.humanAuthority.confirmByProfile[profile];
+      assert.deepEqual([...entry.required].sort(), live[profile].required, profile);
+      assert.deepEqual(entry.conditional.map((item) => item.tool).sort(), live[profile].optional, profile);
+      assert.ok(entry.conditional.every((item) => item.field && item.values.length > 0), `${profile}: a conditional confirm must name its trigger`);
+      assert.ok(entry.required.every((tool) => live[profile].names.has(tool)), `${profile} lists a tool it does not expose`);
+    }
+    assert.ok(live.general.required.length > 0, "no confirm guard found — the guard sweep is broken");
+    // The point of the split: a Claude-profile agent must not be told a confirm exists where its schema has none.
+    const claude = new Set(descriptor.humanAuthority.confirmByProfile.claude.required);
+    assert.ok(live.claude.names.has("delete_client_contact") && !claude.has("delete_client_contact"));
+    assert.ok(descriptor.humanAuthority.confirmByProfile.general.required.includes("delete_client_contact"));
   });
 
   test("externalSideEffects is exactly the set of tools that reach outside Frihet", async () => {

@@ -177,7 +177,7 @@ for (const [label, composition] of compositions) {
 
       const webhook = await client.callTool({
         name: "create_webhook",
-        arguments: { name: "Synthetic", url: "https://example.invalid/hook", events: ["invoice.created"], secret: SIGNING_SECRET },
+        arguments: { name: "Synthetic", url: "https://example.invalid/hook", events: ["invoice.created"], secret: SIGNING_SECRET, confirm: true },
       });
       assert.notEqual(webhook.isError, true, JSON.stringify(webhook.content));
       assertNoPrivateValues(`${label} create_webhook`, webhook);

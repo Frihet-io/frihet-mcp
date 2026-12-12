@@ -126,12 +126,20 @@ const NATIVE_CONFIRM = [
   "ticketbai_submit", "verifactu_resubmit",
 ].sort();
 
+/** Tools whose interlock depends on an argument (status): optional confirm, required only on the risky values. */
+const CONDITIONAL = Object.entries(WRITE_EFFECTS).filter(([, v]) => v.interlock === "conditional").map(([name]) => name).sort();
+
 /** Guarded tools that the frozen Claude contract exposes WITHOUT a confirm input. */
 const CLAUDE_PENDING_CONTRACT_DECISION = [
-  "delete_client_contact", "delete_client_note", "delete_deposit", "delete_product", "delete_vendor",
+  "create_webhook", "delete_client_contact", "delete_client_note", "delete_deposit", "delete_product", "delete_vendor",
   "delete_webhook", "frihet_gl_entry_approve", "frihet_gl_entry_reject", "frihet_portal_domain_remove",
-  "invite_team_member", "leave_approve", "leave_reject", "update_team_member_role",
+  "invite_team_member", "leave_approve", "leave_reject", "update_team_member_role", "update_webhook",
 ].sort();
+
+const hasConfirmProperty = (tool: ToolDescriptor) =>
+  Boolean((tool.inputSchema.properties as Record<string, unknown> | undefined)?.confirm);
+
+const META_TOOLS = new Set(["list_tool_groups", "search_tools", "describe_tool"]);
 
 const requiresConfirm = (tool: ToolDescriptor) =>
   Boolean((tool.inputSchema.properties as Record<string, unknown> | undefined)?.confirm)
@@ -150,39 +158,48 @@ describe("effect classification is a gate", () => {
       };
       for (const name of writes) counts[WRITE_EFFECTS[name]!.effect]++;
       assert.deepEqual(counts, {
-        read: 87, reversible_modify: 42, permanent_delete: 13, external_communication: 10, fiscal_effect: 13, privilege_change: 3,
+        read: 87, reversible_modify: 38, permanent_delete: 13, external_communication: 12, fiscal_effect: 15, privilege_change: 3,
       });
       assert.equal(Object.values(counts).reduce((a, b) => a + b, 0), tools.length);
-      assert.equal(GUARDED.length, 36);
+      assert.equal(GUARDED.length, 38);
+      assert.deepEqual(CONDITIONAL, ["create_invoice", "create_quote", "update_invoice", "update_quote"]);
+      assert.equal(Object.values(WRITE_EFFECTS).filter((entry) => entry.interlock === "none").length, 39);
     } finally {
       await close();
     }
   });
 
-  test("exactly the guarded tools declare a required confirm; no other tool grew one", async () => {
+  test("guarded tools declare a required confirm, conditional ones an optional one; no other tool grew one", async () => {
     const { api } = recordingApi();
     for (const [local, grouped] of [[true, false], [true, true], [false, false], [false, true]] as const) {
-      const { tools, close } = await connect(api, "general", local, grouped);
+      const { client, tools, close } = await connect(api, "general", local, grouped);
       try {
         const withConfirm = tools.filter((tool) => (tool.inputSchema.properties as Record<string, unknown> | undefined)?.confirm);
-        assert.deepEqual(withConfirm.map((tool) => tool.name).sort(), GUARDED, `local=${local} grouped=${grouped}`);
-        assert.ok(withConfirm.every(requiresConfirm), "confirm must be required, not optional");
+        assert.deepEqual(withConfirm.map((tool) => tool.name).sort(), [...GUARDED, ...CONDITIONAL].sort(), `local=${local} grouped=${grouped}`);
+        assert.ok(withConfirm.filter((tool) => GUARDED.includes(tool.name)).every(requiresConfirm), "confirm must be required, not optional");
+        assert.ok(withConfirm.filter((tool) => CONDITIONAL.includes(tool.name)).every((tool) => !requiresConfirm(tool)), "conditional confirm must be optional (drafts stay frictionless)");
         // Discovery must tell the agent up front, or its first call dies on validation.
-        if (grouped) for (const tool of withConfirm) assert.match(tool.description ?? "", /Requires confirm=true/u, `${tool.name} (grouped=${grouped})`);
+        if (grouped) {
+          for (const tool of withConfirm.filter((candidate) => GUARDED.includes(candidate.name))) assert.match(tool.description ?? "", /Requires confirm=true/u, tool.name);
+          // Conditional tools are not collapsed with a marker (confirm is optional); describe_tool carries the rule.
+          const described = await call(client, "describe_tool", { name: "create_invoice" });
+          assert.match(textOf(described), /Setting status to sent or cancelled requires confirm=true/u);
+        }
       } finally {
         await close();
       }
     }
   });
 
-  test("17 guarded tools carried their own confirm; 19 are added by the policy", () => {
+  test("17 guarded tools carried their own confirm; 21 are added by the policy", () => {
     const raw: Record<string, { inputSchema?: unknown }> = {};
     registerAllTools({ registerTool: (name: string, config: { inputSchema?: unknown }) => { raw[name] = config; } } as unknown as McpServer, recordingApi().api);
     const shapeOf = (schema: unknown) => ((schema as { shape?: object })?.shape ?? schema ?? {}) as Record<string, unknown>;
     const native = Object.keys(raw).filter((name) => "confirm" in shapeOf(raw[name]!.inputSchema)).sort();
     assert.deepEqual(native, NATIVE_CONFIRM);
     assert.deepEqual(native.filter((name) => !GUARDED.includes(name)), [], "a native confirm outside the map is unclassified");
-    assert.equal(GUARDED.length - native.length, 19);
+    assert.equal(GUARDED.length - native.length, 21);
+    assert.deepEqual(native.filter((name) => CONDITIONAL.includes(name)), []);
   });
 });
 
@@ -212,9 +229,11 @@ describe("zero effect without the interlock", () => {
             }
           }
           const refused = await call(client, name, validArgs(tool, false));
-          assert.equal((refused as { _meta?: Record<string, unknown> })._meta?.["io.frihet/confirmationRequired"], true, name);
           assert.match(textOf(refused), /confirm=true/u);
-          assert.match(textOf(refused), /not proof/u, `${name} must not present confirm as human approval`);
+          if (!NATIVE_CONFIRM.includes(name)) {
+            assert.equal((refused as { _meta?: Record<string, unknown> })._meta?.["io.frihet/confirmationRequired"], true, name);
+            assert.match(textOf(refused), /not proof/u, `${name} must not present confirm as human approval`);
+          }
         }
       } finally {
         await close();
@@ -258,6 +277,153 @@ describe("zero effect without the interlock", () => {
   });
 });
 
+describe("argument-conditional interlock: statuses that issue, cancel or send", () => {
+  const RISKY: Record<string, string[]> = {
+    create_invoice: ["sent", "cancelled"],
+    update_invoice: ["sent", "cancelled"],
+    create_quote: ["sent"],
+    update_quote: ["sent"],
+  };
+  const SAFE: Record<string, string[]> = {
+    create_invoice: ["draft", "paid", "overdue"],
+    update_invoice: ["draft", "paid", "overdue"],
+    create_quote: ["draft", "accepted", "rejected", "expired"],
+    update_quote: ["draft", "accepted", "rejected", "expired"],
+  };
+  const withStatus = (tool: ToolDescriptor, status: string | undefined, confirm?: unknown) => {
+    const args = validArgs(tool, confirm);
+    if (status === undefined) delete args.status;
+    else args.status = status;
+    return args;
+  };
+
+  for (const [local, grouped] of [[true, false], [false, true]] as const) {
+    test(`risky status without confirm makes zero API calls, twice (local=${local}, grouped=${grouped})`, async () => {
+      const { api, calls } = recordingApi();
+      const { client, tools, close } = await connect(api, "general", local, grouped);
+      try {
+        for (const [name, statuses] of Object.entries(RISKY)) {
+          const tool = tools.find((candidate) => candidate.name === name)!;
+          for (const status of statuses) for (const confirm of [undefined, false]) for (const attempt of [1, 2]) {
+            const result = await call(client, name, withStatus(tool, status, confirm));
+            assert.equal(result.isError, true, `${name} status=${status} confirm=${String(confirm)} #${attempt}`);
+            assert.equal(calls.length, 0, `${name} status=${status} reached the API: ${calls.join(" | ")}`);
+          }
+          const refused = await call(client, name, withStatus(tool, statuses[0], false));
+          assert.match(textOf(refused), new RegExp(`status=${statuses[0]}.*confirm=true|confirm=true.*${statuses[0]}`, "su"));
+          assert.match(textOf(refused), /not proof/u);
+        }
+      } finally {
+        await close();
+      }
+    });
+
+    test(`draft, other statuses and no status stay frictionless; confirm=true proceeds once (local=${local}, grouped=${grouped})`, async () => {
+      const { api, calls } = recordingApi();
+      const { client, tools, close } = await connect(api, "general", local, grouped);
+      try {
+        for (const name of CONDITIONAL) {
+          const tool = tools.find((candidate) => candidate.name === name)!;
+          for (const status of [undefined, ...SAFE[name]!]) {
+            calls.length = 0;
+            const result = await call(client, name, withStatus(tool, status, undefined));
+            assert.equal((result as { _meta?: Record<string, unknown> })._meta?.["io.frihet/confirmationRequired"], undefined, `${name} status=${String(status)} was asked to confirm`);
+            assert.ok(calls.length >= 1, `${name} status=${String(status)} was blocked`);
+          }
+          for (const status of RISKY[name]!) {
+            calls.length = 0;
+            const result = await call(client, name, withStatus(tool, status, true));
+            assert.equal((result as { _meta?: Record<string, unknown> })._meta?.["io.frihet/confirmationRequired"], undefined, `${name} re-asked for confirmation`);
+            assert.equal(calls.length, 1, `${name} status=${status} must make exactly one API call: ${calls.join(" | ")}`);
+            assert.ok(!calls[0]!.includes("confirm"), `${name} forwarded the interlock flag: ${calls[0]}`);
+          }
+        }
+      } finally {
+        await close();
+      }
+    });
+  }
+
+  test("over HTTP: a sent/cancelled invoice or sent quote sends no request without confirm, and the body never carries the flag", async () => {
+    const originalFetch = globalThis.fetch;
+    const requests: Array<{ method: string; path: string; body: string }> = [];
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+      requests.push({ method: init?.method ?? "GET", path: new URL(String(input)).pathname, body: String(init?.body ?? "") });
+      return new Response(JSON.stringify({ id: "x1" }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as typeof fetch;
+    const { client, tools, close } = await connect(new FrihetClient("fri_synthetic_not_a_credential", "https://api.example.test/v1"), "general");
+    try {
+      for (const [name, status] of [["create_invoice", "sent"], ["update_invoice", "cancelled"], ["create_quote", "sent"], ["update_quote", "sent"]] as const) {
+        const tool = tools.find((candidate) => candidate.name === name)!;
+        assert.equal((await call(client, name, withStatus(tool, status, undefined))).isError, true);
+        assert.equal((await call(client, name, withStatus(tool, status, false))).isError, true);
+      }
+      assert.equal(requests.length, 0);
+      const tool = tools.find((candidate) => candidate.name === "update_invoice")!;
+      await call(client, "update_invoice", withStatus(tool, "sent", true));
+      assert.equal(requests.length, 1);
+      assert.ok(["PUT", "PATCH"].includes(requests[0]!.method));
+      assert.doesNotMatch(requests[0]!.body, /confirm/u);
+      assert.match(requests[0]!.body, /"status":"sent"/u);
+    } finally {
+      await close();
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+describe("a native boolean confirm is not pre-empted", () => {
+  test("period_close and delete_invoice return their own refusal text, with zero calls", async () => {
+    const { api, calls } = recordingApi();
+    const { client, tools, close } = await connect(api, "general");
+    try {
+      const periodClose = await call(client, "period_close", validArgs(tools.find((tool) => tool.name === "period_close")!, false));
+      assert.match(textOf(periodClose), /confirm=true is required to close an accounting period/u);
+      assert.equal((periodClose as { _meta?: unknown })._meta, undefined, "the policy answered instead of the handler");
+      const deleteInvoice = await call(client, "delete_invoice", validArgs(tools.find((tool) => tool.name === "delete_invoice")!, false));
+      assert.match(textOf(deleteInvoice), /VeriFactu/u);
+      assert.equal(calls.length, 0);
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("every composition classifies its writes", () => {
+  for (const mode of ["general", "claude", "openai", "google", "muse"] as const) {
+    for (const [local, grouped] of [[true, false], [true, true], [false, false], [false, true]] as const) {
+      test(`${mode} local=${local} grouped=${grouped}`, async () => {
+        const { api } = recordingApi();
+        const { tools, close } = await connect(api, mode, local, grouped);
+        try {
+          const real = tools.filter((tool) => !META_TOOLS.has(tool.name));
+          const writes = real.filter((tool) => tool.annotations?.readOnlyHint !== true);
+          assert.deepEqual(writes.filter((tool) => !Object.hasOwn(WRITE_EFFECTS, tool.name)).map((tool) => tool.name), [], "unclassified write tool");
+          assert.deepEqual(real.filter((tool) => tool.annotations?.readOnlyHint === true && Object.hasOwn(WRITE_EFFECTS, tool.name)).map((tool) => tool.name), [], "classified write is advertised read-only");
+          // OpenAI owns its confirm on every write (checked below); the per-entry rules cover the other profiles.
+          for (const tool of mode === "openai" ? [] : real) {
+            const entry = WRITE_EFFECTS[tool.name];
+            if (entry?.interlock === "confirm") {
+              const expected = mode === "claude" ? NATIVE_CONFIRM.includes(tool.name) : true;
+              assert.equal(requiresConfirm(tool), expected, `${mode}: ${tool.name} required confirm`);
+            } else if (entry?.interlock === "conditional") {
+              assert.equal(hasConfirmProperty(tool), mode === "general" || mode === "google" || mode === "muse", `${mode}: ${tool.name} conditional confirm`);
+              assert.equal(requiresConfirm(tool), false, `${mode}: ${tool.name} conditional confirm must not be required`);
+            } else if (entry) {
+              assert.equal(hasConfirmProperty(tool), false, `${mode}: unguarded ${tool.name} grew a confirm`);
+            } else {
+              assert.equal(hasConfirmProperty(tool), false, `${mode}: unclassified read ${tool.name} declares confirm`);
+            }
+          }
+          if (mode === "openai") assert.ok(writes.every(requiresConfirm), "an OpenAI write lacks the reviewed confirm");
+        } finally {
+          await close();
+        }
+      });
+    }
+  }
+});
+
 describe("profiles with frozen descriptors", () => {
   test("OpenAI: every write already requires confirm (profile-owned); the policy adds nothing", async () => {
     const { api } = recordingApi();
@@ -273,7 +439,7 @@ describe("profiles with frozen descriptors", () => {
     }
   });
 
-  test("Claude: the 13 guarded tools without a confirm input are the pending contract decision", async () => {
+  test("Claude: the 15 guarded tools and 4 status paths without a confirm input are the pending contract decision", async () => {
     const { api } = recordingApi();
     for (const grouped of [false, true]) {
       const { tools, close } = await connect(api, "claude", true, grouped);
@@ -281,6 +447,10 @@ describe("profiles with frozen descriptors", () => {
         const guarded = tools.filter((tool) => GUARDED.includes(tool.name));
         assert.deepEqual(guarded.filter((tool) => !requiresConfirm(tool)).map((tool) => tool.name).sort(), CLAUDE_PENDING_CONTRACT_DECISION);
         assert.deepEqual(guarded.filter(requiresConfirm).map((tool) => tool.name).sort(), NATIVE_CONFIRM.filter((name) => guarded.some((tool) => tool.name === name)));
+        // The status paths that issue/cancel/send have no MCP interlock in the frozen Claude contract either.
+        const conditional = tools.filter((tool) => CONDITIONAL.includes(tool.name));
+        assert.deepEqual(conditional.map((tool) => tool.name).sort(), CONDITIONAL);
+        assert.deepEqual(conditional.filter(hasConfirmProperty), [], "Claude contract changed: update the pending decision");
       } finally {
         await close();
       }
@@ -466,14 +636,21 @@ describe("applyEffectPolicy unit contract", () => {
     assert.equal(reached, 1);
   });
 
-  test("the added flag is stripped before the handler; a native flag is left alone", async () => {
+  test("the added flag is stripped before the handler", async () => {
     const { server, registered } = stub();
     const seen: unknown[] = [];
     server.registerTool("delete_client", { inputSchema: { id: z.string() } }, (args: unknown) => { seen.push(args); });
-    server.registerTool("delete_invoice", { inputSchema: { id: z.string(), confirm: z.boolean() } }, (args: unknown) => { seen.push(args); });
     await registered.delete_client!.handler({ id: "c1", confirm: true }, {});
-    await registered.delete_invoice!.handler({ id: "i1", confirm: true }, {});
-    assert.deepEqual(seen, [{ id: "c1" }, { id: "i1", confirm: true }]);
+    assert.deepEqual(seen, [{ id: "c1" }]);
+  });
+
+  test("a tool with its own boolean confirm is not wrapped: its handler and refusal text run", () => {
+    const { server, registered } = stub();
+    const config = { inputSchema: { id: z.string(), confirm: z.boolean() } };
+    const handler = () => undefined;
+    server.registerTool("delete_invoice", config, handler);
+    assert.equal(registered.delete_invoice!.config, config);
+    assert.equal(registered.delete_invoice!.handler, handler);
   });
 
   test("z.object and raw-shape schemas both gain a required confirm; strictness survives", () => {
@@ -494,12 +671,32 @@ describe("applyEffectPolicy unit contract", () => {
     assert.throws(() => server.registerTool("delete_expense", { inputSchema: new (class Odd {})() }, () => undefined), /cannot add a confirm input/u);
   });
 
-  test("a guarded tool with no input schema still gets a required confirm", () => {
+  test("a guarded tool with no input schema fails registration instead of getting a synthesized one", () => {
+    const { server } = stub();
+    for (const name of ["delete_client", "create_invoice"]) {
+      assert.throws(() => server.registerTool(name, { description: "d" }, () => undefined), /cannot add a confirm input/u, name);
+    }
+  });
+
+  test("conditional tools: confirm is optional, required only for the risky status, and never forwarded", async () => {
     const { server, registered } = stub();
-    server.registerTool("period_close", { description: "d" }, () => undefined);
-    const schema = registered.period_close!.config.inputSchema as Record<string, z.ZodType>;
-    assert.deepEqual(Object.keys(schema), ["confirm"]);
-    assert.equal(schema.confirm!.safeParse(undefined).success, false);
+    const seen: unknown[] = [];
+    server.registerTool("create_invoice", { description: "d", inputSchema: { status: z.string().optional() } }, (args: unknown) => { seen.push(args); return { ok: true }; });
+    const schema = registered.create_invoice!.config.inputSchema as Record<string, z.ZodType>;
+    assert.equal(schema.confirm!.safeParse(undefined).success, true, "confirm must be optional");
+    const handler = registered.create_invoice!.handler;
+    for (const status of ["sent", "cancelled", "SENT", " Cancelled "]) {
+      for (const confirm of [undefined, false, "true", 1, null]) {
+        assert.equal(((await handler({ status, confirm }, {})) as { isError?: boolean }).isError, true, `${status}/${String(confirm)}`);
+      }
+    }
+    assert.equal(seen.length, 0);
+    for (const args of [{}, { status: "draft" }, { status: "paid" }, { status: undefined, confirm: false }]) {
+      assert.deepEqual(await handler(args, {}), { ok: true });
+    }
+    assert.deepEqual(await handler({ status: "sent", confirm: true }, {}), { ok: true });
+    assert.ok(seen.every((args) => !("confirm" in (args as object))), "the interlock flag leaked to the handler");
+    assert.equal(seen.length, 5);
   });
 
   test("unguarded and unknown tools pass through untouched", () => {

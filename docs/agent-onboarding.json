@@ -104,44 +104,118 @@
   },
   "humanAuthority": {
     "rule": "Do not call a tool with non-empty externalSideEffects, and do not set confirm=true, without an explicit human instruction for that specific action.",
-    "confirmRequired": [
-      "delete_client",
-      "delete_client_contact",
-      "delete_client_note",
-      "delete_deposit",
-      "delete_expense",
-      "delete_invoice",
-      "delete_product",
-      "delete_quote",
-      "delete_recurring_invoice",
-      "delete_time_entry",
-      "delete_vendor",
-      "delete_webhook",
-      "face_submit",
-      "frihet_gl_entry_approve",
-      "frihet_gl_entry_reject",
-      "frihet_portal_domain_remove",
-      "gestoria_message_send",
-      "gestoria_template_bulk_send",
-      "invite_team_member",
-      "issue_invoice",
-      "ksef_submit",
-      "leave_approve",
-      "leave_reject",
-      "match_transaction_to_invoice",
-      "period_close",
-      "period_reopen",
-      "refund_deposit",
-      "refund_sale",
-      "remove_team_member",
-      "run_recurring_now",
-      "send_einvoice",
-      "send_invoice",
-      "send_quote",
-      "ticketbai_submit",
-      "update_team_member_role",
-      "verifactu_resubmit"
-    ],
+    "confirmByProfile": {
+      "general": {
+        "required": [
+          "create_webhook",
+          "delete_client",
+          "delete_client_contact",
+          "delete_client_note",
+          "delete_deposit",
+          "delete_expense",
+          "delete_invoice",
+          "delete_product",
+          "delete_quote",
+          "delete_recurring_invoice",
+          "delete_time_entry",
+          "delete_vendor",
+          "delete_webhook",
+          "face_submit",
+          "frihet_gl_entry_approve",
+          "frihet_gl_entry_reject",
+          "frihet_portal_domain_remove",
+          "gestoria_message_send",
+          "gestoria_template_bulk_send",
+          "invite_team_member",
+          "issue_invoice",
+          "ksef_submit",
+          "leave_approve",
+          "leave_reject",
+          "match_transaction_to_invoice",
+          "period_close",
+          "period_reopen",
+          "refund_deposit",
+          "refund_sale",
+          "remove_team_member",
+          "run_recurring_now",
+          "send_einvoice",
+          "send_invoice",
+          "send_quote",
+          "ticketbai_submit",
+          "update_team_member_role",
+          "update_webhook",
+          "verifactu_resubmit"
+        ],
+        "conditional": [
+          {
+            "tool": "create_invoice",
+            "field": "status",
+            "values": [
+              "sent",
+              "cancelled"
+            ]
+          },
+          {
+            "tool": "create_quote",
+            "field": "status",
+            "values": [
+              "sent"
+            ]
+          },
+          {
+            "tool": "update_invoice",
+            "field": "status",
+            "values": [
+              "sent",
+              "cancelled"
+            ]
+          },
+          {
+            "tool": "update_quote",
+            "field": "status",
+            "values": [
+              "sent"
+            ]
+          }
+        ]
+      },
+      "claude": {
+        "required": [
+          "delete_invoice",
+          "delete_quote",
+          "delete_recurring_invoice",
+          "delete_time_entry",
+          "match_transaction_to_invoice",
+          "refund_deposit",
+          "remove_team_member",
+          "run_recurring_now",
+          "send_invoice",
+          "verifactu_resubmit"
+        ],
+        "conditional": []
+      },
+      "openai": {
+        "required": [
+          "create_client",
+          "create_client_contact",
+          "create_client_note",
+          "create_expense",
+          "create_invoice",
+          "create_product",
+          "create_quote",
+          "create_vendor",
+          "delete_client_contact",
+          "delete_client_note",
+          "delete_quote",
+          "log_client_activity",
+          "update_client",
+          "update_expense",
+          "update_product",
+          "update_vendor"
+        ],
+        "conditional": []
+      }
+    },
     "externalSideEffects": [
       {
         "tool": "create_client",

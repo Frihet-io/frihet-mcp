@@ -39,13 +39,24 @@ export type EffectClass =
 
 interface WriteEffect {
   readonly effect: EffectClass;
-  /** `confirm`: a call without `confirm === true` is refused before the handler. */
-  readonly interlock: "confirm" | "none";
+  /**
+   * `confirm`: a call without `confirm === true` is refused before the handler.
+   * `conditional`: the same refusal, but only when `when.field` holds one of
+   * `when.values` (status "sent" issues a numbered invoice); every other call,
+   * drafts included, is untouched and `confirm` stays optional.
+   */
+  readonly interlock: "confirm" | "conditional" | "none";
+  readonly when?: { readonly field: string; readonly values: readonly string[] };
 }
 
 const rm = (): WriteEffect => ({ effect: "reversible_modify", interlock: "none" });
 const guarded = (effect: EffectClass): WriteEffect => ({ effect, interlock: "confirm" });
 const unguarded = (effect: EffectClass): WriteEffect => ({ effect, interlock: "none" });
+const whenStatus = (effect: EffectClass, ...values: string[]): WriteEffect => ({
+  effect,
+  interlock: "conditional",
+  when: { field: "status", values },
+});
 
 /**
  * Every non-read tool of the general composition. A new write tool that is not
@@ -75,12 +86,16 @@ export const WRITE_EFFECTS: Readonly<Record<string, WriteEffect>> = {
   run_recurring_now: guarded("external_communication"),
   gestoria_message_send: guarded("external_communication"),
   gestoria_template_bulk_send: guarded("external_communication"),
-  // Open-world but no interlock in this slice: a synthetic event to an endpoint
-  // the workspace already configured, or configuration of such endpoints.
+  // A caller-supplied url receives business events: data egress to any endpoint.
+  create_webhook: guarded("external_communication"),
+  update_webhook: guarded("external_communication"),
+  // Open-world but no interlock: a synthetic event to an endpoint the workspace
+  // already configured, and an idempotent channel resync.
   test_webhook: unguarded("external_communication"),
-  create_webhook: unguarded("external_communication"),
-  update_webhook: unguarded("external_communication"),
   sync_channel: unguarded("external_communication"),
+  // status "sent" marks a quote as sent, bypassing send_quote's recipient-bound path.
+  create_quote: whenStatus("external_communication", "sent"),
+  update_quote: whenStatus("external_communication", "sent"),
 
   // fiscal_effect
   issue_invoice: guarded("fiscal_effect"),
@@ -96,6 +111,10 @@ export const WRITE_EFFECTS: Readonly<Record<string, WriteEffect>> = {
   period_close: guarded("fiscal_effect"),
   period_reopen: guarded("fiscal_effect"),
   create_credit_note: unguarded("fiscal_effect"),
+  // status "sent" makes the backend issue the invoice synchronously (numbering,
+  // counter) and "cancelled" is the effect delete_invoice guards.
+  create_invoice: whenStatus("fiscal_effect", "sent", "cancelled"),
+  update_invoice: whenStatus("fiscal_effect", "sent", "cancelled"),
 
   // privilege_change
   invite_team_member: guarded("privilege_change"),
@@ -108,8 +127,6 @@ export const WRITE_EFFECTS: Readonly<Record<string, WriteEffect>> = {
 
   // reversible_modify: low risk, deliberately frictionless.
   duplicate_invoice: rm(),
-  create_invoice: rm(),
-  update_invoice: rm(),
   mark_invoice_paid: rm(),
   apply_late_fee: rm(),
   create_expense: rm(),
@@ -121,8 +138,6 @@ export const WRITE_EFFECTS: Readonly<Record<string, WriteEffect>> = {
   create_client_note: rm(),
   create_product: rm(),
   update_product: rm(),
-  create_quote: rm(),
-  update_quote: rm(),
   create_vendor: rm(),
   update_vendor: rm(),
   create_deposit: rm(),
@@ -139,6 +154,10 @@ export const WRITE_EFFECTS: Readonly<Record<string, WriteEffect>> = {
   pause_recurring_invoice: rm(),
   resume_recurring_invoice: rm(),
   gestoria_template_create: rm(),
+  // Adding a domain asks the hosting provider to serve it and is undone by
+  // frihet_portal_domain_remove, which is guarded because removal takes the
+  // white-label portal down for clients. The onboarding-link tool only returns a
+  // link and sends no email; the caller delivers it.
   frihet_portal_domain_add: rm(),
   frihet_portal_domain_verify: rm(),
   frihet_portal_onboard_link_generate: rm(),
@@ -157,16 +176,22 @@ const EFFECT_TEXT: Readonly<Record<EffectClass, string>> = {
   privilege_change: "it changes who can access the workspace",
 };
 
-const CONFIRM_FIELD = z
-  .boolean()
-  .describe(
-    "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. " +
-      "/ Debe ser true para continuar. Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion.",
-  );
 
-const DESCRIPTION_SUFFIX =
-  " Requires confirm=true (local interlock; set only after the user authorizes this exact action). " +
-  "/ Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).";
+const SAFE_USE =
+  "A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. " +
+  "/ Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion.";
+
+const CONFIRM_FIELD = z.boolean().describe(`Must be true to proceed. ${SAFE_USE}`);
+
+function conditionalField(when: NonNullable<WriteEffect["when"]>) {
+  const values = when.values.join(" or ");
+  return z
+    .boolean()
+    .optional()
+    .describe(
+      `Optional; must be true only when ${when.field} is ${values}. Omit it for drafts and every other value. ${SAFE_USE}`,
+    );
+}
 
 type Shape = Record<string, unknown>;
 
@@ -179,25 +204,33 @@ function shapeOf(schema: unknown): Shape | undefined {
   return Object.getPrototypeOf(schema) === Object.prototype ? (schema as Shape) : undefined;
 }
 
-function withConfirm(name: string, schema: unknown): unknown {
-  if (schema === undefined) return { confirm: CONFIRM_FIELD };
+function withConfirm(name: string, schema: unknown, field: unknown): unknown {
   const extend = (schema as { extend?: unknown } | null)?.extend;
   if (typeof extend === "function") {
-    return (extend as (shape: Shape) => unknown).call(schema, { confirm: CONFIRM_FIELD });
+    return (extend as (shape: Shape) => unknown).call(schema, { confirm: field });
   }
-  if (shapeOf(schema) === schema) return { ...(schema as Shape), confirm: CONFIRM_FIELD };
-  // Fail loudly: silently skipping would leave a guarded tool open.
+  if (schema !== undefined && shapeOf(schema) === schema) return { ...(schema as Shape), confirm: field };
+  // Fail closed: skipping would leave a guarded tool open, and a synthesized
+  // schema would not match a handler written for no input.
   throw new Error(`effect-policy: cannot add a confirm input to ${name}`);
 }
+
+// Compare the way a backend that normalizes would: "SENT" or " sent " is still sent.
+const normalized = (value: unknown) => (typeof value === "string" ? value.trim().toLowerCase() : value);
 
 /**
  * Wrap `server.registerTool` so every guarded tool refuses a call without
  * `confirm === true` BEFORE its handler runs. Install it last (just before the
  * tools are registered): it then sees each tool's config first, so the
  * `confirm` field it adds is visible to grouped discovery, and its check is the
- * innermost one, so nothing downstream can strip the flag first. A tool that
- * already declares `confirm` keeps its own handler check; this adds the strict
- * `=== true` test in front of it.
+ * innermost one, so nothing downstream can strip the flag first.
+ *
+ * - `confirm` tools: required boolean, refused unless exactly `true`.
+ * - `conditional` tools: optional boolean, required only when the status holds a
+ *   risky value; drafts and other values pass with no friction.
+ * - A tool that already declares its own `confirm` is registered untouched: its
+ *   handler keeps its own refusal text (the SDK already rejects non-booleans).
+ * - A guarded tool whose schema cannot take the field fails registration.
  */
 export function applyEffectPolicy(server: unknown): void {
   const target = server as {
@@ -206,27 +239,36 @@ export function applyEffectPolicy(server: unknown): void {
   const registerTool = target.registerTool.bind(target);
   target.registerTool = (name, config, handler) => {
     const entry = Object.hasOwn(WRITE_EFFECTS, name) ? WRITE_EFFECTS[name] : undefined;
-    if (entry?.interlock !== "confirm") return registerTool(name, config, handler);
+    if (entry === undefined || entry.interlock === "none") return registerTool(name, config, handler);
+    if ("confirm" in (shapeOf(config.inputSchema) ?? {})) return registerTool(name, config, handler);
 
-    const native = shapeOf(config.inputSchema) !== undefined && "confirm" in (shapeOf(config.inputSchema) as Shape);
-    const finalConfig = native
-      ? config
-      : {
-          ...config,
-          inputSchema: withConfirm(name, config.inputSchema),
-          description: `${typeof config.description === "string" ? config.description : ""}${DESCRIPTION_SUFFIX}`,
-        };
-    const refusal =
-      `Error: ${name} requires confirm=true because ${EFFECT_TEXT[entry.effect]}. ` +
+    const when = entry.interlock === "conditional" ? entry.when : undefined;
+    if (entry.interlock === "conditional" && when === undefined) {
+      throw new Error(`effect-policy: ${name} is conditional without a condition`);
+    }
+    const suffix = when
+      ? ` Setting ${when.field} to ${when.values.join(" or ")} requires confirm=true (local interlock; set only after the user authorizes this exact action). ` +
+        `/ Poner ${when.field} en ${when.values.join(" o ")} requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario).`
+      : " Requires confirm=true (local interlock; set only after the user authorizes this exact action). " +
+        "/ Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).";
+    const finalConfig = {
+      ...config,
+      inputSchema: withConfirm(name, config.inputSchema, when ? conditionalField(when) : CONFIRM_FIELD),
+      description: `${typeof config.description === "string" ? config.description : ""}${suffix}`,
+    };
+    const refusal = (trigger: string) =>
+      `Error: ${name}${trigger} requires confirm=true because ${EFFECT_TEXT[entry.effect]}. ` +
       "confirm=true is a local interlock, not proof that a person approved this action: set it only after the user has explicitly authorized this exact call. " +
       "No request was sent. / " +
-      `Se requiere confirm=true en ${name}. confirm=true es un cierre local, no prueba de aprobacion humana: ` +
+      `Se requiere confirm=true en ${name}${trigger}. confirm=true es un cierre local, no prueba de aprobacion humana: ` +
       "usalo solo tras la autorizacion expresa del usuario para esta llamada exacta. No se envio ninguna peticion.";
 
     return registerTool(name, finalConfig, (args: unknown, extra: unknown) => {
       const input = (args ?? {}) as Record<string, unknown>;
-      if (input.confirm !== true) return confirmationRequiredError(refusal);
-      if (native) return handler(args, extra);
+      const risky = when === undefined || when.values.includes(normalized(input[when.field]) as string);
+      if (risky && input.confirm !== true) {
+        return confirmationRequiredError(refusal(when ? ` with ${when.field}=${String(normalized(input[when.field]))}` : ""));
+      }
       // The flag belongs to this layer; handlers that forward their input must not see it.
       const forwarded = { ...input };
       delete forwarded.confirm;
