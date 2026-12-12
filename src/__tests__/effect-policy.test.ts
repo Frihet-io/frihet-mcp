@@ -1,0 +1,516 @@
+/**
+ * Effect policy: classification gate, zero-effect refusals, containment.
+ *
+ * Every refusal asserts the API client received ZERO calls of any kind (not
+ * just zero mutating ones). Everything runs through the real MCP SDK client
+ * and `registerMcpSurface`, the same path stdio and the Worker use.
+ *
+ * `confirm: true` is a local interlock, not proof of human approval; nothing
+ * here claims otherwise. Auth/scope/tenant checks belong to the backend: the
+ * HTTP-level tests only prove the MCP surfaces its refusals without echoing
+ * credentials or foreign identifiers.
+ */
+
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, test } from "node:test";
+
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod/v4";
+
+import { FrihetClient } from "../client.js";
+import type { IFrihetClient } from "../client-interface.js";
+import { applyEffectPolicy, WRITE_EFFECTS, type EffectClass } from "../effect-policy.js";
+import { localMcpSurfaceComposition, registerMcpSurface, remoteMcpSurfaceComposition } from "../server-composition.js";
+import { registerAllTools } from "../tools/register-all.js";
+
+type Mode = "general" | "claude" | "openai" | "google" | "muse";
+type ToolDescriptor = Awaited<ReturnType<Client["listTools"]>>["tools"][number];
+
+function composition(mode: Mode, local: boolean, grouped: boolean) {
+  const make = local ? localMcpSurfaceComposition : remoteMcpSurfaceComposition;
+  return make(mode === "openai", grouped, mode === "claude", mode === "google", mode === "muse");
+}
+
+/** An API double that records every call and answers `{}`. */
+function recordingApi() {
+  const calls: string[] = [];
+  const api = new Proxy({}, {
+    get: (_target, prop) => {
+      if (typeof prop !== "string" || ["then", "isDemoClient", "constructor"].includes(prop)) return undefined;
+      return (...args: unknown[]) => {
+        calls.push(`${prop}(${JSON.stringify(args)})`);
+        return Promise.resolve({});
+      };
+    },
+  }) as unknown as IFrihetClient;
+  return { api, calls };
+}
+
+async function connect(api: IFrihetClient, mode: Mode, local = true, grouped = false) {
+  const server = new McpServer({ name: "effect-policy-test", version: "1.0.0" });
+  registerMcpSurface(server, api, composition(mode, local, grouped));
+  const client = new Client({ name: "effect-policy-client", version: "1.0.0" });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  await Promise.all([client.connect(clientTransport), server.connect(serverTransport)]);
+  return {
+    server,
+    client,
+    tools: (await client.listTools()).tools,
+    close: () => Promise.allSettled([client.close(), server.close()]),
+  };
+}
+
+async function call(client: Client, name: string, args: Record<string, unknown>) {
+  try {
+    return await client.callTool({ name, arguments: args });
+  } catch (error) {
+    // The SDK may reject instead of returning isError for unknown tools.
+    return { isError: true as const, content: [{ type: "text", text: String(error) }] };
+  }
+}
+
+const textOf = (result: unknown) =>
+  (((result as { content?: unknown }).content as Array<{ text?: string }> | undefined) ?? []).map((part) => part.text ?? "").join("\n");
+
+/** Minimal valid arguments from a JSON schema; `confirm` is set by the caller. */
+function sample(schema: Record<string, unknown>): unknown {
+  const enumValues = schema.enum as unknown[] | undefined;
+  if (enumValues) return enumValues[0];
+  if (schema.const !== undefined) return schema.const;
+  const anyOf = (schema.anyOf ?? schema.oneOf) as Array<Record<string, unknown>> | undefined;
+  if (anyOf) return sample(anyOf[0]!);
+  switch (schema.type) {
+    case "string": {
+      if (schema.format === "email") return "ana@example.test";
+      if (schema.format === "date") return "2026-01-15";
+      if (schema.format === "date-time") return "2026-01-15T10:00:00.000Z";
+      if (schema.format === "uri") return "https://example.test/hook";
+      return "x".repeat(Math.max(2, Number(schema.minLength ?? 0)));
+    }
+    case "number":
+    case "integer":
+      return Math.max(1, Number(schema.minimum ?? 1));
+    case "boolean":
+      return true;
+    case "array":
+      return Array.from({ length: Number(schema.minItems ?? 0) }, () => sample((schema.items ?? {}) as Record<string, unknown>));
+    case "object": {
+      const properties = (schema.properties ?? {}) as Record<string, Record<string, unknown>>;
+      const required = (schema.required ?? []) as string[];
+      return Object.fromEntries(required.map((key) => [key, sample(properties[key] ?? {})]));
+    }
+    default:
+      return "x1";
+  }
+}
+
+function validArgs(tool: ToolDescriptor, confirm: unknown): Record<string, unknown> {
+  const args = sample(tool.inputSchema as Record<string, unknown>) as Record<string, unknown>;
+  if (confirm === undefined) delete args.confirm;
+  else args.confirm = confirm;
+  return args;
+}
+
+const GUARDED = Object.entries(WRITE_EFFECTS).filter(([, v]) => v.interlock === "confirm").map(([name]) => name).sort();
+
+/** Tools whose own descriptor already carried `confirm` before this policy existed. */
+const NATIVE_CONFIRM = [
+  "delete_invoice", "delete_quote", "delete_recurring_invoice", "delete_time_entry", "face_submit",
+  "issue_invoice", "match_transaction_to_invoice", "period_close", "period_reopen", "refund_deposit",
+  "refund_sale", "remove_team_member", "run_recurring_now", "send_invoice", "send_quote",
+  "ticketbai_submit", "verifactu_resubmit",
+].sort();
+
+/** Guarded tools that the frozen Claude contract exposes WITHOUT a confirm input. */
+const CLAUDE_PENDING_CONTRACT_DECISION = [
+  "delete_client_contact", "delete_client_note", "delete_deposit", "delete_product", "delete_vendor",
+  "delete_webhook", "frihet_gl_entry_approve", "frihet_gl_entry_reject", "frihet_portal_domain_remove",
+  "invite_team_member", "leave_approve", "leave_reject", "update_team_member_role",
+].sort();
+
+const requiresConfirm = (tool: ToolDescriptor) =>
+  Boolean((tool.inputSchema.properties as Record<string, unknown> | undefined)?.confirm)
+  && ((tool.inputSchema.required as string[] | undefined) ?? []).includes("confirm");
+
+describe("effect classification is a gate", () => {
+  test("every non-read tool of the general composition is classified, and the counts add up", async () => {
+    const { api } = recordingApi();
+    const { tools, close } = await connect(api, "general");
+    try {
+      const writes = tools.filter((tool) => tool.annotations?.readOnlyHint !== true).map((tool) => tool.name).sort();
+      assert.deepEqual(writes, Object.keys(WRITE_EFFECTS).sort(), "unclassified or stale WRITE_EFFECTS entry");
+      const reads = tools.length - writes.length;
+      const counts: Record<EffectClass | "read", number> = {
+        read: reads, reversible_modify: 0, permanent_delete: 0, external_communication: 0, fiscal_effect: 0, privilege_change: 0,
+      };
+      for (const name of writes) counts[WRITE_EFFECTS[name]!.effect]++;
+      assert.deepEqual(counts, {
+        read: 87, reversible_modify: 42, permanent_delete: 13, external_communication: 10, fiscal_effect: 13, privilege_change: 3,
+      });
+      assert.equal(Object.values(counts).reduce((a, b) => a + b, 0), tools.length);
+      assert.equal(GUARDED.length, 36);
+    } finally {
+      await close();
+    }
+  });
+
+  test("exactly the guarded tools declare a required confirm; no other tool grew one", async () => {
+    const { api } = recordingApi();
+    for (const [local, grouped] of [[true, false], [true, true], [false, false], [false, true]] as const) {
+      const { tools, close } = await connect(api, "general", local, grouped);
+      try {
+        const withConfirm = tools.filter((tool) => (tool.inputSchema.properties as Record<string, unknown> | undefined)?.confirm);
+        assert.deepEqual(withConfirm.map((tool) => tool.name).sort(), GUARDED, `local=${local} grouped=${grouped}`);
+        assert.ok(withConfirm.every(requiresConfirm), "confirm must be required, not optional");
+        // Discovery must tell the agent up front, or its first call dies on validation.
+        if (grouped) for (const tool of withConfirm) assert.match(tool.description ?? "", /Requires confirm=true/u, `${tool.name} (grouped=${grouped})`);
+      } finally {
+        await close();
+      }
+    }
+  });
+
+  test("17 guarded tools carried their own confirm; 19 are added by the policy", () => {
+    const raw: Record<string, { inputSchema?: unknown }> = {};
+    registerAllTools({ registerTool: (name: string, config: { inputSchema?: unknown }) => { raw[name] = config; } } as unknown as McpServer, recordingApi().api);
+    const shapeOf = (schema: unknown) => ((schema as { shape?: object })?.shape ?? schema ?? {}) as Record<string, unknown>;
+    const native = Object.keys(raw).filter((name) => "confirm" in shapeOf(raw[name]!.inputSchema)).sort();
+    assert.deepEqual(native, NATIVE_CONFIRM);
+    assert.deepEqual(native.filter((name) => !GUARDED.includes(name)), [], "a native confirm outside the map is unclassified");
+    assert.equal(GUARDED.length - native.length, 19);
+  });
+});
+
+describe("zero effect without the interlock", () => {
+  for (const [local, grouped] of [[true, false], [false, true]] as const) {
+    test(`all ${GUARDED.length} guarded tools refuse before any API call (local=${local}, grouped=${grouped})`, async () => {
+      const { api, calls } = recordingApi();
+      const { client, tools, close } = await connect(api, "general", local, grouped);
+      try {
+        for (const name of GUARDED) {
+          const tool = tools.find((candidate) => candidate.name === name)!;
+          const refusals: Array<[string, Record<string, unknown>]> = [
+            ["confirm missing", validArgs(tool, undefined)],
+            ["confirm false", validArgs(tool, false)],
+            ["confirm as string", validArgs(tool, "true")],
+            ["confirm as number", validArgs(tool, 1)],
+            ["confirm null", validArgs(tool, null)],
+          ];
+          const required = ((tool.inputSchema.required as string[]) ?? []).find((key) => key !== "confirm");
+          if (required) refusals.push([`invalid ${required}`, { ...validArgs(tool, true), [required]: { not: "valid" } }]);
+          for (const [label, args] of refusals) {
+            // Twice with the same payload: a retry must not behave differently.
+            for (const attempt of [1, 2]) {
+              const result = await call(client, name, args);
+              assert.equal(result.isError, true, `${name} ${label} #${attempt} must be refused`);
+              assert.equal(calls.length, 0, `${name} ${label} #${attempt} reached the API: ${calls.join(" | ")}`);
+            }
+          }
+          const refused = await call(client, name, validArgs(tool, false));
+          assert.equal((refused as { _meta?: Record<string, unknown> })._meta?.["io.frihet/confirmationRequired"], true, name);
+          assert.match(textOf(refused), /confirm=true/u);
+          assert.match(textOf(refused), /not proof/u, `${name} must not present confirm as human approval`);
+        }
+      } finally {
+        await close();
+      }
+    });
+
+    test(`confirm=true proceeds once, with no confirmation loop and no leaked flag (local=${local}, grouped=${grouped})`, async () => {
+      const { api, calls } = recordingApi();
+      const { client, tools, close } = await connect(api, "general", local, grouped);
+      try {
+        for (const name of GUARDED) {
+          calls.length = 0;
+          const result = await call(client, name, validArgs(tools.find((tool) => tool.name === name)!, true));
+          assert.equal((result as { _meta?: Record<string, unknown> })._meta?.["io.frihet/confirmationRequired"], undefined, `${name} re-asked for confirmation`);
+          // ksef_submit is a stub that answers NOT_DEPLOYED without any API call.
+          if (name !== "ksef_submit") assert.ok(calls.length >= 1, `${name} never reached its handler`);
+          if (!NATIVE_CONFIRM.includes(name)) {
+            assert.ok(calls.every((entry) => !entry.includes("confirm")), `${name} forwarded the interlock flag: ${calls.join(" | ")}`);
+          }
+        }
+      } finally {
+        await close();
+      }
+    });
+  }
+
+  test("low-risk writes and reads stay frictionless: no confirm, one call", async () => {
+    const { api, calls } = recordingApi();
+    const { client, tools, close } = await connect(api, "general");
+    try {
+      for (const name of ["create_client", "update_expense", "create_invoice", "list_clients", "get_invoice", "test_webhook", "create_credit_note"]) {
+        calls.length = 0;
+        const tool = tools.find((candidate) => candidate.name === name)!;
+        assert.equal(requiresConfirm(tool), false, name);
+        await call(client, name, validArgs(tool, undefined));
+        assert.ok(calls.length >= 1, `${name} was blocked`);
+      }
+    } finally {
+      await close();
+    }
+  });
+});
+
+describe("profiles with frozen descriptors", () => {
+  test("OpenAI: every write already requires confirm (profile-owned); the policy adds nothing", async () => {
+    const { api } = recordingApi();
+    for (const grouped of [false, true]) {
+      const { tools, close } = await connect(api, "openai", true, grouped);
+      try {
+        const writes = tools.filter((tool) => tool.annotations?.readOnlyHint !== true && !["list_tool_groups", "search_tools", "describe_tool"].includes(tool.name));
+        assert.equal(writes.length, 16);
+        assert.ok(writes.every(requiresConfirm), "an OpenAI write lacks the reviewed confirm");
+      } finally {
+        await close();
+      }
+    }
+  });
+
+  test("Claude: the 13 guarded tools without a confirm input are the pending contract decision", async () => {
+    const { api } = recordingApi();
+    for (const grouped of [false, true]) {
+      const { tools, close } = await connect(api, "claude", true, grouped);
+      try {
+        const guarded = tools.filter((tool) => GUARDED.includes(tool.name));
+        assert.deepEqual(guarded.filter((tool) => !requiresConfirm(tool)).map((tool) => tool.name).sort(), CLAUDE_PENDING_CONTRACT_DECISION);
+        assert.deepEqual(guarded.filter(requiresConfirm).map((tool) => tool.name).sort(), NATIVE_CONFIRM.filter((name) => guarded.some((tool) => tool.name === name)));
+      } finally {
+        await close();
+      }
+    }
+  });
+
+  test("Google and Muse curated surfaces contain no guarded tool", async () => {
+    const { api } = recordingApi();
+    for (const mode of ["google", "muse"] as const) {
+      const { tools, close } = await connect(api, mode);
+      try {
+        assert.deepEqual(tools.filter((tool) => GUARDED.includes(tool.name)), [], mode);
+      } finally {
+        await close();
+      }
+    }
+  });
+});
+
+describe("the policy cannot be skipped by a host", () => {
+  test("only the shared composition registers the tool catalogue", () => {
+    const root = join(fileURLToPath(new URL("../../", import.meta.url)));
+    const sources = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return entry.name === "node_modules" || entry.name === "__tests__" ? [] : sources(path);
+      return entry.name.endsWith(".ts") ? [path] : [];
+    });
+    const callers = [...sources(join(root, "src")), ...sources(join(root, "workers"))]
+      .filter((path) => readFileSync(path, "utf8").split("\n").some((line) => !/^\s*(\/\/|\/?\*)/u.test(line) && /\bregisterAllTools\(/u.test(line)))
+      .map((path) => path.slice(root.length));
+    // register-all.ts defines it; server-composition.ts is the single call site that installs the policy first.
+    assert.deepEqual(callers.sort(), ["src/server-composition.ts", "src/tools/register-all.ts"]);
+  });
+});
+
+describe("tools/list is a projection of the registry, not an ACL", () => {
+  test("every registered tool is listed, in every composition", async () => {
+    const { api } = recordingApi();
+    for (const mode of ["general", "claude", "openai", "google", "muse"] as const) {
+      for (const [local, grouped] of [[true, false], [false, true]] as const) {
+        const { server, tools, close } = await connect(api, mode, local, grouped);
+        try {
+          const registered = Object.keys((server as unknown as { _registeredTools: Record<string, unknown> })._registeredTools).sort();
+          assert.deepEqual(tools.map((tool) => tool.name).sort(), registered, `${mode} local=${local} grouped=${grouped}`);
+        } finally {
+          await close();
+        }
+      }
+    }
+  });
+
+  test("a tool a profile withholds is refused by name before any handler or API call", async () => {
+    const cases: Array<[Mode, string[]]> = [
+      ["claude", ["delete_client", "delete_expense", "send_einvoice", "ksef_submit"]],
+      ["openai", ["delete_invoice", "delete_client", "send_invoice", "issue_invoice"]],
+      ["google", ["delete_client", "send_invoice", "update_team_member_role"]],
+      ["muse", ["delete_client", "send_invoice", "update_team_member_role"]],
+    ];
+    for (const [mode, names] of cases) {
+      for (const grouped of [false, true]) {
+        const { api, calls } = recordingApi();
+        const { client, tools, close } = await connect(api, mode, true, grouped);
+        try {
+          for (const name of names) {
+            assert.equal(tools.some((tool) => tool.name === name), false, `${mode} lists ${name}`);
+            for (const confirm of [true, undefined]) {
+              const result = await call(client, name, { id: "x1", invoiceId: "x1", confirm });
+              assert.equal(result.isError, true, `${mode} ${name}`);
+              assert.match(textOf(result), /not found|unknown tool/iu, `${mode} ${name}`);
+              assert.equal(calls.length, 0, `${mode} ${name} reached the API`);
+            }
+          }
+        } finally {
+          await close();
+        }
+      }
+    }
+  });
+});
+
+describe("backend refusals surface sanitized, without echoing secrets or foreign ids", () => {
+  const KEY = "fri_synthetic_not_a_credential";
+  const LEAK = "fri_LEAKED_SENTINEL_KEY";
+
+  async function withFakeBackend<T>(
+    respond: (request: { method: string; path: string }) => Response,
+    run: (ctx: { client: Client; requests: Array<{ method: string; path: string; apiKey: string | null }> }) => Promise<T>,
+  ): Promise<T> {
+    const originalFetch = globalThis.fetch;
+    const requests: Array<{ method: string; path: string; apiKey: string | null }> = [];
+    globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+      const request = { method: init?.method ?? "GET", path: new URL(String(input)).pathname };
+      requests.push({ ...request, apiKey: new Headers(init?.headers).get("x-api-key") });
+      return respond(request);
+    }) as typeof fetch;
+    const api = new FrihetClient(KEY, "https://api.example.test/v1");
+    const { client, close } = await connect(api, "general");
+    try {
+      return await run({ client, requests });
+    } finally {
+      await close();
+      globalThis.fetch = originalFetch;
+    }
+  }
+
+  const json = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+  test("without the interlock no HTTP request of any method leaves the process", async () => {
+    await withFakeBackend(() => json(200, {}), async ({ client, requests }) => {
+      for (const [name, args] of [
+        ["delete_client", { id: "c1" }], ["delete_client", { id: "c1", confirm: false }],
+        ["delete_expense", { id: "e1", confirm: false }],
+        ["send_einvoice", { invoiceId: "i1", format: "facturae-3.2.2", dispatchMode: "mock", confirm: false }],
+        ["update_team_member_role", { memberId: "m1", role: "admin", confirm: false }],
+        ["delete_client", { id: "c1", confirm: false }], // same payload again
+      ] as const) {
+        const result = await call(client, name, { ...args });
+        assert.equal(result.isError, true, name);
+      }
+      assert.deepEqual(requests, []);
+    });
+  });
+
+  test("403 and insufficient scope: one request, no retry, no credential or stack echoed", async () => {
+    await withFakeBackend(
+      () => json(403, { error: "Forbidden", message: `missing scope for ${LEAK} at /srv/app/handler.js:42`, detail: `Authorization: Bearer ${LEAK}` }),
+      async ({ client, requests }) => {
+        for (const attempt of [1, 2]) {
+          const result = await call(client, "delete_client", { id: "c1", confirm: true });
+          assert.equal(result.isError, true);
+          assert.doesNotMatch(JSON.stringify(result), new RegExp(`${LEAK}|/srv/app|Bearer|${KEY}`, "u"));
+          assert.equal(requests.length, attempt, "a 403 must not be retried or looped");
+        }
+        assert.ok(requests.every((request) => request.method === "DELETE" && request.path === "/v1/clients/c1"));
+      },
+    );
+  });
+
+  test("foreign-workspace 404: refused as an error, other tenants' identifiers never echoed", async () => {
+    await withFakeBackend(
+      () => json(404, { error: "NOT_FOUND", message: "Client 'c_foreign' not found in workspace ws_other_PRIVATE" }),
+      async ({ client, requests }) => {
+        const result = await call(client, "delete_expense", { id: "e_foreign", confirm: true });
+        assert.equal(result.isError, true);
+        assert.doesNotMatch(JSON.stringify(result), /ws_other_PRIVATE|c_foreign|PRIVATE/u);
+        assert.equal(requests.length, 1);
+        assert.equal(requests[0]!.method, "DELETE");
+      },
+    );
+  });
+
+  test("confirm=true sends exactly one request per call and the credential goes only to the API origin", async () => {
+    await withFakeBackend(() => new Response(null, { status: 204 }), async ({ client, requests }) => {
+      const result = await call(client, "delete_client", { id: "c1", confirm: true });
+      assert.notEqual(result.isError, true);
+      assert.equal(requests.length, 1);
+      assert.equal(requests[0]!.apiKey, KEY);
+      assert.doesNotMatch(JSON.stringify(result), new RegExp(KEY, "u"));
+    });
+  });
+});
+
+describe("applyEffectPolicy unit contract", () => {
+  function stub() {
+    const registered: Record<string, { config: Record<string, unknown>; handler: (...args: unknown[]) => unknown }> = {};
+    const server = { registerTool: (name: string, config: Record<string, unknown>, handler: (...args: unknown[]) => unknown) => { registered[name] = { config, handler }; } };
+    applyEffectPolicy(server);
+    return { server, registered };
+  }
+
+  test("only a literal true passes; every truthy look-alike is refused before the handler", async () => {
+    const { server, registered } = stub();
+    let reached = 0;
+    server.registerTool("delete_client", { description: "d", inputSchema: { id: z.string() } }, () => { reached++; return { ok: true }; });
+    for (const confirm of ["true", 1, {}, [], "yes", null, undefined, false, 0, ""]) {
+      const result = await registered.delete_client!.handler({ id: "c1", confirm }, {}) as { isError?: boolean };
+      assert.equal(result.isError, true, String(confirm));
+    }
+    assert.equal(((await registered.delete_client!.handler(undefined, {})) as { isError?: boolean }).isError, true);
+    assert.equal(reached, 0);
+    assert.deepEqual(await registered.delete_client!.handler({ id: "c1", confirm: true }, {}), { ok: true });
+    assert.equal(reached, 1);
+  });
+
+  test("the added flag is stripped before the handler; a native flag is left alone", async () => {
+    const { server, registered } = stub();
+    const seen: unknown[] = [];
+    server.registerTool("delete_client", { inputSchema: { id: z.string() } }, (args: unknown) => { seen.push(args); });
+    server.registerTool("delete_invoice", { inputSchema: { id: z.string(), confirm: z.boolean() } }, (args: unknown) => { seen.push(args); });
+    await registered.delete_client!.handler({ id: "c1", confirm: true }, {});
+    await registered.delete_invoice!.handler({ id: "i1", confirm: true }, {});
+    assert.deepEqual(seen, [{ id: "c1" }, { id: "i1", confirm: true }]);
+  });
+
+  test("z.object and raw-shape schemas both gain a required confirm; strictness survives", () => {
+    const { server, registered } = stub();
+    server.registerTool("delete_client", { inputSchema: z.object({ id: z.string() }).strict() }, () => undefined);
+    server.registerTool("delete_expense", { inputSchema: { id: z.string() } }, () => undefined);
+    const strict = registered.delete_client!.config.inputSchema as z.ZodObject;
+    assert.equal(strict.safeParse({ id: "c1" }).success, false, "confirm must be required");
+    assert.equal(strict.safeParse({ id: "c1", confirm: true }).success, true);
+    assert.equal(strict.safeParse({ id: "c1", confirm: true, extra: 1 }).success, false, ".strict() must survive extend");
+    const raw = registered.delete_expense!.config.inputSchema as Record<string, z.ZodType>;
+    assert.deepEqual(Object.keys(raw), ["id", "confirm"]);
+    assert.equal(raw.confirm!.safeParse(undefined).success, false);
+  });
+
+  test("a guarded tool whose schema cannot take the flag fails registration loudly", () => {
+    const { server } = stub();
+    assert.throws(() => server.registerTool("delete_expense", { inputSchema: new (class Odd {})() }, () => undefined), /cannot add a confirm input/u);
+  });
+
+  test("a guarded tool with no input schema still gets a required confirm", () => {
+    const { server, registered } = stub();
+    server.registerTool("period_close", { description: "d" }, () => undefined);
+    const schema = registered.period_close!.config.inputSchema as Record<string, z.ZodType>;
+    assert.deepEqual(Object.keys(schema), ["confirm"]);
+    assert.equal(schema.confirm!.safeParse(undefined).success, false);
+  });
+
+  test("unguarded and unknown tools pass through untouched", () => {
+    const { server, registered } = stub();
+    const config = { description: "d", inputSchema: { id: z.string() } };
+    const handler = () => undefined;
+    server.registerTool("create_client", config, handler);
+    server.registerTool("not_a_real_tool", config, handler);
+    for (const name of ["create_client", "not_a_real_tool"]) {
+      assert.equal(registered[name]!.config, config);
+      assert.equal(registered[name]!.handler, handler);
+    }
+  });
+});

@@ -14,6 +14,7 @@ import {
   buildLocalDiscoveryCapability,
   CAPABILITY_META_KEY,
 } from "./capability-truth.js";
+import { applyEffectPolicy } from "./effect-policy.js";
 import { applyFiscalAliases } from "./fiscal-aliases.js";
 import { applyClaudeCandidateProfile, CLAUDE_CANDIDATE_TOOLS, CLAUDE_GROUP_METADATA } from "./claude-profile.js";
 import { applyGoogleProfile, GOOGLE_CANDIDATE_TOOLS } from "./google-profile.js";
@@ -178,6 +179,11 @@ export function registerMcpSurface(
   // policy again closest to the handlers, while those keys still exist, so
   // their copies in free-text fields and text blocks are scrubbed too.
   installOutputPolicyBoundary(server);
+  // Last wrapper installed = first to see each tool: guarded tools gain/verify
+  // their `confirm` interlock before discovery or profiles read the schema. The
+  // reviewed OpenAI and Claude descriptors are frozen, so they get no new field
+  // (OpenAI enforces its own confirm; see docs/effect-policy.md for Claude).
+  if (!options.openaiMode && !options.claudeMode) applyEffectPolicy(server);
   registerAllTools(server, client);
   applyFiscalAliases(server);
   registerAllResources(server, options.includeDynamicResources ? client : undefined);

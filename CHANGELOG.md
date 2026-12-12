@@ -4,6 +4,10 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- Added an invocation-time effect policy (`src/effect-policy.ts`). 19 more tools (permanent deletes such as `delete_client` and `delete_expense`, `send_einvoice`, `ksef_submit`, `gestoria_message_send`, `gestoria_template_bulk_send`, `invite_team_member`, `update_team_member_role`, leave and GL approvals) now require `confirm: true`, joining the 17 that already did; a call without it is refused before the API client runs. `confirm: true` is an interlock, not proof of human approval. The reviewed OpenAI and Claude descriptors are unchanged. See `docs/effect-policy.md`.
+
 ## [2.0.3] — 2026-12-06
 
 ### Added
