@@ -106,7 +106,7 @@ Codex can reference and attach the following verified repository paths and repro
      - `plugins/claude/frihet-erp/skills/documentos/SKILL.md`
      - `plugins/claude/frihet-erp/skills/revision-mensual/SKILL.md`
    - Offline Behavioral Evals Suite (4 synthetic cases: `receivables`, `missing-tax`, `unknown-write`, `incomplete-month`):
-     - Path: `plugins/claude/frihet-erp/evals/`
+     - Path: `evals/claude-frihet-erp/`
      - Command:
        ```bash
        claude plugin eval plugins/claude/frihet-erp --runs 3 --ablation none --concurrency 1 --mocks record --allow-tools 'mcp__plugin_frihet-erp_frihet__*' --trust-plugin --no-publish --output-dir /tmp/frihet-claude-plugin-evals

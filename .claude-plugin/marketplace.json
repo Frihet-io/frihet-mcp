@@ -14,7 +14,7 @@
       "name": "frihet-erp",
       "source": "./plugins/claude/frihet-erp",
       "description": "Review receivables, prepare invoices and quotes, manage expenses, clients, treasury, and monthly business records in Frihet ERP.",
-      "version": "1.18.0-preview.4",
+      "version": "1.18.0-preview.5",
       "author": {
         "name": "Frihet",
         "email": "hello@frihet.io",
