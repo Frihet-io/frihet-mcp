@@ -27,7 +27,7 @@
  *      input fields via describe_tool('name')" line. That is the context saving.
  *   3. Adds three lightweight META-TOOLS as the entry point for discovery:
  *        • list_tool_groups()      — the 11-domain map with per-group counts
- *        • search_tools(query)     — fuzzy match → matching tool summaries
+ *        • search_tools(query)     — lexical match → matching tool summaries
  *        • describe_tool(name)     — full original description + input fields
  *
  * The agent loads ~3 meta-tool descriptions + 158 terse one-liners instead of
@@ -838,8 +838,21 @@ function registerMetaTools(
       const withheld = outcome.withheldMutating > 0
         ? ` ${outcome.withheldMutating} tool(s) that change data also match but are listed only when the query asks for that action (e.g. "create ...", "delete ...") or names the tool.`
         : "";
-      const regimeNote = parsed.regimes.length > 0
-        ? ` No deployed tool covers ${[...new Set(parsed.regimes)].map((r) => r.toUpperCase()).join(", ")}.`
+      const REGIME_NOTES: Record<string, string> = {
+        canary: "In the Canary Islands indirect tax is IGIC (AIEM on imports), not VAT: no tool serves it and the VAT models (303, 390, 349) do not apply.",
+        ceuta: "In Ceuta and Melilla indirect tax is IPSI, not VAT: no tool serves it and the VAT models do not apply.",
+        sii: "SII submission has no deployed tool.",
+        corporate: "Corporate income tax (impuesto de sociedades) has no deployed tool.",
+        other: "No deployed tool covers this tax.",
+      };
+      const regimeNote = parsed.regimeKeys.length > 0 && touchesFiscal(parsed)
+        ? ` No deployed tool covers ${[...new Set(parsed.regimes)].map((r) => r.toUpperCase()).join(", ")}. ${parsed.regimeKeys.map((k) => REGIME_NOTES[k]).join(" ")}`
+        : "";
+      const unmet = outcome.unmetAction.length > 0
+        ? ` No available tool in this profile performs that action on the object you named; the closest mutating tools (${outcome.unmetAction.join(", ")}) act on something else, so none is offered first.`
+        : "";
+      const idsCut = parsed.idsCutAt !== undefined
+        ? ` Query longer than ${parsed.idsCutAt} characters: model numbers after character ${parsed.idsCutAt} were not read.`
         : "";
       const rephrase = " Queries work best in English or Spanish: rephrase in either, or use list_tool_groups to browse by domain.";
       let next = "describe_tool(name) for full description and input fields, then call the tool by its real name.";
@@ -850,8 +863,8 @@ function registerMetaTools(
         const models = `Modelo ${outcome.unserved.join(", ")}`;
         const caveat = bare.length > 0 ? ` (${bare.join(", ")} was read as a possible model number; ignore this if it was an amount or a quantity)` : "";
         next = page.length === 0
-          ? `No available tool serves ${models}${caveat}; no other model is substituted, and it cannot be prepared or read through this server.${regimeNote}${fiscalHint}${hidden}${withheld}`
-          : `${next} No available tool serves ${models}${caveat}; it is not substituted.${hidden}${withheld}`;
+          ? `No available tool serves ${models}${caveat}; no other model is substituted, and it cannot be prepared or read through this server.${regimeNote}${fiscalHint}${hidden}${withheld}${unmet}`
+          : `${next} No available tool serves ${models}${caveat}; it is not substituted.${regimeNote}${hidden}${withheld}${unmet}`;
       } else if (page.length === 0) {
         // Only callable tools: a suggestion must not reintroduce a hidden one.
         suggestions = suggestNames(
@@ -872,15 +885,17 @@ function registerMetaTools(
           regimeNote +
           (touchesFiscal(parsed) ? fiscalHint : "") +
           withheld +
+          unmet +
           rephrase;
       } else {
-        next += hidden + withheld;
+        next += regimeNote + hidden + withheld + unmet;
       }
 
       if (parsed.idsDropped > 0) {
         next += ` Only the first ${parsed.ids.length} model numbers were considered (${parsed.idsDropped} ignored).`;
       }
 
+      next += idsCut;
       if (parsed.truncated) {
         next += " Query longer than 256 characters: text matching used only its first part; model numbers were read from the whole query.";
       }

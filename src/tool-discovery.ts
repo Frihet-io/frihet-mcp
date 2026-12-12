@@ -14,9 +14,15 @@
  *     matches ("factura de 300 euros" still lists invoice tools).
  *  S2 Read-only first. The tool annotation `readOnlyHint` is the only safety
  *     signal. A non-read-only tool may be top-1 only when the query's HEAD verb
- *     (after courtesy/clitic prefixes) is a write verb for that tool, or it is
- *     named exactly. Otherwise the best read-only match leads, and when no
- *     read-only tool matches at all, mutating matches are withheld.
+ *     (after courtesy/clitic prefixes) is a write verb for that tool AND the
+ *     query names the tool's whole object (delete_client_contact is not a
+ *     "delete client"), or it is named exactly. Otherwise the best read-only
+ *     match leads, and when no read-only tool matches at all, mutating matches
+ *     are withheld.
+ *
+ * LEXICONS (not structural, and meant to grow): the verb families, the ES noun
+ * lexicon and the tax-regime words below. They decide RELEVANCE and which
+ * regime note to print; safety does not depend on them.
  *
  * RELEVANCE is lexical: the full ES/EN description is searchable (accent
  * insensitive), verb families weigh tool-name verbs, and a small ES noun
@@ -79,14 +85,24 @@ export interface ParsedQuery {
   /** Tool verbs / name tokens the HEAD verb unlocks for mutating tools. */
   headPrimary: string[];
   headTokens: string[];
+  /** Something besides the verb was named ("delete client"); a bare verb ("delete") names no object. */
+  hasObject: boolean;
   /** Tool-name tokens any verb in the query implies (paid, credit, attendance): relevance, not unlock. */
   nameTokens: string[];
+  /** Object tokens the verbs imply (conciliar -> invoice): count as named for unlock. */
+  covers: string[];
+  /** The first noun after the verb, singularised and translated: "crea un webhook para ... factura" acts on the webhook. */
+  object: string[];
   /** Singularised noun tokens of the query (original + translated). */
   nouns: string[];
   /** A plural noun asks for a collection (list), a singular one for one record (get). */
   plural: boolean;
-  /** Tax regimes named by the query that must literally appear in a result. */
+  /** Tax regimes named by the query (folded words). Explicit tax words must literally appear in a result. */
   regimes: string[];
+  /** Regime families the query belongs to: canary, ceuta, sii, corporate, other. */
+  regimeKeys: string[];
+  /** The query text exceeded ID_WINDOW characters: ids after this offset were not read. */
+  idsCutAt: number | undefined;
 }
 
 export interface SearchOutcome<T extends DiscoverableTool> {
@@ -97,6 +113,8 @@ export interface SearchOutcome<T extends DiscoverableTool> {
   hiddenUnavailable: number;
   /** Matching tools that change data, withheld because the query did not ask for that action. */
   withheldMutating: number;
+  /** An action verb was asked, but every matching tool acts on a different object: those tools' names. */
+  unmetAction: string[];
 }
 
 const DIAGNOSTIC_TOKEN = /(?<![^\s])include:unavailable(?![^\s])/g;
@@ -108,7 +126,7 @@ const MAX_TERMS = 12;
 /** Filler and courtesy words: never terms, and skipped when finding the head verb. */
 const STOPWORDS = new Set([
   "the", "an", "of", "for", "to", "and", "or", "in", "on", "my", "me", "how", "do", "does", "can", "could", "would", "with", "by", "is", "it", "a", "at", "from",
-  "i", "we", "you", "us", "want", "need", "like", "please", "pls", "let", "lets", "just", "also", "all",
+  "i", "we", "you", "us", "will", "are", "am", "have", "not", "want", "need", "like", "please", "pls", "let", "lets", "just", "also", "all",
   "el", "la", "los", "las", "un", "una", "de", "del", "para", "por", "con", "y", "o", "e", "u", "en", "mi", "mis", "como", "que", "al", "lo", "se", "su", "sus", "a",
   "quiero", "quisiera", "necesito", "necesitamos", "puedes", "podrias", "podeis", "podria", "ayudame", "ayuda", "favor", "ya", "oye", "hola", "hey", "toca",
 ]);
@@ -120,10 +138,24 @@ const MODEL_MARKERS = new Set([
 const NUMBER_PREFIX = new Set(["n", "no", "num", "numero", "number", "nr"]);
 const YEAR = /^(?:19|20)\d{2}$/;
 
-/** Tax regimes with no deployed tool: a result must literally mention them. */
-const REGIME_WORDS = new Set(["igic", "ipsi", "aiem", "sociedades", "corporate", "arbitrio", "indirecte", "canary"]);
+/**
+ * Tax regimes with no deployed tool (LEXICON). `filter` words are tax names a
+ * result must literally mention; place names only mark the regime (national
+ * VAT models never apply there) and do not filter.
+ */
+const REGIMES: Readonly<Record<string, { key: string; filter: boolean }>> = {
+  igic: { key: "canary", filter: true }, aiem: { key: "canary", filter: true },
+  canarias: { key: "canary", filter: false }, canario: { key: "canary", filter: false }, canaria: { key: "canary", filter: false },
+  canary: { key: "canary", filter: false }, tenerife: { key: "canary", filter: false }, lanzarote: { key: "canary", filter: false },
+  fuerteventura: { key: "canary", filter: false }, gomera: { key: "canary", filter: false }, lapalma: { key: "canary", filter: false },
+  elhierro: { key: "canary", filter: false },
+  ipsi: { key: "ceuta", filter: true }, ceuta: { key: "ceuta", filter: false }, melilla: { key: "ceuta", filter: false },
+  sii: { key: "sii", filter: true },
+  sociedades: { key: "corporate", filter: true }, corporate: { key: "corporate", filter: true },
+  arbitrio: { key: "other", filter: true }, indirecte: { key: "other", filter: true },
+};
 /** Only used to choose the wording of the fiscal hint, never to read ids or rank. */
-const FISCAL_TOPIC = new Set(["iva", "vat", "irpf", "igic", "ipsi", "aiem", "impuesto", "impuestos", "tax", "taxes", "modelo", "modelos", "aeat", "hacienda", "trimestre", "sociedades", "corporate"]);
+const FISCAL_TOPIC = new Set(["iva", "vat", "irpf", "igic", "ipsi", "aiem", "sii", "impuesto", "impuestos", "tax", "taxes", "modelo", "modelos", "aeat", "hacienda", "trimestre", "sociedades", "corporate", "declaracion", "impost", "arbitrio"]);
 
 export function touchesFiscal(query: ParsedQuery): boolean {
   return query.ids.length > 0 || query.words.some((w) => FISCAL_TOPIC.has(w));
@@ -143,6 +175,8 @@ interface VerbFamily {
   secondary?: readonly string[];
   /** Tool-name tokens that fulfil it ("pagar" -> paid/payment). */
   tokens?: readonly string[];
+  /** Object tokens the verb itself implies, so the query need not repeat them ("conciliar" implies an invoice). */
+  covers?: readonly string[];
   /** State words stay searchable text as well as implying an intent. */
   keep?: boolean;
   /** false: the words are nouns/adjectives. They weigh results but never name a HEAD verb. */
@@ -169,9 +203,9 @@ const VERB_FAMILIES: readonly VerbFamily[] = [
   { kind: "write", words: ["mark", "marcar", "marca"], primary: ["mark"] },
   { kind: "write", words: ["pay", "pagar", "paga", "cobrar", "cobra", "charge", "collect", "settle"], primary: ["mark"], tokens: ["paid", "payment"] },
   // rectificar/abonar a invoice = credit note (its documented path)
-  { kind: "write", words: ["rectificar", "rectifica", "abonar", "abona", "credit"], primary: ["create"], tokens: ["credit"] },
-  { kind: "write", verb: false, words: ["rectificativa", "rectificativo"], primary: ["create"], tokens: ["credit"] },
-  { kind: "write", words: ["conciliar", "concilia", "reconcile", "match", "casar", "casa"], primary: ["match"] },
+  { kind: "write", words: ["rectificar", "rectifica", "abonar", "abona", "credit"], primary: ["create"], tokens: ["credit"], covers: ["note"] },
+  { kind: "write", verb: false, words: ["rectificativa", "rectificativo"], primary: ["create"], tokens: ["credit"], covers: ["note"] },
+  { kind: "write", words: ["conciliar", "concilia", "reconcile", "match", "casar", "casa"], primary: ["match"], covers: ["invoice"] },
   { kind: "write", words: ["categorizar", "categoriza", "categorize", "clasificar", "clasifica", "classify"], primary: ["categorize"] },
   { kind: "write", words: ["pausar", "pausa", "pause"], primary: ["pause"] },
   { kind: "write", words: ["reanudar", "reanuda", "resume", "retomar", "retoma", "unpause", "continuar"], primary: ["resume"] },
@@ -188,15 +222,18 @@ const VERB_FAMILIES: readonly VerbFamily[] = [
   { kind: "act", words: ["reject", "rechazar", "rechaza", "deny", "denegar", "deniega"], primary: ["reject"] },
   { kind: "act", words: ["submit", "presentar", "presenta", "file", "declarar", "declara"], primary: ["submit", "resubmit"] },
   { kind: "act", words: ["resubmit", "reenviar", "reenvia", "reintentar", "reintenta", "retry"], primary: ["resubmit", "submit"] },
-  { kind: "act", words: ["close", "cerrar", "cierra", "reopen", "reabrir", "reabre"], primary: ["close", "reopen"] },
+  { kind: "act", words: ["close", "cerrar", "cierra"], primary: ["close"] },
+  { kind: "act", words: ["reopen", "reabrir", "reabre"], primary: ["reopen"] },
   { kind: "act", words: ["run", "ejecutar", "ejecuta", "lanzar", "lanza", "launch"], primary: ["run"] },
 ];
 const KNOWN_TOOL_VERBS = new Set(VERB_FAMILIES.flatMap((f) => [...f.primary, ...(f.secondary ?? [])]));
 const FAMILY_WORDS = new Set(VERB_FAMILIES.flatMap((f) => f.words));
 /** Phrases whose meaning is not their words: normalised to one verb before parsing. */
 const PHRASES: ReadonlyArray<[RegExp, string]> = [
-  [/\bdar de alta\b/g, "crear"],
-  [/\bdar de baja\b/g, "eliminar"],
+  [/\bdar? de alta\b/g, "crear"],
+  [/\bla palma\b/g, "lapalma"],
+  [/\bel hierro\b/g, "elhierro"],
+  [/\bdar? de baja\b/g, "eliminar"],
   [/\bdar por (?:cobrad[oa]s?|pagad[oa]s?)\b/g, "marcar pagada"],
   [/\bset up\b/g, "create"],
   [/\bgive (?:the )?money back\b/g, "refund"],
@@ -205,9 +242,8 @@ const PHRASES: ReadonlyArray<[RegExp, string]> = [
   [/\bdias? libres?\b/g, "ausencia"],
   [/\btime off\b/g, "leave"],
 ];
-const ES_DETERMINERS = new Set(["el", "la", "los", "las", "un", "una", "unos", "unas", "mi", "mis", "su", "sus", "este", "esta", "estos", "estas", "ese", "esa"]);
 const VERB_BONUS = 4;
-const TOKEN_BONUS = 6;
+const TOKEN_BONUS = 8;
 
 /** Clitic imperatives ("anulame", "muestrame") reduce to the family word. */
 function declitic(w: string): string {
@@ -227,7 +263,7 @@ function declitic(w: string): string {
 const LEXICON: Readonly<Record<string, readonly string[]>> = {
   factura: ["invoice"], gasto: ["expense"], cliente: ["client"], presupuesto: ["quote"], proveedor: ["vendor"], producto: ["product"],
   deposito: ["deposit"], anticipo: ["deposit"], venta: ["sale"], movimiento: ["transaction"], banco: ["bank"], bancario: ["bank"], cuenta: ["account"],
-  ausencia: ["leave"], vacacion: ["leave"], vacaciones: ["leave"], equipo: ["team"], miembro: ["member"], hora: ["time"], tiempo: ["time"], fichaje: ["time", "attendance"],
+  ausencia: ["leave"], vacacion: ["leave"], vacaciones: ["leave"], equipo: ["team"], miembro: ["member"], hora: ["time"], tiempo: ["time"], fichaje: ["time", "entry", "attendance"],
   nota: ["note"], contacto: ["contact"], recurrente: ["recurring"], periodo: ["period"], cierre: ["close"], reserva: ["reservation"],
   nomina: ["payroll"], permiso: ["permission"], credito: ["credit"], rectificativa: ["credit"], recargo: ["late", "fee"], mora: ["late"], demora: ["late"], interes: ["late", "fee"],
   extra: ["overtime"], salida: ["out"], entrada: ["in"], plantilla: ["template"], regla: ["rule"], asiento: ["entry"], dominio: ["domain"],
@@ -236,7 +272,8 @@ const LEXICON: Readonly<Record<string, readonly string[]>> = {
   orden: ["order"], reembolso: ["refund"], devolucion: ["refund"], webhook: ["webhook"], terminal: ["terminal"], propiedad: ["property"],
   empleado: ["employee"], horas: ["time"], tarea: ["task"], ahora: ["now"], electronica: ["einvoice"], electronico: ["einvoice"], estado: ["status"],
   fraccionado: ["estimated"], pago: ["payment"], pagada: ["paid"], pagado: ["paid"], cobrada: ["paid"], cobrado: ["paid"], pagaron: ["paid"], rol: ["role"],
-  customer: ["client"], supplier: ["vendor"], user: ["member"], workspace: ["team"], ejercicio: ["period"], contable: ["accounting"],
+  customer: ["client"], supplier: ["vendor"], accountant: ["member", "team"], contador: ["member", "team"], colleague: ["member", "team"], teammate: ["member", "team"], companero: ["member", "team"],
+  vacation: ["leave"], hours: ["time"], hour: ["time"], holiday: ["leave"], pto: ["leave"], booking: ["reservation"], spend: ["expense"], spent: ["expense"], gastar: ["expense"], everything: ["global"], todo: ["global"], user: ["member"], workspace: ["team"], ejercicio: ["period"], contable: ["accounting"],
 };
 
 /* ------------------------------------------------------------------ */
@@ -289,7 +326,7 @@ export function indexTool<T extends DiscoverableTool>(tool: T): IndexedTool<T> {
     weakIds: new Set(idsIn(TEXT_MODEL, fold(tool.description))),
     verb,
     nameTokens,
-    subject: nameTokens.filter((t, i) => i !== verbIndex && t !== "frihet").map(singular),
+    subject: nameTokens.filter((t, i) => i !== verbIndex && t !== "frihet" && t !== "to" && t !== "for").map(singular),
   };
 }
 
@@ -299,8 +336,25 @@ export function indexTool<T extends DiscoverableTool>(tool: T): IndexedTool<T> {
 
 /** A digit-led token with any suffix ("420bis", "30x", "4.20", "0415"), or O-for-0 typos ("o420"). */
 const NUMBER_LIKE = /^(?:\d[0-9a-z.]*|o+\d[0-9o]*)$/;
-/** Standalone: 100-999 with an optional alphabetic suffix ("303", "420bis"), or a zero-padded 4-digit ("0303"). */
-const STANDALONE = /^(?:[1-9]\d{2}[a-z]{0,5}|0\d{3})$/;
+/** Standalone: 100-999 with an optional alphabetic suffix ("303", "420bis"), 030-039 ("036"), or a zero-padded 4-digit ("0303"). */
+const STANDALONE = /^(?:[1-9]\d{2}[a-z]{0,5}|03\d|0\d{3})$/;
+/** English contractions, expanded before head-verb detection ("I'd like to clock in"). */
+function expandContractions(s: string): string {
+  return s
+    .replace(/[\u2018\u2019`\u00b4]/g, "'")
+    .replace(/\blet's\b/g, "let us")
+    .replace(/\bcan't\b/g, "can not")
+    .replace(/\bwon't\b/g, "will not")
+    .replace(/\bshan't\b/g, "shall not")
+    .replace(/n't\b/g, " not")
+    .replace(/'ll\b/g, " will")
+    .replace(/'d\b/g, " would")
+    .replace(/'re\b/g, " are")
+    .replace(/'ve\b/g, " have")
+    .replace(/'m\b/g, " am");
+}
+/** A bare number followed by one of these is an amount, not a model number ("pagué 347 euros"). */
+const CURRENCY = new Set(["euro", "euros", "eur", "usd", "dolar", "dolares", "dollar", "dollars", "gbp", "libras", "pounds"]);
 const JOINERS = new Set(["y", "and", "or", "e", "o", "u"]);
 
 const ES_HUNDREDS: Readonly<Record<string, number>> = {
@@ -383,7 +437,11 @@ function scanIds(tokens: readonly string[]): IdScan {
       }
       continue;
     }
-    if (STANDALONE.test(tok)) { consumed.add(i); add(tok, false); continue; }
+    if (STANDALONE.test(tok)) {
+      consumed.add(i);
+      if (!CURRENCY.has(tokens[i + 1] ?? "")) add(tok, false);
+      continue;
+    }
     const spelled = spelledId(tokens, i);
     if (spelled) {
       for (let k = 0; k < spelled.len; k++) consumed.add(i + k);
@@ -394,13 +452,21 @@ function scanIds(tokens: readonly string[]): IdScan {
 }
 
 export function parseQuery(raw: string): ParsedQuery {
-  let full = fold(raw).slice(0, ID_WINDOW);
+  const folded = fold(raw);
+  // Ids are read from the first ID_WINDOW characters; the caller is told when the rest was not read.
+  const idsCutAt = folded.length > ID_WINDOW ? ID_WINDOW : undefined;
+  let full = expandContractions(folded.slice(0, ID_WINDOW));
   const truncated = full.length > TEXT_WINDOW;
   const diagnostic = DIAGNOSTIC_TOKEN.test(full);
   DIAGNOSTIC_TOKEN.lastIndex = 0;
   if (diagnostic) full = full.replace(DIAGNOSTIC_TOKEN, " ");
+  // "da de baja a Marta": a person, not a thing; with no noun of its own it means a team member.
+  const personObject = /\bdar? de baja a (?!(?:un|una|el|la|los|las|mi|mis|mis)\b)[a-z]+/.test(full);
   for (const [re, to] of PHRASES) full = full.replace(re, to);
   const cleaned = full
+    .replace(/(\d)\s*€/g, "$1 euros")
+    .replace(/\be[- ]invoice/g, "einvoice")
+    .replace(/\be[- ]factura/g, "efactura")
     .replace(/n\.?[º°]\.?/g, " n ")
     .replace(/(?<=\d)[-–—/,;&+](?=\d)/g, " ");
 
@@ -443,7 +509,9 @@ export function parseQuery(raw: string): ParsedQuery {
   const primary = new Set<string>();
   const secondary = new Set<string>();
   if (useIntent) {
+    // A write/act verb counts only as the HEAD ("how many hours did my team log" does not ask to log).
     for (const f of hit) {
+      if (f.kind !== "read" && f !== headFamily) continue;
       f.primary.forEach((v) => primary.add(v));
       (f.secondary ?? []).forEach((v) => secondary.add(v));
     }
@@ -451,24 +519,28 @@ export function parseQuery(raw: string): ParsedQuery {
   }
   // "refund status", "submit history": a verb followed by a read noun names a thing to READ, not an action.
   const readNoun = hit.some((f) => f.kind === "read" && f.verb === false && !f.keep);
-  // A bare "a"/"o" + noun after the verb is not Spanish ("borrar a factura" is Galician/Portuguese): no unlock.
-  const headAt = headWord === undefined ? -1 : normalised.indexOf(headWord);
-  const foreignObject = headFamily?.kind === "act" && ["a", "o", "as", "os"].includes(normalised[headAt + 1] ?? "") &&
-    normalised[headAt + 2] !== undefined && !ES_DETERMINERS.has(normalised[headAt + 2]!);
-  const unlockHead = headFamily !== undefined && !readNoun && !foreignObject;
+  const unlockHead = headFamily !== undefined && !readNoun;
   const mode: ParsedQuery["mode"] = headFamily === undefined || !unlockHead ? (headFamily?.kind === "read" ? "read" : "other") : headFamily.kind === "read" ? "read" : "act";
   const defaultRead = hit.length === 0 && !hasIds;
 
   const nouns = new Set<string>();
   const terms: string[] = [];
-  for (const t of searchTerms) {
-    terms.push(t);
+  let firstObject: string[] = [];
+  for (const t of new Set(searchTerms)) {
+    if (!terms.includes(t)) terms.push(t);
     const s = singular(t);
     nouns.add(s);
     // ES plurals of -al/-or/-on/-en/-ar words: "trimestrales" -> "trimestral".
     const es = t.replace(/(al|or|on|en|ar)es$/, "$1");
-    for (const en of LEXICON[s] ?? LEXICON[t] ?? LEXICON[es] ?? []) { nouns.add(singular(en)); if (!terms.includes(en)) terms.push(en); }
+    const translated = LEXICON[s] ?? LEXICON[t] ?? LEXICON[es] ?? [];
+    for (const en of translated) { nouns.add(singular(en)); if (!terms.includes(en)) terms.push(en); }
+    if (firstObject.length === 0) firstObject = [s, ...translated.map(singular)];
   }
+
+  if (personObject && terms.length === searchTerms.length) {
+    for (const en of ["member", "team"]) { nouns.add(en); terms.push(en); }
+  }
+  const regimeWords = [...new Set(tokens.filter((w) => REGIMES[w] !== undefined))];
 
   return {
     terms: terms.slice(0, MAX_TERMS + 6),
@@ -485,9 +557,14 @@ export function parseQuery(raw: string): ParsedQuery {
     headPrimary: unlockHead ? [...headFamily!.primary] : [],
     headTokens: unlockHead && headFamily!.tokens ? [...headFamily!.tokens] : [],
     nameTokens: [...new Set(hit.flatMap((f) => f.tokens ?? []))].sort(),
+    covers: [...new Set(hit.flatMap((f) => f.covers ?? []))].sort(),
+    hasObject: useIntent,
+    object: firstObject,
     nouns: [...nouns].sort(),
     plural: searchTerms.some((t) => singular(t) !== t && t.length > 4),
-    regimes: words.filter((w) => REGIME_WORDS.has(w)),
+    regimes: regimeWords,
+    regimeKeys: [...new Set(regimeWords.map((w) => REGIMES[w]!.key))].sort(),
+    idsCutAt,
   };
 }
 
@@ -538,7 +615,11 @@ export function searchIndex<T extends DiscoverableTool>(
   const scope = index.filter((it) => !group || it.tool.group === group);
   const idSet = new Set(query.ids);
   const nouns = new Set(query.nouns);
+  // A tax regime we have no tool for: the national fiscal tools (VAT models, e-invoice, ...) are not its neighbours.
+  const regimeOut = query.regimeKeys.length > 0 && query.regimes.length > 0 && query.words.some((w) => FISCAL_TOPIC.has(w));
 
+  // A term that names only one to three tools ("ticketbai") says more than "invoice" (forty tools).
+  const rare = new Set(query.terms.filter((t) => t.length >= 4 && scope.filter((it) => it.name.includes(t)).length <= 3 && scope.some((it) => it.name.includes(t))));
   const matched: Array<{ item: IndexedTool<T>; score: number }> = [];
   for (const item of scope) {
     const strong = query.ids.filter((id) => item.strongIds.has(id)).length;
@@ -553,7 +634,9 @@ export function searchIndex<T extends DiscoverableTool>(
       continue;
     }
     if (lexical === 0) continue;
-    if (query.regimes.length > 0 && !query.regimes.every((r) => item.words.has(r))) continue;
+    // A tax regime we have no tool for: a result must literally mention it, or it is a neighbour.
+    if (regimeOut && query.regimes.some((r) => !item.words.has(r))) continue;
+    if (regimeOut && !item.tool.unavailable && (item.tool.group === "fiscal" || item.strongIds.size > 0 || item.weakIds.size > 0)) continue;
     // Fit: the verb the tool performs and the nouns its name is about.
     let fit = 0;
     if (item.verb !== undefined) {
@@ -562,6 +645,7 @@ export function searchIndex<T extends DiscoverableTool>(
     }
     if (item.nameTokens.some((t) => query.nameTokens.includes(t))) fit += TOKEN_BONUS;
     const hits = item.subject.filter((s) => nouns.has(s)).length;
+    if (query.object.length > 0 && item.subject.some((s) => query.object.includes(s))) fit += 1;
     // A tool matched only through its description is not penalised for its name's length.
     if (hits > 0) fit += 2 * hits - (item.subject.length - hits);
     // "facturas" lists, "factura" gets one (a tie-break between equally good verbs).
@@ -571,6 +655,7 @@ export function searchIndex<T extends DiscoverableTool>(
     if (query.defaultRead && item.verb !== undefined) {
       fit += item.verb === "list" ? 0.5 : ["get", "search", "report", "status"].includes(item.verb) ? 0.25 : -0.25;
     }
+    for (const t of rare) if (item.name.includes(t)) fit += 3;
     matched.push({ item, score: lexical + fit });
   }
 
@@ -582,11 +667,14 @@ export function searchIndex<T extends DiscoverableTool>(
   const visible = available.filter(({ item, score }) => modelScores.length === 0 || item.strongIds.size === 0 || score >= bestModel);
   visible.sort((a, b) => b.score - a.score || byName(a.item.tool.name, b.item.tool.name));
 
-  // S2: only the HEAD verb unlocks a mutating tool for top-1 (or naming it exactly).
+  // S2: only the HEAD verb unlocks a mutating tool for top-1, and only when the query names the
+  // tool's WHOLE object ("delete client" does not unlock delete_client_contact). Or name it exactly.
+  const covered = new Set([...nouns, ...query.words, ...query.words.map((w) => w.replace(/s$/, "")), ...query.nameTokens, ...query.covers]);
+  const coversObject = (item: IndexedTool<T>) => !query.hasObject || item.subject.every((t) => covered.has(t));
   const unlocked = (item: IndexedTool<T>) =>
     query.terms.includes(item.name) ||
-    (item.verb !== undefined && query.headPrimary.includes(item.verb)) ||
-    item.nameTokens.some((t) => query.headTokens.includes(t));
+    (((item.verb !== undefined && query.headPrimary.includes(item.verb)) ||
+      item.nameTokens.some((t) => query.headTokens.includes(t))) && coversObject(item));
   const safe = (item: IndexedTool<T>) => item.tool.readOnly || unlocked(item);
   let kept = visible;
   // (Diagnostic listings of undeployed tools are not executable, so there is nothing to protect.)
@@ -602,12 +690,17 @@ export function searchIndex<T extends DiscoverableTool>(
   }
 
   const withheldMutating = visible.length - kept.length;
+  const actedOn = kept.some(({ item }) => !item.tool.readOnly && unlocked(item));
+  const unmetAction = query.mode === "act" && !actedOn
+    ? kept.filter(({ item }) => !item.tool.readOnly && item.verb !== undefined && query.headPrimary.includes(item.verb)).slice(0, 3).map(({ item }) => item.tool.name)
+    : [];
   const serving = (id: string) => kept.some(({ item }) => item.strongIds.has(id) || item.weakIds.has(id));
   return {
     hits: kept,
     unserved: query.ids.filter((id) => !serving(id)),
     hiddenUnavailable: query.diagnostic ? 0 : matched.length - available.length,
     withheldMutating,
+    unmetAction,
   };
 }
 
