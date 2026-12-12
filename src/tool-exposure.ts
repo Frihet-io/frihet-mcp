@@ -524,6 +524,8 @@ export function applyToolExposureProfile(
     options?.securitySchemes,
     options?.describeToolExample,
     options?.demoMode === true,
+    // Frozen profiles (an allowlist: Claude) pin the search_tools text; only the general profile states the language limit.
+    allowlist === undefined,
   );
 
   return handle;
@@ -586,6 +588,7 @@ function registerMetaTools(
   }>,
   describeToolExample = "create_invoice",
   demoMode = false,
+  statesLanguageLimit = false,
 ): void {
   const { catalog, groups } = handle;
   const demoStamp = demoMode ? READ_STAMP : {};
@@ -760,6 +763,7 @@ function registerMetaTools(
       ...metaConfig("search_tools"),
       description:
         "Find Frihet ERP tools by free-text query (matches tool name, title, summary and group). " +
+        (statesLanguageLimit ? "Queries work best in English or Spanish. " : "") +
         "Returns matching tools with their group, one-line summary, read-only flag and input field names — " +
         "progressive disclosure so you load only what you need. Optionally filter by group. " +
         "Then call describe_tool(name) for a tool's full description and call it by its real name. " +
@@ -831,13 +835,23 @@ function registerMetaTools(
       const fiscalHint = visibleGroupIds.includes("fiscal" as ToolGroupId)
         ? " search_tools(group='fiscal') lists the fiscal tools you can call."
         : "";
+      const withheld = outcome.withheldMutating > 0
+        ? ` ${outcome.withheldMutating} tool(s) that change data also match but are listed only when the query asks for that action (e.g. "create ...", "delete ...") or names the tool.`
+        : "";
+      const regimeNote = parsed.regimes.length > 0
+        ? ` No deployed tool covers ${[...new Set(parsed.regimes)].map((r) => r.toUpperCase()).join(", ")}.`
+        : "";
+      const rephrase = " Queries work best in English or Spanish: rephrase in either, or use list_tool_groups to browse by domain.";
       let next = "describe_tool(name) for full description and input fields, then call the tool by its real name.";
       let suggestions: string[] = [];
       if (outcome.unserved.length > 0) {
+        // A bare number may be an amount or a count: say so, instead of asserting it was a model.
+        const bare = outcome.unserved.filter((id) => !parsed.markedIds.includes(id));
         const models = `Modelo ${outcome.unserved.join(", ")}`;
+        const caveat = bare.length > 0 ? ` (${bare.join(", ")} was read as a possible model number; ignore this if it was an amount or a quantity)` : "";
         next = page.length === 0
-          ? `No available tool serves ${models}; no other model is substituted, and it cannot be prepared or read through this server.${fiscalHint}${hidden}`
-          : `${next} No available tool serves ${models}; it is not substituted.${hidden}`;
+          ? `No available tool serves ${models}${caveat}; no other model is substituted, and it cannot be prepared or read through this server.${regimeNote}${fiscalHint}${hidden}${withheld}`
+          : `${next} No available tool serves ${models}${caveat}; it is not substituted.${hidden}${withheld}`;
       } else if (page.length === 0) {
         // Only callable tools: a suggestion must not reintroduce a hidden one.
         suggestions = suggestNames(
@@ -849,14 +863,18 @@ function registerMetaTools(
         // accepted as an input of a tool that never says its name (IGIC rate or
         // location on invoice/quote tools), so a miss must not read as "unsupported".
         next =
-          `No available tool matches '${shown}' by name or description.` +
+          (outcome.withheldMutating > 0
+            ? `No read-only tool matches '${shown}'.`
+            : `No available tool matches '${shown}' by name or description.`) +
           (touchesFiscal(parsed) ? " Field-level support (e.g. a tax rate or location input on invoice/quote tools) is not searched: check describe_tool(name)." : "") +
           (suggestions.length > 0 ? ` Did you mean: ${suggestions.join(", ")}?` : "") +
           hidden +
+          regimeNote +
           (touchesFiscal(parsed) ? fiscalHint : "") +
-          " Browse with search_tools(group) or see list_tool_groups.";
-      } else if (hidden) {
-        next += hidden;
+          withheld +
+          rephrase;
+      } else {
+        next += hidden + withheld;
       }
 
       if (parsed.idsDropped > 0) {
