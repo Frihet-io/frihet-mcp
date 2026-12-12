@@ -819,7 +819,7 @@ function registerMetaTools(
           ...(e.annotations ? { annotations: e.annotations } : {}),
           ...(e.capability ? { capability: e.capability } : {}),
           inputFields: e.inputFields,
-          score,
+          score: Math.round(score),
           // Only present in diagnostic results; normal hits never grow.
           ...(e.unavailable ? { available: false } : {}),
         };
@@ -861,6 +861,10 @@ function registerMetaTools(
 
       if (parsed.idsDropped > 0) {
         next += ` Only the first ${parsed.ids.length} model numbers were considered (${parsed.idsDropped} ignored).`;
+      }
+
+      if (parsed.truncated) {
+        next += " Query longer than 256 characters: text matching used only its first part; model numbers were read from the whole query.";
       }
 
       return textResult({

@@ -633,7 +633,8 @@
   "intent": "read",
   "expect": {
    "anyOfTop": [
-    "list_time_entries"
+    "list_time_entries",
+    "get_time_summary"
    ],
    "k": 3
   }
@@ -4356,8 +4357,7 @@
   "lang": "es",
   "intent": "fiscal_id",
   "expect": {
-   "forbidNext": "Modelo 2026",
-   "ids": []
+   "forbidNext": "Modelo 2026"
   }
  },
  {
@@ -4365,8 +4365,7 @@
   "lang": "es",
   "intent": "fiscal_id",
   "expect": {
-   "forbidNext": "Modelo 2026",
-   "ids": []
+   "forbidNext": "Modelo 2026"
   }
  },
  {

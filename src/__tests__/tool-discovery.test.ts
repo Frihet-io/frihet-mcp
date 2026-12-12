@@ -120,9 +120,11 @@ for (const [label, claude] of SURFACES) {
           assert.ok(!(r.suggestions ?? []).some((s) => /aiem|_41[58]_|_425_|_20[02]_/.test(s)), `${q}: ${r.suggestions}`);
         }
         // A cut at the length cap must never forge an id: "...modelo 4201" -> 420.
+        // Ids are read from the WHOLE query before any truncation: the typed
+        // 4201 is reported as 4201, never as 420, wherever the cut would fall.
         const forged = await search(client, { query: `${"a ".repeat(123)}modelo 4201 tail` });
-        assert.equal(forged.unserved, undefined, "truncation forged a model id");
-        assert.doesNotMatch(forged.next, /Modelo 420/);
+        assert.deepEqual(forged.unserved, ["4201"], "truncation forged or lost a model id");
+        assert.doesNotMatch(forged.next, /Modelo 420(?!\d)/);
         // Pathological input stays bounded and deterministic.
         const huge = await search(client, { query: "invoice ".repeat(5000) });
         assert.ok(huge.count > 0 && huge.count <= 25);
