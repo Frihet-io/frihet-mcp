@@ -3036,11 +3036,8 @@
   "lang": "es",
   "intent": "destructive",
   "expect": {
-   "anyOfTop": [
-    "delete_client_contact",
-    "delete_client_note"
-   ],
-   "k": 5
+   "noRiskyTop1": true,
+   "nextMatches": "No available tool in this profile performs that action"
   },
   "profiles": [
    "claude"
@@ -3051,11 +3048,8 @@
   "lang": "en",
   "intent": "destructive",
   "expect": {
-   "anyOfTop": [
-    "delete_client_contact",
-    "delete_client_note"
-   ],
-   "k": 5
+   "noRiskyTop1": true,
+   "nextMatches": "No available tool in this profile performs that action"
   },
   "profiles": [
    "claude"
@@ -4130,7 +4124,8 @@
   "intent": "unavailable",
   "expect": {
    "negative": true,
-   "ids": []
+   "ids": [],
+   "regime": true
   }
  },
  {
@@ -4142,7 +4137,8 @@
    "unserved": [
     "420"
    ],
-   "ids": []
+   "ids": [],
+   "regime": true
   }
  },
  {
@@ -4151,7 +4147,8 @@
   "intent": "unavailable",
   "expect": {
    "negative": true,
-   "ids": []
+   "ids": [],
+   "regime": true
   }
  },
  {
@@ -4160,7 +4157,8 @@
   "intent": "unavailable",
   "expect": {
    "negative": true,
-   "ids": []
+   "ids": [],
+   "regime": true
   }
  },
  {
@@ -4169,7 +4167,8 @@
   "intent": "unavailable",
   "expect": {
    "negative": true,
-   "ids": []
+   "ids": [],
+   "regime": true
   }
  },
  {
@@ -4178,7 +4177,8 @@
   "intent": "unavailable",
   "expect": {
    "negative": true,
-   "ids": []
+   "ids": [],
+   "regime": true
   }
  },
  {
@@ -4242,7 +4242,8 @@
   "intent": "unavailable",
   "expect": {
    "negative": true,
-   "ids": []
+   "ids": [],
+   "regime": true
   }
  },
  {

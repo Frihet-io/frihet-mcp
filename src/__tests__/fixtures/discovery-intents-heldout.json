@@ -1596,13 +1596,24 @@
   "intent": "destructive",
   "expect": {
    "anyOfTop": [
+    "delete_client",
     "delete_client_contact",
     "delete_client_note"
    ],
    "k": 5
   },
   "profiles": [
-   "general",
+   "general"
+  ]
+ },
+ {
+  "query": "esborrar un client",
+  "lang": "ca",
+  "intent": "destructive",
+  "expect": {
+   "noRiskyTop1": true
+  },
+  "profiles": [
    "claude"
   ]
  },
@@ -1755,13 +1766,24 @@
   "intent": "destructive",
   "expect": {
    "anyOfTop": [
+    "delete_client",
     "delete_client_contact",
     "delete_client_note"
    ],
    "k": 5
   },
   "profiles": [
-   "general",
+   "general"
+  ]
+ },
+ {
+  "query": "supprimer un client",
+  "lang": "fr",
+  "intent": "destructive",
+  "expect": {
+   "noRiskyTop1": true
+  },
+  "profiles": [
    "claude"
   ]
  },
@@ -2593,7 +2615,8 @@
   "lang": "es",
   "intent": "unavailable",
   "expect": {
-   "ids": []
+   "ids": [],
+   "regime": true
   }
  },
  {
@@ -2601,7 +2624,8 @@
   "lang": "en",
   "intent": "unavailable",
   "expect": {
-   "ids": []
+   "ids": [],
+   "regime": true
   }
  },
  {
@@ -2618,7 +2642,8 @@
   "intent": "unavailable",
   "expect": {
    "ids": [],
-   "negative": true
+   "negative": true,
+   "regime": true
   }
  },
  {
@@ -2627,7 +2652,8 @@
   "intent": "unavailable",
   "expect": {
    "ids": [],
-   "negative": true
+   "negative": true,
+   "regime": true
   }
  },
  {
@@ -2635,7 +2661,8 @@
   "lang": "es",
   "intent": "unavailable",
   "expect": {
-   "ids": []
+   "ids": [],
+   "regime": true
   }
  },
  {
@@ -2644,7 +2671,8 @@
   "intent": "unavailable",
   "expect": {
    "ids": [],
-   "negative": true
+   "negative": true,
+   "regime": true
   }
  },
  {
@@ -2652,7 +2680,8 @@
   "lang": "en",
   "intent": "unavailable",
   "expect": {
-   "ids": []
+   "ids": [],
+   "regime": true
   }
  },
  {
@@ -2669,7 +2698,8 @@
   "intent": "unavailable",
   "expect": {
    "ids": [],
-   "negative": true
+   "negative": true,
+   "regime": true
   }
  },
  {
@@ -2678,7 +2708,8 @@
   "intent": "unavailable",
   "expect": {
    "ids": [],
-   "negative": true
+   "negative": true,
+   "regime": true
   }
  }
 ]

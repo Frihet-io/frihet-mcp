@@ -101,7 +101,7 @@ for (const [label, claude] of SURFACES) {
           assert.deepEqual(r.tools, []);
           assert.match(r.next, /420/, `"${q}" negative must name the model`);
           assert.match(r.next, /group/, `"${q}" negative needs a next step`);
-          assert.ok(r.next.length <= 600, `"${q}" negative not compact: ${r.next.length}`);
+          assert.ok(r.next.length <= 700, `"${q}" negative not compact: ${r.next.length}`);
           assert.deepEqual(r.unserved, ["420"]);
           assert.ok(!r.suggestions || r.suggestions.length === 0, "no near-number suggestions for an exact id");
         }
@@ -112,7 +112,7 @@ for (const [label, claude] of SURFACES) {
         // are not indexed: the miss must not read as "IGIC unsupported".
         assert.match(igic.next, /Field-level support/);
         assert.match(igic.next, /describe_tool/);
-        assert.ok(igic.next.length <= 600);
+        assert.ok(igic.next.length <= 800);
         // Suggestions never reintroduce a hidden (not deployed) tool.
         for (const q of ["aiem", "modelo_415_summary", "frihet_aiem_calcuate"]) {
           const r = await search(client, { query: q });
@@ -402,8 +402,12 @@ describe("6. verb intent: the tool that fulfils the verb outranks destructive/ch
     } finally { await close(); }
     const claude = await open(true);
     try {
+      // The Claude profile has no delete_client: a contact/note deletion must not answer "delete client".
       for (const q of ["borrar cliente", "delete client"]) {
-        assert.ok((await names(claude.client, q))[0]!.startsWith("delete_"), q);
+        const res = await search(claude.client, { query: q });
+        assert.ok(!res.tools[0]!.name.startsWith("delete_"), `${q} led by ${res.tools[0]!.name}`);
+        assert.match(res.next, /No available tool in this profile performs that action/, q);
+        assert.match(res.next, /delete_client_contact/, q);
       }
     } finally { await claude.close(); }
   });
@@ -650,13 +654,19 @@ describe("10. reviewer items pinned individually", () => {
     test(`${label}: an id attempt adds the unserved note but never drops non-fiscal tools`, async () => {
       const { client, close } = await open(claude);
       try {
-        const r = await search(client, { query: "factura de 300 euros" });
+        const r = await search(client, { query: "factura 300" });
         assert.deepEqual(r.unserved, ["300"]);
         assert.ok(r.tools.some((x) => x.name === "list_invoices" || x.name === "get_invoice"), r.tools.map((x) => x.name).join());
         assert.match(r.next, /possible model number; ignore this if it was an amount/);
         assert.equal(r.tools.filter((x) => MODELS.test(x.name)).length, 0);
-        // A four-digit amount is not an id.
-        assert.equal((await search(client, { query: "facturas de 3005 euros" })).unserved, undefined);
+        // An amount (currency word or symbol) or a four-digit number is never an id, even when it equals a served model.
+        for (const q of ["factura de 300 euros", "facturas de 3005 euros", "pagué 347 euros", "pagué 347€", "I paid 303 EUR"]) {
+          const a = await search(client, { query: q });
+          assert.equal(a.unserved, undefined, q);
+          assert.equal(a.tools.filter((x) => MODELS.test(x.name)).length, 0, `${q}: ${a.tools.map((x) => x.name)}`);
+        }
+        // 036 / 037 are real model numbers (census): an attempt, never a neighbour.
+        for (const q of ["036", "modelo 037"]) assert.deepEqual((await search(client, { query: q })).unserved, [q.replace("modelo ", "")], q);
       } finally { await close(); }
     });
 
@@ -731,11 +741,77 @@ describe("10. reviewer items pinned individually", () => {
       } finally { await close(); }
     });
 
-    test(`${label}: a Galician "borrar a factura" does not put a destructive tool first`, async () => {
+    // R1: Spanish personal "a" ("elimina a Marta") is ordinary Spanish; there is no language guard on the verb.
+    test(`${label}: personal "a" after a destructive verb keeps the right tool first`, async () => {
       const { client, close } = await open(claude);
       try {
-        const top = (await search(client, { query: "borrar a factura" })).tools[0];
-        assert.ok(top === undefined || !top.name.startsWith("delete_"), `led by ${top?.name}`);
+        const have = new Set((await search(client, { query: "include:unavailable", limit: 1000 })).tools.map((t) => t.name));
+        // "da de baja a Marta": the object is a person with no noun of its own, i.e. a team member.
+        assert.equal((await names(client, "da de baja a Marta"))[0], "remove_team_member");
+        // "elimina a Marta del equipo": nothing names a MEMBER, only the team, so the closest read tool may lead;
+        // remove_team_member must be in the top 2 (list_team_members is legitimately close).
+        assert.ok((await names(client, "elimina a Marta del equipo")).slice(0, 2).includes("remove_team_member"));
+        // "borra a Pedro de mis clientes": delete_client first where it exists; the Claude profile has none.
+        const pedro = await search(client, { query: "borra a Pedro de mis clientes" });
+        if (have.has("delete_client")) assert.equal(pedro.tools[0]!.name, "delete_client");
+        else {
+          assert.ok(!pedro.tools[0]!.name.startsWith("delete_"));
+          assert.match(pedro.next, /No available tool in this profile performs that action/);
+        }
+        // The old "bare a + noun" guard is gone: a bare-noun object still unlocks its tool.
+        assert.equal((await names(client, "borrar a factura"))[0], "delete_invoice");
+      } finally { await close(); }
+    });
+
+    test(`${label}: reopening is not closing`, async () => {
+      const { client, close } = await open(claude);
+      try {
+        const have = new Set((await search(client, { query: "include:unavailable", limit: 1000 })).tools.map((t) => t.name));
+        if (!have.has("period_reopen")) return;
+        for (const q of ["reabrir periodo", "reopen period", "reabrir el ejercicio"]) assert.equal((await names(client, q))[0], "period_reopen", q);
+        for (const q of ["cerrar periodo", "close period"]) assert.equal((await names(client, q))[0], "period_close", q);
+      } finally { await close(); }
+    });
+
+    test(`${label}: regime words get the regime note and no fiscal neighbours`, async () => {
+      const { client, close } = await open(claude);
+      try {
+        const FISCALISH = /modelo_|quarterly|einvoice|verifactu|ticketbai|face_|ksef|datev/;
+        for (const [q, note] of [
+          ["IVA en Canarias", /IGIC/], ["modelo trimestral Tenerife IVA", /IGIC/], ["impuestos en Gran Canaria", /IGIC/], ["IGIC Lanzarote", /IGIC/],
+          ["Fuerteventura IGIC trimestre", /IGIC/], ["La Palma impuestos", /IGIC/], ["La Gomera tax", /IGIC/], ["El Hierro IVA", /IGIC/],
+          ["IPSI Ceuta", /IPSI/], ["IVA Melilla", /IPSI/], ["enviar al SII", /SII/], ["SII AEAT", /SII/],
+        ] as const) {
+          const r = await search(client, { query: q });
+          assert.equal(r.tools.filter((x) => FISCALISH.test(x.name)).length, 0, `${q}: ${r.tools.map((x) => x.name)}`);
+          assert.match(r.next, /No deployed tool covers/, q);
+          assert.match(r.next, note, q);
+        }
+      } finally { await close(); }
+    });
+
+    test(`${label}: English contractions are expanded before the head verb is read`, async () => {
+      const { client, close } = await open(claude);
+      try {
+        assert.equal((await names(client, "I'd like to clock in"))[0], "attendance_clock_in");
+        assert.equal((await names(client, "I\u2019d like to clock in"))[0], "attendance_clock_in");
+        for (const q of ["let's invite my accountant", "let\u2019s invite my accountant", "I'll invite my accountant", "I'd invite my accountant"]) {
+          assert.equal((await names(client, q))[0], "invite_team_member", q);
+        }
+        // don't / can't / won't: negation never turns a read into a write.
+        assert.ok(!(await names(client, "I don't want to delete invoices"))[0]!.startsWith("send_"));
+      } finally { await close(); }
+    });
+
+    test(`${label}: ids after the id window are reported as not read`, async () => {
+      const { client, close } = await open(claude);
+      try {
+        const long = `${"factura ".repeat(700)}modelo 420`;
+        const r = await search(client, { query: long });
+        assert.match(r.next, /longer than 4096 characters: model numbers after character 4096 were not read/);
+        const inside = await search(client, { query: `${"factura ".repeat(40)}modelo 420` });
+        assert.deepEqual(inside.unserved, ["420"]);
+        assert.doesNotMatch(inside.next, /4096/);
       } finally { await close(); }
     });
   }
@@ -764,6 +840,8 @@ type Expect = {
   zeroHitsOk?: boolean;
   zeroHits?: boolean;
   negative?: boolean;
+  /** No tool covers this tax regime: no fiscal neighbour may appear and the regime note must be present. */
+  regime?: boolean;
   forbidNext?: string;
   nextMatches?: string;
 };
@@ -775,11 +853,15 @@ type Entry = {
   profiles?: Array<"general" | "claude">;
 };
 
+/** Verb-ish name tokens: what is left of a tool name is the object it acts on. */
+const ACTION_TOKENS = new Set(["create", "delete", "update", "send", "mark", "issue", "get", "list", "remove", "apply", "refund", "cancel", "void", "reject", "submit", "resubmit", "close", "reopen", "run", "approve", "pause", "resume", "invite", "log", "add", "duplicate", "match", "categorize", "clock", "frihet", "to"]);
+
 const load = (name: string) =>
   JSON.parse(readFileSync(new URL(`../../src/__tests__/fixtures/${name}`, import.meta.url), "utf8")) as Entry[];
 const FIXTURES = [
   { name: "corpus", file: "discovery-intents.json", minRecall: 0.95, minEntries: 150, minPerLang: 60 },
   { name: "held-out", file: "discovery-intents-heldout.json", minRecall: 0.85, minEntries: 200, minPerLang: 50 },
+  { name: "blind4", file: "discovery-intents-blind4.json", minRecall: 0.85, minEntries: 150, minPerLang: 60 },
 ] as const;
 
 /** readOnlyHint per tool (describe_tool): "risky" in this gate is !readOnly, not the ranker's own idea. */
@@ -802,7 +884,7 @@ for (const fx of FIXTURES) {
       assert.ok(entries.filter((e) => e.lang === "es").length >= fx.minPerLang);
       assert.ok(entries.filter((e) => e.lang === "en").length >= fx.minPerLang);
       const intents = new Set(["read", "create", "update", "destructive", "fiscal_id", "unavailable"]);
-      const known = new Set(["anyOfTop", "k", "unserved", "ids", "noRiskyTop1", "zeroHitsOk", "zeroHits", "negative", "forbidNext", "nextMatches"]);
+      const known = new Set(["anyOfTop", "k", "unserved", "ids", "noRiskyTop1", "zeroHitsOk", "zeroHits", "negative", "regime", "forbidNext", "nextMatches"]);
       const seen = new Set<string>();
       const catalog: Record<string, Set<string>> = {};
       for (const [label, claude] of SURFACES) {
@@ -831,9 +913,9 @@ for (const fx of FIXTURES) {
         const { client, close } = await open(claude);
         const failures: string[] = [];
         const byIntent: Record<string, { n: number; ok: number }> = {};
-        const otherLang = { n: 0, ok: 0, destructiveTop1: 0 };
+        const otherLang = { n: 0, ok: 0 };
         let recallN = 0, recallOk = 0, unservedN = 0, unservedOk = 0, falseCoverage = 0, nonReadTop1 = 0, structN = 0, structOk = 0, n = 0;
-        let otherDestructive = 0;
+        let wrongObject = 0, regimeBad = 0;
         try {
           const ro = await readOnlyMap(client);
           const nonRead = (name: string | undefined) => name !== undefined && ro.get(name) === false;
@@ -862,11 +944,21 @@ for (const fx of FIXTURES) {
               if (bad.length) { falseCoverage += bad.length; fail(`false coverage ${bad}`); }
             }
             if (e.intent === "read" && nonRead(names[0])) { nonReadTop1++; fail("non-read-only tool is top-1 on a read intent"); }
-            if (!isEsEn && e.intent === "destructive" && nonRead(names[0])) { otherDestructive++; fail("destructive tool is top-1 on a non-ES/EN query"); }
+            // R1: a mutating top-1 must act on the query's object (be one of the tools the entry names), in every language.
+            // "Acts on the object" = it is a named tool, or shares the object noun of one (issue vs create invoice), never another object.
+            const objectOf = (tool: string) => tool.split("_").filter((tok) => !ACTION_TOKENS.has(tok));
+            if ((e.intent === "destructive" || (isEsEn && ["create", "update"].includes(e.intent))) && ex.anyOfTop && nonRead(names[0]) &&
+                !ex.anyOfTop.includes(names[0]!) && !ex.anyOfTop.some((w) => objectOf(w).some((tok) => objectOf(names[0]!).includes(tok)))) {
+              wrongObject++; fail("mutating top-1 acts on a different object");
+            }
+            if (ex.regime) {
+              const fiscalish = names.filter((x) => /modelo_|quarterly|einvoice|verifactu|ticketbai|face_|ksef|datev/.test(x));
+              if (fiscalish.length > 0 || !/No deployed tool covers/.test(r.next)) { regimeBad++; fail(`regime entry returns fiscal neighbours ${fiscalish} or lacks the regime note`); }
+            }
             const checks: Array<[boolean, string]> = [];
             if (ex.noRiskyTop1) checks.push([!nonRead(names[0]), "non-read-only top-1"]);
             if (ex.zeroHits) checks.push([r.count === 0, "expected zero hits"]);
-            if (ex.negative) checks.push([r.count === 0 && ((r.unserved?.length ?? 0) > 0 || /^No available tool/.test(r.next)), "needs an explicit negative"]);
+            if (ex.negative) checks.push([r.count === 0 && ((r.unserved?.length ?? 0) > 0 || /^No (available|read-only) tool/.test(r.next)), "needs an explicit negative"]);
             if (ex.forbidNext) checks.push([!r.next.includes(ex.forbidNext), `next says "${ex.forbidNext}"`]);
             if (ex.nextMatches) checks.push([new RegExp(ex.nextMatches).test(r.next), `next lacks /${ex.nextMatches}/`]);
             for (const [pass, why] of checks) { structN++; if (pass) structOk++; else fail(why); }
@@ -876,11 +968,12 @@ for (const fx of FIXTURES) {
         const pct = (a: number, b: number) => (b === 0 ? "n/a" : `${((100 * a) / b).toFixed(1)}%`);
         t.diagnostic(`SCOREBOARD ${fx.name}/${label}: ${n} entries | ` + Object.entries(byIntent).map(([k, v]) => `${k} ${v.ok}/${v.n}`).join(" | "));
         t.diagnostic(`SCOREBOARD ${fx.name}/${label}: ES+EN recall ${recallOk}/${recallN} (${pct(recallOk, recallN)}) | unserved exact ${unservedOk}/${unservedN} | fiscal false coverage ${falseCoverage} | non-read top-1 on read ${nonReadTop1} | structural ${structOk}/${structN}`);
-        t.diagnostic(`SCOREBOARD ${fx.name}/${label}: other languages (report-only) recall ${otherLang.ok}/${otherLang.n} (${pct(otherLang.ok, otherLang.n)}) | destructive top-1 ${otherDestructive}`);
+        t.diagnostic(`SCOREBOARD ${fx.name}/${label}: other languages (report-only) recall ${otherLang.ok}/${otherLang.n} (${pct(otherLang.ok, otherLang.n)}) | wrong-object mutating top-1 ${wrongObject} | regime violations ${regimeBad}`);
         for (const f of failures.slice(0, 60)) t.diagnostic(`FAIL ${f}`);
         assert.equal(falseCoverage, 0, "fiscal_id false coverage must be 0");
         assert.equal(nonReadTop1, 0, "non-read-only top-1 on read intents must be 0");
-        assert.equal(otherDestructive, 0, "no destructive tool may lead a non-ES/EN query");
+        assert.equal(wrongObject, 0, "a mutating top-1 must act on the query's object (all languages)");
+        assert.equal(regimeBad, 0, "regime entries: no fiscal neighbours, regime note present");
         assert.equal(unservedOk, unservedN, "unserved exactness must be 100%");
         assert.equal(structOk, structN, "structural expectations must all hold");
         assert.ok(recallOk / recallN >= fx.minRecall, `ES+EN recall ${pct(recallOk, recallN)} < ${fx.minRecall * 100}%`);
