@@ -252,5 +252,15 @@ test("latest-document skills require civil cutoff, server pagination and explici
 });
 test("latest-document workflow and skill copies stay synchronized", () => {
   for (const path of workflowPaths) assert.equal(readGuide(path), readGuide(workflowPaths[0]!));
-  for (const path of documentSkillPaths) assert.equal(readGuide(path), readGuide(documentSkillPaths[0]!));
+  assert.equal(
+    readGuide("plugins/claude/frihet-erp/skills/documentos/SKILL.md"),
+    readGuide("plugins/claude/operational/skills/documentos/SKILL.md"),
+  );
+  const latestSection = (path: string) =>
+    readGuide(path).split("Para consultar las últimas facturas y presupuestos, sigue")[1];
+  for (const path of documentSkillPaths) {
+    assert.ok(latestSection(path), path);
+    assert.equal(latestSection(path), latestSection(documentSkillPaths[0]!));
+    assert.match(readGuide(path), /Also use\s+for últimas facturas y presupuestos,\s+latest invoices or latest quotes\./u);
+  }
 });
