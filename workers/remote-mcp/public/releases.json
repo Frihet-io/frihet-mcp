@@ -36,7 +36,7 @@
       "install": "npm install @frihet/mcp-server",
       "npm": "@frihet/mcp-server",
       "status": "live",
-      "version": "3.0.0"
+      "version": "3.0.1"
     },
     "sdk": {
       "install": "npm install @frihet/sdk",
@@ -45,8 +45,17 @@
       "version": "0.1.0"
     }
   },
-  "releasedAt": "2026-12-12",
+  "releasedAt": "2026-12-13",
   "releases": [
+    {
+      "version": "3.0.1",
+      "date": "2026-12-13",
+      "mcpToolCount": 163,
+      "toolNamesCount": 171,
+      "resourcesCount": 7,
+      "promptsCount": 10,
+      "notes": "Patch release over 3.0.0. Recent-invoice and recent-quote queries in demo mode and bundled workflow skills align with the API dated ordering contract (civil cutoff `to`, date-filtered `documentNumber` exclusion, and `nextCursor` exhaustion; #350). Adds public Open-in-Colab demo and read-only account notebooks with static and headless execution CI gates (#349), extends the published-SoT AST audit parser to accept the 3.0.0 `registerTool` wrappers (#347), pins local-stdio plugin manifests to 3.0.0 (#348), aligns the OpenAI public-surface descriptor `auth.scopes` check with the requested connector scope (#355), and updates Claude plugin first-connection guidance, 17-language first-use localization, and read-only eval scenarios (#356). No tool descriptors or hosted profiles changed."
+    },
     {
       "version": "3.0.0",
       "date": "2026-12-12",
@@ -190,5 +199,5 @@
       "version": "1.7.0-beta.1"
     }
   ],
-  "version": "3.0.0"
+  "version": "3.0.1"
 }
