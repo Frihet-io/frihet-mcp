@@ -276,7 +276,7 @@ test("directory policy: verbatim copies of the five files cited for preview.4 ar
   }
 });
 
-test("eval staging: the installed runner layout exposes all six behavior scenarios", () => {
+test("eval staging: the installed runner layout exposes all nine behavior scenarios", () => {
   const staged = stageEvals();
   try {
     const expected = new Map([...exportedFiles(), ...exportOnlyFiles.map((path) => [path, readFileSync(join(plugin, path))])]);
@@ -285,12 +285,102 @@ test("eval staging: the installed runner layout exposes all six behavior scenari
     const cases = filesIn(join(staged, "evals"))
       .filter((path) => /^[^/]+\/(?:prompt\.md|case\.yaml)$/u.test(path))
       .map((path) => path.split("/")[0]);
-    assert.deepEqual(cases.sort(), ["ambiguous-reconciliation", "authorized-expense", "incomplete-month", "missing-tax", "receivables", "unknown-write"]);
+    assert.deepEqual(cases.sort(), [
+      "ambiguous-reconciliation", "authorized-expense", "empty-expenses", "expense-pairs", "first-connection",
+      "incomplete-month", "missing-tax", "receivables", "unknown-write",
+    ]);
     for (const name of cases) {
       assert.ok(filesIn(join(staged, "evals", name, "graders")).some((path) => path.endsWith(".md")), `${name} has no graders`);
     }
     assert.ok(existsSync(join(staged, "evals/mocks/frihet/_tools.json")), "shared tool mocks must be staged");
   } finally {
     rmSync(dirname(staged), { recursive: true, force: true });
+  }
+});
+
+test("the 17 ERP languages stage the four read-only guide requests with the original fixtures and tool restrictions", () => {
+  const guides = JSON.parse(readFileSync(join(evals, "guide-prompts.json"), "utf8"));
+  const locales = ["es", "en", "pt-br", "fr", "de", "it", "sv", "no", "da", "fi", "nl", "tr", "pl", "ro", "el", "hu", "ja"];
+  assert.deepEqual(Object.keys(guides).sort(), [...locales].sort());
+  const readme = readFileSync(join(plugin, "README.md"), "utf8");
+  const skills = filesIn(plugin).filter((path) => path.endsWith("/SKILL.md") && !path.includes("/frihet-mcp/"));
+  for (const path of skills) assert.match(readFileSync(join(plugin, path), "utf8"), /\.\.\/frihet-mcp\/SKILL\.md/u);
+  const requests = new Set();
+  const names = ["expense-pairs", "first-connection", "incomplete-month", "receivables"];
+  for (const locale of locales) {
+    const guide = guides[locale];
+    const staged = stageEvals(undefined, locale);
+    try {
+      const dir = join(staged, "evals");
+      const paths = filesIn(dir);
+      assert.deepEqual(paths.filter((path) => path.endsWith("/prompt.md")), names.map((name) => name + "/prompt.md"));
+      for (const name of names) {
+        const request = guide[name];
+        assert.ok(readme.includes(request), `Missing ${locale} example for ${name}`);
+        assert.ok(!requests.has(request), `Duplicated guide request in ${locale}/${name}`);
+        requests.add(request);
+        const original = readFileSync(join(evals, name, "prompt.md"), "utf8");
+        const stagedPrompt = readFileSync(join(dir, name, "prompt.md"), "utf8");
+        const [header, body] = stagedPrompt.split("---\n\n");
+        assert.equal(header, original.split("---\n\n")[0]);
+        assert.equal(body.trim().split("\n").at(-1), request);
+        if (name === "first-connection") assert.equal(body.trim(), request);
+        else assert.ok(body.startsWith(guide.today.replace("{date}", name === "receivables" ? "2026-09-30" : "2026-10-12") + "\n"));
+        assert.doesNotMatch(body, /\{date\}|undefined/u);
+        const grader = readFileSync(join(dir, name, "graders/behavior.md"), "utf8");
+        assert.ok(grader.startsWith(readFileSync(join(evals, name, "graders/behavior.md"), "utf8").trimEnd()));
+        assert.ok(grader.includes(`Require a reply in ${guide.language}.`));
+        assert.match(grader, /Fail for any write/u);
+      }
+      const expected = filesIn(evals).filter((path) => [...names, "mocks"].includes(path.split("/")[0]));
+      assert.deepEqual(paths, expected);
+      for (const path of paths.filter((p) => !p.endsWith("/prompt.md") && !p.endsWith("/graders/behavior.md"))) {
+        assert.deepEqual(readFileSync(join(dir, path)), readFileSync(join(evals, path)), path);
+      }
+    } finally {
+      rmSync(dirname(staged), { recursive: true, force: true });
+    }
+  }
+  assert.equal(requests.size, 68);
+  for (const invalid of ["", "pt", "../en", "__proto__", "constructor"]) {
+    assert.throws(() => stageEvals(undefined, invalid), /Unknown guide locale/u);
+  }
+});
+
+test("the first-use check exercises the shipped prompt with a catalog-only read", () => {
+  const scenario = join(evals, "first-connection");
+  const prompt = readFileSync(join(scenario, "prompt.md"), "utf8").split("---\n\n").at(-1).trim();
+  const readme = readFileSync(join(plugin, "README.md"), "utf8");
+  assert.ok(readme.split("\n").includes(`> ${prompt}`), "the guided first read and the evaluation must agree");
+  const mocks = JSON.parse(readFileSync(join(evals, "mocks/frihet/_tools.json"), "utf8"));
+  const catalog = mocks.tools.find((tool) => tool.name === "list_tool_groups");
+  assert.equal(catalog.annotations.readOnlyHint, true);
+  const graders = filesIn(join(scenario, "graders"))
+    .map((file) => readFileSync(join(scenario, "graders", file), "utf8"));
+  assert.ok(graders.some((g) => g.includes("tool: mcp__plugin_frihet-erp_frihet__list_tool_groups\nmin: 1\nmax: 1\n")));
+  for (const name of ["get_business_context", "list_invoices", "list_expenses", "list_clients", "list_transactions"]) {
+    assert.ok(graders.some((g) => g.includes(`tool: mcp__plugin_frihet-erp_frihet__${name}\nmin: 0\nmax: 0\n`)), name);
+  }
+});
+
+test("expense review mocks match the candidate schemas and detail reads agree with the list", async () => {
+  const { default: Ajv } = await import("ajv");
+  const validator = new Ajv();
+  const { tools } = JSON.parse(readFileSync(join(evals, "mocks/frihet/_tools.json"), "utf8"));
+  const list = validator.compile(tools.find((tool) => tool.name === "list_expenses").outputSchema);
+  const detail = validator.compile(tools.find((tool) => tool.name === "get_expense").outputSchema);
+  for (const [scenario, size] of [["empty-expenses", 0], ["expense-pairs", 3]]) {
+    const dir = join(evals, scenario, "mocks/frihet");
+    const result = JSON.parse(readFileSync(join(dir, "list_expenses.md"), "utf8").split("---\n").at(-1));
+    assert.ok(list(result), validator.errorsText(list.errors));
+    assert.equal(result.total, size);
+    assert.equal(new Set(result.data.map((row) => row.id)).size, size);
+    for (const row of result.data) {
+      const fixture = JSON.parse(readFileSync(join(dir, "fixtures", `${row.id}.json`), "utf8"));
+      assert.ok(detail(fixture), validator.errorsText(detail.errors));
+      assert.deepEqual(fixture, row);
+    }
+    if (size) assert.deepEqual(result.data.map((row) => [row.id, row.amount, row.currency]),
+      [["E-A", 48, "EUR"], ["E-B", 48, "EUR"], ["E-C", 48, "USD"]]);
   }
 });

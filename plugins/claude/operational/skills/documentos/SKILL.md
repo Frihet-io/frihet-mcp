@@ -1,11 +1,11 @@
 ---
 name: documentos
 description: >-
-  Prepare invoices and quotes for a connected Frihet workspace. Use for preparar
-  factura, presupuesto, invoice draft, quote or quote conversion. Resolves missing
-  client, currency and tax data before an authorized draft creation. Also use for
-  invoice recovery after timeout, lost response or resultado desconocido al crear.
-  Also use for últimas facturas y presupuestos, latest invoices or latest quotes.
+  Draft an invoice or quote and flag missing details in Frihet. Use for
+  preparar factura, presupuesto, invoice draft, quote conversion or recovery
+  after a timeout, lost response or resultado desconocido al crear. Also use
+  for últimas facturas y presupuestos, latest invoices or latest quotes. Check
+  the client, currency and tax treatment before saving an authorized draft.
 license: MIT
 ---
 

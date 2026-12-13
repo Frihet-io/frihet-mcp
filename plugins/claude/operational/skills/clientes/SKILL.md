@@ -1,10 +1,10 @@
 ---
 name: clientes
 description: >-
-  Manage Frihet clients, contacts, notes and follow-up. Use for alta de cliente,
-  actualizar cliente, CRM, contactos, seguimiento comercial or customer briefing.
-  Verifies identity, avoids duplicate clients and keeps communication proposals
-  separate from authorized record changes.
+  Review a client’s history and plan a follow-up from Frihet records. Use for
+  customer briefing, alta de cliente, actualizar cliente, CRM, contactos,
+  notas or seguimiento comercial. Resolve duplicate names before editing a
+  record and distinguish drafting a message from sending it.
 license: MIT
 ---
 

@@ -1,10 +1,10 @@
 ---
 name: tesoreria
 description: >-
-  Review bank accounts, transactions and reconciliation in Frihet. Use for
-  conciliación bancaria, movimientos, tesorería, bank transactions or cash
-  review. Proposes matches and records only explicitly authorized links;
-  never transfers funds or infers collection from an invoice status.
+  Match bank transactions to possible invoices for review in Frihet. Use for
+  conciliación bancaria, movimientos, tesorería, account balances, bank
+  transactions or cash review. Explain ambiguous matches and record only
+  authorized links. Never transfer funds.
 license: MIT
 ---
 
