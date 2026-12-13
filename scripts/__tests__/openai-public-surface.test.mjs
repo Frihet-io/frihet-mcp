@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { inspectPublicSurface, PUBLIC_PROBES, REVIEW_ORIGIN } from "../check-openai-public-surface.mjs";
+import { FRIHET_CONNECTOR_SCOPE } from "../../src/openai-review-oauth.ts";
 
 const root = new URL("../../", import.meta.url);
 const read = path => JSON.parse(readFileSync(new URL(path, root), "utf8"));
@@ -17,7 +18,7 @@ function fixtures() {
     auth: {
       authorization_server: `${REVIEW_ORIGIN}/.well-known/oauth-authorization-server`,
       authorization_endpoint: `${REVIEW_ORIGIN}/authorize`, token_endpoint: `${REVIEW_ORIGIN}/token`,
-      registration_endpoint: `${REVIEW_ORIGIN}/register`, scopes: descriptor.oauth.authorizationServer.scopes_supported,
+      registration_endpoint: `${REVIEW_ORIGIN}/register`, scopes: [FRIHET_CONNECTOR_SCOPE],
     },
   };
   const values = {
@@ -85,6 +86,20 @@ test("full OpenAPI link on an otherwise scoped root is rejected", async () => {
   values.root = () => Response.json({ ...base, openapi: "https://api.frihet.io/openapi.yaml" });
   const result = await inspectPublicSurface({ fetchImpl: mocked(values) });
   assert.equal(result.checks.find(c => c.id === "rootProfile").status, "fail");
+});
+
+test("descriptor auth.scopes mismatch against requested connector scope fails (#341)", async () => {
+  for (const id of ["root", "discovery", "manifest"]) {
+    const values = fixtures();
+    const base = await values[id]().json();
+    values[id] = () => Response.json({
+      ...base,
+      auth: { ...base.auth, scopes: descriptor.oauth.authorizationServer.scopes_supported },
+    });
+    const result = await inspectPublicSurface({ fetchImpl: mocked(values) });
+    assert.equal(result.checks.find(c => c.id === `${id}Profile`).status, "fail");
+    assert.equal(result.publicSurfaceStatus, "fail");
+  }
 });
 
 test("HEAD 200 on a contained GET route fails, and redirects are never followed", async () => {
