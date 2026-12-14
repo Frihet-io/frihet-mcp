@@ -1,3 +1,4 @@
+import { log } from "../../../src/logger.js";
 import {
   OPENAI_REVIEW_ORIGIN,
   OPENAI_REVIEW_OAUTH_RESOURCES,
@@ -95,7 +96,30 @@ export class ClaudeAdmissionPolicyError extends Error {
   }
 }
 
-export function claudeAdmissionUnavailableResponse(): Response {
+export type ClaudeAdmissionStage = "callback" | "ingress" | "exchange";
+export type ClaudeAdmissionPolicyMode = ClaudeAdmissionPolicy["mode"] | "invalid";
+
+/** Non-sensitive summary of the active Claude admission mode for 503 diagnostics. */
+export function describeClaudeAdmissionPolicyMode(
+  env: { FRIHET_CLAUDE_QA_UIDS?: unknown },
+): ClaudeAdmissionPolicyMode {
+  return readClaudeAdmissionPolicy(env)?.mode ?? "invalid";
+}
+
+export function claudeAdmissionUnavailableResponse(
+  diagnostic?: { stage: ClaudeAdmissionStage; env: { FRIHET_CLAUDE_QA_UIDS?: unknown } },
+): Response {
+  if (diagnostic) {
+    log({
+      level: "warn",
+      message: "Claude admission policy rejected request",
+      operation: "claude_admission",
+      metadata: {
+        stage: diagnostic.stage,
+        policy: describeClaudeAdmissionPolicyMode(diagnostic.env),
+      },
+    });
+  }
   return Response.json({
     error: "temporarily_unavailable",
     error_description: "Frihet Claude access is temporarily unavailable. Try again later.",
