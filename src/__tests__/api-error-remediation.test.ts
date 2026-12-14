@@ -839,7 +839,7 @@ describe("409/422 conflict, precondition, and static error-code remediation", ()
             assert.deepEqual(
               metaFlagsWithoutRecovery(
                 result._meta as Record<string, unknown> | undefined,
-                !profile.claude && !(profile.openai && currentScenario.code === "VALIDATION_ERROR"),
+                !profile.claude,
               ),
               scenario.expectedMeta,
               `${profile.label} _meta ${scenario.status} ${scenario.code}`,

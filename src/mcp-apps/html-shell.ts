@@ -970,6 +970,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           for (var cIdx = 0; cIdx < rowBoxes.length; cIdx++) {
             (function (box) {
               box.addEventListener("click", function (ev) { ev.stopPropagation(); });
+              box.addEventListener("keydown", function (ev) { if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation(); });
               box.addEventListener("change", function () {
                 var rIdx = Number(box.getAttribute("data-check-index"));
                 var r = spec.rows[rIdx];
@@ -992,6 +993,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
             (function (tr, idx) {
               tr.addEventListener("click", function () { selectRow(idx, true); });
               tr.addEventListener("keydown", function (ev) {
+                if (ev.target && (ev.target.tagName === "INPUT" || (ev.target.classList && ev.target.classList.contains("row-check")))) return;
                 if (ev.key === "ArrowDown" && idx + 1 < trList.length) {
                   ev.preventDefault();
                   trList[idx + 1].focus();

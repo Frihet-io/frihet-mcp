@@ -142,6 +142,12 @@ describe("Megasprint Wave 1 — Formal Recovery Ladder", () => {
       retryStrategy: "reconnect_credentials",
       updateMode: "auth",
     });
+    assert.deepEqual(classifyToolRecovery({ statusCode: 409, errorCode: "IDEMPOTENCY_REQUEST_IN_PROGRESS" }), {
+      outcomeStatus: "unknown_check_recent",
+      retryable: false,
+      retryStrategy: "read_state_before_retry",
+      updateMode: "none",
+    });
     assert.deepEqual(classifyToolRecovery({ statusCode: 409, errorCode: "CLIENT_NAME_AMBIGUOUS" }), {
       outcomeStatus: "not_started",
       retryable: false,

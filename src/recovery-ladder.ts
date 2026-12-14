@@ -84,7 +84,7 @@ export function classifyToolRecovery(
   }
 
   if (statusCode === 401 || statusCode === 403) {
-    if (code === "PLAN_UPGRADE_REQUIRED") {
+    if (statusCode === 403 && code === "PLAN_UPGRADE_REQUIRED") {
       return {
         outcomeStatus: "not_started",
         retryable: false,
@@ -101,6 +101,14 @@ export function classifyToolRecovery(
   }
 
   if (statusCode === 409) {
+    if (code === "IDEMPOTENCY_REQUEST_IN_PROGRESS") {
+      return {
+        outcomeStatus: "unknown_check_recent",
+        retryable: false,
+        retryStrategy: "read_state_before_retry",
+        updateMode: "none",
+      };
+    }
     if (code === "CLIENT_NAME_AMBIGUOUS") {
       return {
         outcomeStatus: "not_started",
