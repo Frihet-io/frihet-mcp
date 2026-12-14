@@ -34,6 +34,7 @@ export interface McpSurfaceComposition {
   readonly groupedMode: boolean;
   readonly includeDynamicResources: boolean;
   readonly claudeMode?: boolean;
+  readonly claudeCandidateNext?: boolean;
   readonly googleMode?: boolean;
   readonly museMode?: boolean;
   readonly demoMode?: boolean;
@@ -45,8 +46,17 @@ export function localMcpSurfaceComposition(
   claudeMode = false,
   googleMode = false,
   museMode = false,
+  extra?: { readonly claudeCandidateNext?: boolean },
 ): McpSurfaceComposition {
-  return { openaiMode, groupedMode, includeDynamicResources: true, claudeMode, googleMode, museMode };
+  return {
+    openaiMode,
+    groupedMode,
+    includeDynamicResources: true,
+    claudeMode,
+    ...(extra?.claudeCandidateNext ? { claudeCandidateNext: true } : {}),
+    googleMode,
+    museMode,
+  };
 }
 
 export function remoteMcpSurfaceComposition(
@@ -55,8 +65,17 @@ export function remoteMcpSurfaceComposition(
   claudeMode = false,
   googleMode = false,
   museMode = false,
+  extra?: { readonly claudeCandidateNext?: boolean },
 ): McpSurfaceComposition {
-  return { openaiMode, groupedMode, includeDynamicResources: false, claudeMode, googleMode, museMode };
+  return {
+    openaiMode,
+    groupedMode,
+    includeDynamicResources: false,
+    claudeMode,
+    ...(extra?.claudeCandidateNext ? { claudeCandidateNext: true } : {}),
+    googleMode,
+    museMode,
+  };
 }
 
 /**
@@ -181,9 +200,11 @@ export function registerMcpSurface(
   installOutputPolicyBoundary(server);
   // Last wrapper installed = first to see each tool: guarded tools gain/verify
   // their `confirm` interlock before discovery or profiles read the schema. The
-  // reviewed OpenAI and Claude descriptors are frozen, so they get no new field
-  // (OpenAI enforces its own confirm; see docs/effect-policy.md for Claude).
-  if (!options.openaiMode && !options.claudeMode) applyEffectPolicy(server);
+  // reviewed OpenAI and preview.5 Claude descriptors stay frozen unless
+  // `claudeCandidateNext: true` unlocks the next (#333) Claude candidate.
+  if (!options.openaiMode && (!options.claudeMode || options.claudeCandidateNext === true)) {
+    applyEffectPolicy(server);
+  }
   registerAllTools(server, client);
   applyFiscalAliases(server);
   registerAllResources(server, options.includeDynamicResources ? client : undefined);

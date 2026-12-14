@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "9aefdb1e5668a118b8ab2a12d8d061e0a37f19d2929fc246e38a9fe8a364b3ea", // adds scripts/__tests__/colab-notebooks.test.mjs to `test` only (Colab notebook gate). Earlier: adds the create_invoice client-identity test to `test` only; earlier: verify:all + check:test-counts scripts and wires verify-all-parity test into `test` only; no runtime sink; earlier: manual probe:destinations script only (#340); deps, lifecycle and network settings unchanged
+  "package.json": "9904c7661f96eeb2e20538656d68b0f374e949f3298973f49942cda157c3d61e", // adds dist/__tests__/action-authorization.test.js and dist/__tests__/claude-next-candidate-333.test.js to `test` only. Earlier: adds scripts/__tests__/colab-notebooks.test.mjs to `test` only (Colab notebook gate). Earlier: adds the create_invoice client-identity test to `test` only; earlier: verify:all + check:test-counts scripts and wires verify-all-parity test into `test` only; no runtime sink; earlier: manual probe:destinations script only (#340); deps, lifecycle and network settings unchanged
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({

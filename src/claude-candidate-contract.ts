@@ -12,12 +12,23 @@ import {
 import { FISCAL_MODELO_ALIASES } from "./fiscal-aliases.js";
 import { localMcpSurfaceComposition, remoteMcpSurfaceComposition, registerMcpSurface } from "./server-composition.js";
 
-async function captureSurface(local: boolean, grouped: boolean) {
+async function captureSurface(local: boolean, grouped: boolean, nextCandidate = false) {
   const server = new McpServer({ name: "claude-candidate-capture", version: "1.0.0" }, {
     instructions: CLAUDE_CANDIDATE_INSTRUCTIONS,
   });
   const api = new Proxy({}, { get: () => () => { throw new Error("Descriptor capture must not call the API"); } }) as IFrihetClient;
-  registerMcpSurface(server, api, (local ? localMcpSurfaceComposition : remoteMcpSurfaceComposition)(false, grouped, true));
+  registerMcpSurface(
+    server,
+    api,
+    (local ? localMcpSurfaceComposition : remoteMcpSurfaceComposition)(
+      false,
+      grouped,
+      true,
+      false,
+      false,
+      nextCandidate ? { claudeCandidateNext: true } : undefined,
+    ),
+  );
   const client = new Client({ name: "claude-candidate-capture-client", version: "1.0.0" });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   try {
@@ -63,11 +74,12 @@ export function assertClaudeCandidateCaptureParity({ localFull, localGrouped, re
   }
 }
 
-export async function captureClaudeCandidateContract() {
-  const localFull = await captureSurface(true, false);
-  const localGrouped = await captureSurface(true, true);
-  const remoteFull = await captureSurface(false, false);
-  const remoteGrouped = await captureSurface(false, true);
+export async function captureClaudeCandidateContract(options?: { readonly nextCandidate?: boolean }) {
+  const nextCandidate = options?.nextCandidate === true;
+  const localFull = await captureSurface(true, false, nextCandidate);
+  const localGrouped = await captureSurface(true, true, nextCandidate);
+  const remoteFull = await captureSurface(false, false, nextCandidate);
+  const remoteGrouped = await captureSurface(false, true, nextCandidate);
   assertClaudeCandidateCaptureParity({ localFull, localGrouped, remoteFull, remoteGrouped });
   const aliases = Object.fromEntries(Object.entries(FISCAL_MODELO_ALIASES).filter(
     ([alias]) => localFull.tools.some((tool) => tool.name === alias),
