@@ -103,7 +103,7 @@ export function customizeOpenAiV7CreateInputSchema(
   name: string,
   schema: unknown,
 ): unknown {
-  if (name !== "create_invoice") return schema;
+  if (name !== "create_invoice" && name !== "create_quote") return schema;
   const shape =
     schema instanceof z.ZodObject
       ? (schema.shape as Record<string, z.ZodTypeAny>)
@@ -134,15 +134,19 @@ export function customizeOpenAiV7CreateInputSchema(
       )
     : undefined;
 
-  const idempotencyKey = shape.idempotencyKey
+  const idempotencyKey = name === "create_invoice" && shape.idempotencyKey
     ? z
         .string()
         .trim()
         .min(8)
-        .max(128)
+        .max(64)
+        .regex(
+          /^[A-Za-z0-9._:-]{8,64}$/u,
+          "Use 8-64 safe key characters (letters, digits, '.', '_', ':', '-')",
+        )
         .optional()
         .describe(
-          "Caller-supplied idempotency key (8-128 chars). Reuse the exact same key only to safely retry the same draft; " +
+          "Caller-supplied idempotency key (8-64 safe chars: A-Z, a-z, 0-9, ., _, :, -). Reuse the exact same key only to safely retry the same draft; " +
             "use a fresh key for a new invoice or after resolving an ambiguity conflict. " +
             "/ Clave de idempotencia; reutilizala solo al reintentar el mismo borrador.",
         )
@@ -215,6 +219,19 @@ export function formatBreakdownNoteForV7(
       return ` Authoritative net payable total: ${fmt(breakdown.netTotal, breakdown.currency)} (no IRPF withholding; see structuredContent.fiscalBreakdown).`;
     }
     return " Authoritative net payable total or IRPF withholding status is unknown in stored fields; inspect structuredContent.fiscalBreakdown and verify in the Frihet web app before issuing.";
+  }
+  if (name === "create_quote") {
+    if (breakdown.netTotal !== null && breakdown.withholdingStatus === "applied") {
+      const baseText = breakdown.subtotal !== null ? fmt(breakdown.subtotal, breakdown.currency) : "unavailable";
+      const taxText = breakdown.indirectTaxAmount !== null ? fmt(breakdown.indirectTaxAmount, breakdown.currency) : "unavailable";
+      const irpfText = breakdown.irpfAmount !== null ? fmt(breakdown.irpfAmount, breakdown.currency) : "unavailable";
+      const rateText = breakdown.irpfRate !== null ? ` at ${breakdown.irpfRate}%` : "";
+      return ` Authoritative quote net total: ${fmt(breakdown.netTotal, breakdown.currency)} (subtotal ${baseText}, indirect tax +${taxText}, IRPF withholding -${irpfText}${rateText}).`;
+    }
+    if (breakdown.netTotal !== null) {
+      return ` Authoritative quote net total: ${fmt(breakdown.netTotal, breakdown.currency)}.`;
+    }
+    return " Authoritative quote net total cannot be determined from stored fields alone.";
   }
   if (rowBreakdowns && rowBreakdowns.some((b) => b.netTotal === null || b.withholdingStatus === "unknown")) {
     return " Note: rows whose withholdingStatus is 'unknown' omit inferred net totals; call get_invoice on individual IDs before quoting payable amounts.";

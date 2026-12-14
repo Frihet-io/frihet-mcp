@@ -359,6 +359,64 @@ describe("OpenAI Connector v7 / 1.0.3 candidate (#4541, #4299, #321)", () => {
         },
       });
       assert.equal(crossWs.isError, true);
+
+      // 6. Invalid idempotencyKey charset rejected at schema boundary
+      const badIdem = await client.callTool({
+        name: "create_invoice",
+        arguments: {
+          clientId: "cli_3",
+          items: [{ description: "Auditoría", quantity: 1, unitPrice: 500 }],
+          idempotencyKey: "bad/key?chars",
+          confirm: true,
+        },
+      });
+      assert.equal(badIdem.isError, true);
+
+      // 7. create_quote supports clientId-only + irpfRate without v6 omission notice
+      const quoteClient = await connectOpenAiServer(
+        makeV7MockClient({
+          createQuote: async (payload) => ({
+            id: "quo_v7_1",
+            documentNumber: "P2026-0001",
+            clientId: String(payload.clientId),
+            clientName: "Grupo Norte Tech",
+            status: "draft",
+            currency: "EUR",
+            issueDate: "2026-12-14",
+            items: payload.items,
+            taxRate: payload.taxRate ?? 7,
+            irpfRate: payload.irpfRate ?? 7,
+          }),
+        }),
+        true,
+      );
+      try {
+        const quoteOk = await quoteClient.client.callTool({
+          name: "create_quote",
+          arguments: {
+            clientId: "cli_3",
+            items: [{ description: "Proyecto", quantity: 1, unitPrice: 2000 }],
+            taxRate: 7,
+            irpfRate: 7,
+            confirm: true,
+          },
+        });
+        assert.equal(quoteOk.isError, undefined);
+        const quoteText = firstText(quoteOk);
+        assert.ok(quoteText.includes("2000.00 EUR"));
+        assert.ok(!quoteText.includes("does not accept IRPF"));
+
+        const quoteMissing = await quoteClient.client.callTool({
+          name: "create_quote",
+          arguments: {
+            items: [{ description: "Proyecto", quantity: 1, unitPrice: 100 }],
+            confirm: true,
+          },
+        });
+        assert.equal(quoteMissing.isError, true);
+      } finally {
+        await quoteClient.close();
+      }
     } finally {
       await close();
     }

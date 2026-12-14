@@ -1739,7 +1739,7 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
       }
 
       const handlerInput = { ...validatedInput.data };
-      if (isV7 && name === "create_invoice") {
+      if (isV7 && (name === "create_invoice" || name === "create_quote")) {
         const hasClientId = typeof handlerInput.clientId === "string" && handlerInput.clientId.trim().length > 0;
         const hasClientName = typeof handlerInput.clientName === "string" && handlerInput.clientName.trim().length > 0;
         if (!hasClientId && !hasClientName) {
@@ -1869,7 +1869,7 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
             if (exposeBreakdown) {
               result.structuredContent.fiscalBreakdown = toOpenAiV7FiscalBreakdown(breakdown);
             }
-            preRedactFiscalNote = exposeBreakdown
+            preRedactFiscalNote = (exposeBreakdown || (isV7 && name === "create_quote"))
               ? formatBreakdownNoteForV7(name, breakdown)
               : formatBreakdownNoteForV6(name, breakdown);
           } else if (

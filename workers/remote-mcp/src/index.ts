@@ -38,6 +38,7 @@ import {
   OPENAI_EXCLUDED_COUNT,
   OPENAI_CSP,
 } from "../../../src/openai-profile.js";
+import { OPENAI_V7_ALLOWED_TOOL_COUNT } from "../../../src/openai-v7/openai-v7-profile.js";
 import { resolveToolMode, GROUPED_META_TOOL_COUNT } from "../../../src/tool-exposure.js";
 import { CAPABILITY_META_KEY } from "../../../src/capability-truth.js";
 import {
@@ -223,7 +224,7 @@ export class FrihetMCP extends McpAgent<Env, Record<string, never>, AuthProps> {
     if (openaiMode) {
       log({
         level: "info",
-        message: `OpenAI safety profile active — ${OPENAI_ALLOWED_TOOL_COUNT} tools allowed, prompts hidden, ${OPENAI_EXCLUDED_COUNT} defense-in-depth exclusions`,
+        message: `OpenAI safety profile active — ${openaiCandidateV7 ? OPENAI_V7_ALLOWED_TOOL_COUNT : OPENAI_ALLOWED_TOOL_COUNT} tools allowed, prompts hidden, ${OPENAI_EXCLUDED_COUNT} defense-in-depth exclusions`,
         operation: "session_init",
       });
     }
