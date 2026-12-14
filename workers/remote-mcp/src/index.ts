@@ -207,6 +207,8 @@ export class FrihetMCP extends McpAgent<Env, Record<string, never>, AuthProps> {
     const toolMode = resolveToolMode({ FRIHET_TOOL_MODE: this.env.FRIHET_TOOL_MODE });
 
     const groupedMode = !openaiMode && toolMode === "grouped";
+    const mcpAppsFlag = (this.env as { FRIHET_MCP_APPS?: string }).FRIHET_MCP_APPS;
+    const mcpAppsMode = !openaiMode && !claudeMode && (mcpAppsFlag === "1" || mcpAppsFlag === "true");
 
     if (groupedMode) {
       log({
@@ -227,7 +229,10 @@ export class FrihetMCP extends McpAgent<Env, Record<string, never>, AuthProps> {
     registerMcpSurface(
       server,
       client,
-      remoteMcpSurfaceComposition(openaiMode, groupedMode, claudeMode),
+      {
+        ...remoteMcpSurfaceComposition(openaiMode, groupedMode, claudeMode),
+        ...(mcpAppsMode ? { mcpAppsMode: true } : {}),
+      },
     );
   }
 }

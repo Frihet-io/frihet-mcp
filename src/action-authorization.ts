@@ -157,7 +157,10 @@ export async function computeResourceStateDigest(
   }
   const canonical = JSON.stringify(canonicalSnapshotRecord(snapshot));
   const encoded = new TextEncoder().encode(canonical);
-  const digestBuffer = await globalThis.crypto.subtle.digest("SHA-256", encoded);
+  const webCrypto = (globalThis as unknown as {
+    crypto: { subtle: { digest(algorithm: string, data: Uint8Array): Promise<ArrayBuffer> } };
+  }).crypto;
+  const digestBuffer = await webCrypto.subtle.digest("SHA-256", encoded);
   return Array.from(new Uint8Array(digestBuffer))
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");

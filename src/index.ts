@@ -56,9 +56,14 @@ function main(): void {
   const claudeMode = process.env.FRIHET_CLAUDE_MODE === "true";
   const googleMode = process.env.FRIHET_GOOGLE_MODE === "true";
   const museMode = process.env.FRIHET_MUSE_MODE === "true";
+  const mcpAppsMode = process.env.FRIHET_MCP_APPS === "1" || process.env.FRIHET_MCP_APPS === "true";
   const activeModes = [openaiMode, claudeMode, googleMode, museMode].filter(Boolean).length;
   if (activeModes > 1) {
     console.error("Error: FRIHET_OPENAI_MODE, FRIHET_CLAUDE_MODE, FRIHET_GOOGLE_MODE, and FRIHET_MUSE_MODE are mutually exclusive");
+    process.exit(1);
+  }
+  if (mcpAppsMode && activeModes > 0) {
+    console.error("Error: FRIHET_MCP_APPS cannot be combined with FRIHET_OPENAI_MODE, FRIHET_CLAUDE_MODE, FRIHET_GOOGLE_MODE, or FRIHET_MUSE_MODE");
     process.exit(1);
   }
   const apiKey = process.env.FRIHET_API_KEY;
@@ -179,7 +184,10 @@ function main(): void {
   registerMcpSurface(
     server,
     client,
-    localMcpSurfaceComposition(openaiMode, toolMode === "grouped", claudeMode, googleMode, museMode),
+    {
+      ...localMcpSurfaceComposition(openaiMode, toolMode === "grouped", claudeMode, googleMode, museMode),
+      ...(mcpAppsMode ? { mcpAppsMode: true } : {}),
+    },
   );
 
   // Register shutdown hook to log final metrics summary
