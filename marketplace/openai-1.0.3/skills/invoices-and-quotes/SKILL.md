@@ -1,11 +1,9 @@
 ---
 name: invoices-and-quotes
 description: >-
-  Search, inspect, and prepare numbered invoice drafts and quote drafts, or
-  delete/cancel quotes in a connected Frihet workspace. Use when the user asks
-  to list, search, or read invoices or quotes, check draft or overdue invoices,
-  prepare or create an invoice or quote draft, or delete/cancel a quote
-  (facturas, presupuestos, borradores de factura, buscar facturas).
+  Facturas, presupuestos y retenciones (IVA, IGIC, IRPF): búsqueda, desglose
+  fiscal autoritativo y borradores seguros con selección de cliente por ID
+  (invoices, quotes, drafts).
 license: MIT
 ---
 
@@ -26,7 +24,7 @@ Respond in the user's language (English or Spanish). Keep proposals in chat stri
 1. **Choose the right read tool:**
    - Use `list_invoices` (`status`, `clientId`, `from`, `to`, `seriesId`, `limit`, `offset`, `after`) for filtered invoice lists.
    - Use `search_invoices` (`query`, `status`, `from`, `to`, `limit`, `offset`, `after`) when searching by text query (such as client name or invoice number).
-   - Use `get_invoice` (`id`) to inspect full stored line items (`items`), `notes`, `discountRate`, `taxRate`, and `total` for a single invoice, because `list_invoices` and `search_invoices` return summary rows without line items or notes.
+   - Use `get_invoice` (`id`) to inspect full stored line items (`items`), `notes`, `discountRate`, `taxRate`, `fiscalBreakdown` (including `withholdingStatus`, `withholdingRatePct`, `withholdingAmount`, and `netTotal`), and `total` for a single invoice, because `list_invoices` and `search_invoices` return summary rows without line items or notes. When `fiscalBreakdown.withholdingStatus === "unknown"`, never assume IRPF withholding is zero without checking full detail.
    - Use `list_quotes` and `get_quote` (`id`) analogously for quotes.
 2. **Pagination truth (never present one page as all records):**
    - Always inspect `total`, `limit`, `offset`, and `nextCursor`.
@@ -42,9 +40,9 @@ Respond in the user's language (English or Spanish). Keep proposals in chat stri
    - `create_invoice` and `create_quote` always create a numbered **draft** (`status: "draft"`).
    - **Never claim** that `create_invoice` or `create_quote` issued, finalized, emailed, collected payment for, or filed an invoice or quote.
    - This connector does not include `update_invoice`, `delete_invoice`, `send_invoice`, `mark_invoice_paid`, or `update_quote`. If the user wants to edit an existing invoice draft, issue/email an invoice, or convert a quote, explain that those steps are completed in the Frihet web application.
-2. **Required inputs & zero-invention rule:**
-   - `create_invoice` requires `clientName`, `items` (non-empty array of `{ description, quantity, unitPrice }`), and `confirm: true` (optional: `issueDate`, `dueDate`, `taxRate`, `discountRate`, `notes`).
-   - `create_quote` requires `clientName`, `items` (non-empty array of `{ description, quantity, unitPrice }`), and `confirm: true` (optional: `issueDate`, `dueDate`, `validUntil`, `taxRate`, `notes`).
+2. **Required inputs, canonical client identity & zero-invention rule:**
+   - `create_invoice` accepts canonical `clientId` (preferred when resolved via `search_clients` to prevent homonym collisions) or `clientName` (with optional `createClientIfMissing`), `items` (non-empty array of `{ description, quantity, unitPrice }`), and `confirm: true` (optional: `issueDate`, `dueDate`, `taxRate`, `irpfRate`, `discountRate`, `idempotencyKey`, `notes`), returning `fiscalBreakdown` with `withholdingStatus` and authoritative `netTotal`.
+   - `create_quote` accepts `clientId` or `clientName`, `items` (non-empty array of `{ description, quantity, unitPrice }`), and `confirm: true` (optional: `issueDate`, `dueDate`, `validUntil`, `taxRate`, `irpfRate`, `notes`).
    - **Never invent amounts, quantities, dates, discounts, document numbers, or tax treatment (`taxRate`).** Do not infer IVA, IGIC, reverse-charge, or tax exemption from a client's name or geography, and **never predict, extrapolate, or promise the next `invoiceNumber`, `quoteNumber`, or record `id` before the server returns it** (for example, never infer `INV-2026-0203` from `INV-2026-0201` and `INV-2026-0202`). Report only document numbers and IDs actually returned by Frihet tools.
    - When the user says *"prepare a draft"* or omits `clientName`, item `description` / `quantity` / `unitPrice`, or the applicable `taxRate`, do **not** chain exploratory calls to `list_invoices`, `search_invoices`, `get_invoice`, or `list_clients` to guess pricing from past invoices. Make at most one `list_products` lookup if a catalogue item was named (or zero tool calls), present the missing-fields checklist in chat, and ask the user to provide the exact `quantity`, `unitPrice`, `taxRate`, and confirmation before calling `create_invoice` or `create_quote`.
 3. **Authorization & external-effects disclosure:**
