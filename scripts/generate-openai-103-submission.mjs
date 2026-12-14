@@ -278,11 +278,11 @@ function buildSubmission(v7Tools) {
       expected_output_url: null,
     },
     {
-      description: "Compare two calendar months side-by-side by currency while separating issued billing, collected cash, and drafts.",
+      description: "Compare two calendar months side-by-side by currency while separating issued billing cohorts, invoices currently marked as paid, and drafts.",
       user_prompt: "Compare October 2026 with September 2026 in my business.",
       file_attachment_urls: null,
       tools_triggered: "get_business_period_summary",
-      expected_output: "A side-by-side operational comparison for 2026-10 vs 2026-09 grouped strictly by currency without cross-currency conversion, separating draft invoices from issued revenue (issuedTotal), collected cash (paidTotal), and nominal unpaid amounts (unpaidNominalTotal), with zero regulated tax-filing fields.",
+      expected_output: "A side-by-side operational comparison for 2026-10 vs 2026-09 grouped strictly by currency without cross-currency conversion (selectionBasis issue_date_cohort_not_payment_date), separating draft invoices from issued billing (issuedTotal), cohort invoices currently marked as paid (currentlyMarkedPaidTotal, not payment-date cash collections), and nominal unpaid amounts (unpaidNominalTotal), with zero regulated tax-filing fields.",
       expected_output_url: null,
     },
     {
@@ -439,7 +439,7 @@ function buildPlugin(submission) {
         publication: {
           countries: ["ES"],
           release_notes:
-            "Frihet connector for ChatGPT, package 1.0.3 / v7 candidate. Expands the 33-tool 1.0.2 contract to 37 tools (+get_daily_operational_brief, +get_business_period_summary, +search_clients, +search_vendors), adds canonical clientId, createClientIfMissing, irpfRate, and idempotencyKey parameters on invoice/quote drafts alongside closed fiscalBreakdown with explicit withholdingStatus and netTotal truth, updates bilingual ASO keywords and clean skill summaries without frontmatter truncation, while preserving OAuth scopes and safety boundaries. Legal controller and trademark ownership (Frihet is the trade name owned and operated in Spain by VICTOR BERTHELIUS PATO) remain accredited on /privacy, /support, /es/terms, and these reviewer release notes.",
+            "Frihet connector for ChatGPT, package 1.0.3 / v7 candidate. Expands the 33-tool 1.0.2 contract to 37 tools (+get_daily_operational_brief, +get_business_period_summary, +search_clients, +search_vendors), adds canonical clientId, createClientIfMissing, irpfRate, and idempotencyKey parameters on create_invoice (and clientId plus irpfRate on create_quote) alongside closed fiscalBreakdown on invoice reads, writes, and lists with explicit withholdingStatus and netTotal truth, updates bilingual ASO keywords and clean skill summaries without frontmatter truncation, while preserving OAuth scopes and safety boundaries. Legal controller and trademark ownership (Frihet is the trade name owned and operated in Spain by VICTOR BERTHELIUS PATO) remain accredited on /privacy, /support, /es/terms, and these reviewer release notes.",
           translations: {
             "es-ES": {
               subtitle: "Facturas, gastos, CRM y ERP",

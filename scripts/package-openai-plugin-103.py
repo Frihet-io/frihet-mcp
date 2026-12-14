@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import shutil
+import sys
 import zipfile
 
 root = Path(__file__).resolve().parent.parent
@@ -12,11 +13,12 @@ source = root / "marketplace/openai-1.0.3"
 base_assets = root / "marketplace/openai"
 plugin = json.loads((source / "plugin.json").read_text())
 mcp = json.loads((source / "mcp.json").read_text())
-bundle = source / "dist/openai-plugin"
+out_dir = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else (source / "dist")
+bundle = out_dir / "openai-plugin"
 stem = f"{plugin['name']}-{plugin['version']}"
-archive = source / "dist" / f"{stem}.zip"
-checksum_file = source / "dist" / f"{stem}.zip.sha256"
-inventory_file = source / "dist" / f"{stem}-inventory.json"
+archive = out_dir / f"{stem}.zip"
+checksum_file = out_dir / f"{stem}.zip.sha256"
+inventory_file = out_dir / f"{stem}-inventory.json"
 
 SKILLS = (
     "frihet-workspace",

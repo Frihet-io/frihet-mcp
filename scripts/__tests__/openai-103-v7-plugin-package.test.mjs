@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -74,11 +75,24 @@ test("1.0.3 / v7 plugin manifest enforces bilingual ASO metadata, 30-char limits
   assert.equal(mcp.mcpServers.frihet.url, "https://openai-mcp.frihet.io/mcp");
 });
 
-test("1.0.3 / v7 skills avoid 'Use when' frontmatter truncation and cover all 37 tools", () => {
+test("1.0.3 / v7 skills avoid 'Use when' frontmatter truncation and cover all 37 tools without unapproved names", () => {
   const submission = readJson("marketplace/openai-1.0.3/chatgpt-app-submission.json");
   const expectedTools = new Set(Object.keys(submission.tools));
   assert.equal(expectedTools.size, 37);
 
+  const outOfScopeTools = new Set([
+    "delete_product",
+    "update_invoice",
+    "delete_invoice",
+    "send_invoice",
+    "mark_invoice_paid",
+    "update_quote",
+    "delete_expense",
+    "delete_vendor",
+    "delete_client",
+    "list_transactions",
+    "list_bank_accounts",
+  ]);
   const covered = new Set();
   for (const skillName of EXPECTED_SKILLS) {
     const rel = `marketplace/openai-1.0.3/skills/${skillName}/SKILL.md`;
@@ -86,33 +100,66 @@ test("1.0.3 / v7 skills avoid 'Use when' frontmatter truncation and cover all 37
     const { description, body } = parseFrontmatterDescription(md, rel);
     assert.doesNotMatch(description, /\bUse (?:when|after)\b/i, `${rel} description still leaks 'Use when/after'`);
     assert.ok(description.length <= 220, `${rel} frontmatter description too long (${description.length})`);
-    const [supportedSection = ""] = body.split(/^## 1\./mu);
+    const [supportedSection = "", ...restSections] = body.split(/^## 1\./mu);
+    const workflowSection = restSections.join("## 1.");
     for (const [, token] of supportedSection.matchAll(/`([a-z0-9_]+)`/gu)) {
+      assert.ok(!outOfScopeTools.has(token), `${rel} Supported tools lists out-of-scope tool ${token}`);
       if (expectedTools.has(token)) covered.add(token);
+    }
+    for (const [, token] of workflowSection.matchAll(/`([a-z]+_[a-z0-9_]+)`/gu)) {
+      if (outOfScopeTools.has(token)) continue;
+      if (token.includes("_")) {
+        assert.ok(expectedTools.has(token) || ["client_created", "product_created", "product_updated", "quote_updated", "quote_created", "expense_created", "expense_updated", "client_updated", "invoice_created"].includes(token) || !/^(?:list|get|create|update|delete|search|send|mark|apply|duplicate|log|run)_/u.test(token), `${rel} references unexpected tool token ${token}`);
+      }
     }
   }
   assert.deepEqual([...covered].sort(), [...expectedTools].sort());
 });
 
-test("package-openai-plugin-103.py builds deterministic frihet-1.0.3.zip without mutating frozen 1.0.2 assets", () => {
+test("package-openai-plugin-103.py builds deterministic 9-entry frihet-1.0.3.zip with valid 512x512 PNGs without mutating frozen 1.0.2 assets", () => {
   const frozenBefore = ["marketplace/openai/plugin.json", "marketplace/openai/chatgpt-app-submission.json"].map((p) =>
     createHash("sha256").update(readFileSync(join(root, p))).digest("hex"),
   );
+  const scratchDir = mkdtempSync(join(tmpdir(), "frihet-103-zip-"));
   try {
-    const zipPath = execFileSync("python3", ["scripts/package-openai-plugin-103.py"], {
+    const zipPath = execFileSync("python3", ["scripts/package-openai-plugin-103.py", scratchDir], {
       cwd: root,
       encoding: "utf8",
     }).trim();
     assert.ok(existsSync(zipPath), `Expected ZIP at ${zipPath}`);
     const first = createHash("sha256").update(readFileSync(zipPath)).digest("hex");
-    const secondZip = execFileSync("python3", ["scripts/package-openai-plugin-103.py"], {
+    execFileSync(
+      "python3",
+      [
+        "-c",
+        `import json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "r") as zf:
+    expected = {
+        "plugin.json", "mcp.json",
+        "assets/frihet-composer.png", "assets/frihet-composer-dark.png", "assets/frihet-directory-dark.png",
+        "skills/frihet-workspace/SKILL.md", "skills/invoices-and-quotes/SKILL.md",
+        "skills/expenses-and-vendors/SKILL.md", "skills/clients-crm/SKILL.md",
+    }
+    assert set(zf.namelist()) == expected, f"Unexpected ZIP entries: {zf.namelist()}"
+    for name in expected:
+        if name.endswith(".png"):
+            data = zf.read(name)
+            assert data[:8] == b"\\x89PNG\\r\\n\\x1a\\n"
+            assert int.from_bytes(data[16:20], "big") == 512
+            assert int.from_bytes(data[20:24], "big") == 512
+`,
+        zipPath,
+      ],
+      { cwd: root, stdio: "pipe" },
+    );
+    const secondZip = execFileSync("python3", ["scripts/package-openai-plugin-103.py", scratchDir], {
       cwd: root,
       encoding: "utf8",
     }).trim();
     const second = createHash("sha256").update(readFileSync(secondZip)).digest("hex");
     assert.equal(first, second, "1.0.3 ZIP archive must be deterministic");
   } finally {
-    rmSync(join(root, "marketplace/openai-1.0.3/dist"), { recursive: true, force: true });
+    rmSync(scratchDir, { recursive: true, force: true });
   }
   const frozenAfter = ["marketplace/openai/plugin.json", "marketplace/openai/chatgpt-app-submission.json"].map((p) =>
     createHash("sha256").update(readFileSync(join(root, p))).digest("hex"),
