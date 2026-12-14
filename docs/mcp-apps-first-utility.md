@@ -29,7 +29,16 @@ FRIHET_API_KEY="frh_..." FRIHET_MCP_APPS=1 node dist/index.js
 - **ChatGPT bounded hosts (`chatgpt-bounded`)** receive a compact row projection inside `structuredContent` because `structuredContent` is shared with the model context.
 - **Non-UI hosts (`text-only`)** such as **Claude Code CLI** receive a structured text summary (`content[0].text`) with explicit provenance and counts so the CLI experience stays fast without relying on browser iframes. (Claude Code CLI OAuth/read verification is tracked separately from Claude web/Cowork/mobile UI acceptance.)
 
-## 4. Safety & write-boundary contract
+## 4. OpenAI Widget-Origin Migration Readiness (Dec 15, 2026)
+
+- **Published OpenAI v6 connector (`https://openai-mcp.frihet.io/mcp`):** exposes `0` UI widgets (`N/A`, unaffected by the December 15, 2026 widget-origin cutover).
+- **Opt-in MCP Apps (`ui://frihet/*.html`):** checked by `auditMcpAppWidgetOriginReadiness` (`src/mcp-apps/widget-origin.ts`):
+  - Zero `_meta.ui.domain` or `openai/widgetDomain` legacy overrides.
+  - Empty `_meta.ui.csp: {}` plus strict `default-src 'none'; connect-src 'none'; form-action 'none'`.
+  - Zero `localStorage` / `sessionStorage` / `indexedDB` / cookie dependencies and zero external URLs, so deterministic origin switching (`https://mcp-endpoint-<sha256_32>.web-sandbox.oaiusercontent.com`) requires no wildcard allowlists.
+- **Reproducible benchmark:** `node scripts/benchmark-mcp-apps.mjs --write` refreshes [`docs/conformance/mcp-apps-benchmark.json`](conformance/mcp-apps-benchmark.json).
+
+## 5. Safety & write-boundary contract
 
 - Rendering, paginating, switching locales (`es`/`en`), filtering, or opening a detail drawer **never executes workspace writes**.
 - Authoritative state-changing operations remain routed through Frihet's verified backend tools and [`src/action-authorization.ts`](../src/action-authorization.ts) (explicit target/recipient/effect binding, fresh state digest, and idempotency keys).

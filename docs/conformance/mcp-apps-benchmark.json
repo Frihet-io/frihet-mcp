@@ -1,0 +1,134 @@
+{
+  "measurementBoundary": "local_in_memory_sdk_simulation_plus_vm_dom_excludes_oauth_and_wan_network",
+  "tokenEstimationMethod": "utf8_bytes_divided_by_4_ceil",
+  "resources": {
+    "ui://frihet/today-summary.html": {
+      "bytes": 34440,
+      "sha256": "dc17b6bf5e291a47dae536d1384486bf4ab3c07a90fd0b59f410726f0c9a7485",
+      "widgetOriginCompatible": true,
+      "issues": []
+    },
+    "ui://frihet/invoice-review.html": {
+      "bytes": 34420,
+      "sha256": "e54d4746781642c07aa5750661b94b6dc56b7e63d3255ddd18068cb5a79f1023",
+      "widgetOriginCompatible": true,
+      "issues": []
+    },
+    "ui://frihet/reconciliation-review.html": {
+      "bytes": 34505,
+      "sha256": "13689751656bb29ad3128e8d463120c6cfbbc8b98296ff717430a6c48bbb5f35",
+      "widgetOriginCompatible": true,
+      "issues": []
+    },
+    "ui://frihet/expense-review.html": {
+      "bytes": 34412,
+      "sha256": "d1b0fd2bf8aab481c2193e6a9137dfae9633838ec4c97e2ef2e40bb39f8114f3",
+      "widgetOriginCompatible": true,
+      "issues": []
+    }
+  },
+  "widgetOriginAudit": {
+    "openaiReviewedV6": {
+      "mcpServerUrl": "https://openai-mcp.frihet.io/mcp",
+      "generatedOrigin": "https://mcp-endpoint-0b2525ed84403eeb39114f494b094465.web-sandbox.oaiusercontent.com",
+      "v6WidgetCount": 0,
+      "status": "N/A (v6 exposes zero widgets; unaffected by Dec 15, 2026 widget-origin cutover)"
+    },
+    "generalMcpEndpoint": {
+      "mcpServerUrl": "https://mcp.frihet.io/mcp",
+      "generatedOrigin": "https://mcp-endpoint-830826094e61dfa56d4067784212bd8e.web-sandbox.oaiusercontent.com"
+    }
+  },
+  "demoSimulation": {
+    "review_today": {
+      "uiColdInMemoryMs": 458.444,
+      "cliColdInMemoryMs": 8.922,
+      "warmP50Ms": 5.021,
+      "warmP95Ms": 24.2,
+      "uiTextBytes": 1353,
+      "uiStructuredBytes": 3755,
+      "estimatedTokensBytesOver4": 1277,
+      "cliTextBytes": 1353
+    },
+    "review_invoices": {
+      "uiColdInMemoryMs": 25.849,
+      "cliColdInMemoryMs": 13.52,
+      "warmP50Ms": 5.676,
+      "warmP95Ms": 53.002,
+      "uiTextBytes": 1561,
+      "uiStructuredBytes": 7380,
+      "estimatedTokensBytesOver4": 2236,
+      "cliTextBytes": 1561
+    },
+    "review_reconciliation": {
+      "uiColdInMemoryMs": 31.831,
+      "cliColdInMemoryMs": 30.665,
+      "warmP50Ms": 3.034,
+      "warmP95Ms": 14.916,
+      "uiTextBytes": 991,
+      "uiStructuredBytes": 3545,
+      "estimatedTokensBytesOver4": 1134,
+      "cliTextBytes": 991
+    },
+    "review_expenses": {
+      "uiColdInMemoryMs": 6.91,
+      "cliColdInMemoryMs": 5.137,
+      "warmP50Ms": 2.323,
+      "warmP95Ms": 7.826,
+      "uiTextBytes": 1187,
+      "uiStructuredBytes": 4972,
+      "estimatedTokensBytesOver4": 1540,
+      "cliTextBytes": 1187
+    }
+  },
+  "comparison10Invoices": {
+    "raw_list_invoices_10": {
+      "callMs": 8.846,
+      "textChars": 5825,
+      "textBytes": 5825,
+      "structuredChars": 4591,
+      "structuredBytes": 4591,
+      "totalBytes": 10416,
+      "estimatedTokensBytesOver4": 2604
+    },
+    "antigravity-host": {
+      "callMs": 11.493,
+      "textChars": 1556,
+      "textBytes": 1648,
+      "structuredChars": 7882,
+      "structuredBytes": 7952,
+      "totalBytes": 9600,
+      "estimatedTokensBytesOver4": 2400
+    },
+    "chatgpt-bounded": {
+      "callMs": 3.901,
+      "textChars": 1556,
+      "textBytes": 1648,
+      "structuredChars": 3530,
+      "structuredBytes": 3600,
+      "totalBytes": 5248,
+      "estimatedTokensBytesOver4": 1312
+    },
+    "text-only": {
+      "callMs": 3.863,
+      "textChars": 1556,
+      "textBytes": 1648,
+      "structuredChars": 7875,
+      "structuredBytes": 7945,
+      "totalBytes": 9593,
+      "estimatedTokensBytesOver4": 2399
+    },
+    "historicalClaudeList10Chars": 13248,
+    "mutationsExecuted": 0
+  },
+  "domBridgeCheck": {
+    "initializedSent": true,
+    "darkTheme": "dark",
+    "lightTheme": "light",
+    "sizeChangedCount": 2,
+    "detailCallSent": true,
+    "updateModelContextSent": true,
+    "hasContainer375Rule": true,
+    "hasLightDarkMeta": true
+  }
+}
