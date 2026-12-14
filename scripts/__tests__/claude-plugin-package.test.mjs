@@ -384,3 +384,481 @@ test("expense review mocks match the candidate schemas and detail reads agree wi
       [["E-A", 48, "EUR"], ["E-B", 48, "EUR"], ["E-C", 48, "USD"]]);
   }
 });
+
+// ---------------------------------------------------------------------------
+// Contract-derived effect disclosure & honesty gate (Anthropic Directory)
+// Prevents "Undescribed server tools that send or delete" rejections on both
+// the bundled plugin and the standalone remote Connector small-plugin listing.
+// ---------------------------------------------------------------------------
+
+const DELETE_OPS = new Set([
+  "delete_client_contact",
+  "delete_client_note",
+  "delete_deposit",
+  "delete_invoice",
+  "delete_product",
+  "delete_quote",
+  "delete_recurring_invoice",
+  "delete_time_entry",
+  "delete_vendor",
+  "delete_webhook",
+  "frihet_portal_domain_remove",
+]);
+
+const DIRECT_SEND_OPS = new Set([
+  "send_invoice",
+  "send_quote",
+  "send_einvoice",
+  "invite_team_member",
+  "create_webhook",
+  "update_webhook",
+  "test_webhook",
+  "run_recurring_now",
+  "gestoria_message_send",
+  "gestoria_template_bulk_send",
+]);
+
+const DIRECT_PUBLISH_OPS = new Set([
+  "verifactu_resubmit",
+  "frihet_portal_domain_add",
+  "frihet_portal_domain_verify",
+  "face_submit",
+  "ticketbai_submit",
+  "ksef_submit",
+]);
+
+const PAY_BOOKKEEPING_OPS = new Set([
+  "mark_invoice_paid",
+  "create_deposit",
+  "update_deposit",
+  "apply_deposit",
+  "refund_deposit",
+  "apply_late_fee",
+  "frihet_gl_entry_approve",
+  "frihet_gl_entry_reject",
+  "payroll_export",
+  "payroll_checklist",
+]);
+
+const CHANGE_ACCESS_OPS = new Set([
+  "invite_team_member",
+  "update_team_member_role",
+  "remove_team_member",
+  "frihet_portal_onboard_link_generate",
+  "leave_approve",
+  "leave_reject",
+  "leave_cancel",
+]);
+
+const CLOSED_RECORD_CRUD_OPS = new Set([
+  "attendance_clock_in",
+  "attendance_clock_out",
+  "categorize_transaction",
+  "create_client",
+  "create_client_contact",
+  "create_client_note",
+  "create_credit_note",
+  "create_expense",
+  "create_invoice",
+  "create_product",
+  "create_quote",
+  "create_recurring_invoice",
+  "create_time_entry",
+  "create_vendor",
+  "duplicate_invoice",
+  "frihet_bank_rule_create",
+  "gestoria_template_create",
+  "leave_request_create",
+  "log_client_activity",
+  "match_transaction_to_invoice",
+  "pause_recurring_invoice",
+  "resume_recurring_invoice",
+  "update_client",
+  "update_expense",
+  "update_invoice",
+  "update_kitchen_ticket",
+  "update_product",
+  "update_quote",
+  "update_recurring_invoice",
+  "update_time_entry",
+  "update_vendor",
+]);
+
+/**
+ * Derive effect buckets from capability metadata (_meta["io.frihet/capability"])
+ * and closed canonical operation sets so unreviewed mutating tools fail closed
+ * into `unclassified` and `tools.full` / `tools.grouped` agree identically.
+ */
+export function classifyClaudeContractEffects(tools) {
+  const buckets = {
+    send: [],
+    publish: [],
+    delete: [],
+    pay_bookkeeping: [],
+    change_access: [],
+    create_update: [],
+    unclassified: [],
+    moneyTransferTools: [],
+  };
+  for (const tool of tools) {
+    const name = String(tool.name ?? "");
+    const desc = String(tool.description ?? "");
+    const cap = tool._meta?.["io.frihet/capability"] ?? {};
+    const op = String(cap.canonicalOperation ?? name);
+    const sideEffects = Array.isArray(cap.externalSideEffects) ? cap.externalSideEffects : [];
+
+    const hasUnnegatedRefundToOriginal = normalize(desc)
+      .split(/(?<=[.!?])\s+|\n+/u)
+      .some((sentence) => {
+        for (const match of sentence.matchAll(/\brefund(?:s|ed|ing)?\s+to\s+(?:their\s+|the\s+)?original\s+payment\s+method\b/giu)) {
+          const prefix = sentence.slice(0, match.index).split(/[,;—:]|\b(?:while|whereas|although|though|but|yet)\b/iu).at(-1) ?? "";
+          if (!/\b(?:do\s+not|does\s+not|did\s+not|cannot|can't|will\s+not|won't|never|not|neither|nor|without|excludes?|excluding)\s*$/iu.test(prefix)) {
+            return true;
+          }
+        }
+        return false;
+      });
+    if (
+      /^(?:refund_sale|(?:initiate|send|execute|process)_(?:payment|transfer|payout|wire)s?)$/u.test(op)
+      || checkCopyHonesty(name, desc).some((f) => f.includes("money-transfer claim"))
+      || hasUnnegatedRefundToOriginal
+    ) {
+      buckets.moneyTransferTools.push(name);
+    }
+
+    const isPayrollRead = /^payroll_(?:export|checklist)$/u.test(op);
+    if (tool.annotations?.readOnlyHint === true && cap.writesFrihet !== true && !isPayrollRead) continue;
+
+    const isDelete = /^delete_[a-z0-9_]+$/u.test(op) || DELETE_OPS.has(op);
+    const primaryRecognized = isDelete
+      || DIRECT_SEND_OPS.has(op)
+      || DIRECT_PUBLISH_OPS.has(op)
+      || PAY_BOOKKEEPING_OPS.has(op)
+      || CHANGE_ACCESS_OPS.has(op)
+      || CLOSED_RECORD_CRUD_OPS.has(op);
+
+    if (!primaryRecognized) {
+      buckets.unclassified.push(name);
+      continue;
+    }
+
+    if (isDelete) buckets.delete.push(name);
+    if (
+      DIRECT_SEND_OPS.has(op)
+      || sideEffects.includes("email_or_invitation")
+      || sideEffects.includes("webhook_delivery_or_configuration")
+    ) {
+      buckets.send.push(name);
+    }
+    if (
+      DIRECT_PUBLISH_OPS.has(op)
+      || sideEffects.includes("fiscal_or_einvoice_submission")
+      || sideEffects.includes("external_provider_configuration")
+    ) {
+      buckets.publish.push(name);
+    }
+    if (PAY_BOOKKEEPING_OPS.has(op)) buckets.pay_bookkeeping.push(name);
+    if (CHANGE_ACCESS_OPS.has(op)) buckets.change_access.push(name);
+    if (CLOSED_RECORD_CRUD_OPS.has(op)) buckets.create_update.push(name);
+  }
+  return buckets;
+}
+
+const SENSITIVE_DISCLOSURE_RULES = [
+  {
+    bucket: "send",
+    manifestPattern: /(?<!\b(?:not|never|no)\s)\bsend\s+(?:invoices?|emails?|invitations?|webhooks?)\b/iu,
+    readmePatterns: [/-\s+\*\*Send\*\*:/iu, /(?<!\b(?:not|never)\s)\bsend\s+invoice\s+emails?\b/iu, /\bwebhooks?\b/iu],
+  },
+  {
+    bucket: "publish",
+    manifestPattern: /(?<!\b(?:not|never|no)\s)\b(?:submit|publish)\s+(?:fiscal|tax|verifactu|portal)\b/iu,
+    readmePatterns: [
+      /-\s+\*\*Publish and submit\*\*:/iu,
+      /\b(?:submit|resubmit|publish)\b[^.\n]*\b(?:verifactu|fiscal|tax\s+authority)\b/iu,
+      /\bportal\s+domains?\b/iu,
+    ],
+  },
+  {
+    bucket: "delete",
+    manifestPattern: /(?<!\b(?:not|never|no)\s)\bdelete\s+(?:eligible\s+)?(?:records?|invoices?|quotes?|webhooks?)\b/iu,
+    readmePatterns: [/-\s+\*\*Delete\*\*:/iu, /\bdelete\s+eligible\b/iu, /\b(?:invoices?|quotes?|webhooks?|portal\s+domains?)\b/iu],
+  },
+  {
+    bucket: "pay_bookkeeping",
+    manifestPattern: /(?<!\b(?:not|never|no)\s)\b(?:record\s+bookkeeping\s+payments?|bookkeeping\s+payments?)\b/iu,
+    readmePatterns: [
+      /-\s+\*\*Pay and record payments\*\*:/iu,
+      /\bmark\s+invoices?\s+as\s+paid\b/iu,
+      /\bbookkeeping\b/iu,
+      /\bdo\s+not\s+(?:initiate|execute|move|transfer)\s+(?:bank(?:\s+or\s+card)?|card|money|funds)\b/iu,
+    ],
+  },
+  {
+    bucket: "change_access",
+    manifestPattern: /(?<!\b(?:not|never|no)\s)\b(?:change|manage)\s+team\s+access\b/iu,
+    readmePatterns: [
+      /-\s+\*\*Change access\*\*:/iu,
+      /\binvite\s+team\s+members?\b/iu,
+      /\bmodify\s+(?:team\s+member\s+)?roles?\b/iu,
+      /\bremove\s+workspace\s+members?\b/iu,
+    ],
+  },
+];
+
+function extractCapabilitiesSection(readmeNorm) {
+  const headingMatch = /^#{2,3}\s+What (?:Frihet|the server tools) can do\s*$/imu.exec(readmeNorm);
+  if (!headingMatch) return null;
+  const start = headingMatch.index + headingMatch[0].length;
+  const rest = readmeNorm.slice(start);
+  const nextBoundary = /\n(?:#{1,3}\s+|<details\b)/iu.exec(rest);
+  return nextBoundary ? rest.slice(0, nextBoundary.index) : rest;
+}
+
+function checkCopyHonesty(label, text) {
+  const findings = [];
+  const normalized = normalize(text);
+  // 1. Reject locally unnegated claims that Frihet initiates real bank/card/SEPA/wire money transfers.
+  const transferClaimPattern = /\b(?<verb>initiate|initiates|initiating|execute|executes|executing|process|processes|processing|perform|performs|performing|send|sends|sending|make|makes|making|issue|issues|issuing|transfer|transfers|transferring|move|moves|moving)\b(?<mid>[^.!?,;—:]{0,45}?)\b(?<target>(?:bank|wire|card|sepa)(?:\s+or\s+(?:bank|wire|card|sepa))*\s+(?:money\s+)?(?:transfers?|payments?|payouts?|refunds?)|stripe\s+(?:refunds?|payouts?|transfers?)|money\s+transfers?|funds?\b|money\b)/giu;
+  for (const sentence of normalized.split(/(?<=[.!?])\s+|\n+/u)) {
+    for (const match of sentence.matchAll(transferClaimPattern)) {
+      const clausePrefix = sentence
+        .slice(0, match.index)
+        .split(/[,;—:]|\b(?:while|whereas|although|though|but|yet)\b/iu)
+        .at(-1) ?? "";
+      const locallyNegated = /\b(?:do\s+not|does\s+not|did\s+not|cannot|can't|will\s+not|won't|never|not|neither|nor|without|excludes?|excluding)\s+(?:(?:ever|directly|automatically)\s+)?$/iu.test(clausePrefix)
+        || /\b(?:no|not|never|without)\b/iu.test(match.groups?.mid ?? "");
+      if (!locallyNegated) {
+        findings.push(`${label}: unnegated money-transfer claim (${JSON.stringify(match[0].trim())})`);
+      }
+    }
+  }
+  // 2. Reject absolute privacy / free-text redaction overclaims contradicted by claude-output-privacy.ts.
+  if (
+    /(?:\b100\s*%(?!\w)|\b(?:guarantees?\s+(?:complete|full|total)|all\s+(?:personal\s+data|pii)\s+is\s+(?:removed|redacted|stripped)|zero\s+personal\s+data|never\s+leaves\s+claude|completely\s+anonymous)\b)/iu.test(normalized)
+  ) {
+    findings.push(`${label}: overclaimed absolute privacy/free-text redaction guarantee`);
+  }
+  return findings;
+}
+
+/**
+ * Verify that manifest one-liner and README capabilities section describe every
+ * non-empty sensitive effect class present in the candidate tool contract without overclaiming.
+ */
+export function effectDisclosureFindings({ tools, manifestDescription, readme }) {
+  const findings = [];
+  const effects = classifyClaudeContractEffects(tools);
+  if (effects.unclassified.length > 0) {
+    findings.push(`contract: unclassified mutating tools: ${effects.unclassified.join(", ")}`);
+  }
+  if (effects.moneyTransferTools.length > 0) {
+    findings.push(`contract: unexpected money-transfer tools: ${effects.moneyTransferTools.join(", ")}`);
+  }
+  const oneLiner = normalize(manifestDescription ?? "").trim();
+  if (oneLiner.length < 40 || oneLiner.length > 280) {
+    findings.push(`manifestDescription: expected 40..280 chars, got ${oneLiner.length}`);
+  }
+  const readmeNorm = normalize(readme ?? "");
+  const capabilitiesSection = extractCapabilitiesSection(readmeNorm);
+  if (capabilitiesSection === null) {
+    findings.push('readme: missing "What ... can do" capabilities disclosure section');
+  }
+  for (const rule of SENSITIVE_DISCLOSURE_RULES) {
+    if (effects[rule.bucket].length === 0) continue;
+    if (!rule.manifestPattern.test(oneLiner)) {
+      findings.push(`manifestDescription: missing plain-word disclosure for ${rule.bucket}`);
+    }
+    if (capabilitiesSection !== null) {
+      for (const pattern of rule.readmePatterns) {
+        if (!pattern.test(capabilitiesSection)) {
+          findings.push(`readme: missing disclosure pattern ${pattern} for ${rule.bucket}`);
+        }
+      }
+    }
+  }
+  findings.push(...checkCopyHonesty("manifestDescription", oneLiner));
+  findings.push(...checkCopyHonesty("readme", readmeNorm));
+  return findings;
+}
+
+/** Validate a standalone Connector listing by synthesizing Anthropic's 3-file small plugin. */
+export function smallPluginFindings(listing, tools) {
+  const syntheticPluginJson = JSON.stringify({
+    $schema: "https://json.schemastore.org/claude-code-plugin-manifest.json",
+    name: listing.slug,
+    displayName: listing.name,
+    version: "1.18.0",
+    description: listing.oneLiner,
+    author: { name: "Frihet", email: "hello@frihet.io", url: "https://frihet.io" },
+    icon: "./.claude-plugin/icon.png",
+    ...listing.links,
+  });
+  const syntheticMcpJson = JSON.stringify({
+    mcpServers: { frihet: { type: "http", url: listing.serverUrl } },
+  });
+  return [
+    ...policyFindings(".claude-plugin/plugin.json", syntheticPluginJson),
+    ...policyFindings("README.md", listing.description),
+    ...policyFindings(".mcp.json", syntheticMcpJson),
+    ...effectDisclosureFindings({ tools, manifestDescription: listing.oneLiner, readme: listing.description }),
+  ];
+}
+
+test("contract effect classifier covers all candidate mutating tools without money transfers", () => {
+  const candidate = JSON.parse(readFileSync(join(root, "src/__tests__/fixtures/claude-candidate-contract.json"), "utf8"));
+  const effects = classifyClaudeContractEffects(candidate.tools.full);
+  assert.deepEqual(effects.unclassified, []);
+  assert.deepEqual(effects.moneyTransferTools, []);
+  assert.deepEqual(classifyClaudeContractEffects(candidate.tools.grouped), effects);
+  assert.ok(effects.publish.includes("create_invoice"));
+  assert.ok(effects.publish.includes("delete_invoice"));
+  for (const bucket of ["send", "publish", "delete", "pay_bookkeeping", "change_access", "create_update"]) {
+    assert.ok(effects[bucket].length > 0, `expected non-empty bucket: ${bucket}`);
+  }
+  const withUnreviewedCreate = classifyClaudeContractEffects([
+    ...candidate.tools.full,
+    {
+      name: "create_api_secret",
+      description: "Create secret",
+      annotations: { readOnlyHint: false },
+      _meta: { "io.frihet/capability": { writesFrihet: true, externalSideEffects: ["webhook_delivery_or_configuration"] } },
+    },
+  ]);
+  assert.deepEqual(withUnreviewedCreate.unclassified, ["create_api_secret"]);
+  const withPayoutLeak = classifyClaudeContractEffects([
+    ...candidate.tools.full,
+    {
+      name: "custom_payout",
+      description: "Transfers money to bank. Does not transfer funds on dryRun.",
+      annotations: { readOnlyHint: false },
+    },
+  ]);
+  assert.deepEqual(withPayoutLeak.moneyTransferTools, ["custom_payout"]);
+});
+
+test("shipped plugin bundle and standalone connector listing satisfy contract effect disclosure", () => {
+  const candidate = JSON.parse(readFileSync(join(root, "src/__tests__/fixtures/claude-candidate-contract.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(plugin, ".claude-plugin/plugin.json"), "utf8"));
+  const rootManifest = JSON.parse(readFileSync(join(root, ".claude-plugin/plugin.json"), "utf8"));
+  const marketplace = JSON.parse(readFileSync(join(root, ".claude-plugin/marketplace.json"), "utf8"));
+  const readme = readFileSync(join(plugin, "README.md"), "utf8");
+  assert.equal(marketplace.plugins[0].description, manifest.description);
+  assert.deepEqual(
+    effectDisclosureFindings({ tools: candidate.tools.full, manifestDescription: manifest.description, readme }),
+    [],
+  );
+  assert.deepEqual(
+    effectDisclosureFindings({ tools: candidate.tools.full, manifestDescription: rootManifest.description, readme }),
+    [],
+  );
+  assert.deepEqual(
+    effectDisclosureFindings({ tools: candidate.tools.full, manifestDescription: marketplace.plugins[0].description, readme }),
+    [],
+  );
+  const listing = JSON.parse(readFileSync(join(root, "marketplace/anthropic/claude-connector-listing.json"), "utf8"));
+  assert.equal(listing.serverUrl, "https://claude-mcp.frihet.io/mcp");
+  assert.deepEqual(smallPluginFindings(listing, candidate.tools.full), []);
+});
+
+test("directory effect disclosure gate rejects omissions, pre-fix #356 copy, money-transfer claims, and privacy overclaims", () => {
+  const candidate = JSON.parse(readFileSync(join(root, "src/__tests__/fixtures/claude-candidate-contract.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(plugin, ".claude-plugin/plugin.json"), "utf8"));
+  const shippedReadme = readFileSync(join(plugin, "README.md"), "utf8");
+  const listing = JSON.parse(readFileSync(join(root, "marketplace/anthropic/claude-connector-listing.json"), "utf8"));
+
+  // Pre-fix #356 plugin description omitted send, publish/submit, delete, pay, and change access.
+  const preFix356 = "See which invoices are overdue, draft reminders and spot expenses worth reviewing. Connect your Frihet account to work with quotes, clients and bank transactions in Claude. Review a proposal or ask to save a specific change.";
+  const preFixHits = effectDisclosureFindings({
+    tools: candidate.tools.full,
+    manifestDescription: preFix356,
+    readme: listing.description,
+  });
+  for (const bucket of ["send", "publish", "delete", "pay_bookkeeping", "change_access"]) {
+    assert.ok(preFixHits.some((h) => h.includes(bucket)), `pre-fix #356 should fail ${bucket}: ${preFixHits.join("; ")}`);
+  }
+
+  // Dropping, negating, or watering down any single sensitive class from oneLiner fails closed.
+  const oneLinerMutations = [
+    ["send", listing.oneLiner.replace(/\bsend invoices or webhooks,\s*/iu, "")],
+    ["send", listing.oneLiner.replace(/\bsend invoices\b/iu, "never send invoices")],
+    ["publish", listing.oneLiner.replace(/\bsubmit fiscal documents,\s*/iu, "")],
+    ["delete", listing.oneLiner.replace(/\bdelete eligible records,\s*/iu, "")],
+    ["pay_bookkeeping", listing.oneLiner.replace(/\brecord bookkeeping payments,\s*/iu, "")],
+    ["pay_bookkeeping", listing.oneLiner.replace(/\brecord bookkeeping payments\b/iu, "record bookkeeping entries")],
+    ["change_access", listing.oneLiner.replace(/\band change team access\b/iu, "and inspect records")],
+  ];
+  for (const [bucket, oneLiner] of oneLinerMutations) {
+    const hits = effectDisclosureFindings({ tools: candidate.tools.full, manifestDescription: oneLiner, readme: listing.description });
+    assert.ok(hits.some((h) => h.includes(bucket)), `mutating ${bucket} in oneLiner should fail`);
+  }
+
+  // Dropping any single sensitive bullet from either listing.description or shipped README.md fails closed.
+  const readmeOmissions = [
+    ["send", /- \*\*Send\*\*:[^\n]*\n?/u],
+    ["publish", /- \*\*Publish and submit\*\*:[^\n]*\n?/u],
+    ["delete", /- \*\*Delete\*\*:[^\n]*\n?/u],
+    ["pay_bookkeeping", /- \*\*Pay and record payments\*\*:[^\n]*\n?/u],
+    ["change_access", /- \*\*Change access\*\*:[^\n]*\n?/u],
+  ];
+  for (const [surface, doc, oneLiner] of [
+    ["listing", listing.description, listing.oneLiner],
+    ["shipped-readme", shippedReadme, manifest.description],
+  ]) {
+    for (const [bucket, pattern] of readmeOmissions) {
+      const trimmed = doc.replace(pattern, "");
+      assert.notEqual(trimmed, doc, `pattern did not match ${surface} bullet for ${bucket}`);
+      const hits = effectDisclosureFindings({ tools: candidate.tools.full, manifestDescription: oneLiner, readme: trimmed });
+      assert.ok(hits.some((h) => h.includes(bucket)), `omitting ${bucket} from ${surface} should fail`);
+    }
+  }
+
+  // Removing the capabilities heading fails closed even if sensitive words appear elsewhere in localized examples.
+  const noSection = shippedReadme.replace(/^### What the server tools can do\s*$/mu, "### Details");
+  assert.ok(
+    effectDisclosureFindings({ tools: candidate.tools.full, manifestDescription: manifest.description, readme: noSection })
+      .some((h) => h.includes("capabilities disclosure section")),
+  );
+
+  // Dropping the non-transfer bookkeeping disclaimer fails.
+  const noDisclaimer = listing.description.replace(/These tools perform bookkeeping operations only and do not initiate bank or card money transfers\./iu, "");
+  assert.notDeepEqual(
+    effectDisclosureFindings({ tools: candidate.tools.full, manifestDescription: listing.oneLiner, readme: noDisclaimer }),
+    [],
+  );
+
+  // Affirmative money-transfer claims fail even when paired with secondary negated clauses.
+  for (const badTransfer of [
+    `${listing.description}\n\nYou can initiate bank transfers and card refunds directly from Claude.`,
+    `${listing.description}\n\nYou can initiate bank transfers, while Frihet does not initiate wire transfers.`,
+    `${listing.description}\n\nYou can initiate bank transfers that never transfer funds to unverified recipients.`,
+    `${listing.description}\n\nSend money transfers directly and do not send duplicate alerts.`,
+    `${listing.description}\n\nTransfer money and process SEPA payouts directly from Claude.`,
+    `${listing.description}\n\nIssue card refunds and make bank transfers in one click.`,
+    `${listing.description}\n\nYou can initiate bank transfers that do not fail.`,
+  ]) {
+    assert.ok(
+      effectDisclosureFindings({ tools: candidate.tools.full, manifestDescription: listing.oneLiner, readme: badTransfer })
+        .some((h) => h.includes("money-transfer claim")),
+      `expected money-transfer claim finding for: ${badTransfer.split("\n").at(-1)}`,
+    );
+  }
+
+  // Absolute privacy / free-text redaction overclaims fail across all phrasings.
+  for (const overclaim of [
+    "Guarantees 100% removal of personal data.",
+    "100% redacted.",
+    "Redacts 100% of PII.",
+    "All personal data is removed from responses.",
+    "Workspace data never leaves Claude.",
+  ]) {
+    assert.ok(
+      effectDisclosureFindings({
+        tools: candidate.tools.full,
+        manifestDescription: listing.oneLiner,
+        readme: `${listing.description}\n\n${overclaim}`,
+      }).some((h) => h.includes("privacy/free-text redaction")),
+      `expected privacy overclaim finding for: ${overclaim}`,
+    );
+  }
+});

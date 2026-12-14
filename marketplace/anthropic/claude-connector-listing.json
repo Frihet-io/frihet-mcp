@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "surface": "claude-connector-directory",
+  "portalManageUrl": "https://claude.ai/directory/manage/frihet",
+  "name": "Frihet",
+  "slug": "frihet",
+  "serverUrl": "https://claude-mcp.frihet.io/mcp",
+  "oneLiner": "Manage your business with Frihet: create records, send invoices or webhooks, submit fiscal documents, delete eligible records, record bookkeeping payments, and change team access in Claude.",
+  "description": "Frihet brings business management into Claude, helping freelancers and small businesses manage invoicing, expenses, accounting, CRM, banking records, teams, and everyday operations.\n\n## What Frihet can do\n\n- **Read and create**: Review business records, invoices, quotes, credit notes, expenses, clients, vendors, products, bank transactions, deposits, time entries, leave requests, and financial or tax summaries. Create and update supported drafts and business records.\n- **Send**: Send invoice emails to clients, send workspace invitation emails, run recurring invoice workflows, and send or test outbound webhooks.\n- **Publish and submit**: Resubmit VeriFactu fiscal records to the Spanish tax authority and configure or verify custom client portal domains.\n- **Delete**: Delete eligible draft invoices, draft quotes, products, vendors, deposits, recurring invoice templates, time entries, client contacts, client notes, webhooks, and custom portal domains, subject to applicable business rules.\n- **Pay and record payments**: Mark invoices as paid, apply deposits, record accounting deposit refunds, apply late fees, approve or reject general-ledger entries, and export payroll preparation data. These tools perform bookkeeping operations only and do not initiate bank or card money transfers.\n- **Change access**: Invite team members, modify team member roles, remove workspace members, generate single-use client portal onboarding links, and approve or reject employee leave requests.\n\n## Permissions and privacy\n\nFrihet uses OAuth authentication and applies workspace permissions, plan limits, and business rules to supported operations. Sensitive fields are filtered from structured tool responses through a dedicated privacy layer; free-text fields may still carry user-entered details and require appropriate care.\n\nFeature availability depends on the active workspace, subscription, configuration, and applicable local requirements.",
+  "links": {
+    "homepage": "https://frihet.io",
+    "documentationUrl": "https://docs.frihet.io/desarrolladores/mcp-server",
+    "supportUrl": "https://claude-mcp.frihet.io/support",
+    "privacyPolicyUrl": "https://www.frihet.io/es/privacy",
+    "termsOfServiceUrl": "https://www.frihet.io/es/terms",
+    "repository": "https://github.com/Frihet-io/frihet-mcp"
+  }
+}

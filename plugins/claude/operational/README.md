@@ -55,6 +55,17 @@ again later. Share only the step, time and sanitized error with
 [support](https://claude-mcp.frihet.io/support) or
 [email the support team](mailto:support@frihet.io). Keep credentials and sign-in links private.
 
+### What the server tools can do
+
+- **Read and create**: Review business records, invoices, quotes, credit notes, expenses, clients, vendors, products, bank transactions, deposits, time entries, leave requests, and financial or tax summaries. Create and update supported drafts and business records.
+- **Send**: Send invoice emails to clients, send workspace invitation emails, run recurring invoice workflows, and send or test outbound webhooks.
+- **Publish and submit**: Resubmit VeriFactu fiscal records to the Spanish tax authority and configure or verify custom client portal domains.
+- **Delete**: Delete eligible draft invoices, draft quotes, products, vendors, deposits, recurring invoice templates, time entries, client contacts, client notes, webhooks, and custom portal domains, subject to applicable business rules.
+- **Pay and record payments**: Mark invoices as paid, apply deposits, record bookkeeping deposit refunds, apply late fees, approve or reject general-ledger entries, and export payroll preparation data. These tools update bookkeeping records only and do not initiate bank or card money transfers.
+- **Change access**: Invite team members, modify team member roles, remove workspace members, generate single-use client portal onboarding links, and approve or reject employee leave requests.
+
+Every tool runs within the authenticated account, workspace permissions, and active Frihet plan. Sensitive fields are filtered from structured tool responses; free-text fields may still contain user-entered personal data and require care.
+
 ## Más idiomas · More languages
 
 <details>

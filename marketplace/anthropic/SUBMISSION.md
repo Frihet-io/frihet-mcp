@@ -1,19 +1,12 @@
 # Frihet for Claude — Directory submission
 
-**Connector and plugin submitted on 22 October 2026; both are in review. Neither is published.**
+**Status as of 14 December 2026: the Claude Plugin Directory entry (`frihet-erp`, `v1.18.0-preview.5`, commit `e18c2ab`) is published; the standalone remote Connector Directory listing (`Frihet`, `https://claude-mcp.frihet.io/mcp`) is in `CHANGES_REQUESTED`.**
 
-The hosted connector is `https://claude-mcp.frihet.io/mcp`, under the name
-**Frihet** and the official black-circle icon. Its submitted source is
-`d6258b42481a0dfb33708848f6409f81a8f894bf`: 132 tool names, 2 prompts and 1 resource.
-The plugin submission uses `plugins/claude/frihet-erp`, version
-`1.18.0-preview.4`, with 8 skills and 1 remote MCP. Its security scan passed;
-publication remains a separate action and automatic publication is disabled.
+These are two separate Anthropic Directory submissions:
+- **Plugin Directory (`frihet-erp`)**: `v1.18.0-preview.5` (`e18c2ab`) ships `plugins/claude/frihet-erp` with 8 skills and 1 remote MCP server (`https://claude-mcp.frihet.io/mcp`), listed across Claude Code, Cowork, and Claude apps. Automatic publication is disabled and listing icon review remains separate.
+- **Connector Directory (`Frihet`)**: `https://claude-mcp.frihet.io/mcp` (runtime `1.18.0`, source `d6258b42481a0dfb33708848f6409f81a8f894bf`: 132 tool names, 2 prompts, 1 resource). On 12 December 2026 an automated directory policy check requested plain-word disclosure of server tools that send, publish, delete, pay, or change access (`Undescribed server tools that send or delete`). The canonical portal listing copy is maintained in [`claude-connector-listing.json`](claude-connector-listing.json) and verified against the contract-derived policy gate in `scripts/__tests__/claude-plugin-package.test.mjs`.
 
-Review access is restricted to dedicated synthetic accounts. General customer
-admission is not enabled. Submission and a passing scan do not establish
-Anthropic approval, public availability, or successful business execution of
-every tool. Review credentials and private operational receipts are not part
-of this repository.
+Customer admission on `claude-mcp.frihet.io` and its isolated provisioning authority was verified on 14 December 2026 in `customers` mode (verified-email Frihet accounts admitted under workspace and plan permissions, with unverified-email accounts rejected `403` and reversible `qa` pause retained), using synthetic non-QA and E2E accounts at protocol level (`tools/list`, reads, cross-workspace isolation, refresh rotation, revocation `401`/`400`, and backend key cleanup). Interactive UI journeys across Claude Code, Cowork, web, and mobile, per-tool live execution across all 132 tool names, and MCP-side `confirm` interlock parity (`#333`, `#322`) remain separate acceptance gates. Review credentials and private operational receipts are not part of this repository.
 
 The existing full MCP service at [mcp.frihet.io](https://mcp.frihet.io/) and
 [GitHub MCP Registry entry](https://github.com/mcp/io.frihet/erp) are real,
@@ -125,14 +118,15 @@ These are content defects/dependencies, not policy bans on those workflows.
 ## Source and hosted status
 
 This source includes reusable remote composition and a dedicated Claude Worker
-configuration with Claude mode. It requires isolated storage, separate OAuth
-authority, QA-only authorization and a verified ERP write-ceiling release receipt.
+configuration (`frihet-claude-mcp`) with isolated KV/Durable Object storage, separate
+OAuth authority, and a verified ERP write-ceiling release receipt.
 The isolated hosted Claude endpoint above was exercised with synthetic accounts
-before submission. Accumulated coverage invokes all 132 tool names; 102 have
-a successful response within their tested scope and 30 do not yet have a
-positive business result. This is not a complete populated acceptance run of
-every operation on one source revision. Existing full-host discovery does not
-establish a fresh Claude OAuth login.
+prior to submission and re-verified on 14 December 2026 in `customers` admission mode
+(verified-email non-QA admission, cross-workspace isolation, refresh rotation, and
+revocation cleanup). Accumulated coverage invokes all 132 tool names, while full
+per-tool live business certification across one source revision and interactive client
+journeys across Cowork, web, and mobile remain open acceptance gates. Existing
+full-host discovery does not establish a fresh Claude OAuth login.
 The OpenAI profile and its frozen descriptor remain separate and unchanged.
 
 The Claude output boundary removes shared sensitive-field categories from
