@@ -485,8 +485,9 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       var currentModel = null;
       var selectedIndex = -1;
       var nextRpcId = 1;
-      var pendingRequests = {};
+      var pendingRequests = Object.create(null);
       var bridgeReady = false;
+      var DETAIL_QUERY_KEYS = ["invoiceId", "transactionId", "expenseId", "itemId"];
 
       var COPY = {
         es: {
@@ -506,7 +507,8 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           missing: "Sin dato",
           unavailable: "No disponible",
           cancelled: "Consulta cancelada por el usuario o el cliente.",
-          attached: "Selección adjuntada al contexto de la conversación (solo lectura)."
+          attached: "Selección adjuntada al contexto de la conversación (solo lectura).",
+          rpcError: "No se pudo completar la petición al servidor MCP."
         },
         en: {
           loading: "Waiting for authorized Frihet data…",
@@ -525,7 +527,8 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           missing: "Missing",
           unavailable: "Unavailable",
           cancelled: "Tool call cancelled by client or operator.",
-          attached: "Selection attached to conversation context (read-only)."
+          attached: "Selection attached to conversation context (read-only).",
+          rpcError: "Unable to complete the MCP server request."
         }
       };
 
@@ -564,6 +567,44 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         }
       }
 
+      function showRpcBannerError(customMessage) {
+        var banner = document.getElementById("status-banner");
+        if (!banner) return;
+        banner.setAttribute("data-kind", "bad");
+        banner.textContent = customMessage || t("rpcError");
+      }
+
+      function handleToolCallResult(res) {
+        if (!res || typeof res !== "object") {
+          showRpcBannerError();
+          return;
+        }
+        if (res.isError === true && !res.structuredContent) {
+          showRpcBannerError();
+          return;
+        }
+        var payload = res.structuredContent || res;
+        if (payload && typeof payload === "object" && typeof payload.surface === "string") {
+          renderViewModel(payload);
+        } else if (res.isError === true || (payload && (payload.error || payload.isError))) {
+          showRpcBannerError();
+        }
+      }
+
+      function buildToolArgs(extra, stripDetailKeys) {
+        var base = {};
+        if (currentModel && currentModel.query && typeof currentModel.query === "object") {
+          var qKeys = Object.keys(currentModel.query);
+          for (var i = 0; i < qKeys.length; i++) {
+            var qk = qKeys[i];
+            if (stripDetailKeys && DETAIL_QUERY_KEYS.indexOf(qk) !== -1) continue;
+            var qv = currentModel.query[qk];
+            if (qv !== undefined && qv !== null && qv !== "") base[qk] = qv;
+          }
+        }
+        return Object.assign(base, extra || {});
+      }
+
       function sendRpcRequest(method, params) {
         var id = "app_" + String(nextRpcId++);
         return new Promise(function (resolve, reject) {
@@ -600,9 +641,9 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
 
       function badgeClassForStatus(status) {
         var s = String(status || "").toLowerCase();
-        if (s === "paid" || s === "matched" || s === "fresh") return "badge ok";
-        if (s === "overdue" || s === "expired" || s === "denied" || s === "error") return "badge bad";
-        if (s === "sent" || s === "pending" || s === "stale") return "badge warn";
+        if (s === "paid" || s === "matched" || s === "reconciled" || s === "fresh" || s === "deductible" || s === "yes" || s === "sí" || s === "low") return "badge ok";
+        if (s === "overdue" || s === "expired" || s === "denied" || s === "error" || s === "high" || s === "alta") return "badge bad";
+        if (s === "sent" || s === "pending" || s === "stale" || s === "unmatched" || s === "medium" || s === "media") return "badge warn";
         return "badge";
       }
 
@@ -635,19 +676,27 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         }).join("") : "";
         var itemsHtml = "";
         if (Array.isArray(detail.items) && detail.items.length > 0) {
-          itemsHtml = '<table><thead><tr>'
-            + '<th>' + escapeText(locale === "es" ? "Concepto" : "Description") + '</th>'
-            + '<th class="num">' + escapeText(locale === "es" ? "Cant." : "Qty") + '</th>'
-            + '<th class="num">' + escapeText(locale === "es" ? "Precio" : "Unit price") + '</th>'
-            + '</tr></thead><tbody>'
-            + detail.items.map(function (it) {
-              return '<tr>'
-                + '<td data-label="Concepto">' + escapeText(it.description) + '</td>'
-                + '<td class="num" data-label="Cant.">' + escapeText(it.quantity) + '</td>'
-                + '<td class="num" data-label="Precio">' + escapeText(it.unitPrice) + '</td>'
-                + '</tr>';
-            }).join("")
-            + '</tbody></table>';
+          var itemCols = Array.isArray(detail.itemColumns) && detail.itemColumns.length > 0
+            ? detail.itemColumns
+            : [
+                { key: "description", label: locale === "es" ? "Concepto" : "Description" },
+                { key: "quantity", label: locale === "es" ? "Cant." : "Qty", numeric: true },
+                { key: "unitPrice", label: locale === "es" ? "Precio" : "Unit price", numeric: true }
+              ];
+          var itemHeadHtml = itemCols.map(function (c) {
+            return '<th scope="col"' + (c.numeric ? ' class="num"' : '') + '>' + escapeText(c.label) + '</th>';
+          }).join("");
+          var itemBodyHtml = detail.items.map(function (it) {
+            return '<tr>' + itemCols.map(function (c) {
+              var rawVal = it && typeof it === "object" ? it[c.key] : "";
+              var cls = c.numeric ? ' class="num"' : '';
+              var inner = c.badge
+                ? '<span class="' + badgeClassForStatus(rawVal) + '">' + escapeText(rawVal) + '</span>'
+                : escapeText(rawVal);
+              return '<td' + cls + ' data-label="' + escapeText(c.label) + '">' + inner + '</td>';
+            }).join("") + '</tr>';
+          }).join("");
+          itemsHtml = '<table><thead><tr>' + itemHeadHtml + '</tr></thead><tbody>' + itemBodyHtml + '</tbody></table>';
         }
         panel.innerHTML = '<div class="detail-header">'
           + '<div><h2 style="margin:0;font-size:15px;">' + escapeText(detail.heading) + '</h2>'
@@ -709,10 +758,10 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         if (inspectRemote && bridgeReady && detailArgs) {
           sendRpcRequest("tools/call", {
             name: SHELL_CFG.toolName,
-            arguments: Object.assign({ locale: locale }, detailArgs)
+            arguments: buildToolArgs(Object.assign({ locale: locale }, detailArgs), true)
           }).then(function (res) {
-            if (res && res.structuredContent) renderViewModel(res.structuredContent);
-          }).catch(function () {});
+            handleToolCallResult(res);
+          }).catch(function () { showRpcBannerError(); });
         }
       }
 
@@ -739,9 +788,12 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         document.getElementById("surface-subtitle").textContent = model.subtitle || "";
 
         var banner = document.getElementById("status-banner");
-        if (model.error) {
+        if (model.error && typeof model.error === "object") {
           banner.setAttribute("data-kind", model.state === "stale" ? "warn" : "bad");
-          banner.textContent = model.error.message + " " + model.error.remediation;
+          banner.textContent = [model.error.message, model.error.remediation].filter(Boolean).join(" ") || t("rpcError");
+        } else if (typeof model.error === "string" || model.isError === true) {
+          banner.setAttribute("data-kind", "bad");
+          banner.textContent = t("rpcError");
         } else if (model.provenance && model.provenance.freshness === "stale") {
           banner.setAttribute("data-kind", "warn");
           banner.textContent = t("staleTag") + " · " + t("readOnlyNotice");
@@ -818,9 +870,15 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       document.getElementById("btn-locale").addEventListener("click", function () {
         locale = locale === "es" ? "en" : "es";
         if (bridgeReady) {
-          sendRpcRequest("tools/call", { name: SHELL_CFG.toolName, arguments: { locale: locale } })
-            .then(function (res) { if (res && res.structuredContent) renderViewModel(res.structuredContent); })
-            .catch(function () {});
+          sendRpcRequest("tools/call", {
+            name: SHELL_CFG.toolName,
+            arguments: buildToolArgs({
+              locale: locale,
+              limit: (currentModel && currentModel.pagination && currentModel.pagination.limit) || undefined,
+              offset: (currentModel && currentModel.pagination && currentModel.pagination.offset) || 0
+            }, false)
+          }).then(function (res) { handleToolCallResult(res); })
+            .catch(function () { showRpcBannerError(); });
         } else if (currentModel) {
           renderViewModel(currentModel);
         }
@@ -832,10 +890,10 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         var limit = (currentModel && currentModel.pagination && currentModel.pagination.limit) || 10;
         sendRpcRequest("tools/call", {
           name: SHELL_CFG.toolName,
-          arguments: { locale: locale, offset: offset, limit: limit }
+          arguments: buildToolArgs({ locale: locale, offset: offset, limit: limit }, false)
         }).then(function (res) {
-          if (res && res.structuredContent) renderViewModel(res.structuredContent);
-        }).catch(function () {});
+          handleToolCallResult(res);
+        }).catch(function () { showRpcBannerError(); });
       });
 
       document.getElementById("btn-prev").addEventListener("click", function () {
@@ -843,10 +901,10 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         var nextOffset = Math.max(0, currentModel.pagination.offset - currentModel.pagination.limit);
         sendRpcRequest("tools/call", {
           name: SHELL_CFG.toolName,
-          arguments: { locale: locale, offset: nextOffset, limit: currentModel.pagination.limit }
+          arguments: buildToolArgs({ locale: locale, offset: nextOffset, limit: currentModel.pagination.limit }, true)
         }).then(function (res) {
-          if (res && res.structuredContent) renderViewModel(res.structuredContent);
-        }).catch(function () {});
+          handleToolCallResult(res);
+        }).catch(function () { showRpcBannerError(); });
       });
 
       document.getElementById("btn-next").addEventListener("click", function () {
@@ -854,10 +912,10 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         var nextOffset = currentModel.pagination.offset + currentModel.pagination.limit;
         sendRpcRequest("tools/call", {
           name: SHELL_CFG.toolName,
-          arguments: { locale: locale, offset: nextOffset, limit: currentModel.pagination.limit }
+          arguments: buildToolArgs({ locale: locale, offset: nextOffset, limit: currentModel.pagination.limit }, true)
         }).then(function (res) {
-          if (res && res.structuredContent) renderViewModel(res.structuredContent);
-        }).catch(function () {});
+          handleToolCallResult(res);
+        }).catch(function () { showRpcBannerError(); });
       });
 
       document.getElementById("btn-attach").addEventListener("click", function () {
@@ -874,22 +932,27 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         sendRpcRequest("ui/update-model-context", {
           content: [{ type: "text", text: summaryText }]
         }).then(function () {
-          document.getElementById("status-banner").textContent = t("attached");
-        }).catch(function () {});
+          var banner = document.getElementById("status-banner");
+          banner.removeAttribute("data-kind");
+          banner.textContent = t("attached");
+        }).catch(function () { showRpcBannerError(); });
       });
 
       window.addEventListener("message", function (event) {
-        if (window.parent && window.parent !== window && event.source !== window.parent) return;
+        if (!window.parent || window.parent === window || event.source !== window.parent) return;
         var msg = event.data;
         if (!msg || typeof msg !== "object" || msg.jsonrpc !== "2.0") return;
 
-        if (msg.id && typeof msg.method !== "string") {
-          var pending = pendingRequests[msg.id];
-          if (pending) {
-            delete pendingRequests[msg.id];
-            if (msg.error) pending.reject(msg.error);
-            else pending.resolve(msg.result);
-          }
+        if (
+          (typeof msg.id === "string" || typeof msg.id === "number")
+          && typeof msg.method !== "string"
+          && Object.prototype.hasOwnProperty.call(pendingRequests, String(msg.id))
+        ) {
+          var key = String(msg.id);
+          var pending = pendingRequests[key];
+          delete pendingRequests[key];
+          if (msg.error) pending.reject(msg.error);
+          else pending.resolve(msg.result);
           return;
         }
 
@@ -902,8 +965,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           return;
         }
         if (msg.method === "ui/notifications/tool-result") {
-          var payload = msg.params && (msg.params.structuredContent || msg.params);
-          if (payload && typeof payload === "object") renderViewModel(payload);
+          handleToolCallResult(msg.params);
           return;
         }
         if (msg.method === "ui/notifications/tool-cancelled") {
