@@ -13,6 +13,7 @@ import {
   classifyIdempotencyConflict,
   computeResourceStateDigest,
   DEFAULT_AUTHORIZATION_MAX_AGE_MS,
+  executeAuthorizedMutation,
   verifyActionAuthorization,
   type ActionResourceSnapshot,
 } from "../action-authorization.js";
@@ -212,12 +213,109 @@ describe("verifyActionAuthorization fail-closed gates", () => {
 
     assert.deepEqual(writes, []);
   });
+
+  test("rejects normalized whitespace/case recipient bypass, malformed non-string digest, and snapshot recipient mismatch", async () => {
+    const writes: string[] = [];
+    const fetchedAt = "2026-12-14T10:00:00.000Z";
+    const freshNow = Date.parse(fetchedAt) + 1_000;
+
+    for (const effect of [" send_email ", "SEND_EMAIL", "FISCAL_SUBMIT"]) {
+      const snap = baseSnapshot({ recipientOrTarget: null });
+      const res = await executeAuthorizedMutation(
+        {
+          humanConfirmed: true,
+          sourceChannel: "conversation",
+          presented: {
+            stateDigest: await computeResourceStateDigest(snap),
+            fetchedAt,
+            binding: {
+              toolName: "send_invoice",
+              resourceType: "invoice",
+              resourceId: "inv_001",
+              intendedEffect: effect,
+              recipientOrTarget: "",
+            },
+          },
+          current: {
+            snapshot: snap,
+            toolName: "send_invoice",
+            intendedEffect: effect,
+            recipientOrTarget: "",
+          },
+          idempotencyKey: "send_inv_001_key",
+          nowMs: freshNow,
+        },
+        async () => {
+          writes.push("must-not-write");
+          return "bad";
+        },
+      );
+      assert.equal(res.ok, false, `must reject empty recipient for ${effect}`);
+      if (!res.ok) assert.equal(res.code, "MISSING_EXPLICIT_RECIPIENT");
+    }
+
+    // Non-string/malformed digest must return structured rejection, never throw TypeError.
+    const malformedDigest = await verifyActionAuthorization({
+      humanConfirmed: true,
+      sourceChannel: "conversation",
+      presented: {
+        stateDigest: null as unknown as string,
+        fetchedAt,
+        binding: {
+          toolName: "send_invoice",
+          resourceType: "invoice",
+          resourceId: "inv_001",
+          intendedEffect: "send_email",
+          recipientOrTarget: "billing@acme.example",
+        },
+      },
+      current: {
+        snapshot: baseSnapshot(),
+        toolName: "send_invoice",
+        intendedEffect: "send_email",
+        recipientOrTarget: "billing@acme.example",
+      },
+      idempotencyKey: "send_inv_001_key",
+      nowMs: freshNow,
+    });
+    assert.equal(malformedDigest.ok, false);
+    if (!malformedDigest.ok) assert.equal(malformedDigest.code, "RESOURCE_STATE_DRIFT");
+
+    // Snapshot recipient mismatch must reject cleanly.
+    const snapMismatch = await verifyActionAuthorization({
+      humanConfirmed: true,
+      sourceChannel: "conversation",
+      presented: {
+        stateDigest: await computeResourceStateDigest(baseSnapshot({ recipientOrTarget: "owner@acme.example" })),
+        fetchedAt,
+        binding: {
+          toolName: "send_invoice",
+          resourceType: "invoice",
+          resourceId: "inv_001",
+          intendedEffect: "send_email",
+          recipientOrTarget: "other@acme.example",
+        },
+      },
+      current: {
+        snapshot: baseSnapshot({ recipientOrTarget: "owner@acme.example" }),
+        toolName: "send_invoice",
+        intendedEffect: "send_email",
+        recipientOrTarget: "other@acme.example",
+      },
+      idempotencyKey: "send_inv_001_key",
+      nowMs: freshNow,
+    });
+    assert.equal(snapMismatch.ok, false);
+    if (!snapMismatch.ok) assert.equal(snapMismatch.code, "EFFECT_RECIPIENT_MISMATCH");
+
+    assert.deepEqual(writes, []);
+  });
 });
 
 describe("classifyIdempotencyConflict", () => {
-  test("409 IDEMPOTENCY_REQUEST_IN_PROGRESS forbids retrying with a new key and requires readback", () => {
+  test("409 IDEMPOTENCY_REQUEST_IN_PROGRESS forbids retrying with a new key and requires readback while distinct 409s do not conflate", () => {
     const classified = classifyIdempotencyConflict({
-      statusCode: 409,
+      status: 409,
       code: "IDEMPOTENCY_REQUEST_IN_PROGRESS",
       message: "Request with this Idempotency-Key is still in flight",
     });
@@ -225,6 +323,14 @@ describe("classifyIdempotencyConflict", () => {
     assert.equal(classified.retryWithNewKeyAllowed, false);
     assert.equal(classified.recoveryAction, "readback_required");
     assert.match(classified.guidance, /Read back/i);
+
+    const duplicateNumber409 = classifyIdempotencyConflict({
+      statusCode: 409,
+      code: "DUPLICATE_NUMBER",
+      message: "Document number already exists",
+    });
+    assert.equal(duplicateNumber409.isConflictInProgress, false);
+    assert.equal(duplicateNumber409.recoveryAction, "none");
 
     const other = classifyIdempotencyConflict(new Error("Temporary 503"));
     assert.equal(other.isConflictInProgress, false);

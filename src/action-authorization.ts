@@ -122,7 +122,7 @@ function canonicalSnapshotRecord(snapshot: ActionResourceSnapshot): Record<strin
   const extraEntries = snapshot.extra
     ? Object.entries(snapshot.extra)
         .filter(([, value]) => value !== undefined)
-        .sort(([left], [right]) => left.localeCompare(right))
+        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
         .map(([key, value]) => {
           if (typeof value === "number" && !Number.isFinite(value)) {
             throw new Error(`Action authorization extra.${key} must be finite`);
@@ -220,12 +220,26 @@ export async function verifyActionAuthorization(
 
   const { binding } = input.presented;
   const { current } = input;
+  const normalizedEffect = current.intendedEffect.trim().toLowerCase();
+  if (!normalizedEffect) {
+    return reject("EFFECT_RECIPIENT_MISMATCH", "Authorized effect cannot be empty.");
+  }
   const recipientRequired = input.requiresExplicitRecipient
-    ?? EFFECTS_REQUIRING_RECIPIENT.has(current.intendedEffect);
+    ?? EFFECTS_REQUIRING_RECIPIENT.has(normalizedEffect);
   if (recipientRequired && (!current.recipientOrTarget || !current.recipientOrTarget.trim())) {
     return reject(
       "MISSING_EXPLICIT_RECIPIENT",
-      `Effect '${current.intendedEffect}' requires an explicit recipient or target.`,
+      `Effect '${normalizedEffect}' requires an explicit recipient or target.`,
+    );
+  }
+
+  if (
+    current.snapshot.recipientOrTarget !== undefined &&
+    current.snapshot.recipientOrTarget !== current.recipientOrTarget
+  ) {
+    return reject(
+      "EFFECT_RECIPIENT_MISMATCH",
+      "Execution recipient differs from the recipient recorded on the fresh resource snapshot.",
     );
   }
 
@@ -233,7 +247,7 @@ export async function verifyActionAuthorization(
     binding.toolName !== current.toolName ||
     binding.resourceType !== current.snapshot.resourceType ||
     binding.resourceId !== current.snapshot.resourceId ||
-    binding.intendedEffect !== current.intendedEffect ||
+    binding.intendedEffect.trim().toLowerCase() !== normalizedEffect ||
     binding.recipientOrTarget !== current.recipientOrTarget
   ) {
     return reject(
@@ -242,6 +256,12 @@ export async function verifyActionAuthorization(
     );
   }
 
+  if (typeof input.presented.stateDigest !== "string" || !/^[0-9a-f]{64}$/iu.test(input.presented.stateDigest)) {
+    return reject(
+      "RESOURCE_STATE_DRIFT",
+      "Presented state digest is missing or malformed; read current state again before acting.",
+    );
+  }
   const expectedDigest = await computeResourceStateDigest(current.snapshot);
   if (!constantTimeHexEqual(input.presented.stateDigest.toLowerCase(), expectedDigest)) {
     return reject(
@@ -270,20 +290,25 @@ export async function verifyActionAuthorization(
 export function classifyIdempotencyConflict(
   error: unknown,
 ): IdempotencyConflictClassification {
-  const statusCode =
-    typeof error === "object" && error !== null && "statusCode" in error
-      ? (error as { statusCode?: unknown }).statusCode
+  const errObj = typeof error === "object" && error !== null
+    ? (error as { statusCode?: unknown; status?: unknown; code?: unknown; message?: unknown })
+    : undefined;
+  const statusCode = typeof errObj?.statusCode === "number"
+    ? errObj.statusCode
+    : typeof errObj?.status === "number"
+      ? errObj.status
       : undefined;
-  const code =
-    typeof error === "object" && error !== null && "code" in error
-      ? String((error as { code?: unknown }).code ?? "")
-      : "";
-  const message = error instanceof Error ? error.message : String(error ?? "");
+  const code = typeof errObj?.code === "string" ? errObj.code : "";
+  const message = error instanceof Error
+    ? error.message
+    : typeof errObj?.message === "string"
+      ? errObj.message
+      : String(error ?? "");
 
-  const isInProgress =
-    statusCode === 409 ||
+  const hasInProgressMarker =
     code === "IDEMPOTENCY_REQUEST_IN_PROGRESS" ||
     message.includes("IDEMPOTENCY_REQUEST_IN_PROGRESS");
+  const isInProgress = hasInProgressMarker && (statusCode === undefined || statusCode === 409);
 
   if (!isInProgress) {
     return {
@@ -301,4 +326,21 @@ export function classifyIdempotencyConflict(
     guidance:
       "409 IDEMPOTENCY_REQUEST_IN_PROGRESS: Read back the current resource state before deciding; never retry with a new Idempotency-Key.",
   };
+}
+
+/**
+ * Guard a mutating execution callback behind `verifyActionAuthorization`:
+ * guarantees zero writes reach `execute` unless every precondition holds.
+ */
+export async function executeAuthorizedMutation<TResult>(
+  input: VerifyActionAuthorizationInput,
+  execute: (decision: Extract<ActionAuthorizationDecision, { readonly ok: true }>) => Promise<TResult>,
+): Promise<
+  | { readonly ok: true; readonly result: TResult; readonly authorization: Extract<ActionAuthorizationDecision, { readonly ok: true }> }
+  | Extract<ActionAuthorizationDecision, { readonly ok: false }>
+> {
+  const decision = await verifyActionAuthorization(input);
+  if (!decision.ok) return decision;
+  const result = await execute(decision);
+  return { ok: true, result, authorization: decision };
 }
