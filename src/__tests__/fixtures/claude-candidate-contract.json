@@ -1353,7 +1353,7 @@
       {
         "name": "create_invoice",
         "title": "Create Invoice",
-        "description": "Create a new invoice. Requires a client (clientId of an existing client, or clientName) and at least one line item. To invoice an EXISTING client again, pass its clientId (e.g. from search_invoices/get_invoice of a previous invoice or from list_clients) — never re-type the name. A bare clientName reuses the single client with that name (case/spacing-insensitive); if several clients share it the call fails with a conflict BEFORE any number is reserved; if none matches a new client is created unless createClientIfMissing=false. To retry after a lost response, send the SAME idempotencyKey (a UUID you generate once per intended invoice). Defaults to draft status and today's date. Drafts get their invoice number when issued: a draft created without documentNumber has no number yet, so refer to it by its id; issuing it (status sent) assigns the next number. A documentNumber you pass is honored verbatim. Example: clientId='abc123', items=[{description:'Consulting', quantity:10, unitPrice:150}], taxRate=21, irpfRate=15 / Crea una nueva factura. Requiere cliente (clientId de un cliente existente o clientName) y al menos un concepto. Para volver a facturar a un cliente existente usa su clientId. Un clientName suelto reutiliza el unico cliente con ese nombre; si hay varios falla con conflicto ANTES de reservar numero; si no hay ninguno se crea uno salvo createClientIfMissing=false. Para reintentar tras perder la respuesta reenvia la MISMA idempotencyKey. Por defecto estado borrador y fecha de hoy. Los borradores reciben su numero de factura al emitirse: un borrador creado sin documentNumber aun no tiene numero, referencialo por su id. Soporta retencion IRPF (autonomos ES), recargo de equivalencia, serie, anticipo y descuento global. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Create a new invoice. Requires a client (clientId of an existing client, or clientName) and at least one line item. To invoice an EXISTING client again, pass its clientId (e.g. from search_invoices/get_invoice of a previous invoice or from list_clients) — never re-type the name. A bare clientName reuses the single client with that name (case/spacing-insensitive); if several clients share it the call fails with a conflict BEFORE any number is reserved; if none matches a new client is created unless createClientIfMissing=false. To retry after a lost response, send the SAME idempotencyKey (a UUID you generate once per intended invoice). Defaults to draft status and today's date. Drafts get their invoice number when issued: a draft created without documentNumber has no number yet, so refer to it by its id; issuing it (status sent) assigns the next number. A documentNumber you pass is honored verbatim. Example: clientId='abc123', items=[{description:'Consulting', quantity:10, unitPrice:150}], taxRate=21, irpfRate=15 / Crea una nueva factura. Requiere cliente (clientId de un cliente existente o clientName) y al menos un concepto. Para volver a facturar a un cliente existente usa su clientId. Un clientName suelto reutiliza el unico cliente con ese nombre; si hay varios falla con conflicto ANTES de reservar numero; si no hay ninguno se crea uno salvo createClientIfMissing=false. Para reintentar tras perder la respuesta reenvia la MISMA idempotencyKey. Por defecto estado borrador y fecha de hoy. Los borradores reciben su numero de factura al emitirse: un borrador creado sin documentNumber aun no tiene numero, referencialo por su id. Soporta retencion IRPF (autonomos ES), recargo de equivalencia, serie, anticipo y descuento global. Requires confirm=true when status is set to sent or cancelled or documentNumber is supplied (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true en ese caso (cierre local; solo tras la autorizacion expresa del usuario). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1515,6 +1515,10 @@
                 "not_subject_location",
                 "export_exempt"
               ]
+            },
+            "confirm": {
+              "description": "Optional; must be true only when status is set to sent or cancelled or documentNumber is supplied. Omit it otherwise. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -1726,7 +1730,7 @@
       {
         "name": "create_quote",
         "title": "Create Quote",
-        "description": "Create a new quote/estimate for a client. Requires client name and at least one line item. Quotes can later be converted to invoices. Defaults to draft status. Example: clientName='Acme Corp', items=[{description:'Design', quantity:1, unitPrice:3000}], validUntil='2026-04-30' / Crea un nuevo presupuesto. Requiere nombre del cliente y al menos un concepto. Los presupuestos se pueden convertir en facturas despues. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Create a new quote/estimate for a client. Requires client name and at least one line item. Quotes can later be converted to invoices. Defaults to draft status. Example: clientName='Acme Corp', items=[{description:'Design', quantity:1, unitPrice:3000}], validUntil='2026-04-30' / Crea un nuevo presupuesto. Requiere nombre del cliente y al menos un concepto. Los presupuestos se pueden convertir en facturas despues. Requires confirm=true when status is set to anything other than draft (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true en ese caso (cierre local; solo tras la autorizacion expresa del usuario). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -1844,6 +1848,10 @@
                 "rejected",
                 "expired"
               ]
+            },
+            "confirm": {
+              "description": "Optional; must be true only when status is set to anything other than draft. Omit it otherwise. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -2349,7 +2357,7 @@
       {
         "name": "create_webhook",
         "title": "Create Webhook",
-        "description": "Register a named webhook endpoint. You must specify the name, URL, and events to receive notifications and which events to subscribe to. Available events: invoice.created, invoice.updated, invoice.paid, expense.created, expense.updated, client.created, client.updated, quote.created, quote.updated, quote.accepted. Example: name='Invoice events', url='https://example.com/webhook', events=['invoice.created','invoice.paid'], secret='my-secret' / Registra un nuevo endpoint de webhook. Especifica la URL y los eventos a suscribir. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Register a named webhook endpoint. You must specify the name, URL, and events to receive notifications and which events to subscribe to. Available events: invoice.created, invoice.updated, invoice.paid, expense.created, expense.updated, client.created, client.updated, quote.created, quote.updated, quote.accepted. Example: name='Invoice events', url='https://example.com/webhook', events=['invoice.created','invoice.paid'], secret='my-secret' / Registra un nuevo endpoint de webhook. Especifica la URL y los eventos a suscribir. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -2393,12 +2401,17 @@
               "description": "Signing secret for payload verification / Secreto para verificar las notificaciones",
               "type": "string",
               "maxLength": 500
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "name",
             "url",
-            "events"
+            "events",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#",
           "additionalProperties": false
@@ -2496,7 +2509,7 @@
       {
         "name": "delete_client_contact",
         "title": "Delete Client Contact",
-        "description": "Permanently delete a contact from a client. This action cannot be undone. / Elimina permanentemente un contacto de un cliente. Esta accion no se puede deshacer. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Permanently delete a contact from a client. This action cannot be undone. / Elimina permanentemente un contacto de un cliente. Esta accion no se puede deshacer. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -2511,11 +2524,16 @@
               "minLength": 1,
               "maxLength": 128,
               "description": "Contact ID / ID del contacto"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "clientId",
-            "contactId"
+            "contactId",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -2560,7 +2578,7 @@
       {
         "name": "delete_client_note",
         "title": "Delete Client Note",
-        "description": "Permanently delete a note from a client. This action cannot be undone. / Elimina permanentemente una nota de un cliente. Esta accion no se puede deshacer. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Permanently delete a note from a client. This action cannot be undone. / Elimina permanentemente una nota de un cliente. Esta accion no se puede deshacer. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -2575,11 +2593,16 @@
               "minLength": 1,
               "maxLength": 128,
               "description": "Note ID / ID de la nota"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "clientId",
-            "noteId"
+            "noteId",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -2624,17 +2647,22 @@
       {
         "name": "delete_deposit",
         "title": "Delete Deposit",
-        "description": "Permanently delete a deposit by its ID. This action cannot be undone. / Elimina permanentemente un deposito por su ID. Esta accion no se puede deshacer. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Permanently delete a deposit by its ID. This action cannot be undone. / Elimina permanentemente un deposito por su ID. Esta accion no se puede deshacer. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "id": {
               "type": "string",
               "description": "Deposit ID / ID del deposito"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "id"
+            "id",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -2758,17 +2786,22 @@
       {
         "name": "delete_product",
         "title": "Delete Product",
-        "description": "Permanently delete a product by its ID. This action cannot be undone. / Elimina permanentemente un producto por su ID. Esta accion no se puede deshacer. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Permanently delete a product by its ID. This action cannot be undone. / Elimina permanentemente un producto por su ID. Esta accion no se puede deshacer. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "id": {
               "type": "string",
               "description": "Product ID / ID del producto"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "id"
+            "id",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -3011,17 +3044,22 @@
       {
         "name": "delete_vendor",
         "title": "Delete Vendor",
-        "description": "Permanently delete a vendor by their ID. This action cannot be undone. Warning: this may affect existing expenses referencing this vendor. / Elimina permanentemente un proveedor por su ID. Esta accion no se puede deshacer. Advertencia: puede afectar a gastos existentes que referencien este proveedor. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Permanently delete a vendor by their ID. This action cannot be undone. Warning: this may affect existing expenses referencing this vendor. / Elimina permanentemente un proveedor por su ID. Esta accion no se puede deshacer. Advertencia: puede afectar a gastos existentes que referencien este proveedor. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "id": {
               "type": "string",
               "description": "Vendor ID / ID del proveedor"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "id"
+            "id",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -3066,17 +3104,22 @@
       {
         "name": "delete_webhook",
         "title": "Delete Webhook",
-        "description": "Permanently delete a webhook by its ID. Notifications will stop immediately. / Elimina permanentemente un webhook por su ID. Las notificaciones se detendran inmediatamente. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Permanently delete a webhook by its ID. Notifications will stop immediately. / Elimina permanentemente un webhook por su ID. Las notificaciones se detendran inmediatamente. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "id": {
               "type": "string",
               "description": "Webhook ID / ID del webhook"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "id"
+            "id",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -3540,7 +3583,7 @@
       {
         "name": "frihet_gl_entry_approve",
         "title": "Approve GL Entry",
-        "description": "Approve a General Ledger journal entry pending review. Sets entry status to 'approved' and records the approver + timestamp in the audit trail. Requires gestor/admin role. This is a TRUST AREA action — double-check entry ID before calling. Example: entryId='gl_2026_q1_042'. / Aprueba un asiento contable pendiente de revision. Requiere rol gestor/admin. Accion de area de confianza. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Approve a General Ledger journal entry pending review. Sets entry status to 'approved' and records the approver + timestamp in the audit trail. Requires gestor/admin role. This is a TRUST AREA action — double-check entry ID before calling. Example: entryId='gl_2026_q1_042'. / Aprueba un asiento contable pendiente de revision. Requiere rol gestor/admin. Accion de area de confianza. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -3551,10 +3594,15 @@
             "notes": {
               "description": "Optional approval notes / Notas de aprobacion opcionales",
               "type": "string"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "entryId"
+            "entryId",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -3634,7 +3682,7 @@
       {
         "name": "frihet_gl_entry_reject",
         "title": "Reject GL Entry",
-        "description": "Reject a General Ledger journal entry pending review with a required note. Sets entry status to 'rejected' and records the rejector + note in the audit trail. Requires gestor/admin role. This is a TRUST AREA action. Example: entryId='gl_2026_q1_042', note='Importe incorrecto, revisar factura F-2026-042'. / Rechaza un asiento contable pendiente con una nota obligatoria. Requiere rol gestor/admin. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Reject a General Ledger journal entry pending review with a required note. Sets entry status to 'rejected' and records the rejector + note in the audit trail. Requires gestor/admin role. This is a TRUST AREA action. Example: entryId='gl_2026_q1_042', note='Importe incorrecto, revisar factura F-2026-042'. / Rechaza un asiento contable pendiente con una nota obligatoria. Requiere rol gestor/admin. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -3646,11 +3694,16 @@
               "type": "string",
               "minLength": 1,
               "description": "Mandatory rejection note (visible to submitter) / Nota del rechazo (obligatoria, visible al emisor)"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "entryId",
-            "note"
+            "note",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -4556,17 +4609,22 @@
       {
         "name": "frihet_portal_domain_remove",
         "title": "Remove Custom Portal Domain",
-        "description": "Remove a custom domain from the Frihet client portal. The portal will revert to the default Frihet subdomain. Example: domain='portal.miempresa.com'. / Elimina un dominio personalizado del portal de clientes Frihet. El portal volverá al subdominio predeterminado de Frihet. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Remove a custom domain from the Frihet client portal. The portal will revert to the default Frihet subdomain. Example: domain='portal.miempresa.com'. / Elimina un dominio personalizado del portal de clientes Frihet. El portal volverá al subdominio predeterminado de Frihet. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "domain": {
               "type": "string",
               "description": "Custom domain to remove / Dominio personalizado a eliminar"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "domain"
+            "domain",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -7837,7 +7895,7 @@
       {
         "name": "invite_team_member",
         "title": "Invite Team Member",
-        "description": "Invite a new member to the workspace by email address. An invitation email is sent — the member must accept before gaining access. Assignable roles: admin, editor, accountant, viewer. Exact access follows the workspace's current role policy. Owner is excluded from invitations and must be transferred via a dedicated flow. Example: email='ana@example.com', role='accountant' / Invita a un nuevo miembro al espacio de trabajo por correo electronico. Se envia un email de invitacion — el miembro debe aceptar antes de acceder. Roles asignables: admin, editor, accountant, viewer. El acceso exacto depende de la politica de roles vigente del espacio. Owner queda excluido de las invitaciones y debe transferirse por un flujo dedicado. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Invite a new member to the workspace by email address. An invitation email is sent — the member must accept before gaining access. Assignable roles: admin, editor, accountant, viewer. Exact access follows the workspace's current role policy. Owner is excluded from invitations and must be transferred via a dedicated flow. Example: email='ana@example.com', role='accountant' / Invita a un nuevo miembro al espacio de trabajo por correo electronico. Se envia un email de invitacion — el miembro debe aceptar antes de acceder. Roles asignables: admin, editor, accountant, viewer. El acceso exacto depende de la politica de roles vigente del espacio. Owner queda excluido de las invitaciones y debe transferirse por un flujo dedicado. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -7860,11 +7918,16 @@
             "name": {
               "description": "Display name for the invitation (optional) / Nombre para la invitacion (opcional)",
               "type": "string"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "email",
-            "role"
+            "role",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -8060,7 +8123,7 @@
       {
         "name": "leave_approve",
         "title": "Approve Leave Request",
-        "description": "TRUST AREA — HR DECISION. Approve a pending leave request. Logs decision with timestamp and approver. Idempotent: re-approving an already approved leave is a no-op. / AREA DE CONFIANZA — DECISION RRHH. Aprueba una solicitud de permiso pendiente. Registra la decision. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "TRUST AREA — HR DECISION. Approve a pending leave request. Logs decision with timestamp and approver. Idempotent: re-approving an already approved leave is a no-op. / AREA DE CONFIANZA — DECISION RRHH. Aprueba una solicitud de permiso pendiente. Registra la decision. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8071,10 +8134,15 @@
             "reason": {
               "description": "Optional approval note / Nota de aprobacion opcional",
               "type": "string"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "leaveId"
+            "leaveId",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -8404,7 +8472,7 @@
       {
         "name": "leave_reject",
         "title": "Reject Leave Request",
-        "description": "TRUST AREA — HR DECISION. Reject a pending leave request with a required reason. Reason is mandatory for transparency and labor-law compliance. / AREA DE CONFIANZA — DECISION RRHH. Rechaza una solicitud con motivo obligatorio. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "TRUST AREA — HR DECISION. Reject a pending leave request with a required reason. Reason is mandatory for transparency and labor-law compliance. / AREA DE CONFIANZA — DECISION RRHH. Rechaza una solicitud con motivo obligatorio. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -8416,11 +8484,16 @@
               "type": "string",
               "minLength": 1,
               "description": "Required rejection reason / Motivo obligatorio de rechazo"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "leaveId",
-            "reason"
+            "reason",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -15993,7 +16066,7 @@
       {
         "name": "update_invoice",
         "title": "Update Invoice",
-        "description": "Update an existing invoice using PATCH semantics. Only the provided fields will be changed. Example: id='abc123', status='paid' to mark an invoice as paid. / Actualiza una factura existente. Solo se modifican los campos proporcionados. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Update an existing invoice using PATCH semantics. Only the provided fields will be changed. Example: id='abc123', status='paid' to mark an invoice as paid. / Actualiza una factura existente. Solo se modifican los campos proporcionados. Requires confirm=true when status is set to sent or cancelled or documentNumber is supplied (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true en ese caso (cierre local; solo tras la autorizacion expresa del usuario). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -16142,6 +16215,10 @@
                 "not_subject_location",
                 "export_exempt"
               ]
+            },
+            "confirm": {
+              "description": "Optional; must be true only when status is set to sent or cancelled or documentNumber is supplied. Omit it otherwise. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -16469,7 +16546,7 @@
       {
         "name": "update_quote",
         "title": "Update Quote",
-        "description": "Update an existing quote using PATCH semantics. Only the provided fields will be changed. Example: id='abc123', status='accepted' to mark a quote as accepted. / Actualiza un presupuesto existente. Solo se modifican los campos proporcionados. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Update an existing quote using PATCH semantics. Only the provided fields will be changed. Example: id='abc123', status='accepted' to mark a quote as accepted. / Actualiza un presupuesto existente. Solo se modifican los campos proporcionados. Requires confirm=true when status is set to anything other than draft (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true en ese caso (cierre local; solo tras la autorizacion expresa del usuario). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -16586,6 +16663,10 @@
                 "rejected",
                 "expired"
               ]
+            },
+            "confirm": {
+              "description": "Optional; must be true only when status is set to anything other than draft. Omit it otherwise. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -16848,7 +16929,7 @@
       {
         "name": "update_team_member_role",
         "title": "Update Team Member Role",
-        "description": "Change the role of an existing team member. Only workspace admins or owners can change roles. Cannot change the owner's role — use a dedicated ownership transfer flow. Allowed roles: admin, editor, accountant, viewer. Example: memberId='mbr_abc123', role='accountant' / Cambia el rol de un miembro existente del espacio de trabajo. Solo administradores o propietarios pueden cambiar roles. No se puede cambiar el rol del propietario — usa el flujo de transferencia de propiedad. Roles permitidos: admin, editor, accountant, viewer. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Change the role of an existing team member. Only workspace admins or owners can change roles. Cannot change the owner's role — use a dedicated ownership transfer flow. Allowed roles: admin, editor, accountant, viewer. Example: memberId='mbr_abc123', role='accountant' / Cambia el rol de un miembro existente del espacio de trabajo. Solo administradores o propietarios pueden cambiar roles. No se puede cambiar el rol del propietario — usa el flujo de transferencia de propiedad. Roles permitidos: admin, editor, accountant, viewer. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -16865,11 +16946,16 @@
                 "viewer"
               ],
               "description": "New role to assign / Nuevo rol a asignar"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "memberId",
-            "role"
+            "role",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -17158,7 +17244,7 @@
       {
         "name": "update_webhook",
         "title": "Update Webhook",
-        "description": "Update an existing webhook configuration using PATCH semantics. Only provided fields change. Example: id='abc123', status='paused' to pause a webhook. / Actualiza la configuracion de un webhook. Solo se modifican los campos proporcionados. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Update an existing webhook configuration using PATCH semantics. Only provided fields change. Example: id='abc123', status='paused' to pause a webhook. / Actualiza la configuracion de un webhook. Solo se modifican los campos proporcionados. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion). Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -17207,10 +17293,15 @@
               "description": "Signing secret / Secreto",
               "type": "string",
               "maxLength": 500
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "id"
+            "id",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#",
           "additionalProperties": false
@@ -18946,6 +19037,10 @@
                 "not_subject_location",
                 "export_exempt"
               ]
+            },
+            "confirm": {
+              "description": "Optional; must be true only when status is set to sent or cancelled or documentNumber is supplied. Omit it otherwise. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -19275,6 +19370,10 @@
                 "rejected",
                 "expired"
               ]
+            },
+            "confirm": {
+              "description": "Optional; must be true only when status is set to anything other than draft. Omit it otherwise. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -19780,7 +19879,7 @@
       {
         "name": "create_webhook",
         "title": "Create Webhook",
-        "description": "[platform] Register a named webhook endpoint. — full description and input fields via describe_tool('create_webhook'). [openWorldHint: true — may interact with an external endpoint disclosed in describe_tool.]",
+        "description": "[platform] Register a named webhook endpoint. Requires confirm=true. — full description and input fields via describe_tool('create_webhook'). [openWorldHint: true — may interact with an external endpoint disclosed in describe_tool.]",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -19824,12 +19923,17 @@
               "description": "Signing secret for payload verification / Secreto para verificar las notificaciones",
               "type": "string",
               "maxLength": 500
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "name",
             "url",
-            "events"
+            "events",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#",
           "additionalProperties": false
@@ -19927,7 +20031,7 @@
       {
         "name": "delete_client_contact",
         "title": "Delete Client Contact",
-        "description": "[crm] Permanently delete a contact from a client. — full description and input fields via describe_tool('delete_client_contact'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
+        "description": "[crm] Permanently delete a contact from a client. Requires confirm=true. — full description and input fields via describe_tool('delete_client_contact'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -19942,11 +20046,16 @@
               "minLength": 1,
               "maxLength": 128,
               "description": "Contact ID / ID del contacto"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "clientId",
-            "contactId"
+            "contactId",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -19991,7 +20100,7 @@
       {
         "name": "delete_client_note",
         "title": "Delete Client Note",
-        "description": "[crm] Permanently delete a note from a client. — full description and input fields via describe_tool('delete_client_note'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
+        "description": "[crm] Permanently delete a note from a client. Requires confirm=true. — full description and input fields via describe_tool('delete_client_note'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -20006,11 +20115,16 @@
               "minLength": 1,
               "maxLength": 128,
               "description": "Note ID / ID de la nota"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "clientId",
-            "noteId"
+            "noteId",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -20055,17 +20169,22 @@
       {
         "name": "delete_deposit",
         "title": "Delete Deposit",
-        "description": "[invoicing] Permanently delete a deposit by its ID. — full description and input fields via describe_tool('delete_deposit'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
+        "description": "[invoicing] Permanently delete a deposit by its ID. Requires confirm=true. — full description and input fields via describe_tool('delete_deposit'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
         "inputSchema": {
           "type": "object",
           "properties": {
             "id": {
               "type": "string",
               "description": "Deposit ID / ID del deposito"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "id"
+            "id",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -20189,17 +20308,22 @@
       {
         "name": "delete_product",
         "title": "Delete Product",
-        "description": "[catalog] Permanently delete a product by its ID. — full description and input fields via describe_tool('delete_product'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
+        "description": "[catalog] Permanently delete a product by its ID. Requires confirm=true. — full description and input fields via describe_tool('delete_product'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
         "inputSchema": {
           "type": "object",
           "properties": {
             "id": {
               "type": "string",
               "description": "Product ID / ID del producto"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "id"
+            "id",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -20442,17 +20566,22 @@
       {
         "name": "delete_vendor",
         "title": "Delete Vendor",
-        "description": "[expenses] Permanently delete a vendor by their ID. — full description and input fields via describe_tool('delete_vendor'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
+        "description": "[expenses] Permanently delete a vendor by their ID. Requires confirm=true. — full description and input fields via describe_tool('delete_vendor'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
         "inputSchema": {
           "type": "object",
           "properties": {
             "id": {
               "type": "string",
               "description": "Vendor ID / ID del proveedor"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "id"
+            "id",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -20497,17 +20626,22 @@
       {
         "name": "delete_webhook",
         "title": "Delete Webhook",
-        "description": "[platform] Permanently delete a webhook by its ID. — full description and input fields via describe_tool('delete_webhook'). [openWorldHint: true — may interact with an external endpoint disclosed in describe_tool.]",
+        "description": "[platform] Permanently delete a webhook by its ID. Requires confirm=true. — full description and input fields via describe_tool('delete_webhook'). [openWorldHint: true — may interact with an external endpoint disclosed in describe_tool.]",
         "inputSchema": {
           "type": "object",
           "properties": {
             "id": {
               "type": "string",
               "description": "Webhook ID / ID del webhook"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "id"
+            "id",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -21016,7 +21150,7 @@
       {
         "name": "frihet_gl_entry_approve",
         "title": "Approve GL Entry",
-        "description": "[fiscal] Approve a General Ledger journal entry pending review. — full description and input fields via describe_tool('frihet_gl_entry_approve'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
+        "description": "[fiscal] Approve a General Ledger journal entry pending review. Requires confirm=true. — full description and input fields via describe_tool('frihet_gl_entry_approve'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -21027,10 +21161,15 @@
             "notes": {
               "description": "Optional approval notes / Notas de aprobacion opcionales",
               "type": "string"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "entryId"
+            "entryId",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -21110,7 +21249,7 @@
       {
         "name": "frihet_gl_entry_reject",
         "title": "Reject GL Entry",
-        "description": "[fiscal] Reject a General Ledger journal entry pending review with a required note. — full description and input fields via describe_tool('frihet_gl_entry_reject'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
+        "description": "[fiscal] Reject a General Ledger journal entry pending review with a required note. Requires confirm=true. — full description and input fields via describe_tool('frihet_gl_entry_reject'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -21122,11 +21261,16 @@
               "type": "string",
               "minLength": 1,
               "description": "Mandatory rejection note (visible to submitter) / Nota del rechazo (obligatoria, visible al emisor)"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "entryId",
-            "note"
+            "note",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -22032,17 +22176,22 @@
       {
         "name": "frihet_portal_domain_remove",
         "title": "Remove Custom Portal Domain",
-        "description": "[platform] Remove a custom domain from the Frihet client portal. — full description and input fields via describe_tool('frihet_portal_domain_remove'). [openWorldHint: true — may interact with an external endpoint disclosed in describe_tool.]",
+        "description": "[platform] Remove a custom domain from the Frihet client portal. Requires confirm=true. — full description and input fields via describe_tool('frihet_portal_domain_remove'). [openWorldHint: true — may interact with an external endpoint disclosed in describe_tool.]",
         "inputSchema": {
           "type": "object",
           "properties": {
             "domain": {
               "type": "string",
               "description": "Custom domain to remove / Dominio personalizado a eliminar"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "domain"
+            "domain",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -25313,7 +25462,7 @@
       {
         "name": "invite_team_member",
         "title": "Invite Team Member",
-        "description": "[hr] Invite a new member to the workspace by email address. — full description and input fields via describe_tool('invite_team_member'). [openWorldHint: true — may interact with an external endpoint disclosed in describe_tool.]",
+        "description": "[hr] Invite a new member to the workspace by email address. Requires confirm=true. — full description and input fields via describe_tool('invite_team_member'). [openWorldHint: true — may interact with an external endpoint disclosed in describe_tool.]",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -25336,11 +25485,16 @@
             "name": {
               "description": "Display name for the invitation (optional) / Nombre para la invitacion (opcional)",
               "type": "string"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "email",
-            "role"
+            "role",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -25536,7 +25690,7 @@
       {
         "name": "leave_approve",
         "title": "Approve Leave Request",
-        "description": "[hr] TRUST AREA — HR DECISION. — full description and input fields via describe_tool('leave_approve'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
+        "description": "[hr] TRUST AREA — HR DECISION. Requires confirm=true. — full description and input fields via describe_tool('leave_approve'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -25547,10 +25701,15 @@
             "reason": {
               "description": "Optional approval note / Nota de aprobacion opcional",
               "type": "string"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "leaveId"
+            "leaveId",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -25880,7 +26039,7 @@
       {
         "name": "leave_reject",
         "title": "Reject Leave Request",
-        "description": "[hr] TRUST AREA — HR DECISION. — full description and input fields via describe_tool('leave_reject'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
+        "description": "[hr] TRUST AREA — HR DECISION. Requires confirm=true. — full description and input fields via describe_tool('leave_reject'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -25892,11 +26051,16 @@
               "type": "string",
               "minLength": 1,
               "description": "Required rejection reason / Motivo obligatorio de rechazo"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "leaveId",
-            "reason"
+            "reason",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -33720,6 +33884,10 @@
                 "not_subject_location",
                 "export_exempt"
               ]
+            },
+            "confirm": {
+              "description": "Optional; must be true only when status is set to sent or cancelled or documentNumber is supplied. Omit it otherwise. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -34164,6 +34332,10 @@
                 "rejected",
                 "expired"
               ]
+            },
+            "confirm": {
+              "description": "Optional; must be true only when status is set to anything other than draft. Omit it otherwise. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -34426,7 +34598,7 @@
       {
         "name": "update_team_member_role",
         "title": "Update Team Member Role",
-        "description": "[hr] Change the role of an existing team member. — full description and input fields via describe_tool('update_team_member_role'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
+        "description": "[hr] Change the role of an existing team member. Requires confirm=true. — full description and input fields via describe_tool('update_team_member_role'). [openWorldHint: false — has no user-directed external effect; it only reads or changes the authenticated Frihet workspace.]",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -34443,11 +34615,16 @@
                 "viewer"
               ],
               "description": "New role to assign / Nuevo rol a asignar"
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
             "memberId",
-            "role"
+            "role",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
         },
@@ -34736,7 +34913,7 @@
       {
         "name": "update_webhook",
         "title": "Update Webhook",
-        "description": "[platform] Update an existing webhook configuration using PATCH semantics. — full description and input fields via describe_tool('update_webhook'). [openWorldHint: true — may interact with an external endpoint disclosed in describe_tool.]",
+        "description": "[platform] Update an existing webhook configuration using PATCH semantics. Requires confirm=true. — full description and input fields via describe_tool('update_webhook'). [openWorldHint: true — may interact with an external endpoint disclosed in describe_tool.]",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -34785,10 +34962,15 @@
               "description": "Signing secret / Secreto",
               "type": "string",
               "maxLength": 500
+            },
+            "confirm": {
+              "type": "boolean",
+              "description": "Must be true to proceed. A local interlock, not proof of human approval: set it only after the user has explicitly authorized this exact action. / Cierre local, no prueba de aprobacion humana: usalo solo tras la autorizacion expresa del usuario para esta accion."
             }
           },
           "required": [
-            "id"
+            "id",
+            "confirm"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#",
           "additionalProperties": false

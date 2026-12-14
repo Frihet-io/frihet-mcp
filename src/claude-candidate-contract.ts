@@ -75,7 +75,7 @@ export function assertClaudeCandidateCaptureParity({ localFull, localGrouped, re
 }
 
 export async function captureClaudeCandidateContract(options?: { readonly nextCandidate?: boolean }) {
-  const nextCandidate = options?.nextCandidate === true;
+  const nextCandidate = options?.nextCandidate ?? true;
   const localFull = await captureSurface(true, false, nextCandidate);
   const localGrouped = await captureSurface(true, true, nextCandidate);
   const remoteFull = await captureSurface(false, false, nextCandidate);

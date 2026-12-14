@@ -251,7 +251,7 @@ export async function captureAgentOnboardingDescriptor(options?: {
   readonly claudeCandidateNext?: boolean;
 }): Promise<AgentOnboardingDescriptor> {
   const { tools, resources, prompts } = await captureLocalFullSurface();
-  const claudeCandidateNext = options?.claudeCandidateNext === true;
+  const claudeCandidateNext = options?.claudeCandidateNext ?? true;
 
   const confirmByProfile = {} as AgentOnboardingDescriptor["humanAuthority"]["confirmByProfile"];
   for (const profile of AGENT_ONBOARDING_PROFILES) {

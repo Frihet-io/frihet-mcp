@@ -202,7 +202,7 @@ export function registerMcpSurface(
   // their `confirm` interlock before discovery or profiles read the schema. The
   // reviewed OpenAI and preview.5 Claude descriptors stay frozen unless
   // `claudeCandidateNext: true` unlocks the next (#333) Claude candidate.
-  if (!options.openaiMode && (!options.claudeMode || options.claudeCandidateNext === true)) {
+  if (!options.openaiMode && (!options.claudeMode || options.claudeCandidateNext !== false)) {
     applyEffectPolicy(server);
   }
   registerAllTools(server, client);

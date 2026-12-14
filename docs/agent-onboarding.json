@@ -211,18 +211,94 @@
       },
       "claude": {
         "required": [
+          "create_webhook",
+          "delete_client_contact",
+          "delete_client_note",
+          "delete_deposit",
           "delete_invoice",
+          "delete_product",
           "delete_quote",
           "delete_recurring_invoice",
           "delete_time_entry",
+          "delete_vendor",
+          "delete_webhook",
+          "frihet_gl_entry_approve",
+          "frihet_gl_entry_reject",
+          "frihet_portal_domain_remove",
+          "invite_team_member",
+          "leave_approve",
+          "leave_reject",
           "match_transaction_to_invoice",
           "refund_deposit",
           "remove_team_member",
           "run_recurring_now",
           "send_invoice",
+          "update_team_member_role",
+          "update_webhook",
           "verifactu_resubmit"
         ],
-        "conditional": []
+        "conditional": [
+          {
+            "tool": "create_invoice",
+            "triggers": [
+              {
+                "field": "status",
+                "rule": "in",
+                "values": [
+                  "sent",
+                  "cancelled"
+                ]
+              },
+              {
+                "field": "documentNumber",
+                "rule": "present",
+                "values": []
+              }
+            ]
+          },
+          {
+            "tool": "create_quote",
+            "triggers": [
+              {
+                "field": "status",
+                "rule": "except",
+                "values": [
+                  "draft"
+                ]
+              }
+            ]
+          },
+          {
+            "tool": "update_invoice",
+            "triggers": [
+              {
+                "field": "status",
+                "rule": "in",
+                "values": [
+                  "sent",
+                  "cancelled"
+                ]
+              },
+              {
+                "field": "documentNumber",
+                "rule": "present",
+                "values": []
+              }
+            ]
+          },
+          {
+            "tool": "update_quote",
+            "triggers": [
+              {
+                "field": "status",
+                "rule": "except",
+                "values": [
+                  "draft"
+                ]
+              }
+            ]
+          }
+        ]
       },
       "openai": {
         "required": [

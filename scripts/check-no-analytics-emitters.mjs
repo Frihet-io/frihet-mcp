@@ -305,7 +305,7 @@ export const APPROVED_PUBLISHED_FILE_HASHES = Object.freeze({
   "assets/banner.svg": "2b32a68014580c334f8b180d8812d842c744a9a59bd2298a586bb95bd6179ebc",
   "assets/banner-light.svg": "4e9a087513a09a507b37578d80ef967f533b924a21dd39b14f4ec674f9d7a5b6",
   "assets/logo-400.png": "5d9da4692a5f34cef61c59a40521a10c9bbe5d70a39e67f34dd49ec05b2da2dd",
-  "docs/agent-onboarding.json": "0206f43c7a27ed6d9afca119e48cf6a957522199e8cbce5bf94c7a4b7dd3c993", // #330: invoice status trigger is now rule "in" sent/cancelled (was except draft); trigger data only, no new emitter
+  "docs/agent-onboarding.json": "631de0f00f4ab0ccb29342ea79b43bae558da7ae0fad50a30c17ff921c4994f2", // #333 candidate branch: confirmByProfile.claude now enforces destructive + fiscal confirm parity; earlier #330: invoice status trigger is now rule "in" sent/cancelled (was except draft); trigger data only, no new emitter
   "README.md": "888505f121a85686d6ce4cf76dbf48cf8a20c8189aaccec6a0901840faa63116", // adds a "Try it in Google Colab" paragraph and badge link to Quick start (prose and a badge image URL, no emitter; the badge is a static colab-badge.svg link, nothing runs on load). Earlier: adds one "Before you push: npm run verify:all" sentence to Development; prose only, no emitter. Earlier: truthful VeriFactu/IGIC/TicketBAI/payroll-prep boundaries (#4222); no runtime emitter
   "LICENSE": "4114205a864bbaf10b8c6fe8659cb7504562447c47c500fe4d0032dcf3aa2c97",
 });
