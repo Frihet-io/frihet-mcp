@@ -1,12 +1,9 @@
 ---
 name: expenses-and-vendors
 description: >-
-  List, inspect, record, and update business expenses and search, inspect,
-  create, or update vendor/supplier records in a connected Frihet workspace. Use
-  when the user asks to review expenses by date or category, check an expense
-  detail, record a new expense, update an expense's description/category/date/
-  deductibility, or search, list, view, create, or update vendors/suppliers
-  (gastos, proveedores, buscar proveedor, registrar gasto).
+  Control de gastos deducibles y proveedores por nombre comercial: consulta,
+  registro con fecha e IVA y gestión de proveedores en Frihet (expenses,
+  vendors, gastos).
 license: MIT
 ---
 
