@@ -495,3 +495,65 @@ test("OpenAI harness retains the unmodified SDK localhost port comparison", asyn
   assert.equal(h.namespace.objects.size, 0);
   assert.equal(h.erp.requests.length, 0);
 });
+
+test("Claude callback, exchange, and ingress 503 rejections emit structured non-PII warn logs across policy modes (#345)", async (t) => {
+  const h = await createOAuthRouteHarness(t, { profile: "claude" });
+  const parseAdmissionLogs = () => h.logs
+    .flatMap((line) => {
+      try {
+        const parsed = JSON.parse(line) as Record<string, unknown>;
+        return parsed.operation === "claude_admission" ? [parsed] : [];
+      } catch {
+        return [];
+      }
+    });
+
+  // Stage 1: callback rejection in qa mode
+  const outsiderUid = "non-qa-diagnostic-user";
+  const outsiderEmail = "outsider.private@example.test";
+  const { stateKey: s1 } = await h.startLogin();
+  const cbQa = await h.callback(s1, await mintIdToken({ uid: outsiderUid, email: outsiderEmail }));
+  assert.equal(cbQa.status, 503);
+
+  // Stage 1b: callback rejection when policy secret is invalid
+  h.env.FRIHET_CLAUDE_QA_UIDS = "not-valid-json";
+  const { stateKey: s2 } = await h.startLogin();
+  const cbInvalid = await h.callback(s2, await mintIdToken({ uid: USER_ID, email: outsiderEmail }));
+  assert.equal(cbInvalid.status, 503);
+
+  // Restore valid QA allowlist, acquire token, then trigger exchange & ingress 503s
+  h.env.FRIHET_CLAUDE_QA_UIDS = JSON.stringify([USER_ID]);
+  const { clientId, stateKey: s3 } = await h.startLogin();
+  const ok = await h.callback(s3, await mintIdToken({ uid: USER_ID }));
+  assert.equal(ok.status, 200);
+  const initial = await h.redeem(clientId, ok.body.redirectTo);
+
+  h.env.FRIHET_CLAUDE_QA_UIDS = JSON.stringify(["other-synthetic-qa-user"]);
+  const ingressDenied = await h.callMcp(initial.accessToken);
+  assert.equal(ingressDenied.status, 503);
+
+  h.env.FRIHET_CLAUDE_QA_UIDS = "";
+  const exchangeDenied = await h.exchangeToken(new URLSearchParams({
+    grant_type: "refresh_token",
+    client_id: clientId,
+    refresh_token: initial.refreshToken,
+  }));
+  assert.equal(exchangeDenied.status, 503);
+
+  const events = parseAdmissionLogs();
+  assert.deepEqual(
+    events.map((entry) => ({ level: entry.level, operation: entry.operation, metadata: entry.metadata })),
+    [
+      { level: "warn", operation: "claude_admission", metadata: { stage: "callback", policy: "qa" } },
+      { level: "warn", operation: "claude_admission", metadata: { stage: "callback", policy: "invalid" } },
+      { level: "warn", operation: "claude_admission", metadata: { stage: "ingress", policy: "qa" } },
+      { level: "warn", operation: "claude_admission", metadata: { stage: "exchange", policy: "invalid" } },
+    ],
+  );
+
+  for (const rawLine of h.logs) {
+    for (const sensitive of [USER_ID, outsiderUid, outsiderEmail, initial.accessToken, initial.refreshToken, initial.keyId]) {
+      assert.equal(rawLine.includes(sensitive), false, `log leaked sensitive identifier: ${sensitive}`);
+    }
+  }
+});

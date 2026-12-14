@@ -987,7 +987,7 @@ const reviewedMcpApiHandler = {
     if (claude && request.method !== "DELETE" && !isClaudeIdentityAdmitted(env, {
       uid: props?.userId, email: props?.email, emailVerified: props?.emailVerified,
     })) {
-      return claudeAdmissionUnavailableResponse();
+      return claudeAdmissionUnavailableResponse({ stage: "ingress", env });
     }
     return mcpApiHandler.fetch(request, env, ctx);
   },
@@ -1931,7 +1931,10 @@ export default {
     } catch (error) {
       if (!tokenFamilyExchange) throw error;
       if (accessProfile === "claude" && error instanceof ClaudeAdmissionPolicyError && !tokenFamilyExchange.hasLease()) {
-        tokenSettlement = { response: claudeAdmissionUnavailableResponse(), revokeGrant: false };
+        tokenSettlement = {
+          response: claudeAdmissionUnavailableResponse({ stage: "exchange", env }),
+          revokeGrant: false,
+        };
       } else {
         try {
           tokenSettlement = await tokenFamilyExchange.settleThrown(error);
