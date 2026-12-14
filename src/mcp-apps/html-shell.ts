@@ -260,6 +260,41 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       border-color: var(--border-strong);
     }
 
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .filter-pill {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-hairline);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+    }
+
+    .filter-pill[aria-pressed="true"] {
+      background: var(--border-strong);
+      color: var(--bg-surface);
+      border-color: var(--border-strong);
+    }
+
+    .row-check-col {
+      width: 32px;
+      text-align: center;
+    }
+
+    .row-check {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--border-strong);
+      cursor: pointer;
+      vertical-align: middle;
+    }
+
     button:disabled {
       opacity: 0.45;
       cursor: not-allowed;
@@ -464,6 +499,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
     </header>
 
     <section id="summary-cards" class="summary-grid" aria-label="Resumen"></section>
+    <div id="filter-bar" class="filter-bar" hidden aria-label="Filters"></div>
     <div id="status-banner" class="status-banner" role="status" aria-live="polite"></div>
     <div id="table-region" class="table-wrapper" tabindex="0" role="region" aria-labelledby="surface-title"></div>
     <section id="detail-region" class="detail-panel" hidden aria-live="polite"></section>
@@ -484,10 +520,13 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       var locale = SHELL_CFG.initialLocale;
       var currentModel = null;
       var selectedIndex = -1;
+      var checkedRows = Object.create(null);
+      var activeStatusFilter = "";
       var nextRpcId = 1;
       var pendingRequests = Object.create(null);
       var bridgeReady = false;
       var DETAIL_QUERY_KEYS = ["invoiceId", "transactionId", "expenseId", "itemId"];
+      var INVOICE_STATUS_OPTIONS = ["", "draft", "sent", "overdue", "paid"];
 
       var COPY = {
         es: {
@@ -508,7 +547,14 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           unavailable: "No disponible",
           cancelled: "Consulta cancelada por el usuario o el cliente.",
           attached: "Selección adjuntada al contexto de la conversación (solo lectura).",
-          rpcError: "No se pudo completar la petición al servidor MCP."
+          rpcError: "No se pudo completar la petición al servidor MCP.",
+          filterAll: "Todas",
+          filterDraft: "Borrador",
+          filterSent: "Enviadas",
+          filterOverdue: "Vencidas",
+          filterPaid: "Cobradas",
+          selectRowLabel: "Seleccionar fila",
+          selectAllLabel: "Seleccionar página"
         },
         en: {
           loading: "Waiting for authorized Frihet data…",
@@ -528,7 +574,14 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           unavailable: "Unavailable",
           cancelled: "Tool call cancelled by client or operator.",
           attached: "Selection attached to conversation context (read-only).",
-          rpcError: "Unable to complete the MCP server request."
+          rpcError: "Unable to complete the MCP server request.",
+          filterAll: "All",
+          filterDraft: "Draft",
+          filterSent: "Sent",
+          filterOverdue: "Overdue",
+          filterPaid: "Paid",
+          selectRowLabel: "Select row",
+          selectAllLabel: "Select page"
         }
       };
 
@@ -602,7 +655,9 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
             if (qv !== undefined && qv !== null && qv !== "") base[qk] = qv;
           }
         }
-        return Object.assign(base, extra || {});
+        var merged = Object.assign(base, extra || {});
+        if (merged.status === "" || merged.status === undefined) delete merged.status;
+        return merged;
       }
 
       function sendRpcRequest(method, params) {
@@ -717,19 +772,67 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         }
       }
 
+      function checkedIdsList() {
+        return Object.keys(checkedRows).filter(function (id) { return Boolean(checkedRows[id]); });
+      }
+
+      function renderFilterBar() {
+        var bar = document.getElementById("filter-bar");
+        if (!bar) return;
+        if (SHELL_CFG.surface !== "invoice-review") {
+          bar.hidden = true;
+          bar.innerHTML = "";
+          return;
+        }
+        bar.hidden = false;
+        var labels = {
+          "": t("filterAll"),
+          "draft": t("filterDraft"),
+          "sent": t("filterSent"),
+          "overdue": t("filterOverdue"),
+          "paid": t("filterPaid")
+        };
+        bar.innerHTML = INVOICE_STATUS_OPTIONS.map(function (st) {
+          var active = activeStatusFilter === st ? "true" : "false";
+          return '<button type="button" class="filter-pill" data-status="' + escapeText(st) + '" aria-pressed="' + active + '">' + escapeText(labels[st] || st) + '</button>';
+        }).join("");
+        var btns = bar.querySelectorAll(".filter-pill");
+        for (var i = 0; i < btns.length; i++) {
+          (function (btn) {
+            btn.addEventListener("click", function () {
+              var nextStatus = btn.getAttribute("data-status") || "";
+              activeStatusFilter = nextStatus;
+              checkedRows = Object.create(null);
+              selectedIndex = -1;
+              renderFilterBar();
+              updateActionButtons();
+              if (!bridgeReady) return;
+              var limit = (currentModel && currentModel.pagination && currentModel.pagination.limit) || 10;
+              sendRpcRequest("tools/call", {
+                name: SHELL_CFG.toolName,
+                arguments: buildToolArgs({ status: nextStatus, offset: 0, limit: limit, locale: locale }, true)
+              }).then(function (res) {
+                handleToolCallResult(res);
+              }).catch(function () { showRpcBannerError(); });
+            });
+          })(btns[i]);
+        }
+      }
+
       function updateActionButtons() {
         var btnRefresh = document.getElementById("btn-refresh");
         var btnAttach = document.getElementById("btn-attach");
         var btnPrev = document.getElementById("btn-prev");
         var btnNext = document.getElementById("btn-next");
         btnRefresh.textContent = t("refresh");
-        btnAttach.textContent = t("attach");
+        var checkedCount = checkedIdsList().length;
+        btnAttach.textContent = checkedCount > 0 ? t("attach") + " (" + checkedCount + ")" : t("attach");
         btnPrev.textContent = t("prev");
         btnNext.textContent = t("next");
 
         var rows = (currentModel && currentModel.data && currentModel.data.rows) || [];
         var hasSelection = selectedIndex >= 0 && selectedIndex < rows.length;
-        btnAttach.disabled = !(bridgeReady && (hasSelection || (currentModel && currentModel.data && currentModel.data.detail)));
+        btnAttach.disabled = !(bridgeReady && (checkedCount > 0 || hasSelection || (currentModel && currentModel.data && currentModel.data.detail)));
 
         if (currentModel && currentModel.pagination) {
           var p = currentModel.pagination;
@@ -805,16 +908,22 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           banner.textContent = t("readOnlyNotice");
         }
 
+        if (model.query && typeof model.query.status === "string") activeStatusFilter = model.query.status;
+        else if (model.query && model.query.status === undefined) activeStatusFilter = "";
+        renderFilterBar();
         renderCards(buildSummaryCards(model));
         var spec = buildTableSpec(model);
         var region = document.getElementById("table-region");
         if (spec.rows.length === 0 || spec.cols.length === 0) {
           region.innerHTML = "";
         } else {
-          var thHtml = spec.cols.map(function (c) {
+          var thHtml = '<th scope="col" class="row-check-col"><input type="checkbox" class="row-check" id="check-all-rows" aria-label="' + escapeText(t("selectAllLabel")) + '" /></th>' + spec.cols.map(function (c) {
             return '<th scope="col"' + (c.numeric ? ' class="num"' : '') + '>' + escapeText(c.label) + '</th>';
           }).join("");
           var bodyHtml = spec.rows.map(function (row, idx) {
+            var rowId = row && typeof row.id === "string" ? row.id : "";
+            var isChecked = rowId && checkedRows[rowId] ? " checked" : "";
+            var checkCell = '<td class="row-check-col"><input type="checkbox" class="row-check" data-check-index="' + idx + '"' + isChecked + ' aria-label="' + escapeText(t("selectRowLabel")) + ' ' + escapeText(rowId || String(idx + 1)) + '" /></td>';
             var cells = spec.cols.map(function (c) {
               var cell = row.cells && row.cells[c.key];
               var text = cell && typeof cell === "object" && "display" in cell ? cell.display : cell;
@@ -824,15 +933,67 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
                 : escapeText(text);
               return '<td' + cls + ' data-label="' + escapeText(c.label) + '">' + rendered + '</td>';
             }).join("");
-            return '<tr tabindex="0" data-index="' + idx + '" aria-selected="' + (idx === selectedIndex ? "true" : "false") + '">' + cells + '</tr>';
+            return '<tr tabindex="0" data-index="' + idx + '" aria-selected="' + (idx === selectedIndex ? "true" : "false") + '">' + checkCell + cells + '</tr>';
           }).join("");
           region.innerHTML = '<table><thead><tr>' + thHtml + '</tr></thead><tbody>' + bodyHtml + '</tbody></table>';
+
+          var checkAll = document.getElementById("check-all-rows");
+          var rowBoxes = region.querySelectorAll("input.row-check[data-check-index]");
+          function syncHeaderCheck() {
+            if (!checkAll || rowBoxes.length === 0) return;
+            var onCount = 0;
+            for (var k = 0; k < rowBoxes.length; k++) {
+              if (rowBoxes[k].checked) onCount++;
+            }
+            checkAll.checked = onCount === rowBoxes.length;
+            checkAll.indeterminate = onCount > 0 && onCount < rowBoxes.length;
+          }
+          syncHeaderCheck();
+          if (checkAll) {
+            checkAll.addEventListener("click", function (ev) { ev.stopPropagation(); });
+            checkAll.addEventListener("change", function () {
+              for (var k = 0; k < spec.rows.length; k++) {
+                var r = spec.rows[k];
+                var rId = r && typeof r.id === "string" ? r.id : "";
+                if (!rId) continue;
+                var labelParts = [rId];
+                if (r.cells && r.cells.status && r.cells.status.display) labelParts.push(r.cells.status.display);
+                if (r.cells && r.cells.total && r.cells.total.display) labelParts.push(r.cells.total.display);
+                if (checkAll.checked) checkedRows[rId] = labelParts.join(" ");
+                else delete checkedRows[rId];
+              }
+              for (var m = 0; m < rowBoxes.length; m++) rowBoxes[m].checked = checkAll.checked;
+              syncHeaderCheck();
+              updateActionButtons();
+            });
+          }
+          for (var cIdx = 0; cIdx < rowBoxes.length; cIdx++) {
+            (function (box) {
+              box.addEventListener("click", function (ev) { ev.stopPropagation(); });
+              box.addEventListener("keydown", function (ev) { if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation(); });
+              box.addEventListener("change", function () {
+                var rIdx = Number(box.getAttribute("data-check-index"));
+                var r = spec.rows[rIdx];
+                var rId = r && typeof r.id === "string" ? r.id : "";
+                if (rId) {
+                  var labelParts = [rId];
+                  if (r.cells && r.cells.status && r.cells.status.display) labelParts.push(r.cells.status.display);
+                  if (r.cells && r.cells.total && r.cells.total.display) labelParts.push(r.cells.total.display);
+                  if (box.checked) checkedRows[rId] = labelParts.join(" ");
+                  else delete checkedRows[rId];
+                }
+                syncHeaderCheck();
+                updateActionButtons();
+              });
+            })(rowBoxes[cIdx]);
+          }
 
           var trList = region.querySelectorAll("tbody tr");
           for (var i = 0; i < trList.length; i++) {
             (function (tr, idx) {
               tr.addEventListener("click", function () { selectRow(idx, true); });
               tr.addEventListener("keydown", function (ev) {
+                if (ev.target && (ev.target.tagName === "INPUT" || (ev.target.classList && ev.target.classList.contains("row-check")))) return;
                 if (ev.key === "ArrowDown" && idx + 1 < trList.length) {
                   ev.preventDefault();
                   trList[idx + 1].focus();
@@ -920,14 +1081,17 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
 
       document.getElementById("btn-attach").addEventListener("click", function () {
         if (!bridgeReady || !currentModel) return;
+        var checkedIds = checkedIdsList();
         var rows = (currentModel.data && currentModel.data.rows) || [];
         var selected = selectedIndex >= 0 && selectedIndex < rows.length ? rows[selectedIndex] : null;
         var detail = currentModel.data && currentModel.data.detail;
-        var summaryText = detail
-          ? "Selected record: " + detail.heading + " (surface=" + SHELL_CFG.surface + ", read-only)"
-          : selected
-            ? "Selected row id=" + selected.id + " (surface=" + SHELL_CFG.surface + ", read-only)"
-            : "";
+        var summaryText = checkedIds.length > 0
+          ? "Selected " + checkedIds.length + " record(s) on " + SHELL_CFG.surface + " (read-only): " + checkedIds.map(function (id) { return checkedRows[id]; }).join("; ")
+          : detail
+            ? "Selected record: " + detail.heading + " (surface=" + SHELL_CFG.surface + ", read-only)"
+            : selected
+              ? "Selected row id=" + selected.id + " (surface=" + SHELL_CFG.surface + ", read-only)"
+              : "";
         if (!summaryText) return;
         sendRpcRequest("ui/update-model-context", {
           content: [{ type: "text", text: summaryText }]

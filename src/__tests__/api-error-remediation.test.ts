@@ -24,6 +24,20 @@ const SCOPE_REMEDY =
   "This API key requires the einvoice:read or einvoice:write scope to access e-invoicing endpoints. Add the scope when creating or updating the key.";
 const REAL_FORMAT_FRIHET_KEY = `fri_${"A".repeat(43)}`;
 
+function metaFlagsWithoutRecovery(
+  meta: Record<string, unknown> | undefined,
+  expectRecovery: boolean,
+): Record<string, unknown> | undefined {
+  if (!meta) return undefined;
+  const recovery = meta["io.frihet/recovery"];
+  if (expectRecovery) {
+    assert.ok(recovery && typeof recovery === "object", "expected io.frihet/recovery classification");
+  }
+  const rest = { ...meta };
+  delete rest["io.frihet/recovery"];
+  return Object.keys(rest).length > 0 ? rest : undefined;
+}
+
 for (const local of [true, false]) for (const claude of [true, false]) {
   test(`${claude ? "Claude" : "general"} ${local ? "local" : "remote"} preserves GL application404 and treats ambiguous404 as an error`, async () => {
     const originalFetch = globalThis.fetch;
@@ -56,7 +70,10 @@ for (const local of [true, false]) for (const claude of [true, false]) {
       const missing = await client.callTool({ name: "frihet_gl_entry_audit_log", arguments: { entryId: "PRIVATE_entry_fixture" } });
       assert.equal(missing.isError, true);
       assert.equal(missing.structuredContent, undefined, "missing data must never become a fabricated empty audit log");
-      assert.deepEqual(missing._meta, { "io.frihet/resourceNotFound": true });
+      assert.deepEqual(
+        metaFlagsWithoutRecovery(missing._meta as Record<string, unknown> | undefined, !claude),
+        { "io.frihet/resourceNotFound": true },
+      );
       const missingText = (missing.content as Array<{ text: string }>)[0].text;
       assert.match(missingText, claude ? /^NOT_FOUND:/u : /Resource not found/u);
       assert.doesNotMatch(JSON.stringify(missing), /PRIVATE_|backend_unavailable|not deployed/u);
@@ -119,7 +136,10 @@ for (const local of [true, false]) for (const claude of [true, false]) {
       for (const id of [".", "..", ""]) {
         const result = await update(id);
         assertBounded(result);
-        assert.deepEqual(result._meta, { "io.frihet/localValidationRejected": true });
+        assert.deepEqual(
+          metaFlagsWithoutRecovery(result._meta as Record<string, unknown> | undefined, !claude),
+          { "io.frihet/localValidationRejected": true },
+        );
         assert.match(text(result), claude ? /^VALIDATION_FAILED:/u : /Input validation failed/u);
         assert.match(text(result), /No action was performed/u);
       }
@@ -129,7 +149,11 @@ for (const local of [true, false]) for (const claude of [true, false]) {
         const before: number = requests;
         const result = await update("PRIVATE_record_id");
         assertBounded(result);
-        assert.deepEqual(result._meta, { "io.frihet/requestRejected": true }, "matching provider codes and forged fields are not local provenance");
+        assert.deepEqual(
+          metaFlagsWithoutRecovery(result._meta as Record<string, unknown> | undefined, !claude),
+          { "io.frihet/requestRejected": true },
+          "matching provider codes and forged fields are not local provenance",
+        );
         assert.match(text(result), claude ? /^REQUEST_REJECTED:/u : /Bad request/u);
         assert.doesNotMatch(text(result), /No action was performed|before sending/u);
         assert.equal(requests, before + 1, "a rejected write must not be replayed by remediation");
@@ -175,7 +199,10 @@ test("local validation provenance cannot be copied or inferred from provider-sha
       Object.assign(Object.create(Object.getPrototypeOf(local)), { statusCode: 400, errorCode: "invalid_path_segment", message: "PRIVATE_message" }),
     ]) {
       assert.equal(isLocalInputValidationError(remote), false);
-      assert.deepEqual(handleToolError(remote)._meta, { "io.frihet/requestRejected": true });
+      assert.deepEqual(
+        metaFlagsWithoutRecovery(handleToolError(remote)._meta as Record<string, unknown> | undefined, true),
+        { "io.frihet/requestRejected": true },
+      );
     }
     // Even a branded object cannot overrule evidence that the outcome is unknown.
     Object.assign(local as object, { errorCode: "network_error" });
@@ -209,7 +236,10 @@ describe("403 remediation rendering", () => {
   test("only definitive API 404/403 responses carry non-PII denial flags", () => {
     for (const [status, flag] of [[404, "resourceNotFound"], [403, "accessDenied"]] as const) {
       const result = handleToolError(new FrihetApiError(status, "PRIVATE_code", "PRIVATE_message", "PRIVATE_detail"));
-      assert.deepEqual(result._meta, { [`io.frihet/${flag}`]: true });
+      assert.deepEqual(
+        metaFlagsWithoutRecovery(result._meta as Record<string, unknown> | undefined, true),
+        { [`io.frihet/${flag}`]: true },
+      );
       assert.equal(result.structuredContent, undefined);
     }
     for (const error of [
@@ -342,9 +372,10 @@ describe("403 remediation rendering", () => {
     const unauthorized = handleToolError(
       new FrihetApiError(401, "unauthorized", "provider body"),
     );
-    assert.deepEqual(unauthorized._meta, {
-      "io.frihet/authenticationRequired": true,
-    });
+    assert.deepEqual(
+      metaFlagsWithoutRecovery(unauthorized._meta as Record<string, unknown> | undefined, true),
+      { "io.frihet/authenticationRequired": true },
+    );
   });
 });
 
@@ -670,7 +701,11 @@ describe("409/422 conflict, precondition, and static error-code remediation", ()
         const result = handleToolError(new FrihetApiError(c.status, rawCode, privateMessage, privateDetail));
         assert.equal(result.isError, true);
         assert.equal(result.structuredContent, undefined);
-        assert.deepEqual(result._meta, c.expectedMeta, `${c.status} ${rawCode}`);
+        assert.deepEqual(
+          metaFlagsWithoutRecovery(result._meta as Record<string, unknown> | undefined, true),
+          c.expectedMeta,
+          `${c.status} ${rawCode}`,
+        );
         const text = result.content[0]!.text;
         const expected = c.expectedHint ? `Error: ${c.expectedBase} ${c.expectedHint}` : `Error: ${c.expectedBase}`;
         assert.equal(text, expected, `${c.status} ${rawCode}`);
@@ -682,7 +717,10 @@ describe("409/422 conflict, precondition, and static error-code remediation", ()
     for (const protoCode of ["toString", "constructor", "__proto__"]) {
       const result = handleToolError(new FrihetApiError(409, protoCode, privateMessage, privateDetail));
       assert.equal(result.content[0]!.text, `Error: ${BASE_409}`);
-      assert.deepEqual(result._meta, { "io.frihet/conflict": true });
+      assert.deepEqual(
+        metaFlagsWithoutRecovery(result._meta as Record<string, unknown> | undefined, true),
+        { "io.frihet/conflict": true },
+      );
       assert.doesNotMatch(JSON.stringify(result), /PRIVATE_|fri_/u);
     }
 
@@ -690,7 +728,10 @@ describe("409/422 conflict, precondition, and static error-code remediation", ()
       new FrihetApiError(409, "IDEMPOTENCY_REQUEST_IN_PROGRESS", privateMessage, privateDetail),
     );
     assert.equal(inProgress._meta?.["io.frihet/conflict"], undefined);
-    assert.deepEqual(inProgress._meta, { "io.frihet/operationOutcomeUnknown": true });
+    assert.deepEqual(
+      metaFlagsWithoutRecovery(inProgress._meta as Record<string, unknown> | undefined, true),
+      { "io.frihet/operationOutcomeUnknown": true },
+    );
     assert.doesNotMatch(inProgress.content[0]!.text, new RegExp(BASE_409.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.doesNotMatch(JSON.stringify(inProgress), /PRIVATE_|fri_/u);
   });
@@ -795,7 +836,14 @@ describe("409/422 conflict, precondition, and static error-code remediation", ()
             );
 
             const text = (result.content as Array<{ text: string }>)[0]!.text;
-            assert.deepEqual(result._meta, scenario.expectedMeta, `${profile.label} _meta ${scenario.status} ${scenario.code}`);
+            assert.deepEqual(
+              metaFlagsWithoutRecovery(
+                result._meta as Record<string, unknown> | undefined,
+                !profile.claude,
+              ),
+              scenario.expectedMeta,
+              `${profile.label} _meta ${scenario.status} ${scenario.code}`,
+            );
             if (profile.claude) {
               assert.match(text, scenario.claudePrefix!, `${profile.label} ${scenario.status} ${scenario.code}`);
             } else if (scenario.expectedHint) {

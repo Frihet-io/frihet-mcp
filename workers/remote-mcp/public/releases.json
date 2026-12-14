@@ -36,7 +36,7 @@
       "install": "npm install @frihet/mcp-server",
       "npm": "@frihet/mcp-server",
       "status": "live",
-      "version": "3.0.0"
+      "version": "3.0.1"
     },
     "sdk": {
       "install": "npm install @frihet/sdk",
@@ -45,8 +45,17 @@
       "version": "0.1.0"
     }
   },
-  "releasedAt": "2026-12-12",
+  "releasedAt": "2026-12-14",
   "releases": [
+    {
+      "version": "3.0.1",
+      "date": "2026-12-14",
+      "mcpToolCount": 163,
+      "toolNamesCount": 171,
+      "resourcesCount": 7,
+      "promptsCount": 10,
+      "notes": "Patch release over 3.0.0 (#347-#365). Recent-invoice and recent-quote queries in demo mode and bundled workflow skills align with the API dated ordering contract (#350); OpenAI v6 outputs gain authoritative net totals and tri-state withholding truth without changing the frozen reviewed OpenAI contract (#364); opt-in OpenAI v7 candidate (`FRIHET_OPENAI_CANDIDATE_V7`, #365), opt-in SEP-1865 MCP Apps review surfaces (#362, #363), verifiable action authorization contract (#361), Claude 503 non-PII diagnostics (#360), contract-derived effect disclosure gate (#359), Colab notebooks (#349), published-SoT AST audit (#347), local-stdio manifest alignment (#348), OpenAI auth.scopes check (#355), and Claude first-connection guidance (#356). Hosted OpenAI/Claude profiles remain unchanged until owner-approved deploy."
+    },
     {
       "version": "3.0.0",
       "date": "2026-12-12",
@@ -190,5 +199,5 @@
       "version": "1.7.0-beta.1"
     }
   ],
-  "version": "3.0.0"
+  "version": "3.0.1"
 }

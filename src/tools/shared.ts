@@ -15,6 +15,7 @@ import { log, logToolCall } from "../logger.js";
 import { recordToolCall } from "../metrics.js";
 import { sanitizeServerRemediation } from "../redaction.js";
 import { isLocalInputValidationError } from "../client.js";
+import { classifyToolRecovery } from "../recovery-ladder.js";
 
 /* ------------------------------------------------------------------ */
 /*  Safety annotations for MCP tool registrations                      */
@@ -209,6 +210,13 @@ export function handleToolError(error: unknown, toolName?: string): {
       friendlyMessage = `${friendlyMessage} ${staticHint}`;
     }
 
+    const recovery = classifyToolRecovery({
+      statusCode: error.statusCode,
+      errorCode: normalizedErrorCode,
+      isLocalValidation: localValidationRejected,
+      operationOutcomeUnknown,
+    });
+
     return {
       content: [
         {
@@ -218,33 +226,30 @@ export function handleToolError(error: unknown, toolName?: string): {
         },
       ],
       isError: true,
-      ...(error.statusCode === 401 || operationOutcomeUnknown || definitiveDenial || localValidationRejected || requestRejected || conflict
-        ? {
-            _meta: {
-              ...(definitiveDenial
-                ? { [error.statusCode === 404 ? "io.frihet/resourceNotFound" : "io.frihet/accessDenied"]: true }
-                : {}),
-              ...(error.statusCode === 401
-                ? { "io.frihet/authenticationRequired": true }
-                : {}),
-              ...(localValidationRejected
-                ? { "io.frihet/localValidationRejected": true }
-                : {}),
-              ...(requestRejected
-                ? { "io.frihet/requestRejected": true }
-                : {}),
-              ...(conflict
-                ? { "io.frihet/conflict": true }
-                : {}),
-              ...(operationOutcomeUnknown
-                ? { "io.frihet/operationOutcomeUnknown": true }
-                : {}),
-              ...(transportOutcomeUnknown
-                ? { "io.frihet/transportOutcomeUnknown": true }
-                : {}),
-            },
-          }
-        : {}),
+      _meta: {
+        ...(definitiveDenial
+          ? { [error.statusCode === 404 ? "io.frihet/resourceNotFound" : "io.frihet/accessDenied"]: true }
+          : {}),
+        ...(error.statusCode === 401
+          ? { "io.frihet/authenticationRequired": true }
+          : {}),
+        ...(localValidationRejected
+          ? { "io.frihet/localValidationRejected": true }
+          : {}),
+        ...(requestRejected
+          ? { "io.frihet/requestRejected": true }
+          : {}),
+        ...(conflict
+          ? { "io.frihet/conflict": true }
+          : {}),
+        ...(operationOutcomeUnknown
+          ? { "io.frihet/operationOutcomeUnknown": true }
+          : {}),
+        ...(transportOutcomeUnknown
+          ? { "io.frihet/transportOutcomeUnknown": true }
+          : {}),
+        "io.frihet/recovery": recovery,
+      },
     };
   }
 

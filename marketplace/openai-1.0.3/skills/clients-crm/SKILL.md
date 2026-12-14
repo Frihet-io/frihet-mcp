@@ -1,12 +1,9 @@
 ---
 name: clients-crm
 description: >-
-  Search clients by commercial name, prepare client meeting briefings, and
-  manage Frihet client records, contacts, notes, and CRM activity timelines in
-  ChatGPT. Use when the user asks to find or prepare for a meeting with a
-  client, list or inspect clients, create or update a client, manage client
-  contacts or notes, or review and log client CRM activities such as calls,
-  emails, meetings, or tasks.
+  CRM comercial de clientes y briefings de reunión: búsqueda por nombre con
+  control de homónimos, contactos, notas y timeline de actividad (clients,
+  CRM, clientes).
 license: MIT
 ---
 
