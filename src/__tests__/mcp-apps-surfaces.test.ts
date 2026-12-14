@@ -253,6 +253,56 @@ describe("reconciliation-review surface (#351 Slice 2)", () => {
     } finally {
       await close();
     }
+
+    // Canonical DemoFrihetClient transactions use `postedAt`, `matchedDocId`, and `status: "posted"`
+    const demoRecon = await buildReconciliationReview(new DemoFrihetClient(), { locale: "es" });
+    assert.equal(demoRecon.state, "ready");
+    assert.equal(demoRecon.data.rows.length, 4);
+    const txn1 = demoRecon.data.rows.find((r) => r.id === "demo_txn_001");
+    assert.equal(txn1?.date, "2026-07-03");
+    assert.equal(txn1?.matchedDocId, "demo_inv_001");
+    assert.ok(txn1?.cells.candidates.includes("demo_inv_001"));
+    assert.equal(demoRecon.data.cards[1]?.value, "2");
+
+    const demoDetail = await buildReconciliationReview(new DemoFrihetClient(), { transactionId: "demo_txn_001", locale: "en" });
+    assert.equal(demoDetail.state, "ready");
+    assert.ok(demoDetail.data.detail?.fields.some((f) => f.label === "Linked document" && f.value === "demo_inv_001"));
+
+    // Bounded pagination finds a transaction located past index 50
+    const pagedClient = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { currency: "EUR" } }),
+      listTransactions: async (params) => {
+        const off = params?.offset ?? 0;
+        if (off === 0) {
+          return {
+            data: Array.from({ length: 50 }, (_, idx) => ({
+              id: `tx_p1_${idx}`,
+              postedAt: "2026-11-01",
+              description: "Movimiento página 1",
+              amount: 10,
+              status: "posted",
+            })),
+            total: 52,
+            limit: 50,
+            offset: 0,
+          };
+        }
+        return {
+          data: [{ id: "tx_page2_target", postedAt: "2026-11-02", description: "Movimiento página 2", amount: 99, status: "pending" }],
+          total: 52,
+          limit: 50,
+          offset: 50,
+        };
+      },
+      getBankingTransactionSuggestions: async (txId) => ({
+        transactionId: txId,
+        limit: 10,
+        suggestions: [],
+      }),
+    });
+    const page2Detail = await buildReconciliationReview(pagedClient, { transactionId: "tx_page2_target", locale: "es" });
+    assert.equal(page2Detail.state, "ready");
+    assert.equal(page2Detail.data.detail?.id, "tx_page2_target");
   });
 
   test("rejects transactionId mismatch and degrades cleanly on 403/501 without echoing secrets", async () => {
@@ -439,25 +489,38 @@ describe("PR #362 hardening fixes (shell security, error fallback, query persist
     const match = html.match(/<script>([\s\S]*?)<\/script>/u);
     assert.ok(match && match[1]);
     const listeners = new Map<string, Array<(ev: unknown) => void>>();
-    const posted: unknown[] = [];
-    const makeEl = () => ({
-      textContent: "",
-      innerHTML: "",
-      hidden: false,
-      disabled: false,
-      style: { setProperty: () => {} },
-      setAttribute: () => {},
-      removeAttribute: () => {},
-      addEventListener: () => {},
-      querySelectorAll: () => [],
-      focus: () => {},
-    });
+    const posted: Array<Record<string, unknown>> = [];
+    const attrsByEl = new Map<string, Record<string, string>>();
+    const makeEl = (elId = "") => {
+      const elListeners = new Map<string, Array<() => void>>();
+      const attrs: Record<string, string> = {};
+      if (elId) attrsByEl.set(elId, attrs);
+      return {
+        textContent: "",
+        innerHTML: "",
+        hidden: false,
+        disabled: false,
+        style: { setProperty: () => {} },
+        setAttribute: (k: string, v: string) => { attrs[k] = v; },
+        removeAttribute: (k: string) => { delete attrs[k]; },
+        addEventListener: (ev: string, fn: () => void) => {
+          const arr = elListeners.get(ev) ?? [];
+          arr.push(fn);
+          elListeners.set(ev, arr);
+        },
+        dispatchClick: () => {
+          for (const fn of elListeners.get("click") ?? []) fn();
+        },
+        querySelectorAll: () => [],
+        focus: () => {},
+      };
+    };
     const elements = new Map<string, ReturnType<typeof makeEl>>();
     const getEl = (id: string) => {
-      if (!elements.has(id)) elements.set(id, makeEl());
+      if (!elements.has(id)) elements.set(id, makeEl(id));
       return elements.get(id)!;
     };
-    const parentWin = { postMessage: (msg: unknown) => posted.push(msg) };
+    const parentWin = { postMessage: (msg: Record<string, unknown>) => posted.push(msg) };
     const win: Record<string, unknown> = {
       parent: parentWin,
       addEventListener: (ev: string, fn: (e: unknown) => void) => {
@@ -480,15 +543,65 @@ describe("PR #362 hardening fixes (shell security, error fallback, query persist
     });
     assert.ok(posted.length >= 1, "Expected ui/initialize RPC message");
 
-    // Verify prototype-pollution style msg.id ("toString") does not crash or invoke pendingRequests["toString"]
     const msgListeners = listeners.get("message") ?? [];
-    for (const fn of msgListeners) {
-      fn({ source: parentWin, data: { jsonrpc: "2.0", id: "toString", result: {} } });
-      // Verify spoofed same-window event source when standalone cannot trigger tool-result
-      fn({ source: win, data: { jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { isError: true } } });
-      // Verify valid parent error result renders localized error banner instead of throwing
-      fn({ source: parentWin, data: { jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { isError: true } } });
-    }
+    const dispatchMsg = (data: unknown, source: unknown = parentWin) => {
+      for (const fn of msgListeners) fn({ source, data });
+    };
+
+    // Resolve ui/initialize so bridgeReady = true, then deliver a ready view model
+    const initRpc = posted.find((m) => m.method === "ui/initialize")!;
+    dispatchMsg({ jsonrpc: "2.0", id: initRpc.id, result: { hostContext: { theme: "dark" } } });
+    await new Promise((r) => setTimeout(r, 10));
+
+    dispatchMsg({
+      jsonrpc: "2.0",
+      method: "ui/notifications/tool-result",
+      params: {
+        structuredContent: {
+          schemaVersion: 1,
+          surface: "reconciliation-review",
+          state: "ready",
+          locale: "es",
+          title: "Conciliación",
+          subtitle: "Acme · EUR",
+          pagination: { limit: 10, offset: 0, returned: 1, total: 1, hasMore: false },
+          data: {
+            cards: [{ label: "Movimientos", value: "1 / 1" }],
+            columns: [{ key: "description", label: "Concepto" }],
+            rows: [{ id: "tx_keep", cells: { description: "Cobro intacto" } }],
+            detail: null,
+          },
+        },
+      },
+    });
+    const renderedTableHtml = getEl("table-region").innerHTML;
+    assert.ok(renderedTableHtml.includes("Cobro intacto"));
+
+    // Verify prototype-pollution style msg.id ("toString") does not crash or invoke pendingRequests["toString"]
+    dispatchMsg({ jsonrpc: "2.0", id: "toString", result: {} });
+    // Verify spoofed same-window event source when standalone cannot trigger tool-result
+    dispatchMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { isError: true } }, win);
+
+    // Trigger interactive btn-refresh -> tools/call returning { isError: true } (FrihetApiError, no structuredContent)
+    getEl("btn-refresh").dispatchClick();
+    const call1 = posted.filter((m) => m.method === "tools/call").at(-1)!;
+    dispatchMsg({ jsonrpc: "2.0", id: call1.id, result: { isError: true, content: [{ type: "text", text: "error" }] } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(attrsByEl.get("status-banner")?.["data-kind"], "bad");
     assert.ok(getEl("status-banner").textContent.includes("MCP"));
+    assert.equal(getEl("table-region").innerHTML, renderedTableHtml);
+
+    // Trigger interactive btn-refresh -> tools/call returning withToolLogging unexpected_error without surface
+    getEl("btn-refresh").dispatchClick();
+    const call2 = posted.filter((m) => m.method === "tools/call").at(-1)!;
+    dispatchMsg({
+      jsonrpc: "2.0",
+      id: call2.id,
+      result: { isError: true, structuredContent: { error: "unexpected_error", errorClass: "Error" } },
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(attrsByEl.get("status-banner")?.["data-kind"], "bad");
+    assert.ok(getEl("status-banner").textContent.includes("MCP"));
+    assert.equal(getEl("table-region").innerHTML, renderedTableHtml);
   });
 });

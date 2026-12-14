@@ -59,6 +59,7 @@ export interface ReconciliationReviewRow {
   readonly cells: Record<string, string>;
   readonly status: string;
   readonly date: string | null;
+  readonly matchedDocId: string | null;
   readonly description: string;
   readonly amount: TriStateAmount;
   readonly candidateCount: number | null;
@@ -136,6 +137,22 @@ function formatConfidencePercent(value: number | null): string {
   return `${Math.round(pct)}%`;
 }
 
+function readTransactionDate(tx: Record<string, unknown>): string | null {
+  if (typeof tx.date === "string" && tx.date.trim()) return tx.date.trim().slice(0, 10);
+  if (typeof tx.postedAt === "string" && tx.postedAt.trim()) return tx.postedAt.trim().slice(0, 10);
+  return null;
+}
+
+function readMatchedDocId(tx: Record<string, unknown>): string | null {
+  if (typeof tx.matchedDocumentId === "string" && tx.matchedDocumentId.trim()) return tx.matchedDocumentId.trim();
+  if (typeof tx.matchedDocId === "string" && tx.matchedDocId.trim()) return tx.matchedDocId.trim();
+  return null;
+}
+
+function isTransactionMatched(tx: Record<string, unknown>): boolean {
+  return tx.status === "matched" || tx.status === "reconciled" || readMatchedDocId(tx) !== null;
+}
+
 function projectTransactionRow(
   tx: Record<string, unknown>,
   defaultCurrency: string,
@@ -143,7 +160,9 @@ function projectTransactionRow(
   candidateInfo?: { readonly count: number | null; readonly topConfidence: number | null; readonly note?: string },
 ): ReconciliationReviewRow {
   const id = typeof tx.id === "string" && tx.id.trim() ? tx.id.trim() : "unknown";
-  const date = typeof tx.date === "string" ? tx.date.slice(0, 10) : null;
+  const date = readTransactionDate(tx);
+  const matchedDocId = readMatchedDocId(tx);
+  const matched = isTransactionMatched(tx);
   const description = truncateBoundedText(tx.description ?? tx.counterpartyName ?? tx.reference, 80)
     || (locale === "es" ? "(Sin concepto)" : "(No description)");
   const status = typeof tx.status === "string" ? tx.status : "unknown";
@@ -152,11 +171,15 @@ function projectTransactionRow(
 
   const count = candidateInfo?.count ?? null;
   const topConfidence = candidateInfo?.topConfidence ?? null;
-  const candDisplay = status === "matched" || status === "reconciled"
-    ? (locale === "es" ? "Conciliado" : "Matched")
-    : count !== null
-      ? `${count}${topConfidence !== null ? ` (${formatConfidencePercent(topConfidence)})` : ""}`
-      : (candidateInfo?.note ?? (locale === "es" ? "Ver detalle" : "Inspect"));
+  const candDisplay = matched
+    ? matchedDocId
+      ? (locale === "es" ? `Conciliado (${matchedDocId})` : `Matched (${matchedDocId})`)
+      : (locale === "es" ? "Conciliado" : "Matched")
+    : status === "excluded"
+      ? (locale === "es" ? "Excluido" : "Excluded")
+      : count !== null
+        ? `${count}${topConfidence !== null ? ` (${formatConfidencePercent(topConfidence)})` : ""}`
+        : (candidateInfo?.note ?? (locale === "es" ? "Ver detalle" : "Inspect"));
 
   return {
     id,
@@ -170,6 +193,7 @@ function projectTransactionRow(
     },
     status,
     date,
+    matchedDocId,
     description,
     amount,
     candidateCount: count,
@@ -225,7 +249,8 @@ function buildDetailBlock(
   suggestionsErrorNote?: string,
 ): ReconciliationReviewDetail {
   const id = typeof tx.id === "string" ? tx.id : "unknown";
-  const date = typeof tx.date === "string" ? tx.date.slice(0, 10) : null;
+  const date = readTransactionDate(tx);
+  const matchedDocId = readMatchedDocId(tx);
   const description = truncateBoundedText(tx.description ?? tx.reference, 120)
     || (locale === "es" ? "(Sin concepto)" : "(No description)");
   const status = typeof tx.status === "string" ? tx.status : "unknown";
@@ -246,8 +271,8 @@ function buildDetailBlock(
       label: locale === "es" ? "Cuenta (ID)" : "Account ID",
       value: typeof tx.accountId === "string" && tx.accountId.trim() ? tx.accountId : (locale === "es" ? "Sin dato" : "Missing"),
     },
-    ...(typeof tx.matchedDocumentId === "string" && tx.matchedDocumentId.trim()
-      ? [{ label: locale === "es" ? "Documento enlazado" : "Linked document", value: tx.matchedDocumentId }]
+    ...(matchedDocId
+      ? [{ label: locale === "es" ? "Documento enlazado" : "Linked document", value: matchedDocId }]
       : []),
     {
       label: locale === "es" ? "Selección automática" : "Auto-selection",
@@ -339,17 +364,45 @@ export async function buildReconciliationReview(
   let total = 0;
 
   try {
-    const listed = await client.listTransactions({
-      accountId: input.accountId,
-      status: input.status,
-      from: input.from,
-      to: input.to,
-      limit: input.transactionId ? 50 : limit,
-      offset: input.transactionId ? 0 : offset,
-    });
-    toolsUsed.push("list_transactions");
-    transactions = Array.isArray(listed.data) ? listed.data : [];
-    total = typeof listed.total === "number" && Number.isFinite(listed.total) ? listed.total : transactions.length;
+    if (input.transactionId) {
+      const pageSize = 50;
+      const maxScan = 250;
+      let scanOffset = 0;
+      let found: Record<string, unknown> | undefined;
+      while (scanOffset < maxScan) {
+        const listed = await client.listTransactions({
+          accountId: input.accountId,
+          status: input.status,
+          from: input.from,
+          to: input.to,
+          limit: pageSize,
+          offset: scanOffset,
+        });
+        if (!toolsUsed.includes("list_transactions")) toolsUsed.push("list_transactions");
+        const rawPage = Array.isArray(listed.data) ? listed.data : [];
+        const pageTotal = typeof listed.total === "number" && Number.isFinite(listed.total) ? listed.total : rawPage.length;
+        found = rawPage.find((tx) => tx.id === input.transactionId);
+        if (found) {
+          transactions = [found];
+          total = pageTotal;
+          break;
+        }
+        scanOffset += rawPage.length;
+        if (rawPage.length < pageSize || scanOffset >= pageTotal) break;
+      }
+    } else {
+      const listed = await client.listTransactions({
+        accountId: input.accountId,
+        status: input.status,
+        from: input.from,
+        to: input.to,
+        limit,
+        offset,
+      });
+      toolsUsed.push("list_transactions");
+      transactions = Array.isArray(listed.data) ? listed.data : [];
+      total = typeof listed.total === "number" && Number.isFinite(listed.total) ? listed.total : transactions.length;
+    }
   } catch (err) {
     const classified = classifyMcpAppClientError(err, locale);
     return emptyOrErrorEnvelope({
@@ -486,7 +539,7 @@ export async function buildReconciliationReview(
     total = 1;
   } else {
     const inspectTargets = transactions
-      .filter((tx) => typeof tx.id === "string" && tx.status !== "matched" && tx.status !== "reconciled")
+      .filter((tx) => typeof tx.id === "string" && !isTransactionMatched(tx) && tx.status !== "excluded")
       .slice(0, 5);
 
     const suggestionMap = new Map<string, { count: number | null; topConfidence: number | null; note?: string }>();
@@ -551,7 +604,9 @@ export async function buildReconciliationReview(
     return entries.map((b) => formatCurrencyScalar(b.amount, b.currency, locale)).join(" · ");
   };
 
-  const unmatchedCount = rows.filter((r) => r.status !== "matched" && r.status !== "reconciled").length;
+  const unmatchedCount = rows.filter(
+    (r) => r.status !== "matched" && r.status !== "reconciled" && r.status !== "excluded" && r.matchedDocId === null,
+  ).length;
   const withCandidatesCount = rows.filter((r) => (r.candidateCount ?? 0) > 0).length;
   const coverageComplete = input.transactionId ? true : offset + rows.length >= total;
 

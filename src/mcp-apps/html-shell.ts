@@ -574,6 +574,23 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         banner.textContent = customMessage || t("rpcError");
       }
 
+      function handleToolCallResult(res) {
+        if (!res || typeof res !== "object") {
+          showRpcBannerError();
+          return;
+        }
+        if (res.isError === true && !res.structuredContent) {
+          showRpcBannerError();
+          return;
+        }
+        var payload = res.structuredContent || res;
+        if (payload && typeof payload === "object" && typeof payload.surface === "string") {
+          renderViewModel(payload);
+        } else if (res.isError === true || (payload && (payload.error || payload.isError))) {
+          showRpcBannerError();
+        }
+      }
+
       function buildToolArgs(extra, stripDetailKeys) {
         var base = {};
         if (currentModel && currentModel.query && typeof currentModel.query === "object") {
@@ -743,7 +760,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
             name: SHELL_CFG.toolName,
             arguments: buildToolArgs(Object.assign({ locale: locale }, detailArgs), true)
           }).then(function (res) {
-            if (res && res.structuredContent) renderViewModel(res.structuredContent);
+            handleToolCallResult(res);
           }).catch(function () { showRpcBannerError(); });
         }
       }
@@ -860,7 +877,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
               limit: (currentModel && currentModel.pagination && currentModel.pagination.limit) || undefined,
               offset: (currentModel && currentModel.pagination && currentModel.pagination.offset) || 0
             }, false)
-          }).then(function (res) { if (res && res.structuredContent) renderViewModel(res.structuredContent); })
+          }).then(function (res) { handleToolCallResult(res); })
             .catch(function () { showRpcBannerError(); });
         } else if (currentModel) {
           renderViewModel(currentModel);
@@ -875,7 +892,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           name: SHELL_CFG.toolName,
           arguments: buildToolArgs({ locale: locale, offset: offset, limit: limit }, false)
         }).then(function (res) {
-          if (res && res.structuredContent) renderViewModel(res.structuredContent);
+          handleToolCallResult(res);
         }).catch(function () { showRpcBannerError(); });
       });
 
@@ -886,7 +903,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           name: SHELL_CFG.toolName,
           arguments: buildToolArgs({ locale: locale, offset: nextOffset, limit: currentModel.pagination.limit }, true)
         }).then(function (res) {
-          if (res && res.structuredContent) renderViewModel(res.structuredContent);
+          handleToolCallResult(res);
         }).catch(function () { showRpcBannerError(); });
       });
 
@@ -897,7 +914,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           name: SHELL_CFG.toolName,
           arguments: buildToolArgs({ locale: locale, offset: nextOffset, limit: currentModel.pagination.limit }, true)
         }).then(function (res) {
-          if (res && res.structuredContent) renderViewModel(res.structuredContent);
+          handleToolCallResult(res);
         }).catch(function () { showRpcBannerError(); });
       });
 
@@ -948,18 +965,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           return;
         }
         if (msg.method === "ui/notifications/tool-result") {
-          if (msg.params && msg.params.isError === true && !msg.params.structuredContent) {
-            showRpcBannerError();
-            return;
-          }
-          var payload = msg.params && (msg.params.structuredContent || msg.params);
-          if (payload && typeof payload === "object") {
-            if (typeof payload.surface === "string") {
-              renderViewModel(payload);
-            } else if (payload.error || payload.isError) {
-              showRpcBannerError();
-            }
-          }
+          handleToolCallResult(msg.params);
           return;
         }
         if (msg.method === "ui/notifications/tool-cancelled") {

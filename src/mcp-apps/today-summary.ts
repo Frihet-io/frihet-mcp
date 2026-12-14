@@ -248,7 +248,7 @@ export async function buildTodaySummary(
 
   try {
     const ctx = await client.getBusinessContext();
-    const business = (ctx.business ?? {}) as Record<string, unknown>;
+    const business = ((ctx.business ?? ctx.company) ?? {}) as Record<string, unknown>;
     if (typeof business.currency === "string" && business.currency.trim()) workspaceCurrency = business.currency.trim();
     if (typeof business.name === "string" && business.name.trim()) workspaceName = truncateBoundedText(business.name, 80);
     if (typeof business.fiscalZone === "string" && business.fiscalZone.trim()) workspaceZone = business.fiscalZone.trim();
