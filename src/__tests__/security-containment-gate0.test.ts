@@ -454,7 +454,15 @@ describe("public API path segments", () => {
           ]) {
             const result = await client.callTool(call);
             assert.equal(result.isError, true, `${call.name} with ${JSON.stringify(value)}`);
-            assert.deepEqual(result._meta, { "io.frihet/localValidationRejected": true });
+            assert.deepEqual(result._meta, {
+              "io.frihet/localValidationRejected": true,
+              "io.frihet/recovery": {
+                outcomeStatus: "not_started",
+                retryable: false,
+                retryStrategy: "fix_input_and_retry",
+                updateMode: "parameter",
+              },
+            });
             assert.match((result.content as Array<{ text: string }>)[0].text, /No action was performed/u);
           }
         }
