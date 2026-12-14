@@ -44,6 +44,22 @@ function isFiniteRateInRange(value: unknown, min = 0, max = 100): boolean {
   return typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
 }
 
+function isNonNegativeFiniteAmountOrAbsent(value: unknown): boolean {
+  if (value === undefined || value === null) return true;
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function resolveFallbackWithholdingStatus(
+  rawIrpfRate: number | null,
+  rawIrpfAmount: number | null,
+  isPartial: boolean,
+): FiscalWithholdingStatus {
+  if ((rawIrpfRate !== null && rawIrpfRate > 0) || (rawIrpfAmount !== null && rawIrpfAmount > 0)) {
+    return "applied";
+  }
+  return rawIrpfRate === 0 && !isPartial ? "none" : "unknown";
+}
+
 function finiteNumberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? roundCurrency(value) : null;
 }
@@ -66,6 +82,7 @@ export function computeAuthoritativeDocumentBreakdown(
   const rawIrpfAmount = finiteNumberOrNull(doc.irpfAmount ?? doc.irpfRetained);
   const rawTaxRate = finiteNumberOrNull(doc.taxRate);
   const rawSurchargeRate = finiteNumberOrNull(doc.equivalenceSurchargeRate);
+  const rawSurchargeAmount = finiteNumberOrNull(doc.surchargeAmount);
   const isPartial = options.isPartialProjection === true;
 
   const hasUnsupportedModifiers =
@@ -75,20 +92,16 @@ export function computeAuthoritativeDocumentBreakdown(
     (doc.prepayment !== undefined && doc.prepayment !== null && doc.prepayment !== 0) ||
     !isFiniteRateInRange(doc.discountRate, 0, 100) ||
     !isFiniteRateInRange(doc.taxRate, 0, 100) ||
-    !isFiniteRateInRange(rawIrpfRate, 0, 100) ||
-    !isFiniteRateInRange(doc.equivalenceSurchargeRate, 0, 100);
+    !isFiniteRateInRange(doc.irpfRate ?? doc.withholdingRate, 0, 100) ||
+    !isFiniteRateInRange(doc.equivalenceSurchargeRate, 0, 100) ||
+    !isNonNegativeFiniteAmountOrAbsent(doc.irpfAmount ?? doc.irpfRetained) ||
+    !isNonNegativeFiniteAmountOrAbsent(doc.surchargeAmount);
 
   const rawItems = Array.isArray(doc.items) ? doc.items : [];
   if (rawItems.length === 0 || hasUnsupportedModifiers) {
     const subtotalStored = finiteNumberOrNull(doc.subtotal);
     const indirectStored = finiteNumberOrNull(doc.taxAmount);
-    const surchargeStored = finiteNumberOrNull(doc.surchargeAmount);
-    const withholdingStatus: FiscalWithholdingStatus =
-      (rawIrpfRate !== null && rawIrpfRate > 0) || (rawIrpfAmount !== null && rawIrpfAmount > 0)
-        ? "applied"
-        : rawIrpfRate === 0 && !isPartial
-          ? "none"
-          : "unknown";
+    const withholdingStatus = resolveFallbackWithholdingStatus(rawIrpfRate, rawIrpfAmount, isPartial);
 
     return {
       currency,
@@ -97,7 +110,7 @@ export function computeAuthoritativeDocumentBreakdown(
       indirectTaxRate: rawTaxRate,
       indirectTaxAmount: indirectStored,
       surchargeRate: rawSurchargeRate,
-      surchargeAmount: surchargeStored,
+      surchargeAmount: rawSurchargeAmount,
       withholdingStatus,
       irpfRate: rawIrpfRate,
       irpfAmount: rawIrpfAmount,
@@ -139,8 +152,8 @@ export function computeAuthoritativeDocumentBreakdown(
         indirectTaxRate: rawTaxRate,
         indirectTaxAmount: finiteNumberOrNull(doc.taxAmount),
         surchargeRate: rawSurchargeRate,
-        surchargeAmount: finiteNumberOrNull(doc.surchargeAmount),
-        withholdingStatus: rawIrpfRate !== null && rawIrpfRate > 0 ? "applied" : "unknown",
+        surchargeAmount: rawSurchargeAmount,
+        withholdingStatus: resolveFallbackWithholdingStatus(rawIrpfRate, rawIrpfAmount, isPartial),
         irpfRate: rawIrpfRate,
         irpfAmount: rawIrpfAmount,
         netTotal: storedTotal,
@@ -191,14 +204,26 @@ export function computeAuthoritativeDocumentBreakdown(
     totalTax = roundCurrency(totalTax + tax);
   }
 
-  const irpfAmount = roundCurrency(subtotal * (docIrpfRate / 100));
-  const surchargeAmount = roundCurrency(subtotal * (docSurchargeRate / 100));
+  const contradictoryIrpf = rawIrpfRate === 0 && rawIrpfAmount !== null && rawIrpfAmount > 0;
+  const contradictorySurcharge = rawSurchargeRate === 0 && rawSurchargeAmount !== null && rawSurchargeAmount > 0;
+
+  const rateComputedIrpf = roundCurrency(subtotal * (docIrpfRate / 100));
+  const irpfAmount =
+    rawIrpfRate === null && rawIrpfAmount !== null && rawIrpfAmount > 0
+      ? rawIrpfAmount
+      : rateComputedIrpf;
+  const rateComputedSurcharge = roundCurrency(subtotal * (docSurchargeRate / 100));
+  const surchargeAmount =
+    rawSurchargeRate === null && rawSurchargeAmount !== null && rawSurchargeAmount > 0
+      ? rawSurchargeAmount
+      : rateComputedSurcharge;
   const computedNet = roundCurrency(subtotal + totalTax + surchargeAmount - irpfAmount);
   const uniformTaxRate = itemRatesUsed.size === 1 ? [...itemRatesUsed][0]! : rawTaxRate;
 
   const hasPositiveIrpf = docIrpfRate > 0 || (rawIrpfAmount !== null && rawIrpfAmount > 0);
   if (storedTotal !== null) {
-    const matchesComputed = Math.abs(storedTotal - computedNet) <= 0.01;
+    const matchesComputed =
+      !contradictoryIrpf && !contradictorySurcharge && Math.abs(storedTotal - computedNet) <= 0.01;
     const withholdingStatus: FiscalWithholdingStatus = hasPositiveIrpf
       ? "applied"
       : matchesComputed
@@ -210,7 +235,7 @@ export function computeAuthoritativeDocumentBreakdown(
       discountAmount: totalDiscount,
       indirectTaxRate: uniformTaxRate,
       indirectTaxAmount: totalTax,
-      surchargeRate: rawSurchargeRate ?? 0,
+      surchargeRate: rawSurchargeRate ?? (surchargeAmount > 0 ? null : 0),
       surchargeAmount,
       withholdingStatus,
       irpfRate: hasPositiveIrpf ? (rawIrpfRate ?? null) : (matchesComputed ? docIrpfRate : rawIrpfRate),
@@ -221,11 +246,32 @@ export function computeAuthoritativeDocumentBreakdown(
     };
   }
 
+  if (contradictoryIrpf || contradictorySurcharge) {
+    return {
+      currency,
+      subtotal,
+      discountAmount: totalDiscount,
+      indirectTaxRate: uniformTaxRate,
+      indirectTaxAmount: totalTax,
+      surchargeRate: rawSurchargeRate,
+      surchargeAmount: rawSurchargeAmount,
+      withholdingStatus: hasPositiveIrpf ? "applied" : "unknown",
+      irpfRate: rawIrpfRate,
+      irpfAmount: rawIrpfAmount,
+      netTotal: null,
+      unpaidBalanceDeterminable: false,
+      provenance: "unavailable",
+    };
+  }
+
   const withholdingStatus: FiscalWithholdingStatus = hasPositiveIrpf
     ? "applied"
     : isPartial
       ? "unknown"
       : "none";
+
+  // Fail closed when partial projection cannot establish withholding status and no stored total exists.
+  const canPublishDerivedNet = withholdingStatus !== "unknown";
 
   return {
     currency,
@@ -233,13 +279,13 @@ export function computeAuthoritativeDocumentBreakdown(
     discountAmount: totalDiscount,
     indirectTaxRate: uniformTaxRate,
     indirectTaxAmount: totalTax,
-    surchargeRate: rawSurchargeRate ?? 0,
+    surchargeRate: rawSurchargeRate ?? (surchargeAmount > 0 ? null : 0),
     surchargeAmount,
     withholdingStatus,
-    irpfRate: hasPositiveIrpf ? docIrpfRate : (isPartial ? null : docIrpfRate),
-    irpfAmount: hasPositiveIrpf ? irpfAmount : (isPartial ? null : 0),
-    netTotal: computedNet,
+    irpfRate: hasPositiveIrpf ? (rawIrpfRate ?? null) : (canPublishDerivedNet ? docIrpfRate : null),
+    irpfAmount: hasPositiveIrpf ? irpfAmount : (canPublishDerivedNet ? 0 : null),
+    netTotal: canPublishDerivedNet ? computedNet : null,
     unpaidBalanceDeterminable: false,
-    provenance: "derived_from_items",
+    provenance: canPublishDerivedNet ? "derived_from_items" : "unavailable",
   };
 }

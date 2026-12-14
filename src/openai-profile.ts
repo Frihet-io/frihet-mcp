@@ -1828,7 +1828,11 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
                 isPartialProjection: true,
               });
               rowBreakdowns.push(rowBreakdown);
-              if (typeof row.total !== "number" && rowBreakdown.netTotal !== null) {
+              if (
+                typeof row.total !== "number"
+                && rowBreakdown.netTotal !== null
+                && rowBreakdown.withholdingStatus !== "unknown"
+              ) {
                 row.total = rowBreakdown.netTotal;
               }
             }

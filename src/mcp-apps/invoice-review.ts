@@ -181,6 +181,13 @@ function computeInvoiceUnpaidBalance(
   };
 }
 
+function docForTotalResolution(doc: Record<string, unknown>): Record<string, unknown> {
+  if (doc.irpfRate === undefined && typeof doc.withholdingRate === "number") {
+    return { ...doc, irpfRate: doc.withholdingRate };
+  }
+  return doc;
+}
+
 function projectInvoiceRow(
   doc: Record<string, unknown>,
   defaultCurrency: string,
@@ -197,7 +204,7 @@ function projectInvoiceRow(
     ? 0
     : daysOverdueFrom(dueDate, asOfDate);
 
-  const total = resolveTriStateDocumentTotal(doc, defaultCurrency);
+  const total = resolveTriStateDocumentTotal(docForTotalResolution(doc), defaultCurrency);
   const unpaidBalance = computeInvoiceUnpaidBalance(doc, total);
 
   const dueDisplay = dueDate
@@ -245,7 +252,7 @@ function buildDetailBlock(
   const dueDate = typeof doc.dueDate === "string" ? doc.dueDate.slice(0, 10) : null;
   const overdueDays = status === "paid" || status === "cancelled" || status === "draft" ? 0 : daysOverdueFrom(dueDate, asOfDate);
 
-  const total = resolveTriStateDocumentTotal(doc, defaultCurrency);
+  const total = resolveTriStateDocumentTotal(docForTotalResolution(doc), defaultCurrency);
   const unpaidBalance = computeInvoiceUnpaidBalance(doc, total, paymentLink);
   const currency = total.currency ?? defaultCurrency;
   const authoritative = computeAuthoritativeDocumentBreakdown(doc, {

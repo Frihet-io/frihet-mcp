@@ -100,8 +100,61 @@ describe("OpenAI v6 authoritative net payable & withholding truth (#4541, #321)"
     assert.equal(unknownBreakdown.withholdingStatus, "unknown");
     assert.equal(unknownBreakdown.netTotal, null);
 
+    // Malformed non-numeric irpfRate must fail closed as unknown (never collapse to 0)
+    const malformedIrpf = computeAuthoritativeDocumentBreakdown(
+      {
+        items: [{ description: "Servicio", quantity: 1, unitPrice: 2000 }],
+        taxRate: 7,
+        irpfRate: "15",
+      },
+      { isPartialProjection: false },
+    );
+    assert.equal(malformedIrpf.withholdingStatus, "unknown");
+    assert.equal(malformedIrpf.netTotal, null);
+
+    // Stored irpfAmount without irpfRate/total must subtract stored withholding (never emit 2140 or irpfRate=0)
+    const amountOnlyIrpf = computeAuthoritativeDocumentBreakdown(
+      {
+        items: [{ description: "Servicio", quantity: 1, unitPrice: 2000 }],
+        taxRate: 7,
+        irpfAmount: 140,
+      },
+      { isPartialProjection: false },
+    );
+    assert.equal(amountOnlyIrpf.withholdingStatus, "applied");
+    assert.equal(amountOnlyIrpf.irpfRate, null);
+    assert.equal(amountOnlyIrpf.irpfAmount, 140);
+    assert.equal(amountOnlyIrpf.netTotal, 2000);
+
+    // Partial projection without total or IRPF must not fabricate netTotal or list row total
+    const partialUnknown = computeAuthoritativeDocumentBreakdown(
+      {
+        items: [{ description: "Servicio", quantity: 1, unitPrice: 2000 }],
+        taxRate: 7,
+      },
+      { isPartialProjection: true },
+    );
+    assert.equal(partialUnknown.withholdingStatus, "unknown");
+    assert.equal(partialUnknown.netTotal, null);
+
     const { client, close } = await connectV6Server(
       makeOpenAiV6MockClient({
+        listInvoices: async () => ({
+          data: [
+            {
+              id: "inv_list_partial",
+              documentNumber: "F2026-0102",
+              clientName: "Cliente Lista SL",
+              status: "sent",
+              currency: "EUR",
+              items: [{ description: "Servicio", quantity: 1, unitPrice: 2000 }],
+              taxRate: 7,
+            },
+          ],
+          total: 1,
+          limit: 10,
+          offset: 0,
+        }),
         getInvoice: async (id) =>
           id === "inv_zero_irpf"
             ? {
@@ -140,6 +193,10 @@ describe("OpenAI v6 authoritative net payable & withholding truth (#4541, #321)"
       const unavailSc = unavailRes.structuredContent as Record<string, unknown>;
       assert.equal(unavailSc.total, undefined);
       assert.ok(firstText(unavailRes).includes("do NOT reconstruct total"));
+
+      const listRes = await client.callTool({ name: "list_invoices", arguments: {} });
+      const listSc = listRes.structuredContent as { data?: Array<Record<string, unknown>> };
+      assert.equal(listSc.data?.[0]?.total, undefined);
     } finally {
       await close();
     }
@@ -224,6 +281,27 @@ describe("OpenAI v6 authoritative net payable & withholding truth (#4541, #321)"
     assert.ok(fields.some((f) => f.label === "IVA / IGIC" && f.value.includes("140")));
     assert.ok(fields.some((f) => f.label === "IRPF" && f.value.includes("-140") && f.value.includes("(7%)")));
     assert.ok(fields.some((f) => f.label === "Total" && f.value.includes("2000")));
+
+    // Parity check when upstream supplies withholdingRate instead of irpfRate
+    const aliasView = await buildInvoiceReview(
+      makeOpenAiV6MockClient({
+        getBusinessContext: async () => ({ business: { name: "Canarias Estudio", currency: "EUR", fiscalZone: "CANARIAS" } }),
+        getInvoice: async () => ({
+          id: "inv_withholding_alias",
+          documentNumber: "F2026-0201",
+          clientName: "Cliente SL",
+          status: "sent",
+          currency: "EUR",
+          items: [{ description: "Consultoría", quantity: 1, unitPrice: 2000 }],
+          taxRate: 7,
+          withholdingRate: 7,
+        }),
+      }),
+      { invoiceId: "inv_withholding_alias", locale: "es" },
+    );
+    const aliasFields = aliasView.data.detail?.fields ?? [];
+    assert.ok(aliasFields.some((f) => f.label === "IRPF" && f.value.includes("-140") && f.value.includes("(7%)")));
+    assert.ok(aliasFields.some((f) => f.label === "Total" && f.value.includes("2000")));
 
     const origin = await computeOpenAiGeneratedWidgetOrigin("https://openai-mcp.frihet.io/mcp");
     assert.match(origin, /^https:\/\/mcp-endpoint-[0-9a-f]{32}\.web-sandbox\.oaiusercontent\.com$/u);
