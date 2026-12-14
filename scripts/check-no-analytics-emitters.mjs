@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "30c4b6870d061ac25efc75b69b530827647dd785d1225b48bf0538ec9da264ee", // adds dist/__tests__/mcp-apps-invoice-review.test.js to `test` only. Earlier: adds dist/__tests__/action-authorization.test.js and dist/__tests__/claude-next-candidate-333.test.js to `test` only. Earlier: adds scripts/__tests__/colab-notebooks.test.mjs to `test` only (Colab notebook gate). Earlier: adds the create_invoice client-identity test to `test` only; earlier: verify:all + check:test-counts scripts and wires verify-all-parity test into `test` only; no runtime sink; earlier: manual probe:destinations script only (#340); deps, lifecycle and network settings unchanged
+  "package.json": "cd63b3d8c669a762c1d21266a5aa3d92dea0c012143f30601894c343ccba76d7", // adds dist/__tests__/mcp-apps-surfaces.test.js to `test` only. Earlier: adds dist/__tests__/mcp-apps-invoice-review.test.js to `test` only. Earlier: adds dist/__tests__/action-authorization.test.js and dist/__tests__/claude-next-candidate-333.test.js to `test` only. Earlier: adds scripts/__tests__/colab-notebooks.test.mjs to `test` only (Colab notebook gate). Earlier: adds the create_invoice client-identity test to `test` only; earlier: verify:all + check:test-counts scripts and wires verify-all-parity test into `test` only; no runtime sink; earlier: manual probe:destinations script only (#340); deps, lifecycle and network settings unchanged
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -328,7 +328,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/__tests__/sync-openapi-retry.test.mjs": "67828e32c4fb6ad007ab0b940625f5c40edfbde22149eddf7e0de5527f78b41a",
   "scripts/analytics-tripwire.sh": "ddc434ddb44b7e7c9cb55f935d3b64c2b7e4e299fe7da1398f107e020068defd",
   "scripts/assert-publish-anchor.mjs": "3f256bb41969b75db8cb4be5cd5758a15b604f67b4770997f1ba57d22d951230",
-  "scripts/audit-mcp-refs.mjs": "d652361f15d9057c7aa30f4ff13300ec4e5201c6e6125524385edf0514ce8c24", // #351 accepts opt-in MCP Apps review_invoices registration in package/dist/mcp-apps/register.js; earlier #347 accepts the exact 3.0.0 registerTool wrappers (effect-policy.js, server-composition.js) in the published-SoT parser; AST-only, no network sink
+  "scripts/audit-mcp-refs.mjs": "97890a7a20107040861c06a0357174ff6d0a4d9257b586caf8f6af735e0acb86", // #351 accepts opt-in MCP Apps review_invoices/review_reconciliation/review_expenses/review_today registrations in package/dist/mcp-apps/register.js; earlier #347 accepts the exact 3.0.0 registerTool wrappers (effect-policy.js, server-composition.js) in the published-SoT parser; AST-only, no network sink
   "scripts/canary-mcp.mjs": "85dc19431bbd2677c944645b67e1132922c286cdb37a6332aa716a6512225243",
   "scripts/check-openai-worker-topology.mjs": "9faa435df74bda80ef9a1ecf52d322e7604f3d751c67f6ecab4213643e98172f",
   "scripts/check-openai-review-descriptor.mjs": "494acb06357f8ce080cb755b96d40b4959811223271b6d1419448e4fa76065cd",

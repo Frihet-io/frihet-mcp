@@ -318,6 +318,13 @@ export async function buildInvoiceReview(
   const demo = isDemoClientInstance(client);
   const source: "demo_fixture" | "live_api" = demo ? "demo_fixture" : "live_api";
 
+  const query: Record<string, unknown> = {
+    ...(input.invoiceId ? { invoiceId: input.invoiceId } : {}),
+    ...(input.status ? { status: input.status } : {}),
+    ...(input.from ? { from: input.from } : {}),
+    ...(input.to ? { to: input.to } : {}),
+  };
+
   let workspaceCurrency = "EUR";
   let workspaceName: string | null = null;
   let workspaceZone: string | null = null;
@@ -345,6 +352,7 @@ export async function buildInvoiceReview(
         workspace: { name: null, currency: workspaceCurrency, fiscalZone: null, language: locale },
         limit,
         offset,
+        query,
       });
     }
   }
@@ -393,6 +401,7 @@ export async function buildInvoiceReview(
       workspace: { name: workspaceName, currency: workspaceCurrency, fiscalZone: workspaceZone, language: locale },
       limit,
       offset,
+      query,
     });
   }
 
@@ -471,6 +480,7 @@ export async function buildInvoiceReview(
       total,
       hasMore: !input.invoiceId && offset + rows.length < total,
     },
+    ...(Object.keys(query).length > 0 ? { query } : {}),
     data: {
       cards,
       columns: columnsForLocale(locale),
@@ -494,6 +504,7 @@ function emptyOrErrorEnvelope(params: {
   workspace: McpAppEnvelopeBase<"invoice-review", InvoiceReviewPayload>["workspace"];
   limit: number;
   offset: number;
+  query?: Record<string, unknown>;
 }): InvoiceReviewViewModel {
   return {
     schemaVersion: MCP_APP_VIEW_MODEL_VERSION,
@@ -512,6 +523,7 @@ function emptyOrErrorEnvelope(params: {
     },
     workspace: params.workspace,
     pagination: { limit: params.limit, offset: params.offset, returned: 0, total: 0, hasMore: false },
+    ...(params.query && Object.keys(params.query).length > 0 ? { query: params.query } : {}),
     error: params.error,
     data: {
       cards: [],

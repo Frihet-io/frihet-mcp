@@ -208,8 +208,10 @@ const NAME_OVERRIDES: Record<string, ToolGroupId> = {
   einvoice_export: "fiscal",
   export_datev: "fiscal",
   match_transaction_to_invoice: "banking",
+  review_reconciliation: "banking",
   get_quarterly_taxes: "intelligence",
   duplicate_invoice: "intelligence",
+  review_today: "intelligence",
   frihet_portal_onboard_link_generate: "fiscal",
   // Lives in invoices.ts (an invoice action that returns its e-invoice XML),
   // so it stays in the "invoicing" group with its sibling invoice tools.

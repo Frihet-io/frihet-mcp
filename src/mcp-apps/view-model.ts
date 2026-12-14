@@ -105,6 +105,7 @@ export interface McpAppEnvelopeBase<
   readonly provenance: McpAppProvenance;
   readonly workspace: McpAppWorkspaceMeta;
   readonly pagination: McpAppPagination;
+  readonly query?: Readonly<Record<string, unknown>>;
   readonly error?: McpAppErrorInfo;
   readonly data: TPayload;
 }
@@ -274,14 +275,24 @@ export function classifyMcpAppClientError(
   locale: McpAppLocale,
 ): { readonly state: "expired" | "denied" | "error"; readonly error: McpAppErrorInfo } {
   const errObj = typeof error === "object" && error !== null
-    ? (error as { statusCode?: unknown; status?: unknown; code?: unknown; message?: unknown })
+    ? (error as {
+        statusCode?: unknown;
+        status?: unknown;
+        code?: unknown;
+        errorCode?: unknown;
+        message?: unknown;
+      })
     : undefined;
   const status = typeof errObj?.statusCode === "number"
     ? errObj.statusCode
     : typeof errObj?.status === "number"
       ? errObj.status
       : undefined;
-  const code = typeof errObj?.code === "string" ? errObj.code : "";
+  const code = typeof errObj?.code === "string"
+    ? errObj.code
+    : typeof errObj?.errorCode === "string"
+      ? errObj.errorCode
+      : "";
   const msg = error instanceof Error ? error.message : String(error ?? "");
 
   if (status === 401 || code === "UNAUTHORIZED") {
