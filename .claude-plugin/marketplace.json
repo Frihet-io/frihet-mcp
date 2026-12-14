@@ -13,7 +13,7 @@
     {
       "name": "frihet-erp",
       "source": "./plugins/claude/frihet-erp",
-      "description": "Review receivables, prepare invoices and quotes, manage expenses, clients, treasury, and monthly business records in Frihet ERP.",
+      "description": "Manage your Frihet business in Claude: review overdue invoices and expenses, create drafts, send invoices or webhooks, submit fiscal records, delete eligible records, record bookkeeping payments, and change team access.",
       "version": "1.18.0-preview.5",
       "author": {
         "name": "Frihet",
