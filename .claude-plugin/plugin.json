@@ -3,7 +3,7 @@
   "name": "frihet-erp",
   "displayName": "Frihet",
   "version": "1.18.0-preview.5",
-  "description": "Run your Frihet business from Claude: invoices and quotes, expenses, CRM, banking and reconciliation, products, team and operations. Guided workflows inspect real records, prepare useful decisions and carry out authorized changes with clear results.",
+  "description": "Manage your Frihet business in Claude: review overdue invoices and expenses, create drafts, send invoices or webhooks, submit fiscal records, delete eligible records, record bookkeeping payments, and change team access.",
   "author": {
     "name": "Frihet",
     "email": "hello@frihet.io",
