@@ -3,7 +3,7 @@
   "generatedBy": "scripts/conformance/run-phase0.mjs",
   "deterministic": "No timestamps, ports, session ids or durations are recorded — rerunning on the same SHA must produce a byte-identical file.",
   "versions": {
-    "serverSha": "72c00db1267de758e561fc2e4a4e7006338a8cad",
+    "serverSha": "edf6c6d3388927bedb0275da61fb54c9a7ef6816",
     "serverPackageVersion": "3.0.1",
     "sdkVersion": "1.32.2",
     "sdkDeclaredRange": "1.32.2",

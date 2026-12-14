@@ -4,27 +4,32 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
-## [3.0.1] — 2026-12-13
+## [3.0.1] — 2026-12-14
 
 ### Fixed
 
 - **Recent-document queries and demo-mode ordering (#350).** `DemoFrihetClient.listInvoices` and `listQuotes` now match the ERP query contract: date-filtered queries (`from` or `to`) exclude rows without a stored `documentNumber` and sort by `issueDate`, `documentNumber`, `id` descending while keeping `total` equal to all matching records; undated queries sort by `id` ascending. Synchronized `skill/references/workflows.md`, `skills/frihet-mcp/references/workflows.md`, and plugin document skills with a new `Documentos más recientes` section covering workspace civil cutoff (`to`), filter preservation across `after` cursors, `nextCursor` exhaustion, and separation of undated/unnumbered historical rows.
+- **OpenAI v6 authoritative net totals & withholding truth (#364).** Added `src/fiscal-document-breakdown.ts` for tri-state withholding classification (`known` / `none` / `unknown`) and net total calculation across `invoice-review` and OpenAI v6 document outputs without changing the frozen 33-tool OpenAI v6 contract or schemas; only backfills list `row.total` when withholding is not `unknown`, subtracts stored `rawIrpfAmount` / `rawSurchargeAmount` on consistent omitted-rate totals, and fails closed on contradictory projections. Also added Dec 15 widget-origin audit and benchmark coverage.
+- **Claude admission 503 diagnostics & directory disclosure gate (#359, #360).** Added structured non-PII `warn` diagnostics (`{stage, policy}`) on Claude Worker `503` admission denials (#345 / #360) and contract-derived effect disclosure gating across directory manifests (#359).
 - **Published-SoT AST audit for 3.0.0 wrappers (#347).** Extended `scripts/audit-mcp-refs.mjs` to accept the exact `registerTool` wrapper shapes introduced in 3.0.0 (`dist/effect-policy.js` and `dist/server-composition.js`) so cross-repo published-tarball audits complete instead of exiting inconclusive.
 - **OpenAI public-surface `auth.scopes` check (#355, Fixes #341).** Pointed `scripts/check-openai-public-surface.mjs` (`rootProfile`, `discoveryProfile`, `manifestProfile`) at `[FRIHET_CONNECTOR_SCOPE]` instead of `authorizationServer.scopes_supported`. Hosted Worker code and the frozen reviewed descriptor are unchanged.
 
 ### Added
 
+- **Opt-in OpenAI v7 / 1.0.3 candidate profile (#365).** Added `FRIHET_OPENAI_CANDIDATE_V7=1|true` (`src/openai-v7/openai-v7-profile.ts`, `docs/openai-v7-candidate.md`) adding `clientId`, `irpfRate`, bounded `idempotencyKey`, and closed `fiscalBreakdown` without altering default-off frozen v6 (`33` tools).
+- **Opt-in SEP-1865 MCP Apps surfaces (#362, #363, Refs #351).** Added shared UI foundation and opt-in `review_invoices`, `review_reconciliation`, `review_expenses`, and `review_today` surfaces (blocked on frozen OpenAI and Claude profiles).
+- **Verifiable action authorization contract (#361).** Added runtime authorization/freshness contract and Claude `#333` confirm parity gate.
 - **Public Open-in-Colab notebooks and CI gates (#349).** Added `examples/colab/01-quickstart-demo.ipynb` (zero-secret demo mode showing tool listing, read-only calls, and `confirm: true` refusal) and `examples/colab/02-connect-your-account.ipynb` (Colab Secrets only, guarded `read_only()` helper), enforced by `scripts/check-colab-notebooks.mjs` and headless execution of the demo notebook in `scripts/run-colab-notebooks.mjs`.
 
 ### Changed
 
 - **Local-stdio plugin surface alignment (#348).** Pinned Cursor, Gemini, and Antigravity plugin manifests, Cursor `mcp.json` examples, MCP Registry README example, and plugin skill metadata/counts (`163` canonical operations, `168` `localFull` tool names) to the published 3.0.0 line, and refreshed `docs/distribution/destination-matrix.md`.
 - **Claude plugin first-connection guidance and read-only evals (#356).** Updated `plugins/claude/frihet-erp`, `plugins/claude/operational`, and `evals/claude-frihet-erp` with first-connection guidance, first-use localization across all 17 ERP languages, and staged read-only scenarios while preserving the `#350` latest-document guidance. Not part of the npm tarball.
-- **Release projections now agree on 3.0.1.** The catalogue has 163 canonical operations. `localFull` exposes 168 tool names, 11 resources, and 10 prompts; `remoteGrouped` exposes 171 tool names, 7 resources, and 10 prompts; `openaiFull` remains 33 tool names, 0 resources, and 0 prompts. The package, lockfile, MCP Registry source descriptor, Glama descriptor, Anthropic connector manifest, skills, Colab notebooks, and default Worker release metadata carry 3.0.1.
+- **Release projections now agree on 3.0.1.** The catalogue has 163 canonical operations. `localFull` exposes 168 tool names, 11 resources, and 10 prompts; `remoteGrouped` exposes 171 tool names, 7 resources, and 10 prompts; `openaiFull` remains 33 tool names, 0 resources, and 0 prompts by default. The package, lockfile, MCP Registry source descriptor, Glama descriptor, Anthropic connector manifest, skills, Colab notebooks, and default Worker release metadata carry 3.0.1.
 
 ### Merged since 3.0.0
 
-#347, #348, #349, #350, #355 and #356.
+#347, #348, #349, #350, #355, #356, #358, #359, #360, #361, #362, #363, #364 and #365.
 
 ## [3.0.0] — 2026-12-12
 
