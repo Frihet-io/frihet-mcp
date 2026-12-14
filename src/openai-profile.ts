@@ -33,10 +33,26 @@ import { correctToolAnnotations } from "./capability-truth.js";
 import { MCP_RESOURCE_COUNT } from "./resources/register-all.js";
 import { SENSITIVE_FIELD_NAMES, deepRedact, redactText } from "./redaction.js";
 import {
+  computeAuthoritativeDocumentBreakdown,
+  type AuthoritativeFiscalBreakdown,
+} from "./fiscal-document-breakdown.js";
+import {
   buildOpenAIUnauthorizedChallenge,
   hasExactOpenAIReviewScopes,
   OPENAI_REVIEW_OAUTH_SCOPES,
 } from "./openai-review-oauth.js";
+import {
+  customizeOpenAiV7CreateInputSchema,
+  formatBreakdownNoteForV7,
+  OPENAI_V7_AMBIGUOUS_CLIENT_TEXT,
+  OPENAI_V7_DESCRIPTION_OVERRIDES,
+  OPENAI_V7_INVOICE_BREAKDOWN_TOOLS,
+  OPENAI_V7_MISSING_CLIENT_IDENTITY_TEXT,
+  openaiV7FiscalBreakdownSchema,
+  resolveOpenAiV7StripFields,
+  toOpenAiV7FiscalBreakdown,
+  type OpenAIProfileCandidateVersion,
+} from "./openai-v7/openai-v7-profile.js";
 
 /* ------------------------------------------------------------------ */
 /*  Profile definition                                                 */
@@ -578,7 +594,7 @@ export const OPENAI_103_READ_ONLY_CANDIDATE_TOOLS: ReadonlySet<string> = new Set
 ]);
 
 export interface ApplyOpenAIProfileOptions {
-  candidateVersion?: "1.0.2" | "1.0.3";
+  candidateVersion?: OpenAIProfileCandidateVersion;
 }
 
 export const OPENAI_WORKSPACE_WEBHOOK_EVENT_TOOLS: ReadonlySet<string> = new Set([
@@ -963,7 +979,7 @@ function capReviewedBusinessContext(name: string, schema: z.ZodObject): z.ZodObj
 }
 
 /** Contextual reviewed DTO refinements after the generic closed projection. */
-function customizeReviewedOutputSchema(name: string, schema: unknown): unknown {
+function customizeReviewedOutputSchema(name: string, schema: unknown, isV7 = false): unknown {
   if (!(schema instanceof z.ZodObject)) {
     throw new Error(`${name} must expose a top-level object output schema`);
   }
@@ -1002,9 +1018,18 @@ function customizeReviewedOutputSchema(name: string, schema: unknown): unknown {
     );
   } else if (name === "create_invoice") {
     reviewed = requireObjectFields(
-      reviewed.omit({ total: true }),
+      isV7 ? reviewed : reviewed.omit({ total: true }),
       ["clientId", "clientName", "items", "issueDate", "dueDate"],
     );
+    if (isV7) {
+      reviewed = reviewed.extend({
+        fiscalBreakdown: openaiV7FiscalBreakdownSchema,
+      });
+    }
+  } else if (name === "get_invoice" && isV7) {
+    reviewed = reviewed.extend({
+      fiscalBreakdown: openaiV7FiscalBreakdownSchema,
+    });
   } else if (name === "create_quote") {
     reviewed = requireObjectFields(
       reviewed.omit({ total: true }),
@@ -1022,8 +1047,15 @@ function customizeReviewedOutputSchema(name: string, schema: unknown): unknown {
     if (!(data instanceof z.ZodArray) || !(data.element instanceof z.ZodObject)) {
       throw new Error(`${name} must expose a paginated object array`);
     }
+    const rowSchema = selectReviewedObjectFields(data.element, summaryFields);
     reviewed = reviewed.extend({
-      data: z.array(selectReviewedObjectFields(data.element, summaryFields)),
+      data: z.array(
+        isV7 && OPENAI_V7_INVOICE_BREAKDOWN_TOOLS.has(name)
+          ? rowSchema.extend({
+              fiscalBreakdown: openaiV7FiscalBreakdownSchema.optional(),
+            })
+          : rowSchema,
+      ),
     });
   }
 
@@ -1160,14 +1192,62 @@ function customizeReviewedOutputValue(name: string, value: unknown): unknown {
   return value;
 }
 
-function reviewedStructuredContentSummary(name: string, value: unknown): string {
+const V6_AMBIGUOUS_CLIENT_TEXT =
+  "Error: multiple clients in this workspace share that clientName, so Frihet refused to guess, " +
+  "create a duplicate client, or reserve a document number. This v6 connector profile does not accept clientId; " +
+  "do NOT retry with modified names. Ask the user to resolve/merge the duplicate contacts or create the draft in the Frihet web app. " +
+  "/ Varios clientes comparten ese nombre en este espacio de trabajo, por lo que Frihet rechazó adivinar, duplicar el cliente o reservar número. " +
+  "Este perfil v6 no admite clientId; no reintentes cambiando el nombre. Pide al usuario que resuelva el contacto duplicado o cree el borrador en la app web de Frihet.";
+
+function formatMoneyForSummary(amount: number, currency: string): string {
+  return `${amount.toFixed(2)} ${currency}`;
+}
+
+function formatBreakdownNoteForV6(
+  name: string,
+  breakdown: AuthoritativeFiscalBreakdown,
+  rowBreakdowns?: readonly AuthoritativeFiscalBreakdown[],
+): string {
+  if (name === "get_invoice" || name === "get_quote") {
+    if (breakdown.netTotal !== null && breakdown.withholdingStatus === "applied") {
+      const baseText = breakdown.subtotal !== null ? formatMoneyForSummary(breakdown.subtotal, breakdown.currency) : "unavailable";
+      const taxText = breakdown.indirectTaxAmount !== null ? formatMoneyForSummary(breakdown.indirectTaxAmount, breakdown.currency) : "unavailable";
+      const irpfText = breakdown.irpfAmount !== null ? formatMoneyForSummary(breakdown.irpfAmount, breakdown.currency) : "unavailable";
+      const rateText = breakdown.irpfRate !== null ? ` at ${breakdown.irpfRate}%` : "";
+      return ` Authoritative net payable total: ${formatMoneyForSummary(breakdown.netTotal, breakdown.currency)} (subtotal ${baseText}, indirect tax +${taxText}, IRPF withholding -${irpfText}${rateText}; withholding fields are omitted from structuredContent on this profile — never recompute total from items + taxRate alone).`;
+    }
+    if (breakdown.netTotal !== null && breakdown.withholdingStatus === "none") {
+      return ` Authoritative net payable total: ${formatMoneyForSummary(breakdown.netTotal, breakdown.currency)} (no IRPF withholding recorded on this document).`;
+    }
+    return " Authoritative net payable total or IRPF withholding status cannot be determined from the stored fields alone (withholding or payment modifiers may apply); do NOT reconstruct total from items + taxRate — verify in the Frihet web app.";
+  }
+
+  if (name === "create_invoice" || name === "create_quote") {
+    const netText = breakdown.netTotal !== null
+      ? formatMoneyForSummary(breakdown.netTotal, breakdown.currency)
+      : `unavailable (${breakdown.currency})`;
+    return ` Authoritative draft net total: ${netText}. This v6 connector schema does not accept IRPF withholding (irpfRate); if IRPF withholding legally applies, do NOT simulate it via discountRate or notes — set IRPF on the draft in the Frihet web app before issuing.`;
+  }
+
+  if (rowBreakdowns && rowBreakdowns.some((b) => b.netTotal === null || b.withholdingStatus === "unknown")) {
+    return " Note: summary rows without a stored total omit withholding details; call get_invoice on individual IDs for authoritative net amounts.";
+  }
+
+  return "";
+}
+
+function reviewedStructuredContentSummary(
+  name: string,
+  value: unknown,
+  preRedactFiscalNote = "",
+): string {
   if (isRecord(value) && Array.isArray(value.data)) {
-    return `Frihet returned ${value.data.length} reviewed summary record(s) for ${name}. The declared fields are available in structuredContent.`;
+    return `Frihet returned ${value.data.length} reviewed summary record(s) for ${name}. The declared fields are available in structuredContent.${preRedactFiscalNote}`;
   }
   if (OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name)) {
-    return `Frihet completed ${name}. The reviewed result and any disclosed external effects are available in structuredContent.`;
+    return `Frihet completed ${name}. The reviewed result and any disclosed external effects are available in structuredContent.${preRedactFiscalNote}`;
   }
-  return `Frihet returned the reviewed ${name} result in structuredContent.`;
+  return `Frihet returned the reviewed ${name} result in structuredContent.${preRedactFiscalNote}`;
 }
 
 /** Remove reviewed input fields while preserving a Zod object's strictness. */
@@ -1454,7 +1534,8 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
   installOpenAIToolsListSecurityProjection(server);
   const fieldsToRedact = PROFILE.redactOutputFields;
   const activeIncludeTools = new Set<string>(PROFILE.includeTools);
-  if (options?.candidateVersion === "1.0.3") {
+  const isV7 = options?.candidateVersion === "v7";
+  if (options?.candidateVersion === "1.0.3" || isV7) {
     for (const tool of OPENAI_103_READ_ONLY_CANDIDATE_TOOLS) {
       activeIncludeTools.add(tool);
     }
@@ -1490,7 +1571,8 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
     };
 
     // 3. Replace descriptions
-    const descOverride = PROFILE.descriptionOverrides[name];
+    const descOverride = (isV7 ? OPENAI_V7_DESCRIPTION_OVERRIDES[name] : undefined)
+      ?? PROFILE.descriptionOverrides[name];
     if (descOverride) {
       config.description = descOverride;
     }
@@ -1539,13 +1621,17 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
     }
 
     // 4. Strip sensitive input fields
-    const inputStrip = PROFILE.stripInputFields[name];
+    const baseInputStrip = PROFILE.stripInputFields[name];
+    const inputStrip = isV7 ? resolveOpenAiV7StripFields(name, baseInputStrip) : baseInputStrip;
     if (inputStrip && config.inputSchema) {
       config.inputSchema = stripReviewedInputFields(config.inputSchema, inputStrip);
     }
-    const requiredInput = PROFILE.requireInputFields[name];
+    const requiredInput = (isV7 && name === "create_invoice") ? undefined : PROFILE.requireInputFields[name];
     if (requiredInput && config.inputSchema) {
       config.inputSchema = requireReviewedInputFields(config.inputSchema, requiredInput);
+    }
+    if (isV7 && config.inputSchema) {
+      config.inputSchema = customizeOpenAiV7CreateInputSchema(name, config.inputSchema);
     }
     if (OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name) && config.inputSchema) {
       config.inputSchema = addReviewedConfirmation(
@@ -1586,6 +1672,7 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
       ? customizeReviewedOutputSchema(
           name,
           buildReviewedOutputSchema(config.outputSchema, fieldsToRedact),
+          isV7,
         )
       : undefined;
     if (reviewedOutputSchema) config.outputSchema = reviewedOutputSchema;
@@ -1652,6 +1739,19 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
       }
 
       const handlerInput = { ...validatedInput.data };
+      if (isV7 && (name === "create_invoice" || name === "create_quote")) {
+        const hasClientId = typeof handlerInput.clientId === "string" && handlerInput.clientId.trim().length > 0;
+        const hasClientName = typeof handlerInput.clientName === "string" && handlerInput.clientName.trim().length > 0;
+        if (!hasClientId && !hasClientName) {
+          return {
+            content: [{
+              type: "text" as const,
+              text: OPENAI_V7_MISSING_CLIENT_IDENTITY_TEXT,
+            }],
+            isError: true,
+          };
+        }
+      }
       if (paginationLimit !== undefined && handlerInput.limit === undefined) {
         handlerInput.limit = Math.min(
           OPENAI_REVIEW_PAGINATION_DEFAULT,
@@ -1714,6 +1814,26 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
         };
       }
 
+      if (
+        result.isError === true
+        && (name === "create_invoice" || name === "create_quote")
+        && Array.isArray(result.content)
+      ) {
+        for (const block of result.content) {
+          if (
+            block.type === "text"
+            && typeof block.text === "string"
+            && (
+              block.text.includes("CLIENT_NAME_AMBIGUOUS")
+              || block.text.includes("Several clients share that name")
+              || block.text.includes("Several clients in this workspace share that name")
+            )
+          ) {
+            block.text = isV7 ? OPENAI_V7_AMBIGUOUS_CLIENT_TEXT : V6_AMBIGUOUS_CLIENT_TEXT;
+          }
+        }
+      }
+
       if (result.isError === true && name === "create_expense") {
         for (const block of result.content ?? []) {
           if (block.type === "text" && typeof block.text === "string") {
@@ -1725,7 +1845,76 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
       // Redact structuredContent, then project it through the closed reviewed
       // schema. This allowlist drops every undeclared backend field (including
       // future fields) rather than trying to maintain an exhaustive blacklist.
+      let preRedactFiscalNote = "";
       if (result.structuredContent) {
+        if (isRecord(result.structuredContent)) {
+          if (
+            name === "get_invoice"
+            || name === "get_quote"
+            || name === "create_invoice"
+            || name === "create_quote"
+          ) {
+            const breakdown = computeAuthoritativeDocumentBreakdown(result.structuredContent, {
+              isPartialProjection: false,
+            });
+            const exposeBreakdown = isV7 && OPENAI_V7_INVOICE_BREAKDOWN_TOOLS.has(name);
+            if (
+              (name === "get_invoice" || name === "get_quote" || (isV7 && name === "create_invoice"))
+              && typeof result.structuredContent.total !== "number"
+              && breakdown.netTotal !== null
+              && breakdown.withholdingStatus !== "unknown"
+            ) {
+              result.structuredContent.total = breakdown.netTotal;
+            }
+            if (exposeBreakdown) {
+              result.structuredContent.fiscalBreakdown = toOpenAiV7FiscalBreakdown(breakdown);
+            }
+            preRedactFiscalNote = (exposeBreakdown || (isV7 && name === "create_quote"))
+              ? formatBreakdownNoteForV7(name, breakdown)
+              : formatBreakdownNoteForV6(name, breakdown);
+          } else if (
+            (name === "list_invoices" || name === "search_invoices" || name === "list_quotes")
+            && Array.isArray(result.structuredContent.data)
+          ) {
+            const rowBreakdowns: AuthoritativeFiscalBreakdown[] = [];
+            const exposeRowBreakdown = isV7 && OPENAI_V7_INVOICE_BREAKDOWN_TOOLS.has(name);
+            for (const row of result.structuredContent.data) {
+              if (!isRecord(row)) continue;
+              const rowBreakdown = computeAuthoritativeDocumentBreakdown(row, {
+                isPartialProjection: true,
+              });
+              rowBreakdowns.push(rowBreakdown);
+              if (
+                typeof row.total !== "number"
+                && rowBreakdown.netTotal !== null
+                && rowBreakdown.withholdingStatus !== "unknown"
+              ) {
+                row.total = rowBreakdown.netTotal;
+              }
+              if (exposeRowBreakdown) {
+                row.fiscalBreakdown = toOpenAiV7FiscalBreakdown(rowBreakdown);
+              }
+            }
+            const emptyBreakdown: AuthoritativeFiscalBreakdown = {
+              currency: "EUR",
+              subtotal: null,
+              discountAmount: null,
+              indirectTaxRate: null,
+              indirectTaxAmount: null,
+              surchargeRate: null,
+              surchargeAmount: null,
+              withholdingStatus: "unknown",
+              irpfRate: null,
+              irpfAmount: null,
+              netTotal: null,
+              unpaidBalanceDeterminable: false,
+              provenance: "unavailable",
+            };
+            preRedactFiscalNote = exposeRowBreakdown
+              ? formatBreakdownNoteForV7(name, emptyBreakdown, rowBreakdowns)
+              : formatBreakdownNoteForV6(name, emptyBreakdown, rowBreakdowns);
+          }
+        }
         customizeReviewedOutputValue(name, result.structuredContent);
         deepRedact(result.structuredContent, fieldsToRedact);
         if (reviewedOutputSchema instanceof z.ZodType) {
@@ -1767,7 +1956,7 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
       // Text-only errors still use the conservative redaction fallback.
       if (Array.isArray(result.content)) {
         const safeStructuredText = result.structuredContent
-          ? reviewedStructuredContentSummary(name, result.structuredContent)
+          ? reviewedStructuredContentSummary(name, result.structuredContent, preRedactFiscalNote)
           : undefined;
         for (const block of result.content) {
           if (block.type === "text" && typeof block.text === "string") {

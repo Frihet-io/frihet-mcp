@@ -38,6 +38,7 @@ import {
   OPENAI_EXCLUDED_COUNT,
   OPENAI_CSP,
 } from "../../../src/openai-profile.js";
+import { OPENAI_V7_ALLOWED_TOOL_COUNT } from "../../../src/openai-v7/openai-v7-profile.js";
 import { resolveToolMode, GROUPED_META_TOOL_COUNT } from "../../../src/tool-exposure.js";
 import { CAPABILITY_META_KEY } from "../../../src/capability-truth.js";
 import {
@@ -207,6 +208,10 @@ export class FrihetMCP extends McpAgent<Env, Record<string, never>, AuthProps> {
     const toolMode = resolveToolMode({ FRIHET_TOOL_MODE: this.env.FRIHET_TOOL_MODE });
 
     const groupedMode = !openaiMode && toolMode === "grouped";
+    const mcpAppsFlag = (this.env as { FRIHET_MCP_APPS?: string }).FRIHET_MCP_APPS;
+    const mcpAppsMode = !openaiMode && !claudeMode && (mcpAppsFlag === "1" || mcpAppsFlag === "true");
+    const openaiV7Flag = (this.env as { FRIHET_OPENAI_CANDIDATE_V7?: string }).FRIHET_OPENAI_CANDIDATE_V7;
+    const openaiCandidateV7 = openaiMode && (openaiV7Flag === "1" || openaiV7Flag === "true");
 
     if (groupedMode) {
       log({
@@ -219,7 +224,7 @@ export class FrihetMCP extends McpAgent<Env, Record<string, never>, AuthProps> {
     if (openaiMode) {
       log({
         level: "info",
-        message: `OpenAI safety profile active — ${OPENAI_ALLOWED_TOOL_COUNT} tools allowed, prompts hidden, ${OPENAI_EXCLUDED_COUNT} defense-in-depth exclusions`,
+        message: `OpenAI safety profile active — ${openaiCandidateV7 ? OPENAI_V7_ALLOWED_TOOL_COUNT : OPENAI_ALLOWED_TOOL_COUNT} tools allowed, prompts hidden, ${OPENAI_EXCLUDED_COUNT} defense-in-depth exclusions`,
         operation: "session_init",
       });
     }
@@ -227,7 +232,11 @@ export class FrihetMCP extends McpAgent<Env, Record<string, never>, AuthProps> {
     registerMcpSurface(
       server,
       client,
-      remoteMcpSurfaceComposition(openaiMode, groupedMode, claudeMode),
+      {
+        ...remoteMcpSurfaceComposition(openaiMode, groupedMode, claudeMode),
+        ...(mcpAppsMode ? { mcpAppsMode: true } : {}),
+        ...(openaiCandidateV7 ? { openaiCandidateV7: true } : {}),
+      },
     );
   }
 }
@@ -987,7 +996,7 @@ const reviewedMcpApiHandler = {
     if (claude && request.method !== "DELETE" && !isClaudeIdentityAdmitted(env, {
       uid: props?.userId, email: props?.email, emailVerified: props?.emailVerified,
     })) {
-      return claudeAdmissionUnavailableResponse();
+      return claudeAdmissionUnavailableResponse({ stage: "ingress", env });
     }
     return mcpApiHandler.fetch(request, env, ctx);
   },
@@ -1931,7 +1940,10 @@ export default {
     } catch (error) {
       if (!tokenFamilyExchange) throw error;
       if (accessProfile === "claude" && error instanceof ClaudeAdmissionPolicyError && !tokenFamilyExchange.hasLease()) {
-        tokenSettlement = { response: claudeAdmissionUnavailableResponse(), revokeGrant: false };
+        tokenSettlement = {
+          response: claudeAdmissionUnavailableResponse({ stage: "exchange", env }),
+          revokeGrant: false,
+        };
       } else {
         try {
           tokenSettlement = await tokenFamilyExchange.settleThrown(error);

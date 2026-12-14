@@ -512,7 +512,7 @@ app.post("/callback", async (c) => {
     if (accessProfile === "claude" && !isClaudeIdentityAdmitted(c.env, verifiedIdentity)) {
       return {
         settlement: "clean",
-        response: claudeAdmissionUnavailableResponse(),
+        response: claudeAdmissionUnavailableResponse({ stage: "callback", env: c.env }),
       };
     }
 

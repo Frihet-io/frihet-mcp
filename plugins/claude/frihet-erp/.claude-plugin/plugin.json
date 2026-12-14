@@ -3,7 +3,7 @@
   "name": "frihet-erp",
   "displayName": "Frihet",
   "version": "1.18.0-preview.5",
-  "description": "See which invoices are overdue, draft reminders and spot expenses worth reviewing. Connect your Frihet account to work with quotes, clients and bank transactions in Claude. Review a proposal or ask to save a specific change.",
+  "description": "Manage your Frihet business in Claude: review overdue invoices and expenses, create drafts, send invoices or webhooks, submit fiscal records, delete eligible records, record bookkeeping payments, and change team access.",
   "author": {
     "name": "Frihet",
     "email": "hello@frihet.io",

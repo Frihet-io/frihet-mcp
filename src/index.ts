@@ -35,6 +35,7 @@ const PKG_VERSION: string = (() => {
   }
 })();
 import { OPENAI_ALLOWED_TOOL_COUNT, OPENAI_EXCLUDED_COUNT, OPENAI_EXCLUDED_RESOURCE_COUNT } from "./openai-profile.js";
+import { OPENAI_V7_ALLOWED_TOOL_COUNT } from "./openai-v7/openai-v7-profile.js";
 import { CLAUDE_CANDIDATE_INSTRUCTIONS, CLAUDE_CANDIDATE_TOOLS } from "./claude-profile.js";
 import { GOOGLE_INSTRUCTIONS, GOOGLE_CANDIDATE_TOOL_COUNT } from "./google-profile.js";
 import { MUSE_INSTRUCTIONS, MUSE_CANDIDATE_TOOL_COUNT } from "./muse-profile.js";
@@ -53,12 +54,22 @@ import { setTraceContext } from "./observability.js";
 
 function main(): void {
   const openaiMode = process.env.FRIHET_OPENAI_MODE === "true";
+  const openaiCandidateV7 = process.env.FRIHET_OPENAI_CANDIDATE_V7 === "1" || process.env.FRIHET_OPENAI_CANDIDATE_V7 === "true";
   const claudeMode = process.env.FRIHET_CLAUDE_MODE === "true";
   const googleMode = process.env.FRIHET_GOOGLE_MODE === "true";
   const museMode = process.env.FRIHET_MUSE_MODE === "true";
+  const mcpAppsMode = process.env.FRIHET_MCP_APPS === "1" || process.env.FRIHET_MCP_APPS === "true";
   const activeModes = [openaiMode, claudeMode, googleMode, museMode].filter(Boolean).length;
   if (activeModes > 1) {
     console.error("Error: FRIHET_OPENAI_MODE, FRIHET_CLAUDE_MODE, FRIHET_GOOGLE_MODE, and FRIHET_MUSE_MODE are mutually exclusive");
+    process.exit(1);
+  }
+  if (openaiCandidateV7 && !openaiMode) {
+    console.error("Error: FRIHET_OPENAI_CANDIDATE_V7 requires FRIHET_OPENAI_MODE=true");
+    process.exit(1);
+  }
+  if (mcpAppsMode && activeModes > 0) {
+    console.error("Error: FRIHET_MCP_APPS cannot be combined with FRIHET_OPENAI_MODE, FRIHET_CLAUDE_MODE, FRIHET_GOOGLE_MODE, or FRIHET_MUSE_MODE");
     process.exit(1);
   }
   const apiKey = process.env.FRIHET_API_KEY;
@@ -169,9 +180,10 @@ function main(): void {
   }
 
   if (openaiMode) {
+    const allowedCount = openaiCandidateV7 ? OPENAI_V7_ALLOWED_TOOL_COUNT : OPENAI_ALLOWED_TOOL_COUNT;
     log({
       level: "info",
-      message: `OpenAI safety profile active — ${OPENAI_ALLOWED_TOOL_COUNT} tools allowed, prompts hidden, ${OPENAI_EXCLUDED_COUNT} defense-in-depth exclusions, ${OPENAI_EXCLUDED_RESOURCE_COUNT} resources excluded, gov IDs + credentials redacted`,
+      message: `OpenAI safety profile active — ${allowedCount} tools allowed, prompts hidden, ${OPENAI_EXCLUDED_COUNT} defense-in-depth exclusions, ${OPENAI_EXCLUDED_RESOURCE_COUNT} resources excluded, gov IDs + credentials redacted`,
       operation: "startup",
     });
   }
@@ -179,7 +191,11 @@ function main(): void {
   registerMcpSurface(
     server,
     client,
-    localMcpSurfaceComposition(openaiMode, toolMode === "grouped", claudeMode, googleMode, museMode),
+    {
+      ...localMcpSurfaceComposition(openaiMode, toolMode === "grouped", claudeMode, googleMode, museMode),
+      ...(openaiCandidateV7 ? { openaiCandidateV7: true } : {}),
+      ...(mcpAppsMode ? { mcpAppsMode: true } : {}),
+    },
   );
 
   // Register shutdown hook to log final metrics summary

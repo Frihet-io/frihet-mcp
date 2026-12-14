@@ -653,7 +653,7 @@ export async function createOAuthRouteHarness(
         return json({ error: "invalid_token" }, 401);
       }
       if (profile === "claude" && request.method !== "DELETE" && !isClaudeIdentityAdmitted(handlerEnv, identity)) {
-        return claudeAdmissionUnavailableResponse();
+        return claudeAdmissionUnavailableResponse({ stage: "ingress", env: handlerEnv });
       }
       return json({ keyId: ctx.props?.keyId, userId });
     },
@@ -778,7 +778,7 @@ export async function createOAuthRouteHarness(
       return response;
     } catch (error) {
       if (profile === "claude" && error instanceof ClaudeAdmissionPolicyError && !exchange?.hasLease()) {
-        return claudeAdmissionUnavailableResponse();
+        return claudeAdmissionUnavailableResponse({ stage: "exchange", env });
       }
       const settlement = await exchange?.settleThrown(error);
       if (settlement) return settlement.response;

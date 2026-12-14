@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { register } from "node:module";
 import { before, test } from "node:test";
 
-import { CLAUDE_ORIGIN, ClaudeAdmissionPolicyError } from "../oauth-profile.ts";
+import { CLAUDE_ORIGIN, ClaudeAdmissionPolicyError, describeClaudeAdmissionPolicyMode } from "../oauth-profile.ts";
 import { bindMcpSessionId, fingerprintSessionPrincipal } from "../mcp-session-binding.ts";
 import { FRIHET_CONNECTOR_SCOPE, OPENAI_REVIEW_OAUTH_SCOPES } from "../../../../src/openai-review-oauth.ts";
 
@@ -353,4 +353,99 @@ test("production guarded token route returns generic 503 with no reserve, grant 
   });
   assert.equal(response.headers.get("Cache-Control"), "no-store");
   assert.deepEqual(touched, ["/token-family/check", "/token-family/status"]);
+});
+
+function captureWarnAdmissionLogs(t: Parameters<typeof test>[1] extends (t: infer T) => unknown ? T : never) {
+  const captured: Array<Record<string, unknown>> = [];
+  const rawLines: string[] = [];
+  const originalError = console.error;
+  t.mock.method(console, "error", (...args: unknown[]) => {
+    const line = String(args[0] ?? "");
+    rawLines.push(line);
+    try {
+      const parsed = JSON.parse(line) as Record<string, unknown>;
+      if (parsed.operation === "claude_admission") captured.push(parsed);
+    } catch {
+      // ignore non-JSON test output
+    }
+    return undefined;
+  });
+  t.after(() => { console.error = originalError; });
+  return { captured, rawLines };
+}
+
+test("production ingress and exchange 503 rejections emit structured non-PII claude_admission warn logs (#345)", async (t) => {
+  const { captured, rawLines } = captureWarnAdmissionLogs(t);
+
+  // Policy mode classifier covers qa, customers, and invalid cleanly without throwing.
+  assert.equal(describeClaudeAdmissionPolicyMode({ FRIHET_CLAUDE_QA_UIDS: JSON.stringify([ALLOWED_UID]) }), "qa");
+  assert.equal(
+    describeClaudeAdmissionPolicyMode({ FRIHET_CLAUDE_QA_UIDS: JSON.stringify({ version: 1, mode: "customers", qaUids: [ALLOWED_UID] }) }),
+    "customers",
+  );
+  assert.equal(describeClaudeAdmissionPolicyMode({ FRIHET_CLAUDE_QA_UIDS: "{" }), "invalid");
+
+  // 1. ingress + policy="qa"
+  const qaDenied = await ingress("POST", OUTSIDER_UID, JSON.stringify([ALLOWED_UID]));
+  assert.equal(qaDenied.response?.status, 503);
+
+  // 2. ingress + policy="invalid" (missing/malformed config)
+  const invalidDenied = await ingress("POST", OUTSIDER_UID, "{");
+  assert.equal(invalidDenied.response?.status, 503);
+
+  // 3. exchange + policy="invalid" via production.default.fetch (/token catch path)
+  const credential = `${OUTSIDER_UID}:${GRANT_ID}:${TOKEN_SECRET}`;
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(credential))))
+    .map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const state = globalThis as unknown as {
+    __recordedOAuthProviderFetch?: (options: RecordedProviderOptions) => Promise<Response>;
+  };
+  state.__recordedOAuthProviderFetch = async (options) => {
+    await options.tokenExchangeCallback!({
+      grantType: "refresh_token",
+      scope: [...OPENAI_REVIEW_OAUTH_SCOPES],
+      requestedScope: [...OPENAI_REVIEW_OAUTH_SCOPES],
+      props: authProps(OUTSIDER_UID),
+      userId: OUTSIDER_UID,
+    });
+    throw new Error("exchange must throw ClaudeAdmissionPolicyError");
+  };
+  t.after(() => { delete state.__recordedOAuthProviderFetch; });
+  const exchangeEnv = claudeEnv("[]", {
+    OAUTH_KV: { get: async () => ({ refreshTokenId: hash }), put: () => { throw new Error("unexpected grant write"); } },
+    OAUTH_STATE: {
+      idFromName: (name: string) => name,
+      get: () => ({
+        fetch: async (url: string) => {
+          const path = new URL(url).pathname;
+          return path === "/token-family/check" ? Response.json({ outcome: "current" }) : Response.json({ outcome: "active" });
+        },
+      }),
+    },
+  });
+  const exchangeDenied = await production.default.fetch(new Request(`${CLAUDE_ORIGIN}/token`, {
+    method: "POST",
+    body: new URLSearchParams({
+      grant_type: "refresh_token",
+      refresh_token: credential,
+      client_id: "synthetic-client",
+      resource: `${CLAUDE_ORIGIN}/mcp`,
+    }),
+  }), exchangeEnv, { waitUntil() {}, passThroughOnException() {} });
+  assert.equal(exchangeDenied.status, 503);
+
+  assert.deepEqual(
+    captured.map((entry) => ({ level: entry.level, operation: entry.operation, metadata: entry.metadata })),
+    [
+      { level: "warn", operation: "claude_admission", metadata: { stage: "ingress", policy: "qa" } },
+      { level: "warn", operation: "claude_admission", metadata: { stage: "ingress", policy: "invalid" } },
+      { level: "warn", operation: "claude_admission", metadata: { stage: "exchange", policy: "invalid" } },
+    ],
+  );
+
+  for (const serialized of rawLines) {
+    for (const pii of [ALLOWED_UID, OUTSIDER_UID, "qa@example.com", GRANT_ID, TOKEN_SECRET, "fri_"]) {
+      assert.equal(serialized.includes(pii), false, `admission log leaked PII/secret fragment: ${pii}`);
+    }
+  }
 });

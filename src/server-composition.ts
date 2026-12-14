@@ -23,20 +23,25 @@ import {
   applyOpenAIProfile,
   applyOpenAIReviewProfiles,
 } from "./openai-profile.js";
+import { registerOpenAI103CandidateTools } from "./openai-103/openai-expansion-103.js";
 import { registerAllPrompts } from "./prompts/register-all.js";
 import { redactPolicyOutput } from "./redaction.js";
 import { registerAllResources } from "./resources/register-all.js";
+import { registerMcpApps } from "./mcp-apps/register.js";
 import { applyToolExposureProfile } from "./tool-exposure.js";
 import { registerAllTools } from "./tools/register-all.js";
 
 export interface McpSurfaceComposition {
   readonly openaiMode: boolean;
+  readonly openaiCandidateV7?: boolean;
   readonly groupedMode: boolean;
   readonly includeDynamicResources: boolean;
   readonly claudeMode?: boolean;
+  readonly claudeCandidateNext?: boolean;
   readonly googleMode?: boolean;
   readonly museMode?: boolean;
   readonly demoMode?: boolean;
+  readonly mcpAppsMode?: boolean;
 }
 
 export function localMcpSurfaceComposition(
@@ -45,8 +50,23 @@ export function localMcpSurfaceComposition(
   claudeMode = false,
   googleMode = false,
   museMode = false,
+  extra?: {
+    readonly claudeCandidateNext?: boolean;
+    readonly mcpAppsMode?: boolean;
+    readonly openaiCandidateV7?: boolean;
+  },
 ): McpSurfaceComposition {
-  return { openaiMode, groupedMode, includeDynamicResources: true, claudeMode, googleMode, museMode };
+  return {
+    openaiMode,
+    ...(extra?.openaiCandidateV7 ? { openaiCandidateV7: true } : {}),
+    groupedMode,
+    includeDynamicResources: true,
+    claudeMode,
+    ...(extra?.claudeCandidateNext ? { claudeCandidateNext: true } : {}),
+    ...(extra?.mcpAppsMode ? { mcpAppsMode: true } : {}),
+    googleMode,
+    museMode,
+  };
 }
 
 export function remoteMcpSurfaceComposition(
@@ -55,8 +75,23 @@ export function remoteMcpSurfaceComposition(
   claudeMode = false,
   googleMode = false,
   museMode = false,
+  extra?: {
+    readonly claudeCandidateNext?: boolean;
+    readonly mcpAppsMode?: boolean;
+    readonly openaiCandidateV7?: boolean;
+  },
 ): McpSurfaceComposition {
-  return { openaiMode, groupedMode, includeDynamicResources: false, claudeMode, googleMode, museMode };
+  return {
+    openaiMode,
+    ...(extra?.openaiCandidateV7 ? { openaiCandidateV7: true } : {}),
+    groupedMode,
+    includeDynamicResources: false,
+    claudeMode,
+    ...(extra?.claudeCandidateNext ? { claudeCandidateNext: true } : {}),
+    ...(extra?.mcpAppsMode ? { mcpAppsMode: true } : {}),
+    googleMode,
+    museMode,
+  };
 }
 
 /**
@@ -91,6 +126,15 @@ export function registerMcpSurface(
   const activeModes = [options.openaiMode, options.claudeMode, options.googleMode, options.museMode].filter(Boolean).length;
   if (activeModes > 1) {
     throw new Error("FRIHET_OPENAI_MODE, FRIHET_CLAUDE_MODE, FRIHET_GOOGLE_MODE, and FRIHET_MUSE_MODE are mutually exclusive");
+  }
+  if (options.mcpAppsMode && activeModes > 0) {
+    throw new Error("FRIHET_MCP_APPS cannot be combined with reviewed/restricted connector profiles");
+  }
+  if (options.openaiCandidateV7 && !options.openaiMode) {
+    throw new Error("FRIHET_OPENAI_CANDIDATE_V7 requires FRIHET_OPENAI_MODE=true");
+  }
+  if (options.openaiCandidateV7 && options.groupedMode) {
+    throw new Error("FRIHET_OPENAI_CANDIDATE_V7 cannot be combined with grouped tool mode");
   }
   installOutputPolicyBoundary(server);
   if (options.claudeMode) {
@@ -160,7 +204,10 @@ export function registerMcpSurface(
       });
     }
   } else if (options.openaiMode) {
-    applyOpenAIProfile(server);
+    applyOpenAIProfile(
+      server,
+      options.openaiCandidateV7 ? { candidateVersion: "v7" } : undefined,
+    );
   }
 
   if (!options.openaiMode && !options.googleMode && !options.museMode) {
@@ -181,11 +228,19 @@ export function registerMcpSurface(
   installOutputPolicyBoundary(server);
   // Last wrapper installed = first to see each tool: guarded tools gain/verify
   // their `confirm` interlock before discovery or profiles read the schema. The
-  // reviewed OpenAI and Claude descriptors are frozen, so they get no new field
-  // (OpenAI enforces its own confirm; see docs/effect-policy.md for Claude).
-  if (!options.openaiMode && !options.claudeMode) applyEffectPolicy(server);
+  // reviewed OpenAI and preview.5 Claude descriptors stay frozen unless
+  // `claudeCandidateNext: true` unlocks the next (#333) Claude candidate.
+  if (!options.openaiMode && (!options.claudeMode || options.claudeCandidateNext === true)) {
+    applyEffectPolicy(server);
+  }
   registerAllTools(server, client);
+  if (options.openaiMode && options.openaiCandidateV7) {
+    registerOpenAI103CandidateTools(server, client);
+  }
   applyFiscalAliases(server);
+  if (options.mcpAppsMode) {
+    registerMcpApps(server, client);
+  }
   registerAllResources(server, options.includeDynamicResources ? client : undefined);
   registerAllPrompts(server);
 }
