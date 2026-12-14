@@ -26,6 +26,7 @@ import {
 import { registerAllPrompts } from "./prompts/register-all.js";
 import { redactPolicyOutput } from "./redaction.js";
 import { registerAllResources } from "./resources/register-all.js";
+import { registerMcpApps } from "./mcp-apps/register.js";
 import { applyToolExposureProfile } from "./tool-exposure.js";
 import { registerAllTools } from "./tools/register-all.js";
 
@@ -38,6 +39,7 @@ export interface McpSurfaceComposition {
   readonly googleMode?: boolean;
   readonly museMode?: boolean;
   readonly demoMode?: boolean;
+  readonly mcpAppsMode?: boolean;
 }
 
 export function localMcpSurfaceComposition(
@@ -46,7 +48,7 @@ export function localMcpSurfaceComposition(
   claudeMode = false,
   googleMode = false,
   museMode = false,
-  extra?: { readonly claudeCandidateNext?: boolean },
+  extra?: { readonly claudeCandidateNext?: boolean; readonly mcpAppsMode?: boolean },
 ): McpSurfaceComposition {
   return {
     openaiMode,
@@ -54,6 +56,7 @@ export function localMcpSurfaceComposition(
     includeDynamicResources: true,
     claudeMode,
     ...(extra?.claudeCandidateNext ? { claudeCandidateNext: true } : {}),
+    ...(extra?.mcpAppsMode ? { mcpAppsMode: true } : {}),
     googleMode,
     museMode,
   };
@@ -65,7 +68,7 @@ export function remoteMcpSurfaceComposition(
   claudeMode = false,
   googleMode = false,
   museMode = false,
-  extra?: { readonly claudeCandidateNext?: boolean },
+  extra?: { readonly claudeCandidateNext?: boolean; readonly mcpAppsMode?: boolean },
 ): McpSurfaceComposition {
   return {
     openaiMode,
@@ -73,6 +76,7 @@ export function remoteMcpSurfaceComposition(
     includeDynamicResources: false,
     claudeMode,
     ...(extra?.claudeCandidateNext ? { claudeCandidateNext: true } : {}),
+    ...(extra?.mcpAppsMode ? { mcpAppsMode: true } : {}),
     googleMode,
     museMode,
   };
@@ -110,6 +114,9 @@ export function registerMcpSurface(
   const activeModes = [options.openaiMode, options.claudeMode, options.googleMode, options.museMode].filter(Boolean).length;
   if (activeModes > 1) {
     throw new Error("FRIHET_OPENAI_MODE, FRIHET_CLAUDE_MODE, FRIHET_GOOGLE_MODE, and FRIHET_MUSE_MODE are mutually exclusive");
+  }
+  if (options.mcpAppsMode && activeModes > 0) {
+    throw new Error("FRIHET_MCP_APPS cannot be combined with reviewed/restricted connector profiles");
   }
   installOutputPolicyBoundary(server);
   if (options.claudeMode) {
@@ -207,6 +214,9 @@ export function registerMcpSurface(
   }
   registerAllTools(server, client);
   applyFiscalAliases(server);
+  if (options.mcpAppsMode) {
+    registerMcpApps(server, client);
+  }
   registerAllResources(server, options.includeDynamicResources ? client : undefined);
   registerAllPrompts(server);
 }
