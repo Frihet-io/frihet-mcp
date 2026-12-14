@@ -38,6 +38,7 @@ import {
   OPENAI_EXCLUDED_COUNT,
   OPENAI_CSP,
 } from "../../../src/openai-profile.js";
+import { OPENAI_V7_ALLOWED_TOOL_COUNT } from "../../../src/openai-v7/openai-v7-profile.js";
 import { resolveToolMode, GROUPED_META_TOOL_COUNT } from "../../../src/tool-exposure.js";
 import { CAPABILITY_META_KEY } from "../../../src/capability-truth.js";
 import {
@@ -209,6 +210,8 @@ export class FrihetMCP extends McpAgent<Env, Record<string, never>, AuthProps> {
     const groupedMode = !openaiMode && toolMode === "grouped";
     const mcpAppsFlag = (this.env as { FRIHET_MCP_APPS?: string }).FRIHET_MCP_APPS;
     const mcpAppsMode = !openaiMode && !claudeMode && (mcpAppsFlag === "1" || mcpAppsFlag === "true");
+    const openaiV7Flag = (this.env as { FRIHET_OPENAI_CANDIDATE_V7?: string }).FRIHET_OPENAI_CANDIDATE_V7;
+    const openaiCandidateV7 = openaiMode && (openaiV7Flag === "1" || openaiV7Flag === "true");
 
     if (groupedMode) {
       log({
@@ -221,7 +224,7 @@ export class FrihetMCP extends McpAgent<Env, Record<string, never>, AuthProps> {
     if (openaiMode) {
       log({
         level: "info",
-        message: `OpenAI safety profile active — ${OPENAI_ALLOWED_TOOL_COUNT} tools allowed, prompts hidden, ${OPENAI_EXCLUDED_COUNT} defense-in-depth exclusions`,
+        message: `OpenAI safety profile active — ${openaiCandidateV7 ? OPENAI_V7_ALLOWED_TOOL_COUNT : OPENAI_ALLOWED_TOOL_COUNT} tools allowed, prompts hidden, ${OPENAI_EXCLUDED_COUNT} defense-in-depth exclusions`,
         operation: "session_init",
       });
     }
@@ -232,6 +235,7 @@ export class FrihetMCP extends McpAgent<Env, Record<string, never>, AuthProps> {
       {
         ...remoteMcpSurfaceComposition(openaiMode, groupedMode, claudeMode),
         ...(mcpAppsMode ? { mcpAppsMode: true } : {}),
+        ...(openaiCandidateV7 ? { openaiCandidateV7: true } : {}),
       },
     );
   }
