@@ -180,7 +180,10 @@ function confirmKind(inputSchema: unknown): CapturedTool["confirm"] {
   return Array.isArray(required) && required.includes("confirm") ? "required" : "optional";
 }
 
-async function captureLocalFullSurface(profile: AgentOnboardingProfile = "general"): Promise<{
+async function captureLocalFullSurface(
+  profile: AgentOnboardingProfile = "general",
+  claudeCandidateNext = false,
+): Promise<{
   tools: CapturedTool[];
   resources: number;
   prompts: number;
@@ -192,7 +195,14 @@ async function captureLocalFullSurface(profile: AgentOnboardingProfile = "genera
   registerMcpSurface(
     server,
     makeRegistrationClient(),
-    localMcpSurfaceComposition(profile === "openai", false, profile === "claude"),
+    localMcpSurfaceComposition(
+      profile === "openai",
+      false,
+      profile === "claude",
+      false,
+      false,
+      profile === "claude" && claudeCandidateNext ? { claudeCandidateNext: true } : undefined,
+    ),
   );
 
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -237,12 +247,17 @@ async function captureLocalFullSurface(profile: AgentOnboardingProfile = "genera
   }
 }
 
-export async function captureAgentOnboardingDescriptor(): Promise<AgentOnboardingDescriptor> {
+export async function captureAgentOnboardingDescriptor(options?: {
+  readonly claudeCandidateNext?: boolean;
+}): Promise<AgentOnboardingDescriptor> {
   const { tools, resources, prompts } = await captureLocalFullSurface();
+  const claudeCandidateNext = options?.claudeCandidateNext === true;
 
   const confirmByProfile = {} as AgentOnboardingDescriptor["humanAuthority"]["confirmByProfile"];
   for (const profile of AGENT_ONBOARDING_PROFILES) {
-    const surface = profile === "general" ? tools : (await captureLocalFullSurface(profile)).tools;
+    const surface = profile === "general"
+      ? tools
+      : (await captureLocalFullSurface(profile, claudeCandidateNext)).tools;
     confirmByProfile[profile] = {
       required: surface.filter((tool) => tool.confirm === "required").map((tool) => tool.name),
       conditional: surface
