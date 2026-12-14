@@ -82,6 +82,7 @@ preview_urls = false
 
 [env.openai.vars]
 FRIHET_OPENAI_MODE = "true"
+FRIHET_OPENAI_CANDIDATE_V7 = "1"
 # "full" — the reviewed host exposes the 33 allow-listed business tools with
 # complete descriptions. It deliberately does not register grouped discovery
 # meta-tools, which keeps ChatGPT routing and the declared test tool unambiguous.

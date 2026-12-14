@@ -299,7 +299,7 @@ export const APPROVED_LOCKFILE_HASHES = Object.freeze({
 export const APPROVED_CONFIG_FILE_HASHES = Object.freeze({
   "workers/remote-mcp/wrangler.claude.toml": "c9915d0c6d35f4b394c2f26e960ecbec09902d1e8ac45464859fb2bfb4c06ed5", // same provider/namespace; automatic invocation URL logs disabled, sanitized application logs retained
   "workers/api-proxy/wrangler.toml": "ad6b87b998712fde47e0cbf97225c17e8cbfd078c688cb50377263a844fee8d2",
-  "workers/remote-mcp/wrangler.toml": "84501df271444774a31d02887da921d69de4d1b0ddcffbdbfa413c8b61aa69c9", // automatic invocation URL logs disabled for full and inherited OpenAI profiles
+  "workers/remote-mcp/wrangler.toml": "3756dc1c9aa196b2310dc97b578c6f1846741a4825705449b2ee5d0e16f967de", // candidate/openai-v7-103 unmerged candidate: enables FRIHET_OPENAI_CANDIDATE_V7=1 in [env.openai.vars]; invocation logs still disabled
 });
 export const APPROVED_PUBLISHED_FILE_HASHES = Object.freeze({
   "assets/banner.svg": "2b32a68014580c334f8b180d8812d842c744a9a59bd2298a586bb95bd6179ebc",
