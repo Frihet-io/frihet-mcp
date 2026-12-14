@@ -7,6 +7,7 @@
  */
 
 import type { IFrihetClient } from "../client-interface.js";
+import { computeAuthoritativeDocumentBreakdown } from "../fiscal-document-breakdown.js";
 import type { UpstreamInvoicePaymentLinkResponse } from "../invoice-payment-link.js";
 import {
   accumulateCurrencyBuckets,
@@ -247,10 +248,50 @@ function buildDetailBlock(
   const total = resolveTriStateDocumentTotal(doc, defaultCurrency);
   const unpaidBalance = computeInvoiceUnpaidBalance(doc, total, paymentLink);
   const currency = total.currency ?? defaultCurrency;
+  const authoritative = computeAuthoritativeDocumentBreakdown(doc, {
+    defaultCurrency: currency,
+    isPartialProjection: false,
+  });
 
-  const subtotal = parseTriStateScalar(doc.subtotal, currency, "subtotal", { missingWhenAbsent: true });
-  const taxAmount = parseTriStateScalar(doc.taxAmount, currency, "taxAmount", { missingWhenAbsent: true });
-  const irpfAmount = parseTriStateScalar(doc.irpfAmount, currency, "irpfAmount", { missingWhenAbsent: true });
+  const subtotal = parseTriStateScalar(
+    doc.subtotal ?? authoritative.subtotal,
+    currency,
+    doc.subtotal !== undefined ? "subtotal" : "derived_subtotal",
+    { missingWhenAbsent: true },
+  );
+  const taxAmount = parseTriStateScalar(
+    doc.taxAmount ?? authoritative.indirectTaxAmount,
+    currency,
+    doc.taxAmount !== undefined ? "taxAmount" : "derived_indirectTax",
+    { missingWhenAbsent: true },
+  );
+  const irpfAmount: TriStateAmount =
+    authoritative.withholdingStatus === "applied" && authoritative.irpfAmount !== null
+      ? {
+          kind: "value",
+          amount: authoritative.irpfAmount,
+          currency,
+          provenance: doc.irpfAmount !== undefined ? "stored_field" : "derived_from_items",
+          sourceField: doc.irpfAmount !== undefined ? "irpfAmount" : "irpfRate",
+          semantics: "withheld_irpf",
+        }
+      : authoritative.withholdingStatus === "none"
+        ? {
+            kind: "value",
+            amount: 0,
+            currency,
+            provenance: "stored_field",
+            sourceField: "irpfRate=0",
+            semantics: "no_withholding",
+          }
+        : {
+            kind: "unavailable",
+            amount: null,
+            currency,
+            provenance: "unavailable",
+            sourceField: "irpfRate",
+            reason: "withholding_unknown_from_partial_fields",
+          };
 
   const rawItems = Array.isArray(doc.items) ? doc.items.slice(0, 20) : [];
   const items = rawItems.map((entry) => {
@@ -278,7 +319,12 @@ function buildDetailBlock(
     },
     { label: locale === "es" ? "Base" : "Subtotal", value: formatMoneyTriState(subtotal, locale) },
     { label: locale === "es" ? "IVA / IGIC" : "Tax", value: formatMoneyTriState(taxAmount, locale) },
-    { label: "IRPF", value: formatMoneyTriState(irpfAmount, locale) },
+    {
+      label: "IRPF",
+      value: irpfAmount.kind === "value" && authoritative.irpfRate !== null && authoritative.irpfRate > 0
+        ? `-${formatMoneyTriState(irpfAmount, locale)} (${authoritative.irpfRate}%)`
+        : formatMoneyTriState(irpfAmount, locale),
+    },
     { label: locale === "es" ? "Total" : "Total", value: formatMoneyTriState(total, locale) },
     {
       label: locale === "es" ? "Saldo pendiente" : "Unpaid balance",
