@@ -160,9 +160,11 @@ function roundCurrency(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+const utf8Encoder = new TextEncoder();
+
 function approxJsonBytes(value: unknown): number {
   try {
-    return Buffer.byteLength(JSON.stringify(value ?? {}), "utf8");
+    return utf8Encoder.encode(JSON.stringify(value ?? {})).byteLength;
   } catch {
     return 0;
   }

@@ -23,6 +23,7 @@ import {
   applyOpenAIProfile,
   applyOpenAIReviewProfiles,
 } from "./openai-profile.js";
+import { registerOpenAI103CandidateTools } from "./openai-103/openai-expansion-103.js";
 import { registerAllPrompts } from "./prompts/register-all.js";
 import { redactPolicyOutput } from "./redaction.js";
 import { registerAllResources } from "./resources/register-all.js";
@@ -32,6 +33,7 @@ import { registerAllTools } from "./tools/register-all.js";
 
 export interface McpSurfaceComposition {
   readonly openaiMode: boolean;
+  readonly openaiCandidateV7?: boolean;
   readonly groupedMode: boolean;
   readonly includeDynamicResources: boolean;
   readonly claudeMode?: boolean;
@@ -48,10 +50,15 @@ export function localMcpSurfaceComposition(
   claudeMode = false,
   googleMode = false,
   museMode = false,
-  extra?: { readonly claudeCandidateNext?: boolean; readonly mcpAppsMode?: boolean },
+  extra?: {
+    readonly claudeCandidateNext?: boolean;
+    readonly mcpAppsMode?: boolean;
+    readonly openaiCandidateV7?: boolean;
+  },
 ): McpSurfaceComposition {
   return {
     openaiMode,
+    ...(extra?.openaiCandidateV7 ? { openaiCandidateV7: true } : {}),
     groupedMode,
     includeDynamicResources: true,
     claudeMode,
@@ -68,10 +75,15 @@ export function remoteMcpSurfaceComposition(
   claudeMode = false,
   googleMode = false,
   museMode = false,
-  extra?: { readonly claudeCandidateNext?: boolean; readonly mcpAppsMode?: boolean },
+  extra?: {
+    readonly claudeCandidateNext?: boolean;
+    readonly mcpAppsMode?: boolean;
+    readonly openaiCandidateV7?: boolean;
+  },
 ): McpSurfaceComposition {
   return {
     openaiMode,
+    ...(extra?.openaiCandidateV7 ? { openaiCandidateV7: true } : {}),
     groupedMode,
     includeDynamicResources: false,
     claudeMode,
@@ -117,6 +129,12 @@ export function registerMcpSurface(
   }
   if (options.mcpAppsMode && activeModes > 0) {
     throw new Error("FRIHET_MCP_APPS cannot be combined with reviewed/restricted connector profiles");
+  }
+  if (options.openaiCandidateV7 && !options.openaiMode) {
+    throw new Error("FRIHET_OPENAI_CANDIDATE_V7 requires FRIHET_OPENAI_MODE=true");
+  }
+  if (options.openaiCandidateV7 && options.groupedMode) {
+    throw new Error("FRIHET_OPENAI_CANDIDATE_V7 cannot be combined with grouped tool mode");
   }
   installOutputPolicyBoundary(server);
   if (options.claudeMode) {
@@ -186,7 +204,10 @@ export function registerMcpSurface(
       });
     }
   } else if (options.openaiMode) {
-    applyOpenAIProfile(server);
+    applyOpenAIProfile(
+      server,
+      options.openaiCandidateV7 ? { candidateVersion: "v7" } : undefined,
+    );
   }
 
   if (!options.openaiMode && !options.googleMode && !options.museMode) {
@@ -213,6 +234,9 @@ export function registerMcpSurface(
     applyEffectPolicy(server);
   }
   registerAllTools(server, client);
+  if (options.openaiMode && options.openaiCandidateV7) {
+    registerOpenAI103CandidateTools(server, client);
+  }
   applyFiscalAliases(server);
   if (options.mcpAppsMode) {
     registerMcpApps(server, client);
