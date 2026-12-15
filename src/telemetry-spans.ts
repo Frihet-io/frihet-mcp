@@ -574,6 +574,7 @@ export class ScopedContextReadCache<T = unknown> {
   private readonly entries = new Map<string, CacheEntry<T>>();
   private readonly inFlight = new Map<string, InFlightEntry<T>>();
   private readonly workspaceEpochs = new Map<string, number>();
+  private clearEpoch = 0;
 
   private hits = 0;
   private misses = 0;
@@ -666,6 +667,7 @@ export class ScopedContextReadCache<T = unknown> {
 
     this.misses += 1;
     const startEpoch = this.getWorkspaceEpoch(workspaceScopeKey);
+    const startClearEpoch = this.clearEpoch;
     const flight: InFlightEntry<T> = {
       workspaceScopeKey,
       promise: undefined as unknown as Promise<T>,
@@ -674,8 +676,8 @@ export class ScopedContextReadCache<T = unknown> {
     flight.promise = (async () => {
       try {
         const loaded = await loader();
-        // Only populate cache if the workspace was not invalidated mid-flight.
-        if (this.getWorkspaceEpoch(workspaceScopeKey) === startEpoch) {
+        // Only populate cache if neither clear() nor workspace invalidation happened mid-flight.
+        if (this.clearEpoch === startClearEpoch && this.getWorkspaceEpoch(workspaceScopeKey) === startEpoch) {
           this.set(scope, loaded);
         }
         return loaded;
@@ -714,6 +716,7 @@ export class ScopedContextReadCache<T = unknown> {
   }
 
   clear(): void {
+    this.clearEpoch += 1;
     this.entries.clear();
     this.inFlight.clear();
     this.workspaceEpochs.clear();

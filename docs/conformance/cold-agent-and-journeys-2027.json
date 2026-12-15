@@ -130,12 +130,12 @@
             "errorCount": 0,
             "coldCount": 1,
             "warmCount": 23,
-            "p50Ms": 1.6609169999996993,
-            "p95Ms": 147.5538330000004,
-            "coldP95Ms": 3.4362500000002,
-            "warmP95Ms": 147.5538330000004,
-            "totalMs": 754.2437099999988,
-            "maxMs": 154.63137499999993
+            "p50Ms": 3.6485830000001442,
+            "p95Ms": 624.7728329999991,
+            "coldP95Ms": 8.995624999999563,
+            "warmP95Ms": 624.7728329999991,
+            "totalMs": 3094.759000000002,
+            "maxMs": 783.7129580000001
           },
           "domain_fiscal_transform": {
             "count": 0,
@@ -166,12 +166,12 @@
             "errorCount": 0,
             "coldCount": 1,
             "warmCount": 23,
-            "p50Ms": 0.02345900000000256,
-            "p95Ms": 0.11141600000019025,
-            "coldP95Ms": 0.11141600000019025,
-            "warmP95Ms": 0.08454200000005585,
-            "totalMs": 0.879540000000361,
-            "maxMs": 0.15558299999975134
+            "p50Ms": 0.04474999999911233,
+            "p95Ms": 1.0326659999991534,
+            "coldP95Ms": 3.5049589999998716,
+            "warmP95Ms": 0.6518749999995634,
+            "totalMs": 6.270415999993929,
+            "maxMs": 3.5049589999998716
           }
         },
         "dominantStage": "upstream_api"
@@ -195,7 +195,7 @@
       "stepsSucceeded": 5,
       "passed": true,
       "payloadBytesTotal": 22231,
-      "coldProcessSessionMs": 4304.21,
+      "coldProcessSessionMs": 23551.602,
       "steps": [
         {
           "toolName": "get_business_context",
@@ -719,8 +719,8 @@
   "toolSchemaFootprint": {
     "fullCatalog": {
       "toolCount": 168,
-      "schemaBytes": 398863,
-      "estimatedTokens": 99716
+      "schemaBytes": 398946,
+      "estimatedTokens": 99737
     },
     "openaiV8": {
       "toolCount": 52,
@@ -737,8 +737,8 @@
     },
     "groupedDiscovery": {
       "toolCount": 171,
-      "schemaBytes": 354712,
-      "estimatedTokens": 88678,
+      "schemaBytes": 354795,
+      "estimatedTokens": 88699,
       "reductionVsFullPct": 11.1
     }
   },
@@ -765,8 +765,8 @@
       "maxStepBytes": 4502,
       "estimatedTokens": 2711,
       "estimatedCostUsd": 0.008133,
-      "p50Ms": 23.831,
-      "p95Ms": 26.412
+      "p50Ms": 40.952,
+      "p95Ms": 68.901
     },
     {
       "id": "J2",
@@ -780,8 +780,8 @@
       "maxStepBytes": 1571,
       "estimatedTokens": 775,
       "estimatedCostUsd": 0.002325,
-      "p50Ms": 5.364,
-      "p95Ms": 179.805
+      "p50Ms": 8.089,
+      "p95Ms": 544.928
     },
     {
       "id": "J3",
@@ -795,8 +795,8 @@
       "maxStepBytes": 1163,
       "estimatedTokens": 802,
       "estimatedCostUsd": 0.002406,
-      "p50Ms": 7.69,
-      "p95Ms": 28.988
+      "p50Ms": 48.881,
+      "p95Ms": 100.459
     },
     {
       "id": "J4",
@@ -810,8 +810,8 @@
       "maxStepBytes": 2516,
       "estimatedTokens": 1237,
       "estimatedCostUsd": 0.003711,
-      "p50Ms": 5.58,
-      "p95Ms": 5.646
+      "p50Ms": 39.368,
+      "p95Ms": 65.512
     },
     {
       "id": "J5",
@@ -825,8 +825,8 @@
       "maxStepBytes": 3179,
       "estimatedTokens": 1353,
       "estimatedCostUsd": 0.004059,
-      "p50Ms": 3.419,
-      "p95Ms": 5.828
+      "p50Ms": 5.356,
+      "p95Ms": 15.795
     },
     {
       "id": "J6",
@@ -840,8 +840,8 @@
       "maxStepBytes": 1020,
       "estimatedTokens": 435,
       "estimatedCostUsd": 0.001305,
-      "p50Ms": 1.378,
-      "p95Ms": 1.733
+      "p50Ms": 5.645,
+      "p95Ms": 6.676
     },
     {
       "id": "J7",
@@ -855,8 +855,8 @@
       "maxStepBytes": 2967,
       "estimatedTokens": 848,
       "estimatedCostUsd": 0.002544,
-      "p50Ms": 1.633,
-      "p95Ms": 1.966
+      "p50Ms": 2.086,
+      "p95Ms": 2.259
     },
     {
       "id": "J8",
@@ -870,8 +870,8 @@
       "maxStepBytes": 5310,
       "estimatedTokens": 1611,
       "estimatedCostUsd": 0.004833,
-      "p50Ms": 3.056,
-      "p95Ms": 3.408
+      "p50Ms": 20.343,
+      "p95Ms": 40.108
     }
   ]
 }

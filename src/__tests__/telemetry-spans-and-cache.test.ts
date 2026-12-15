@@ -524,5 +524,22 @@ describe("ScopedContextReadCache", () => {
       assert.equal(key.includes(fpA), false);
       assert.equal(key.includes(fpB), false);
     }
+
+    // clear() while getOrLoad is in-flight must NOT populate stale pre-clear data on settle
+    let releaseClearedFlight!: () => void;
+    const clearRacePromise = cache.getOrLoad(
+      { workspaceScopeKey: "ws_clear_race", credentialFingerprint: fpA },
+      () => new Promise<{ tenant: string }>((resolve) => {
+        releaseClearedFlight = () => resolve({ tenant: "stale-pre-clear" });
+      }),
+    );
+    cache.clear();
+    releaseClearedFlight();
+    const clearRaceResult = await clearRacePromise;
+    assert.deepEqual(clearRaceResult, { tenant: "stale-pre-clear" });
+    assert.equal(
+      cache.get({ workspaceScopeKey: "ws_clear_race", credentialFingerprint: fpA }),
+      undefined,
+    );
   });
 });

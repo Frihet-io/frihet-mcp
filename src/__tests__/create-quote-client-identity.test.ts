@@ -44,11 +44,20 @@ describe("create_quote client identity (#344)", () => {
     assert.equal(body.status, "draft");
   });
 
-  test("clientName + createClientIfMissing is forwarded cleanly", async (t) => {
+  test("clientName + createClientIfMissing (omitted default true, explicit true, and explicit false) behaves consistently with create_invoice", async (t) => {
     const { backend, requests } = await erpServer(t, (_req, res) => {
       res.end(JSON.stringify({ data: createdQuote }));
     });
     const client = await mcpSurface(t, backend);
+
+    const omittedDefault = await client.callTool({
+      name: "create_quote",
+      arguments: {
+        clientName: "Cliente Default",
+        items: ITEMS,
+      },
+    });
+    assert.equal(omittedDefault.isError, undefined);
 
     const optIn = await client.callTool({
       name: "create_quote",
@@ -59,8 +68,15 @@ describe("create_quote client identity (#344)", () => {
       },
     });
     assert.equal(optIn.isError, undefined);
-    assert.equal(requests.length, 1);
-    const body = JSON.parse(requests[0]!.body) as Record<string, unknown>;
+    assert.equal(requests.length, 2);
+
+    const bodyDefault = JSON.parse(requests[0]!.body) as Record<string, unknown>;
+    assert.equal(bodyDefault.clientName, "Cliente Default");
+    assert.equal("createClientIfMissing" in bodyDefault, false);
+    assert.equal("clientId" in bodyDefault, false);
+    assert.equal(bodyDefault.status, "draft");
+
+    const body = JSON.parse(requests[1]!.body) as Record<string, unknown>;
     assert.equal(body.clientName, "Cliente Ejemplo");
     assert.equal(body.createClientIfMissing, true);
     assert.equal("clientId" in body, false);

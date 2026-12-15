@@ -374,11 +374,18 @@ async function runSimulatedColdExecutionAndStageMetrics(taskResults) {
     let tasksVerified = 0;
     let executionPayloadBytes = 0;
 
+    const invokedToolByTask = {
+      "CA-02": "review_today",
+      "CA-12": "list_time_entries",
+      "CA-22": "review_reconciliation",
+    };
+
     for (let i = 0; i < taskResults.length; i++) {
       const task = taskResults[i];
       const execFn = taskCallPlan[task.id];
       const coldStart = i === 0;
-      const ctx = { toolName: task.resolvedTool, coldStart, surface: "bench" };
+      const invokedTool = invokedToolByTask[task.id] ?? task.resolvedTool;
+      const ctx = { toolName: invokedTool, coldStart, surface: "bench" };
       const res = await recorder.measureStage("upstream_api", ctx, () => execFn(i));
       const wireBytes = await recorder.measureStage("mcp_wire_serialize", ctx, () => extractResultBytes(res));
       executionPayloadBytes += wireBytes;

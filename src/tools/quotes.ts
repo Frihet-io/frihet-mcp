@@ -193,7 +193,7 @@ export function registerQuoteTools(server: McpServer, client: IFrihetClient): vo
         createClientIfMissing: z
           .boolean()
           .optional()
-          .describe("Opt-in: create client automatically if no exact match exists / Crear cliente automaticamente si no existe"),
+          .describe("Only with clientName: false = fail instead of creating a client when no name matches (default true) / Solo con clientName: false = falla en lugar de crear un cliente si no hay coincidencia"),
         items: z
           .array(quoteItemSchema)
           .min(1)

@@ -381,6 +381,20 @@ export function assertBaselineSnapshotConsistency(
       `Baseline snapshot openaiChatgpt.livePackageVersion "${liveOpenAiVersion}" mismatches ${openAiPluginRel} version "${openAiPlugin?.version ?? ""}".`,
     );
   }
+  const inReviewVersion = snapshot?.openaiChatgpt?.inReviewPackageVersion;
+  if (typeof inReviewVersion === "string" && inReviewVersion.length > 0 && inReviewVersion === liveOpenAiVersion) {
+    throw new Error(
+      `Stale openaiChatgpt snapshot: livePackageVersion "${liveOpenAiVersion}" duplicates inReviewPackageVersion "${inReviewVersion}".`,
+    );
+  }
+  if (
+    existsSync(join(rootDir, "marketplace/openai-1.0.4/plugin.json")) &&
+    liveOpenAiVersion === "1.0.3"
+  ) {
+    throw new Error(
+      `Stale openaiChatgpt.livePackageVersion "1.0.3" while marketplace/openai-1.0.4 is published live.`,
+    );
+  }
 
   const claudeStatus = String(snapshot?.claudeAnthropic?.directoryStatus ?? "");
   if (/\b(?:CHANGES_REQUESTED|REJECTED)\b/i.test(claudeStatus)) {
