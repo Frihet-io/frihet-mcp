@@ -11,6 +11,8 @@ import {
   OUTPUT_MD_REL,
   STATE_LAYERS,
   TRACK_IDS,
+  VERIFIED_BASELINE_SNAPSHOT,
+  assertBaselineSnapshotConsistency,
   buildReleaseTrainMatrix,
   detectSdkTrack,
   renderReleaseTrainMarkdown,
@@ -37,6 +39,7 @@ const REQUIRED_REPO_FILES = [
   "marketplace/openai-1.0.4/chatgpt-app-submission.json",
   "marketplace/openai-1.0.5/plugin.json",
   "marketplace/openai-1.0.5/chatgpt-app-submission.json",
+  "marketplace/anthropic/claude-connector-listing.json",
   "plugins/claude/frihet-erp/.claude-plugin/plugin.json",
   "plugins/claude/operational/.claude-plugin/plugin.json",
   "src/__tests__/claude-next-candidate-333.test.ts",
@@ -100,14 +103,23 @@ describe("prepare-release-train-matrix", () => {
     assert.equal(byId.remote_full_worker.states.LIVE.version, "2.0.2");
     assert.equal(byId.remote_full_worker.repoCheck.fullOauthHoldEnforced, true);
 
-    assert.equal(byId.openai_chatgpt.states.LIVE.version, "1.0.3");
-    assert.equal(byId.openai_chatgpt.states.IN_REVIEW.version, "1.0.4");
+    assert.equal(matrix.baselineVerifiedAtIso, "2026-12-15T20:30:00Z");
+    assert.equal(matrix.oauthSlidingRenewalPr311.pr, "#311");
+    assert.equal(matrix.oauthSlidingRenewalPr311.branch, "fix/oauth-sliding-renewal");
+    assert.equal(matrix.oauthSlidingRenewalPr311.isDraft, true);
+
+    assert.equal(byId.openai_chatgpt.states.LIVE.version, "1.0.4");
+    assert.equal(byId.openai_chatgpt.states.IN_REVIEW.version, null);
+    assert.match(byId.openai_chatgpt.states.LIVE.detail, /Published \(public directory worldwide/);
+    assert.match(byId.openai_chatgpt.states.LIVE.detail, /77f7aefe/);
     assert.equal(byId.openai_chatgpt.repoCheck.v104Preserved.toolCount, 37);
     assert.deepEqual(byId.openai_chatgpt.repoCheck.v104Preserved.countries, []);
     assert.equal(byId.openai_chatgpt.repoCheck.v105Staged.toolCount, 52);
     assert.equal(byId.openai_chatgpt.repoCheck.v105Staged.skillsCount, 6);
 
     assert.equal(byId.claude_anthropic.states.LIVE.version, "1.18.0-preview.5");
+    assert.match(byId.claude_anthropic.states.LIVE.detail, /Connector PUBLISHED at claude\.ai\/directory\/frihet/);
+    assert.doesNotMatch(byId.claude_anthropic.states.IN_REVIEW.detail, /CHANGES_REQUESTED/);
     assert.equal(byId.claude_anthropic.repoCheck.nextCandidate333Present, true);
 
     assert.equal(byId.frihet_sdk.repoCheck.detectionSource, "baseline_snapshot");
@@ -197,6 +209,73 @@ describe("prepare-release-train-matrix", () => {
     assert.deepEqual(parsed.errors, []);
     assert.equal(parsed.runtime.sdk.detectionSource, "baseline_snapshot");
     assert.equal(parsed.matrix.tracks.length, 6);
+  });
+
+  test("assertBaselineSnapshotConsistency fails closed on stale or mismatched snapshots", () => {
+    assert.doesNotThrow(() => assertBaselineSnapshotConsistency(REPO_ROOT, VERIFIED_BASELINE_SNAPSHOT));
+
+    // 1. Missing or non-ISO verifiedAtIso
+    assert.throws(
+      () => assertBaselineSnapshotConsistency(REPO_ROOT, { ...VERIFIED_BASELINE_SNAPSHOT, verifiedAtIso: undefined }),
+      /verifiedAtIso/,
+    );
+    assert.throws(
+      () => assertBaselineSnapshotConsistency(REPO_ROOT, { ...VERIFIED_BASELINE_SNAPSHOT, verifiedAtIso: "2026-12-15" }),
+      /verifiedAtIso/,
+    );
+    assert.throws(
+      () => assertBaselineSnapshotConsistency(REPO_ROOT, { ...VERIFIED_BASELINE_SNAPSHOT, verifiedAtIso: "not-a-timestamp" }),
+      /verifiedAtIso/,
+    );
+
+    // 2. Missing marketplace/openai-<ver>/plugin.json or version mismatch
+    assert.throws(
+      () =>
+        assertBaselineSnapshotConsistency(REPO_ROOT, {
+          ...VERIFIED_BASELINE_SNAPSHOT,
+          openaiChatgpt: { ...VERIFIED_BASELINE_SNAPSHOT.openaiChatgpt, livePackageVersion: "1.0.99" },
+        }),
+      /lacks matching marketplace\/openai-1\.0\.99\/plugin\.json/,
+    );
+
+    const tmpRoot = createIsolatedRepoFixture();
+    try {
+      const plugin104Path = join(tmpRoot, "marketplace/openai-1.0.4/plugin.json");
+      const plugin104 = JSON.parse(readFileSync(plugin104Path, "utf8"));
+      plugin104.version = "1.0.3";
+      writeFileSync(plugin104Path, JSON.stringify(plugin104, null, 2), "utf8");
+
+      assert.throws(
+        () => assertBaselineSnapshotConsistency(tmpRoot, VERIFIED_BASELINE_SNAPSHOT),
+        /mismatches marketplace\/openai-1\.0\.4\/plugin\.json version "1\.0\.3"/,
+      );
+    } finally {
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
+
+    // 3. Stale CHANGES_REQUESTED or REJECTED while claude-connector-listing.json has published/clean disclosure
+    assert.throws(
+      () =>
+        assertBaselineSnapshotConsistency(REPO_ROOT, {
+          ...VERIFIED_BASELINE_SNAPSHOT,
+          claudeAnthropic: {
+            ...VERIFIED_BASELINE_SNAPSHOT.claudeAnthropic,
+            directoryStatus: "Connector Directory listing in CHANGES_REQUESTED (#214)",
+          },
+        }),
+      /Stale claudeAnthropic\.directoryStatus/,
+    );
+    assert.throws(
+      () =>
+        assertBaselineSnapshotConsistency(REPO_ROOT, {
+          ...VERIFIED_BASELINE_SNAPSHOT,
+          claudeAnthropic: {
+            ...VERIFIED_BASELINE_SNAPSHOT.claudeAnthropic,
+            directoryStatus: "Listing REJECTED",
+          },
+        }),
+      /Stale claudeAnthropic\.directoryStatus/,
+    );
   });
 
   test("generated artifacts contain zero no-public-leak forbidden strings", () => {
