@@ -613,55 +613,104 @@ function emptyOrErrorEnvelope(params: {
   };
 }
 
+const TEXT_ENCODER = new TextEncoder();
+
+function boundFallbackMarkdown(
+  headerLines: readonly string[],
+  bodyLines: readonly string[],
+  footerLines: readonly string[],
+  moreLabel: (omitted: number) => string,
+  maxBytes = 3960,
+): string {
+  const head = headerLines.join("\n");
+  const footer = footerLines.filter(Boolean).join("\n");
+  let used = TEXT_ENCODER.encode(head).byteLength + (footer ? TEXT_ENCODER.encode("\n\n" + footer).byteLength : 0);
+  const kept: string[] = [];
+  for (let i = 0; i < bodyLines.length; i++) {
+    const line = bodyLines[i]!;
+    const left = bodyLines.length - (i + 1);
+    const reserve = left > 0 ? TEXT_ENCODER.encode("\n" + moreLabel(left)).byteLength : 0;
+    const cost = TEXT_ENCODER.encode("\n" + line).byteLength;
+    if (used + cost + reserve > maxBytes) {
+      kept.push(moreLabel(bodyLines.length - i));
+      break;
+    }
+    kept.push(line);
+    used += cost;
+  }
+  let out = [head, ...kept, ...(footer ? ["", footer] : [])].join("\n");
+  while (TEXT_ENCODER.encode(out).byteLength > 4095 && out.length > 0) {
+    out = out.slice(0, -16).trimEnd() + "…";
+  }
+  return out;
+}
+
 /**
- * Format compact plain-text fallback equivalent to the visual table for non-UI clients.
+ * Format compact scannable Markdown fallback equivalent to the visual table for non-UI clients (< 4 KB).
  */
 export function formatInvoiceReviewText(model: InvoiceReviewViewModel): string {
-  const lines: string[] = [
-    `${model.title} — ${model.subtitle} [${model.provenance.source}]`,
+  const headerLines: string[] = [
+    `## ${model.title}`,
+    `_${model.subtitle}_ · \`${model.provenance.source}\``,
   ];
 
   if (model.error) {
-    lines.push(
-      `${trLocale(model.locale, { es: "Estado", en: "Status", sv: "Status" })}: ${model.state} — ${model.error.message}`,
-      `${trLocale(model.locale, { es: "Siguiente paso", en: "Next step", sv: "Nästa steg" })}: ${model.error.remediation}`,
-    );
-    return lines.join("\n");
+    return [
+      ...headerLines,
+      `**${trLocale(model.locale, { es: "Estado", en: "Status", sv: "Status" })}:** ${model.state} — ${model.error.message}`,
+      `**${trLocale(model.locale, { es: "Siguiente paso", en: "Next step", sv: "Nästa steg" })}:** ${model.error.remediation}`,
+    ].join("\n");
   }
 
   if (model.state === "empty") {
-    lines.push(trLocale(model.locale, {
-      es: "Sin facturas para los filtros actuales.",
-      en: "No invoices match the current filter.",
-      sv: "Inga fakturor matchar aktuellt filter.",
-    }));
-    return lines.join("\n");
+    return [
+      ...headerLines,
+      trLocale(model.locale, {
+        es: "_Sin facturas para los filtros actuales._",
+        en: "_No invoices match the current filter._",
+        sv: "_Inga fakturor matchar aktuellt filter._",
+      }),
+    ].join("\n");
   }
 
+  headerLines.push("", `### ${trLocale(model.locale, { es: "KPIs y totales", en: "KPIs & totals", sv: "Nyckeltal och summor" })}`);
   for (const card of model.data.cards) {
-    lines.push(`- ${card.label}: ${card.value}${card.note ? ` (${card.note})` : ""}`);
+    headerLines.push(`- **${card.label}:** ${card.value}${card.note ? ` (${card.note})` : ""}`);
   }
 
+  const bodyLines: string[] = [""];
   if (model.data.detail) {
     const d = model.data.detail;
-    lines.push("", d.heading);
-    for (const f of d.fields) lines.push(`  • ${f.label}: ${f.value}`);
+    bodyLines.push(`### ${d.heading}`, `_${d.subheading}_`);
+    for (const f of d.fields) bodyLines.push(`- **${f.label}:** ${f.value}`);
     if (d.items.length > 0) {
-      lines.push(trLocale(model.locale, { es: "  Conceptos:", en: "  Line items:", sv: "  Rader:" }));
-      for (const it of d.items) lines.push(`    - ${it.description} (${it.quantity} × ${it.unitPrice})`);
+      bodyLines.push(`**${trLocale(model.locale, { es: "Conceptos", en: "Line items", sv: "Rader" })}:**`);
+      for (const it of d.items) bodyLines.push(`- ${it.description} (${it.quantity} × ${it.unitPrice})`);
     }
   } else {
-    lines.push("");
+    bodyLines.push(`### ${trLocale(model.locale, { es: "Facturas", en: "Invoices", sv: "Fakturor" })} (${model.pagination.returned}/${model.pagination.total})`);
     const dueLbl = trLocale(model.locale, { es: "vence", en: "due", sv: "förfaller" });
     const balLbl = trLocale(model.locale, { es: "saldo", en: "balance", sv: "saldo" });
     for (const row of model.data.rows) {
-      lines.push(
-        `• ${row.cells.number} | ${row.cells.client} | ${row.status} | `
+      bodyLines.push(
+        `- **${row.cells.number}** · ${row.cells.client} | ${row.status} | `
         + `${dueLbl}=${row.cells.due} | total=${row.cells.total} | ${balLbl}=${row.cells.balance}`,
       );
     }
   }
 
-  lines.push("", `${model.data.note}`, `Provenance: ${model.provenance.tools.join(", ")} @ ${model.provenance.fetchedAt}`);
-  return lines.join("\n");
+  const footerLines = [
+    model.data.note,
+    `Provenance: ${model.provenance.tools.join(", ")} @ ${model.provenance.fetchedAt}`,
+  ];
+  return boundFallbackMarkdown(
+    headerLines,
+    bodyLines,
+    footerLines,
+    (n) => trLocale(model.locale, {
+      es: `… (+${n} más; usa \`limit\`/\`offset\`)`,
+      en: `… (+${n} more; use \`limit\`/\`offset\`)`,
+      sv: `… (+${n} till; använd \`limit\`/\`offset\`)`,
+    }),
+  );
 }

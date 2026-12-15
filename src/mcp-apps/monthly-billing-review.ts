@@ -1157,49 +1157,94 @@ function emptyOrErrorEnvelope(params: {
   };
 }
 
-/** Format compact plain-text fallback equivalent for non-UI MCP hosts. */
+const TEXT_ENCODER = new TextEncoder();
+
+function boundFallbackMarkdown(
+  headerLines: readonly string[],
+  bodyLines: readonly string[],
+  footerLines: readonly string[],
+  moreLabel: (omitted: number) => string,
+  maxBytes = 3960,
+): string {
+  const head = headerLines.join("\n");
+  const footer = footerLines.filter(Boolean).join("\n");
+  let used = TEXT_ENCODER.encode(head).byteLength + (footer ? TEXT_ENCODER.encode("\n\n" + footer).byteLength : 0);
+  const kept: string[] = [];
+  for (let i = 0; i < bodyLines.length; i++) {
+    const line = bodyLines[i]!;
+    const left = bodyLines.length - (i + 1);
+    const reserve = left > 0 ? TEXT_ENCODER.encode("\n" + moreLabel(left)).byteLength : 0;
+    const cost = TEXT_ENCODER.encode("\n" + line).byteLength;
+    if (used + cost + reserve > maxBytes) {
+      kept.push(moreLabel(bodyLines.length - i));
+      break;
+    }
+    kept.push(line);
+    used += cost;
+  }
+  let out = [head, ...kept, ...(footer ? ["", footer] : [])].join("\n");
+  while (TEXT_ENCODER.encode(out).byteLength > 4095 && out.length > 0) {
+    out = out.slice(0, -16).trimEnd() + "…";
+  }
+  return out;
+}
+
+/** Format compact scannable Markdown fallback equivalent for non-UI MCP hosts (< 4 KB). */
 export function formatMonthlyBillingReviewText(model: MonthlyBillingReviewViewModel): string {
-  const lines: string[] = [
-    `${model.title} — ${model.subtitle} [${model.provenance.source}]`,
+  const headerLines: string[] = [
+    `## ${model.title}`,
+    `_${model.subtitle}_ · \`${model.provenance.source}\``,
   ];
 
   if (model.error) {
-    lines.push(
-      `${trLocale(model.locale, { es: "Estado", en: "Status", sv: "Status" })}: ${model.state} — ${model.error.message}`,
-      `${trLocale(model.locale, { es: "Siguiente paso", en: "Next step", sv: "Nästa steg" })}: ${model.error.remediation}`,
-    );
-    return lines.join("\n");
+    return [
+      ...headerLines,
+      `**${trLocale(model.locale, { es: "Estado", en: "Status", sv: "Status" })}:** ${model.state} — ${model.error.message}`,
+      `**${trLocale(model.locale, { es: "Siguiente paso", en: "Next step", sv: "Nästa steg" })}:** ${model.error.remediation}`,
+    ].join("\n");
   }
 
+  headerLines.push("", `### ${trLocale(model.locale, { es: "KPIs y totales fiscales", en: "KPIs & fiscal totals", sv: "Nyckeltal och summor" })}`);
   for (const card of model.data.cards) {
-    lines.push(`- ${card.label}: ${card.value}${card.note ? ` (${card.note})` : ""}`);
+    headerLines.push(`- **${card.label}:** ${card.value}${card.note ? ` (${card.note})` : ""}`);
   }
 
+  const bodyLines: string[] = [""];
   if (model.data.detail) {
     const d = model.data.detail;
-    lines.push("", d.heading);
-    for (const f of d.fields) lines.push(`  • ${f.label}: ${f.value}`);
+    bodyLines.push(`### ${d.heading}`, `_${d.subheading}_`);
+    for (const f of d.fields) bodyLines.push(`- **${f.label}:** ${f.value}`);
     if (d.items.length > 0) {
-      lines.push(trLocale(model.locale, { es: "  Conceptos / entradas:", en: "  Items / entries:", sv: "  Rader / poster:" }));
-      for (const it of d.items) {
-        lines.push(`    - ${Object.values(it).join(" | ")}`);
-      }
+      bodyLines.push(`**${trLocale(model.locale, { es: "Conceptos / entradas", en: "Items / entries", sv: "Rader / poster" })}:**`);
+      for (const it of d.items) bodyLines.push(`- ${Object.values(it).join(" | ")}`);
     }
   } else if (model.data.rows.length > 0) {
-    lines.push("");
+    bodyLines.push(`### ${trLocale(model.locale, { es: "Candidatos", en: "Candidates", sv: "Kandidater" })} (${model.pagination.returned}/${model.pagination.total})`);
     for (const row of model.data.rows) {
-      lines.push(
-        `• [${row.cells.source}] ${row.cells.client} | ${row.cells.readiness} | ${row.cells.tax} | ${row.cells.amount} (key=${row.recommendedIdempotencyKey})`,
+      bodyLines.push(
+        `- **[${row.cells.source}]** ${row.cells.client} · ${row.cells.readiness} · ${row.cells.tax} · ${row.cells.amount} (\`key=${row.recommendedIdempotencyKey}\`)`,
       );
     }
   } else {
-    lines.push(trLocale(model.locale, {
-      es: "Sin candidatos de facturación mensual pendientes en este rango.",
-      en: "No pending monthly billing candidates found in this range.",
-      sv: "Inga väntande månadsfaktureringskandidater i valt intervall.",
+    bodyLines.push(trLocale(model.locale, {
+      es: "_Sin candidatos de facturación mensual pendientes en este rango._",
+      en: "_No pending monthly billing candidates found in this range._",
+      sv: "_Inga väntande månadsfaktureringskandidater i valt intervall._",
     }));
   }
 
-  lines.push("", model.data.note, `Provenance: ${model.provenance.tools.join(", ")} @ ${model.provenance.fetchedAt}`);
-  return lines.join("\n");
+  const footerLines = [
+    model.data.note,
+    `Provenance: ${model.provenance.tools.join(", ")} @ ${model.provenance.fetchedAt}`,
+  ];
+  return boundFallbackMarkdown(
+    headerLines,
+    bodyLines,
+    footerLines,
+    (n) => trLocale(model.locale, {
+      es: `… (+${n} más; ajusta \`limit\`)`,
+      en: `… (+${n} more; adjust \`limit\`)`,
+      sv: `… (+${n} till; justera \`limit\`)`,
+    }),
+  );
 }
