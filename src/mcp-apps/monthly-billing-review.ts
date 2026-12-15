@@ -817,7 +817,7 @@ export async function buildMonthlyBillingReview(
     if (exp.shouldBeInvoiced !== true) continue;
     if (nonEmptyString(exp.billedInvoiceId)) continue;
     const expId = nonEmptyString(exp.id) ?? `exp_${idx}`;
-    const expClientId = nonEmptyString(exp.clientId);
+    const expClientId = nonEmptyString(exp.billableClientId) ?? nonEmptyString(exp.clientId);
     if (input.clientId && expClientId !== input.clientId) continue;
 
     const expClientName =

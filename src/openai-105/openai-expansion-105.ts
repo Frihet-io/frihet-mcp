@@ -12,7 +12,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
 import type { IFrihetClient } from "../client-interface.js";
 import { computeAuthoritativeDocumentBreakdown } from "../fiscal-document-breakdown.js";
-import { validatePortalPayUrl } from "../invoice-payment-link.js";
+import { projectInvoicePaymentLinkOutput, type UpstreamInvoicePaymentLinkResponse } from "../invoice-payment-link.js";
 import { isLikelyGovernmentIdQuery } from "../openai-103/openai-expansion-103.js";
 import { openaiV7FiscalBreakdownSchema, toOpenAiV7FiscalBreakdown } from "../openai-v7/openai-v7-profile.js";
 import { buildFrihetAppUrl, findPossibleDuplicateExpense } from "../openai-v8/openai-v8-profile.js";
@@ -418,9 +418,12 @@ function isIsoDateInClosedPeriod(
 
 function isFinancialOrGovIdentifierQuery(raw: string): boolean {
   if (isLikelyGovernmentIdQuery(raw)) return true;
-  const compact = raw.replace(/[\s-]+/gu, "").toUpperCase();
+  const labelStripped = raw.replace(/\b(?:iban|ccc|cuenta|account|card|tarjeta|pan)\b\s*[:#=-]?/giu, " ");
+  const compact = labelStripped.replace(/[\s-]+/gu, "").toUpperCase();
   if (/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/u.test(compact)) return true;
   if (/^\d{13,19}$/u.test(compact)) return true;
+  if (/(?:^|[^A-Z0-9])[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){10,30}(?:$|[^A-Z0-9])/iu.test(labelStripped)) return true;
+  if (/(?:^|[^\d])(?:\d[\s-]*){13,19}(?:$|[^\d])/u.test(labelStripped)) return true;
   return false;
 }
 
@@ -708,7 +711,7 @@ export function registerOpenAI105CandidateTools(server: McpServer, client: IFrih
 
         const billableExpenses = (Array.isArray(expensesRes?.data) ? expensesRes.data : [])
           .filter((exp) => exp.shouldBeInvoiced === true && !exp.billedInvoiceId)
-          .filter((exp) => !clientId || exp.billableClientId === clientId)
+          .filter((exp) => !clientId || (exp.billableClientId ?? exp.clientId) === clientId)
           .slice(0, 25)
           .map((exp) => ({
             id: typeof exp.id === "string" ? exp.id : "unknown",
@@ -716,7 +719,12 @@ export function registerOpenAI105CandidateTools(server: McpServer, client: IFrih
             amount: typeof exp.amount === "number" && Number.isFinite(exp.amount) ? exp.amount : null,
             currency: typeof exp.currency === "string" ? exp.currency : defaultCurrency,
             date: typeof exp.date === "string" ? exp.date.slice(0, 10) : null,
-            billableClientId: typeof exp.billableClientId === "string" ? exp.billableClientId : null,
+            billableClientId:
+              typeof exp.billableClientId === "string"
+                ? exp.billableClientId
+                : typeof exp.clientId === "string"
+                  ? exp.clientId
+                  : null,
             markup: typeof exp.markup === "number" && Number.isFinite(exp.markup) ? exp.markup : null,
           }));
 
@@ -752,7 +760,7 @@ export function registerOpenAI105CandidateTools(server: McpServer, client: IFrih
 
         const result = {
           targetMonth,
-          lookbackRange: { from, to: `${targetMonth}-01` },
+          lookbackRange: { from, to },
           scannedCount: fetched.length,
           totalInRange,
           truncatedScan,
@@ -1099,6 +1107,8 @@ export function registerOpenAI105CandidateTools(server: McpServer, client: IFrih
                 ? safeDoc.documentNumber
                 : null;
             createdCount++;
+            if (resolvedClientId) existingTargetClients.add(`id:${resolvedClientId}`);
+            if (resolvedClientName) existingTargetClients.add(`name:${resolvedClientName.toLowerCase()}`);
             results.push({
               index,
               mode: sel.mode,
@@ -1594,18 +1604,25 @@ export function registerOpenAI105CandidateTools(server: McpServer, client: IFrih
           if (i < maxLinks) {
             try {
               const link = await client.getInvoicePaymentLink(invoiceId);
-              amountPaid = typeof link.amountPaid === "number" && Number.isFinite(link.amountPaid) ? link.amountPaid : null;
-              amountDue = typeof link.amountDue === "number" && Number.isFinite(link.amountDue) ? link.amountDue : null;
-              payable = typeof link.payable === "boolean" ? link.payable : null;
-              paymentState = typeof link.paymentState === "string" ? link.paymentState : null;
-              authoritySource = typeof link.authoritySource === "string" ? link.authoritySource : null;
-              authorityState = typeof link.authorityState === "string" ? link.authorityState : null;
-              const validatedPortalUrl = validatePortalPayUrl(link.paymentUrl, undefined, invoiceId);
-              authorizedPortalUrl = validatedPortalUrl.valid ? validatedPortalUrl.url : null;
-              if (authorityState === "verified" && amountDue !== null) {
+              const projected = projectInvoicePaymentLinkOutput(
+                link as UpstreamInvoicePaymentLinkResponse,
+                invoiceId,
+              );
+              amountPaid = projected.amountPaid;
+              amountDue = projected.amountDue;
+              payable = projected.payable;
+              paymentState = projected.paymentState;
+              authoritySource = projected.authoritySource;
+              authorityState = projected.authorityState;
+              authorizedPortalUrl = projected.authorizedPortalUrl;
+              if (
+                projected.authorityState === "verified"
+                && projected.amountDue !== null
+                && projected.currency.toUpperCase() === currency
+              ) {
                 curBucket.hasAnyVerified = true;
                 curBucket.verifiedCount++;
-                curBucket.verifiedAmountDueTotal = Math.round((curBucket.verifiedAmountDueTotal + amountDue) * 100) / 100;
+                curBucket.verifiedAmountDueTotal = Math.round((curBucket.verifiedAmountDueTotal + projected.amountDue) * 100) / 100;
               } else {
                 curBucket.unknownAuthorityCount++;
               }

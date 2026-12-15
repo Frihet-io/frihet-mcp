@@ -399,11 +399,11 @@ describe("2027 End-to-End Golden Business Journeys", () => {
               payable: false,
               unavailableReason: "authority_state_unknown" as const,
               paymentState: "unknown" as const,
-              paymentUrl: null,
+              paymentUrl: "https://app.frihet.io/pay/ws_1/inv_due_usd/tok_1234567890abcdef",
               currency: "USD",
               totalAmount: 500,
-              amountPaid: null,
-              amountDue: null,
+              amountPaid: 100,
+              amountDue: 400,
               authoritySource: "legacy_projection" as const,
               authorityState: "unknown" as const,
               tokenPolicy: { version: "v1" as const, expires: false as const, revalidatesOnOpenAndPay: true as const },
@@ -440,6 +440,9 @@ describe("2027 End-to-End Golden Business Journeys", () => {
       const eurBucket = sc.totalsByCurrency.find((b) => b.currency === "EUR")!;
       assert.equal(eurBucket.verifiedAmountDueTotal, 810);
       assert.equal(sc.priorityItems[0]?.authorizedPortalUrl, "https://app.frihet.io/pay/ws_1/inv_due_eur/tok_1234567890abcdef");
+      const usdItem = sc.priorityItems.find((p) => p.invoiceId === "inv_due_usd")!;
+      assert.equal(usdItem.amountDue, null, "Unknown authority must null unverified upstream balance");
+      assert.equal(usdItem.authorizedPortalUrl, null, "Unknown/unpayable authority must suppress portal link");
 
       const linkRead = await conn.client.callTool({ name: "get_invoice_payment_link", arguments: { id: "inv_due_eur" } });
       assert.notEqual(linkRead.isError, true);
@@ -549,6 +552,18 @@ describe("2027 End-to-End Golden Business Journeys", () => {
         arguments: { query: "ES9121000418450200051332" },
       });
       assert.equal(blockedIban.isError, true);
+
+      const blockedLabeledIban = await conn.client.callTool({
+        name: "search_workspace_context",
+        arguments: { query: "IBAN: ES91 2100 0418 4502 0005 1332" },
+      });
+      assert.equal(blockedLabeledIban.isError, true);
+
+      const blockedMixedCard = await conn.client.callTool({
+        name: "search_workspace_context",
+        arguments: { query: "Acme 4111 1111 1111 1111" },
+      });
+      assert.equal(blockedMixedCard.isError, true);
 
       const safe = await conn.client.callTool({
         name: "search_workspace_context",
