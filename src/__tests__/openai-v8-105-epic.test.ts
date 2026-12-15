@@ -88,7 +88,7 @@ function collectJsonSchemaKeys(schema: unknown, acc: Set<string> = new Set()): S
 }
 
 describe("OpenAI Connector v8 / 1.0.5 Epic Megasprint", () => {
-  test("exposes 44 tools & 3 OpenAI-safe ui:// resources in v8 without drifting v6 (33) or v7 (37)", async () => {
+  test("exposes 52 tools & 4 OpenAI-safe ui:// resources in v8 without drifting v6 (33) or v7 (37)", async () => {
     const v6Conn = await connectV8Server(makeV8MockClient(), "v6");
     const v7Conn = await connectV8Server(makeV8MockClient(), "v7");
     const v8Conn = await connectV8Server(makeV8MockClient(), "v8");
@@ -115,12 +115,13 @@ describe("OpenAI Connector v8 / 1.0.5 Epic Megasprint", () => {
       assert.deepEqual(uris, [
         "ui://frihet/expense-review.html",
         "ui://frihet/invoice-review.html",
+        "ui://frihet/monthly-billing-review.html",
         "ui://frihet/today-summary.html",
       ]);
       assert.equal(uris.includes("ui://frihet/reconciliation-review.html"), false);
       assert.equal(v8Tools.tools.some((t) => t.name === "review_reconciliation"), false);
 
-      for (const uiTool of ["review_today", "review_invoices", "review_expenses"]) {
+      for (const uiTool of ["review_today", "review_invoices", "review_expenses", "review_monthly_billing"]) {
         const descriptor = v8Tools.tools.find((t) => t.name === uiTool);
         assert.ok(descriptor, `${uiTool} must be exposed in v8`);
         const meta = descriptor._meta as { ui?: { resourceUri?: string } } | undefined;
@@ -208,6 +209,7 @@ describe("OpenAI Connector v8 / 1.0.5 Epic Megasprint", () => {
         ["review_today", { locale: "ja" }],
         ["review_invoices", { locale: "sv" }],
         ["review_expenses", { locale: "es" }],
+        ["review_monthly_billing", { targetMonth: "2026-12", locale: "fr" }],
       ] as const) {
         const res = await conn.client.callTool({ name: toolName, arguments: { ...args } });
         assert.notEqual(res.isError, true, `${toolName} failed: ${firstText(res)}`);
@@ -599,6 +601,66 @@ describe("OpenAI Connector v8 / 1.0.5 Epic Megasprint", () => {
       assert.equal(mismatch.isError, true);
       assert.match(firstText(mismatch), /already used with different expense parameters/i);
       assert.equal(createdExpenses.length, 1);
+    } finally {
+      await conn.close();
+    }
+  });
+
+  test("v8 1.0.5+ preserves seriesId on create_invoice, exposes list_series & period_close_status, and prevents double quote conversion", async () => {
+    const createdInvoices: Array<Record<string, unknown>> = [];
+    const api = makeV8MockClient({
+      listSeries: async () => ({ data: [{ id: "ser_custom", name: "Advisory", pattern: "ADV-{N}", prefix: "ADV-", purpose: "ordinary", documentFamily: "complete" }] }),
+      getCurrentPeriod: async () => ({ fiscalYear: "2026", fiscalYearStart: "01-01", status: "open", dateRange: { from: "2026-01-01", to: "2026-12-31" }, closing: null }),
+      getQuote: async (id) => ({
+        id,
+        clientId: "cli_1",
+        clientName: "Acme",
+        status: "accepted",
+        convertedInvoiceId: "inv_existing_99",
+        items: [{ description: "Work", quantity: 1, unitPrice: 100 }],
+      }),
+      createInvoice: async (payload) => {
+        createdInvoices.push(payload);
+        return {
+          id: "inv_ser_1",
+          documentNumber: "ADV-1",
+          clientName: "Acme",
+          issueDate: "2026-12-15",
+          dueDate: "2027-01-15",
+          status: "draft",
+          ...payload,
+        };
+      },
+    });
+
+    const conn = await connectV8Server(api, "v8");
+    try {
+      const series = await conn.client.callTool({ name: "list_series", arguments: {} });
+      assert.notEqual(series.isError, true);
+
+      const period = await conn.client.callTool({ name: "period_close_status", arguments: {} });
+      assert.notEqual(period.isError, true);
+
+      const inv = await conn.client.callTool({
+        name: "create_invoice",
+        arguments: {
+          clientId: "cli_1",
+          seriesId: "ser_custom",
+          taxRate: 7,
+          irpfRate: 7,
+          items: [{ description: "Advisory", quantity: 1, unitPrice: 1000 }],
+          confirm: true,
+        },
+      });
+      assert.notEqual(inv.isError, true, firstText(inv));
+      assert.equal(createdInvoices[0]?.seriesId, "ser_custom");
+
+      const blockedDoubleConv = await conn.client.callTool({
+        name: "convert_quote_to_draft_invoice",
+        arguments: { quoteId: "q_already", confirm: true },
+      });
+      assert.equal(blockedDoubleConv.isError, true);
+      assert.match(firstText(blockedDoubleConv), /already converted to invoice 'inv_existing_99'/i);
     } finally {
       await conn.close();
     }

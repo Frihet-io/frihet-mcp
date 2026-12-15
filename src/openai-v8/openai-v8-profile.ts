@@ -1,17 +1,20 @@
 /**
- * OpenAI Connector v8 / Package 1.0.5 epic candidate helpers (opt-in only).
+ * OpenAI Connector v8 / Package 1.0.5+ epic candidate helpers (opt-in only).
  *
  * Strictly isolated behind `FRIHET_OPENAI_CANDIDATE_V8=1` (`openaiCandidateV8: true`),
  * keeping `1.0.2` (33 tools), `1.0.3`/`1.0.4` (`v7`, 37 tools), Claude, and local/stdio
  * surfaces untouched.
  *
- * Expands the reviewed ChatGPT & Codex surface from 37 to 44 tools:
- * - 3 decoupled OpenAI-safe MCP Apps (`review_today`, `review_invoices`, `review_expenses`;
- *   excluding `review_reconciliation` because banking remains outside the OpenAI scope)
- * - 4 high-leverage billing workflows (`prepare_monthly_billing_plan`,
- *   `update_draft_invoice`, `convert_quote_to_draft_invoice`, `clone_invoice_to_draft`)
+ * Expands the reviewed ChatGPT & Codex surface from 37 to 52 tools across full business cycles:
+ * - 4 decoupled OpenAI-safe MCP Apps (`review_today`, `review_monthly_billing`,
+ *   `review_invoices`, `review_expenses`; excluding `review_reconciliation` because
+ *   banking remains outside the OpenAI scope)
+ * - 3 read-only core anchors (`get_invoice_payment_link`, `list_series`, `period_close_status`)
+ * - 8 workflow & lifecycle tools (`prepare_monthly_billing_plan`, `execute_monthly_billing_batch`,
+ *   `update_draft_invoice`, `convert_quote_to_draft_invoice`, `clone_invoice_to_draft`,
+ *   `prepare_receivables_collection_review`, `prepare_expense_document_inbox`, `search_workspace_context`)
  * - Pre-write anti-duplicate expense guard + `vendorId` + `idempotencyKey` on `create_expense`
- * - Canonical `appUrl` handoff links to `app.frihet.io` on single-record outputs
+ * - Optional `seriesId` on `create_invoice` + canonical `appUrl` handoff links on single-record outputs
  */
 
 import { z } from "zod/v4";
@@ -21,31 +24,42 @@ import { openaiV7FiscalBreakdownSchema } from "../openai-v7/openai-v7-profile.js
 
 export const OPENAI_V8_CANDIDATE_VERSION = "v8" as const;
 
-export const OPENAI_V8_ALLOWED_TOOL_COUNT = 44;
+export const OPENAI_V8_ALLOWED_TOOL_COUNT = 52;
 
 export const OPENAI_V8_MCP_APP_TOOLS: ReadonlySet<string> = new Set([
   "review_today",
+  "review_monthly_billing",
   "review_invoices",
   "review_expenses",
 ]);
 
 export const OPENAI_V8_EXTRA_INCLUDED_TOOLS: ReadonlySet<string> = new Set([
   "review_today",
+  "review_monthly_billing",
   "review_invoices",
   "review_expenses",
+  "get_invoice_payment_link",
+  "list_series",
+  "period_close_status",
   "prepare_monthly_billing_plan",
+  "execute_monthly_billing_batch",
   "update_draft_invoice",
   "convert_quote_to_draft_invoice",
   "clone_invoice_to_draft",
+  "prepare_receivables_collection_review",
+  "prepare_expense_document_inbox",
+  "search_workspace_context",
 ]);
 
 export const OPENAI_V8_CONFIRM_REQUIRED_TOOLS: ReadonlySet<string> = new Set([
+  "execute_monthly_billing_batch",
   "update_draft_invoice",
   "convert_quote_to_draft_invoice",
   "clone_invoice_to_draft",
 ]);
 
 export const OPENAI_V8_WEBHOOK_EVENT_TOOLS: ReadonlySet<string> = new Set([
+  "execute_monthly_billing_batch",
   "update_draft_invoice",
   "convert_quote_to_draft_invoice",
   "clone_invoice_to_draft",
@@ -126,6 +140,24 @@ export function customizeOpenAiV8CreateExpenseInputSchema(schema: unknown): unkn
 }
 
 export const OPENAI_V8_CREATE_EXPENSE_UNSTRIPPED = new Set<string>(["vendorId"]);
+export const OPENAI_V8_CREATE_INVOICE_UNSTRIPPED = new Set<string>(["seriesId"]);
+
+export function customizeOpenAiV8CreateInvoiceInputSchema(schema: unknown): unknown {
+  const shape = schema instanceof z.ZodObject
+    ? (schema.shape as Record<string, z.ZodTypeAny>)
+    : schema !== null && typeof schema === "object" && !Array.isArray(schema)
+      ? (schema as Record<string, z.ZodTypeAny>)
+      : undefined;
+  if (!shape || !shape.seriesId) return schema;
+  const seriesId = z
+    .string()
+    .trim()
+    .min(1)
+    .max(128)
+    .optional()
+    .describe("Optional invoice numbering series ID resolved from list_series / ID de serie de facturacion (opcional)");
+  return schema instanceof z.ZodObject ? schema.extend({ seriesId }) : { ...shape, seriesId };
+}
 
 export function resolveOpenAiV8StripFields(
   name: string,
@@ -134,6 +166,9 @@ export function resolveOpenAiV8StripFields(
   if (!baseStripFields) return undefined;
   if (name === "create_expense") {
     return baseStripFields.filter((f) => !OPENAI_V8_CREATE_EXPENSE_UNSTRIPPED.has(f));
+  }
+  if (name === "create_invoice") {
+    return baseStripFields.filter((f) => !OPENAI_V8_CREATE_INVOICE_UNSTRIPPED.has(f));
   }
   return baseStripFields;
 }
@@ -515,8 +550,77 @@ const reviewExpensesOutputSchema = z.object({
   }),
 });
 
+const reviewMonthlyBillingOutputSchema = z.object({
+  ...mcpAppEnvelopeSharedShape,
+  surface: z.literal("monthly-billing-review"),
+  data: z.object({
+    cards: z.array(summaryCardSchema),
+    columns: z.array(tableColumnSchema),
+    rows: z.array(
+      z.object({
+        id: z.string(),
+        cells: z.record(z.string(), z.string()),
+        status: z.string(),
+        detailArgs: z.object({ itemId: z.string() }).optional(),
+        sourceKind: z.enum([
+          "habitual_client",
+          "recurring_template",
+          "billable_hours",
+          "billable_expense",
+          "accepted_quote",
+        ]).optional(),
+        clientId: z.string().nullable().optional(),
+        clientName: z.string().optional(),
+        readiness: z.enum([
+          "ready_to_draft",
+          "already_billed",
+          "requires_user_choice",
+          "requires_user_rate",
+        ]).optional(),
+        alreadyBilledInTargetMonth: z.boolean().optional(),
+        taxConsistency: z.enum(["consistent", "varies_requires_user_choice"]).optional(),
+        rateStatus: z.enum(["stored_rate", "requires_user_rate"]).optional(),
+        amount: triStateAmountSchema.optional(),
+        recommendedIdempotencyKey: z.string().optional(),
+        appUrl: z.string().nullable().optional(),
+      }),
+    ),
+    detail: z.object({
+      id: z.string(),
+      heading: z.string(),
+      subheading: z.string(),
+      fields: z.array(z.object({ label: z.string(), value: z.string() })),
+      itemColumns: z.array(tableColumnSchema),
+      items: z.array(z.record(z.string(), z.string())),
+      appUrl: z.string().nullable(),
+      recommendedIdempotencyKey: z.string(),
+      mutationsExecuted: z.literal(0),
+    }).nullable(),
+    totalsByCurrency: z.record(z.string(), currencyBucketSchema),
+    seriesOptions: z.array(
+      z.object({
+        id: z.string(),
+        name: z.string(),
+        prefix: z.string().nullable(),
+        pattern: z.string().nullable(),
+        purpose: z.string().nullable(),
+      }),
+    ),
+    periodStatus: z.object({
+      fiscalYear: z.string().nullable(),
+      status: z.string(),
+      dateRangeFrom: z.string().nullable(),
+      dateRangeTo: z.string().nullable(),
+    }).nullable(),
+    appUrl: z.string().nullable().optional(),
+    mutationsExecuted: z.literal(0),
+    note: z.string(),
+  }),
+});
+
 export const OPENAI_V8_MCP_APP_OUTPUT_SCHEMAS: Readonly<Record<string, z.ZodObject<z.ZodRawShape>>> = {
   review_today: reviewTodayOutputSchema,
+  review_monthly_billing: reviewMonthlyBillingOutputSchema,
   review_invoices: reviewInvoicesOutputSchema,
   review_expenses: reviewExpensesOutputSchema,
 };
@@ -526,4 +630,23 @@ export const OPENAI_V8_DESCRIPTION_OVERRIDES: Readonly<Record<string, string>> =
     "Record a new dated business expense after explicit user authorization (confirm=true). Supports canonical `vendorId` (from search_vendors), optional `idempotencyKey`, and automatic pre-write duplicate detection across vendor, amount, and ±3-day window (override only with `allowPossibleDuplicate=true`). " +
     "Active owner-configured webhooks, admin/accountant Novu notifications, and referral activation credits may trigger per workspace settings. [openWorldHint: true — may notify eligible admins/accountants through Novu, may award referral credits, and may deliver full business events to owner-configured webhook endpoints.] " +
     "/ Registra un gasto fechado con `vendorId`, `idempotencyKey` y detección previa de posibles duplicados.",
+  create_invoice:
+    "Prepare a draft invoice that reserves an internal number, advances the workspace counter, and links an existing client by `clientId` (preferred after `search_clients`) or exact unambiguous `clientName`, with optional `seriesId` from `list_series`; always forces `status=\"draft\"` and never issues, emails, pays, cancels, hashes, or files with AEAT/VeriFactu. " +
+    "Supports `irpfRate` (withholding % subtracted from gross + indirect tax), `createClientIfMissing` (set false to refuse creating a new contact when `clientName` does not match), and `idempotencyKey` (replay identical retries safely; use a new key for a distinct draft). " +
+    "The draft counts toward monthly invoice usage even if optional PostHog analytics are declined; active owner-configured webhooks, admin/accountant Novu notifications, and referral activation credits may trigger per workspace settings. " +
+    "Requires confirm=true. [openWorldHint: true — may notify eligible admins/accountants through Novu, award referral credits, deliver full business events to owner-configured webhook endpoints, and send invoice analytics to PostHog's analytics service if the connected account has enabled analytics in Frihet.] " +
+    "/ Prepara un borrador de factura con `clientId`, `seriesId` opcional, `irpfRate` e `idempotencyKey` sin emitir, enviar ni presentar impuestos.",
+  get_invoice_payment_link:
+    "Read-only check of an invoice's signed client payment portal URL (`authorizedPortalUrl`) and authoritative balance (`totalAmount`, `amountPaid`, `amountDue`, `payable`, `authorityState`). " +
+    "Executes zero writes, creates zero Stripe Checkout sessions, initiates zero bank or card transfers, never emails the client, and leaves `amountDue` as `null` when payment authority is `unknown`. " +
+    "[openWorldHint: false — it only reads the authenticated Frihet workspace and verifies the signed portal link without charging, emailing, or mutating data.] " +
+    "/ Consulta en solo lectura el enlace de cobro verificado y el saldo pendiente autoritativo sin mover dinero ni crear cobros.",
+  list_series:
+    "List configured workspace invoice numbering series (`id`, `name`, `pattern`, `prefix`, `purpose`, `documentFamily`) in read-only mode so drafts use the right series before calling `create_invoice` or `execute_monthly_billing_batch`. Consumes no document number and executes zero writes. " +
+    "[openWorldHint: false — it only reads the authenticated Frihet workspace.] " +
+    "/ Lista en solo lectura las series de numeración de facturas del espacio sin consumir numeración.",
+  period_close_status:
+    "Check whether a fiscal year (`open` vs `closed`, inclusive date range, and nullable closing metrics) is open before preparing monthly drafts or expenses. Read-only only — period closing/reopening stays in the Frihet web app. " +
+    "[openWorldHint: false — it only reads the authenticated Frihet workspace.] " +
+    "/ Comprueba en solo lectura si un ejercicio fiscal está abierto o cerrado antes de registrar borradores o gastos.",
 };

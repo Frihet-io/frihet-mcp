@@ -23,7 +23,8 @@ export type McpAppSurfaceId =
   | "invoice-review"
   | "reconciliation-review"
   | "expense-review"
-  | "today-summary";
+  | "today-summary"
+  | "monthly-billing-review";
 
 export type McpAppStateKind =
   | "ready"

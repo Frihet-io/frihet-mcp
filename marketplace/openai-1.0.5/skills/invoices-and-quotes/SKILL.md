@@ -12,11 +12,11 @@ Work in the user's language across all 17 Frihet languages (`es`, `en`, `pt-BR`,
 
 ## Supported tools in this workflow
 
-- **Invoices (read-only):** `list_invoices`, `get_invoice`, `search_invoices`, `review_invoices` (visual interactive MCP App `ui://frihet/invoice-review.html` + plain-text equivalent)
-- **Invoices (write, requires `confirm: true`):** `create_invoice`, `update_draft_invoice`, `convert_quote_to_draft_invoice`, `clone_invoice_to_draft`
+- **Invoices (read-only):** `list_invoices`, `get_invoice`, `search_invoices`, `review_invoices` (visual interactive MCP App `ui://frihet/invoice-review.html` + plain-text equivalent), `list_series` (numbering series lookup), `get_invoice_payment_link` (read-only balance & verified link check)
+- **Invoices (write, requires `confirm: true`):** `create_invoice`, `update_draft_invoice`, `convert_quote_to_draft_invoice`, `clone_invoice_to_draft`, `execute_monthly_billing_batch`
 - **Quotes (read-only):** `list_quotes`, `get_quote`
 - **Quotes (write, requires `confirm: true`):** `create_quote`, `delete_quote`
-- **Supporting read-only lookups:** `prepare_monthly_billing_plan`, `get_business_context`, `get_daily_operational_brief`, `get_business_period_summary`, `search_clients`, `list_clients`, `get_client`, `list_products`, `get_product`
+- **Supporting read-only lookups:** `prepare_monthly_billing_plan`, `review_monthly_billing`, `prepare_receivables_collection_review`, `period_close_status`, `get_business_context`, `get_daily_operational_brief`, `get_business_period_summary`, `search_clients`, `list_clients`, `get_client`, `list_products`, `get_product`
 
 ## 1. Reading and searching invoices and quotes
 

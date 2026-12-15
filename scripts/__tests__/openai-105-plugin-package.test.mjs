@@ -18,6 +18,7 @@ const EXPECTED_SKILLS = [
   "frihet-workspace",
   "invoices-and-quotes",
   "monthly-billing-and-codex",
+  "receivables-and-collections",
 ];
 
 const EXPECTED_TRANSLATION_LOCALES = [
@@ -53,7 +54,7 @@ function parseFrontmatterDescription(markdown, skillPath) {
   return { description, body };
 }
 
-test("generate-openai-105-submission --check passes parity and official JSON schema for all 44 tools", () => {
+test("generate-openai-105-submission --check passes parity and official JSON schema for all 52 tools", () => {
   execFileSync(process.execPath, ["scripts/generate-openai-105-submission.mjs", "--check"], {
     cwd: root,
     stdio: "pipe",
@@ -63,15 +64,23 @@ test("generate-openai-105-submission --check passes parity and official JSON sch
   const ajv = new Ajv2020({ allErrors: true, strict: true });
   const validate = ajv.compile(schema);
   assert.equal(validate(submission), true, JSON.stringify(validate.errors));
-  assert.equal(Object.keys(submission.tools).length, 44);
+  assert.equal(Object.keys(submission.tools).length, 52);
   for (const requiredNewTool of [
     "review_today",
     "review_invoices",
     "review_expenses",
+    "review_monthly_billing",
     "prepare_monthly_billing_plan",
+    "execute_monthly_billing_batch",
     "update_draft_invoice",
     "convert_quote_to_draft_invoice",
     "clone_invoice_to_draft",
+    "prepare_receivables_collection_review",
+    "get_invoice_payment_link",
+    "prepare_expense_document_inbox",
+    "search_workspace_context",
+    "list_series",
+    "period_close_status",
   ]) {
     assert.ok(requiredNewTool in submission.tools, `Missing ${requiredNewTool} in 1.0.5 submission`);
   }
@@ -93,7 +102,7 @@ test("1.0.5 global plugin manifest opens worldwide distribution across 17 langua
   assert.deepEqual(pub.countries, []);
   assert.deepEqual(Object.keys(pub.translations).sort(), EXPECTED_TRANSLATION_LOCALES);
 
-  const bannedUserCopy = /\b(?:pyme|pymes|sme|smes|small business|verifactu|holded|aut[oó]nomos)\b|71\s+(?:countries|pa[ií]ses)|\b(?:3[137]|44)\s+tools\b|VICTOR BERTHELIUS PATO/iu;
+  const bannedUserCopy = /\b(?:pyme|pymes|sme|smes|small business|verifactu|holded|aut[oó]nomos)\b|71\s+(?:countries|pa[ií]ses)|\b(?:3[137]|44|52)\s+tools\b|VICTOR BERTHELIUS PATO/iu;
   assert.doesNotMatch(plugin.description, bannedUserCopy);
   assert.doesNotMatch(listing.longDescription, bannedUserCopy);
   assert.doesNotMatch(listing.longDescription, /\b(?:IRPF|IVA|IGIC|AEAT)\b/u);
@@ -111,10 +120,10 @@ test("1.0.5 global plugin manifest opens worldwide distribution across 17 langua
   assert.equal(mcp.mcpServers.frihet.url, "https://openai-mcp.frihet.io/mcp");
 });
 
-test("1.0.5 skills cover all 44 tools with 17-language jurisdiction-neutral guidance", () => {
+test("1.0.5 skills cover all 52 tools with 17-language jurisdiction-neutral guidance", () => {
   const submission = readJson("marketplace/openai-1.0.5/chatgpt-app-submission.json");
   const expectedTools = new Set(Object.keys(submission.tools));
-  assert.equal(expectedTools.size, 44);
+  assert.equal(expectedTools.size, 52);
 
   const covered = new Set();
   for (const skillName of EXPECTED_SKILLS) {
@@ -132,7 +141,7 @@ test("1.0.5 skills cover all 44 tools with 17-language jurisdiction-neutral guid
   assert.deepEqual([...covered].sort(), [...expectedTools].sort());
 });
 
-test("package-openai-plugin-105.py builds deterministic 10-entry frihet-1.0.5.zip without mutating frozen 1.0.2/1.0.3/1.0.4 assets", () => {
+test("package-openai-plugin-105.py builds deterministic 11-entry frihet-1.0.5.zip without mutating frozen 1.0.2/1.0.3/1.0.4 assets", () => {
   const guarded = [
     "marketplace/openai/plugin.json",
     "marketplace/openai/chatgpt-app-submission.json",
@@ -161,7 +170,7 @@ with zipfile.ZipFile(sys.argv[1], "r") as zf:
         "assets/frihet-composer.png", "assets/frihet-composer-dark.png", "assets/frihet-directory-dark.png",
         "skills/frihet-workspace/SKILL.md", "skills/invoices-and-quotes/SKILL.md",
         "skills/expenses-and-vendors/SKILL.md", "skills/clients-crm/SKILL.md",
-        "skills/monthly-billing-and-codex/SKILL.md",
+        "skills/monthly-billing-and-codex/SKILL.md", "skills/receivables-and-collections/SKILL.md",
     }
     assert set(zf.namelist()) == expected, f"Unexpected ZIP entries: {zf.namelist()}"
 `,

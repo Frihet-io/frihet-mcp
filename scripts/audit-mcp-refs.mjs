@@ -186,6 +186,7 @@ export function inspectPublishedArtifact(metadata, tarball, requestedVersion) {
       'review_reconciliation',
       'review_expenses',
       'review_today',
+      'review_monthly_billing',
     ])],
     ['package/dist/openai-103/openai-expansion-103.js', new Set([
       'get_daily_operational_brief', 'get_business_period_summary',
@@ -194,6 +195,8 @@ export function inspectPublishedArtifact(metadata, tarball, requestedVersion) {
     ['package/dist/openai-105/openai-expansion-105.js', new Set([
       'prepare_monthly_billing_plan', 'update_draft_invoice',
       'convert_quote_to_draft_invoice', 'clone_invoice_to_draft',
+      'execute_monthly_billing_batch', 'prepare_receivables_collection_review',
+      'prepare_expense_document_inbox', 'search_workspace_context',
     ])],
   ]);
   // 3.0.0 added dist/effect-policy.js, which wraps registration through a local

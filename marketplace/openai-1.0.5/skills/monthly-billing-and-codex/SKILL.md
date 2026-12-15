@@ -12,8 +12,8 @@ Work in the user's language across all 17 Frihet languages (`es`, `en`, `pt-BR`,
 
 ## Supported tools in this workflow
 
-- **Read-only billing planner & visual review:** `prepare_monthly_billing_plan`, `review_today`, `review_invoices`, `review_expenses`
-- **Safe draft lifecycle writes (all require `confirm: true`):** `update_draft_invoice`, `convert_quote_to_draft_invoice`, `clone_invoice_to_draft`, `create_invoice`
+- **Read-only billing preparation center & visual review:** `review_monthly_billing` (visual MCP App `ui://frihet/monthly-billing-review.html` unifying habitual clients, recurring templates, unbilled billable hours, billable expenses, accepted quotes, series, and period status), `prepare_monthly_billing_plan`, `list_series`, `period_close_status`, `review_today`, `review_invoices`, `review_expenses`
+- **Safe draft lifecycle & batch writes (all require `confirm: true`):** `execute_monthly_billing_batch` (atomic period guard + per-item idempotency + recoverable partial failures), `update_draft_invoice`, `convert_quote_to_draft_invoice` (blocks double conversion unless `allowAdditionalDraft: true`), `clone_invoice_to_draft`, `create_invoice` (supports optional `seriesId`)
 - **Supporting read-only lookups:** `get_invoice`, `list_invoices`, `get_quote`, `list_quotes`, `search_clients`
 
 ## 1. Planning monthly habitual-client invoicing (`prepare_monthly_billing_plan`)
@@ -45,3 +45,4 @@ Work in the user's language across all 17 Frihet languages (`es`, `en`, `pt-BR`,
 
 - Always supply deterministic `idempotencyKey` values (8–64 safe characters, e.g., `recommendedIdempotencyKey` from `prepare_monthly_billing_plan`) on batch or agentic retries of `create_invoice`, `convert_quote_to_draft_invoice`, `clone_invoice_to_draft`, and `create_expense`.
 - On any timeout or ambiguous transport error, never execute a second unguarded write with a different key: call `list_invoices` / `review_invoices` / `review_expenses` first to check current state.
+- **Recurring & batch playbook cadence (host-dependent):** Where the host supports recurring tasks or schedules, schedule only the read-only center (`review_monthly_billing` / `prepare_monthly_billing_plan`) on the 1st of the month so the user can review conflicts, hourly rates, and series before giving explicit confirmation (`confirm: true`) to `execute_monthly_billing_batch`. Hosts without background scheduling run this workflow interactively on demand.

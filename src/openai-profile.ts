@@ -59,6 +59,7 @@ import {
   buildFrihetAppUrl,
   createOpenAiV8ExpenseGuard,
   customizeOpenAiV8CreateExpenseInputSchema,
+  customizeOpenAiV8CreateInvoiceInputSchema,
   OPENAI_V8_CONFIRM_REQUIRED_TOOLS,
   OPENAI_V8_DESCRIPTION_OVERRIDES,
   OPENAI_V8_EXTRA_INCLUDED_TOOLS,
@@ -766,6 +767,7 @@ function buildReviewedOutputSchema(
   // transform, any, or unknown output.
   if (
     schema instanceof z.ZodString
+    || schema instanceof z.ZodStringFormat
     || schema instanceof z.ZodNumber
     || schema instanceof z.ZodBoolean
     || schema instanceof z.ZodLiteral
@@ -1484,6 +1486,9 @@ function reviewedConfirmationDescription(name: string): string {
   if (name === "delete_quote") {
     return "Set true only after the user authorizes Frihet to permanently delete the quote if it is a clean draft with no delivery, response, attachment, or conversion evidence, or to retain and cancel it when non-draft; a protected draft is refused, and cancellation may deliver a quote-updated event to active owner-configured webhooks.";
   }
+  if (name === "execute_monthly_billing_batch") {
+    return "Set true only after the user authorizes creating the selected numbered draft invoices, advancing workspace numbering counters, consuming monthly invoice usage, and delivering any owner-configured webhook events or admin/accountant notifications.";
+  }
   if (REVIEWED_PERMANENT_DELETE_TOOLS.has(name)) {
     return "Set true only after the user authorizes this permanent deletion; it cannot be undone.";
   }
@@ -1674,6 +1679,9 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
     }
     if (isV8 && name === "create_expense" && config.inputSchema) {
       config.inputSchema = customizeOpenAiV8CreateExpenseInputSchema(config.inputSchema);
+    }
+    if (isV8 && name === "create_invoice" && config.inputSchema) {
+      config.inputSchema = customizeOpenAiV8CreateInvoiceInputSchema(config.inputSchema);
     }
     if (OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name) && config.inputSchema) {
       config.inputSchema = addReviewedConfirmation(
