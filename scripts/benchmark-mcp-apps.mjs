@@ -5,7 +5,7 @@
  * Measures local InMemoryTransport simulation latency (cold TTFU & warm p50/p95),
  * deterministic HTML artifact SHA-256 + byte sizes, `bytes/4` token estimates,
  * ChatGPT bounded payload savings vs raw `list_invoices(10)`, VM bridge invariants,
- * and Dec 15 widget-origin compliance across all 4 surfaces.
+ * and Dec 15 widget-origin compliance across all 5 surfaces.
  *
  * Deliberately excludes network/OAuth roundtrips (reported separately from live E2E).
  */
@@ -263,6 +263,7 @@ async function main() {
   const sessionUi = await connectSession(demo, "Antigravity", true);
   const resourceUris = [
     "ui://frihet/today-summary.html",
+    "ui://frihet/monthly-billing-review.html",
     "ui://frihet/invoice-review.html",
     "ui://frihet/reconciliation-review.html",
     "ui://frihet/expense-review.html",
@@ -286,24 +287,31 @@ async function main() {
       if (uri === "ui://frihet/today-summary.html") sampleTodayHtml = html;
     }
 
-    for (const toolName of ["review_today", "review_invoices", "review_reconciliation", "review_expenses"]) {
+    for (const toolName of [
+      "review_today",
+      "review_monthly_billing",
+      "review_invoices",
+      "review_reconciliation",
+      "review_expenses",
+    ]) {
+      const toolArgs = toolName === "review_monthly_billing" ? { targetMonth: "2026-12", locale: "es" } : { locale: "es" };
       const coldSession = await connectSession(demo, "Antigravity", true);
       const tStart = performance.now();
-      const firstCall = await coldSession.client.callTool({ name: toolName, arguments: { locale: "es" } });
+      const firstCall = await coldSession.client.callTool({ name: toolName, arguments: toolArgs });
       const coldSimMs = Number((coldSession.connectMs + (performance.now() - tStart)).toFixed(3));
       if (toolName === "review_today") sampleTodayModel = firstCall.structuredContent;
       await coldSession.close();
 
       const cliSession = await connectSession(demo, "claude-code", false);
       const tCliStart = performance.now();
-      const cliCall = await cliSession.client.callTool({ name: toolName, arguments: { locale: "es" } });
+      const cliCall = await cliSession.client.callTool({ name: toolName, arguments: toolArgs });
       const cliSimMs = Number((cliSession.connectMs + (performance.now() - tCliStart)).toFixed(3));
       await cliSession.close();
 
       const warmLatencies = [];
       for (let i = 0; i < 15; i++) {
         const w0 = performance.now();
-        await sessionUi.client.callTool({ name: toolName, arguments: { locale: "es" } });
+        await sessionUi.client.callTool({ name: toolName, arguments: toolArgs });
         warmLatencies.push(performance.now() - w0);
       }
 
