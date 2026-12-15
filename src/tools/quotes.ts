@@ -190,13 +190,6 @@ export function registerQuoteTools(server: McpServer, client: IFrihetClient): vo
       inputSchema: {
         clientName: z.string().trim().min(1).max(200).optional().describe("Client name / Nombre del cliente"),
         ...quoteOptionalFields,
-        clientId: z
-          .string()
-          .trim()
-          .min(1)
-          .max(128)
-          .optional()
-          .describe("Existing client ID (preferred when known; skips ambiguous name lookup) / ID de cliente existente"),
         createClientIfMissing: z
           .boolean()
           .optional()

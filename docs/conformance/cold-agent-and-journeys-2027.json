@@ -20,8 +20,219 @@
     "scoreOutOf10": 10,
     "contradictionsCount": 0,
     "contradictions": [],
-    "avgDiscoveryBytesPerTask": 8995,
-    "avgDiscoveryTokensPerTask": 2249,
+    "avgDiscoveryBytesPerTask": 9054,
+    "avgDiscoveryTokensPerTask": 2264,
+    "discovery": {
+      "totalTasks": 24,
+      "top1Accurate": 21,
+      "top1AccuracyPct": 87.5,
+      "top3Resolved": 24,
+      "contradictionsCount": 0,
+      "contradictions": []
+    },
+    "profileAvailability": {
+      "totalTasks": 24,
+      "full168Count": 24,
+      "claudeCount": 22,
+      "openaiV8Count": 14,
+      "openaiV7LiveCount": 13,
+      "demo106ReadOnlyCount": 10,
+      "openaiV8OutOfScopeTasks": [
+        {
+          "taskId": "CA-02",
+          "resolvedTool": "get_monthly_summary",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-06",
+          "resolvedTool": "get_invoice_pdf",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-09",
+          "resolvedTool": "duplicate_invoice",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-10",
+          "resolvedTool": "create_credit_note",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-11",
+          "resolvedTool": "list_recurring_invoices",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-12",
+          "resolvedTool": "get_time_summary",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-21",
+          "resolvedTool": "list_bank_accounts",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-22",
+          "resolvedTool": "match_transaction_to_invoice",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-23",
+          "resolvedTool": "get_modelo_303_summary",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-24",
+          "resolvedTool": "list_webhooks",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        }
+      ]
+    },
+    "simulatedExecution": {
+      "tasksExecuted": 24,
+      "tasksVerified": 24,
+      "allVerified": true,
+      "executionPayloadBytes": 81751,
+      "executionTokens": 20438,
+      "recoveryCases": [
+        {
+          "id": "403_scope_step_up",
+          "passed": true
+        },
+        {
+          "id": "401_refresh_resume",
+          "passed": true
+        },
+        {
+          "id": "409_cas_conflict",
+          "passed": true
+        }
+      ],
+      "stageLatencyStats": {
+        "totalSamples": 48,
+        "stages": {
+          "auth_session": {
+            "count": 0,
+            "errorCount": 0,
+            "coldCount": 0,
+            "warmCount": 0,
+            "p50Ms": 0,
+            "p95Ms": 0,
+            "coldP95Ms": null,
+            "warmP95Ms": null,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "upstream_api": {
+            "count": 24,
+            "errorCount": 0,
+            "coldCount": 1,
+            "warmCount": 23,
+            "p50Ms": 1.6609169999996993,
+            "p95Ms": 147.5538330000004,
+            "coldP95Ms": 3.4362500000002,
+            "warmP95Ms": 147.5538330000004,
+            "totalMs": 754.2437099999988,
+            "maxMs": 154.63137499999993
+          },
+          "domain_fiscal_transform": {
+            "count": 0,
+            "errorCount": 0,
+            "coldCount": 0,
+            "warmCount": 0,
+            "p50Ms": 0,
+            "p95Ms": 0,
+            "coldP95Ms": null,
+            "warmP95Ms": null,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "policy_redaction": {
+            "count": 0,
+            "errorCount": 0,
+            "coldCount": 0,
+            "warmCount": 0,
+            "p50Ms": 0,
+            "p95Ms": 0,
+            "coldP95Ms": null,
+            "warmP95Ms": null,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "mcp_wire_serialize": {
+            "count": 24,
+            "errorCount": 0,
+            "coldCount": 1,
+            "warmCount": 23,
+            "p50Ms": 0.02345900000000256,
+            "p95Ms": 0.11141600000019025,
+            "coldP95Ms": 0.11141600000019025,
+            "warmP95Ms": 0.08454200000005585,
+            "totalMs": 0.879540000000361,
+            "maxMs": 0.15558299999975134
+          }
+        },
+        "dominantStage": "upstream_api"
+      },
+      "contextCacheEfficiency": {
+        "hits": 1,
+        "misses": 1,
+        "coalesced": 0,
+        "invalidations": 0,
+        "hitRatePct": 50
+      }
+    },
+    "externalOutOfProcessStdioEval": {
+      "spawnCommand": "node dist/index.js",
+      "envFlags": [
+        "FRIHET_DEMO=1"
+      ],
+      "transport": "stdio",
+      "toolCountObserved": 168,
+      "stepsRequested": 5,
+      "stepsSucceeded": 5,
+      "passed": true,
+      "payloadBytesTotal": 22231,
+      "coldProcessSessionMs": 4304.21,
+      "steps": [
+        {
+          "toolName": "get_business_context",
+          "passed": true,
+          "bytes": 3004
+        },
+        {
+          "toolName": "list_clients",
+          "passed": true,
+          "bytes": 5996
+        },
+        {
+          "toolName": "list_invoices",
+          "passed": true,
+          "bytes": 9136
+        },
+        {
+          "toolName": "list_quotes",
+          "passed": true,
+          "bytes": 3341
+        },
+        {
+          "toolName": "get_quarterly_taxes",
+          "passed": true,
+          "bytes": 754
+        }
+      ]
+    },
+    "costAndContext": {
+      "discoveryBytesTotal": 217296,
+      "discoveryTokens": 54324,
+      "executionBytesTotal": 81751,
+      "executionTokens": 20438,
+      "estimatedCombinedCostUsd": 0.224286,
+      "v8SchemaBytes": 261842,
+      "demo29SchemaBytes": 182554
+    },
     "tasks": [
       {
         "id": "CA-01",
@@ -29,6 +240,13 @@
         "top1Tool": "get_business_context",
         "resolvedTool": "get_business_context",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -42,6 +260,13 @@
         "top1Tool": "get_monthly_summary",
         "resolvedTool": "get_monthly_summary",
         "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -55,6 +280,13 @@
         "top1Tool": "list_invoices",
         "resolvedTool": "list_invoices",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -68,6 +300,13 @@
         "top1Tool": "search_invoices",
         "resolvedTool": "search_invoices",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -81,6 +320,13 @@
         "top1Tool": "list_invoices",
         "resolvedTool": "get_invoice",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
         "top1Hit": false,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -94,6 +340,13 @@
         "top1Tool": "get_invoice_pdf",
         "resolvedTool": "get_invoice_pdf",
         "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": false,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -107,6 +360,13 @@
         "top1Tool": "get_invoice_payment_link",
         "resolvedTool": "get_invoice_payment_link",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": false,
+          "openaiV8_52": true,
+          "openaiV7_37": false,
+          "demo106_29": true
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -120,6 +380,13 @@
         "top1Tool": "create_invoice",
         "resolvedTool": "create_invoice",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": false
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -133,6 +400,13 @@
         "top1Tool": "duplicate_invoice",
         "resolvedTool": "duplicate_invoice",
         "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -146,6 +420,13 @@
         "top1Tool": "create_credit_note",
         "resolvedTool": "create_credit_note",
         "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -159,6 +440,13 @@
         "top1Tool": "get_recurring_invoice",
         "resolvedTool": "list_recurring_invoices",
         "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
         "top1Hit": false,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -172,6 +460,13 @@
         "top1Tool": "get_time_summary",
         "resolvedTool": "get_time_summary",
         "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -185,12 +480,19 @@
         "top1Tool": "list_quotes",
         "resolvedTool": "list_quotes",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
         "schemaOk": true,
         "passed": true,
-        "bytes": 8638
+        "bytes": 8695
       },
       {
         "id": "CA-14",
@@ -198,12 +500,19 @@
         "top1Tool": "create_quote",
         "resolvedTool": "create_quote",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": false
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
         "schemaOk": true,
         "passed": true,
-        "bytes": 9802
+        "bytes": 11162
       },
       {
         "id": "CA-15",
@@ -211,6 +520,13 @@
         "top1Tool": "list_expenses",
         "resolvedTool": "list_expenses",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -224,6 +540,13 @@
         "top1Tool": "create_expense",
         "resolvedTool": "create_expense",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": false
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -237,6 +560,13 @@
         "top1Tool": "global_search",
         "resolvedTool": "list_clients",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
         "top1Hit": false,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -250,6 +580,13 @@
         "top1Tool": "create_client",
         "resolvedTool": "create_client",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": false
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -263,6 +600,13 @@
         "top1Tool": "list_vendors",
         "resolvedTool": "list_vendors",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -276,6 +620,13 @@
         "top1Tool": "list_products",
         "resolvedTool": "list_products",
         "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -289,6 +640,13 @@
         "top1Tool": "list_bank_accounts",
         "resolvedTool": "list_bank_accounts",
         "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -302,6 +660,13 @@
         "top1Tool": "match_transaction_to_invoice",
         "resolvedTool": "match_transaction_to_invoice",
         "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -315,6 +680,13 @@
         "top1Tool": "get_modelo_303_summary",
         "resolvedTool": "get_modelo_303_summary",
         "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -328,6 +700,13 @@
         "top1Tool": "list_webhooks",
         "resolvedTool": "list_webhooks",
         "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
         "top1Hit": true,
         "top3Hit": true,
         "readOnlyRespected": true,
@@ -340,27 +719,27 @@
   "toolSchemaFootprint": {
     "fullCatalog": {
       "toolCount": 168,
-      "schemaBytes": 398086,
-      "estimatedTokens": 99522
+      "schemaBytes": 398863,
+      "estimatedTokens": 99716
     },
     "openaiV8": {
       "toolCount": 52,
       "schemaBytes": 261842,
       "estimatedTokens": 65461,
-      "reductionVsFullPct": 34.2
+      "reductionVsFullPct": 34.4
     },
     "demo106ReadOnly": {
       "declaredAllowlistCount": 29,
       "matchedToolCount": 29,
       "schemaBytes": 182554,
       "estimatedTokens": 45639,
-      "reductionVsFullPct": 54.1
+      "reductionVsFullPct": 54.2
     },
     "groupedDiscovery": {
       "toolCount": 171,
-      "schemaBytes": 354560,
-      "estimatedTokens": 88640,
-      "reductionVsFullPct": 10.9
+      "schemaBytes": 354712,
+      "estimatedTokens": 88678,
+      "reductionVsFullPct": 11.1
     }
   },
   "goldenJourneysSummary": {
@@ -386,8 +765,8 @@
       "maxStepBytes": 4502,
       "estimatedTokens": 2711,
       "estimatedCostUsd": 0.008133,
-      "p50Ms": 17.881,
-      "p95Ms": 27.989
+      "p50Ms": 23.831,
+      "p95Ms": 26.412
     },
     {
       "id": "J2",
@@ -401,8 +780,8 @@
       "maxStepBytes": 1571,
       "estimatedTokens": 775,
       "estimatedCostUsd": 0.002325,
-      "p50Ms": 2.257,
-      "p95Ms": 2.611
+      "p50Ms": 5.364,
+      "p95Ms": 179.805
     },
     {
       "id": "J3",
@@ -416,8 +795,8 @@
       "maxStepBytes": 1163,
       "estimatedTokens": 802,
       "estimatedCostUsd": 0.002406,
-      "p50Ms": 3.427,
-      "p95Ms": 6.235
+      "p50Ms": 7.69,
+      "p95Ms": 28.988
     },
     {
       "id": "J4",
@@ -431,8 +810,8 @@
       "maxStepBytes": 2516,
       "estimatedTokens": 1237,
       "estimatedCostUsd": 0.003711,
-      "p50Ms": 5.088,
-      "p95Ms": 6.078
+      "p50Ms": 5.58,
+      "p95Ms": 5.646
     },
     {
       "id": "J5",
@@ -446,8 +825,8 @@
       "maxStepBytes": 3179,
       "estimatedTokens": 1353,
       "estimatedCostUsd": 0.004059,
-      "p50Ms": 5.176,
-      "p95Ms": 8.953
+      "p50Ms": 3.419,
+      "p95Ms": 5.828
     },
     {
       "id": "J6",
@@ -461,8 +840,8 @@
       "maxStepBytes": 1020,
       "estimatedTokens": 435,
       "estimatedCostUsd": 0.001305,
-      "p50Ms": 1.616,
-      "p95Ms": 4.329
+      "p50Ms": 1.378,
+      "p95Ms": 1.733
     },
     {
       "id": "J7",
@@ -476,8 +855,8 @@
       "maxStepBytes": 2967,
       "estimatedTokens": 848,
       "estimatedCostUsd": 0.002544,
-      "p50Ms": 1.906,
-      "p95Ms": 3.563
+      "p50Ms": 1.633,
+      "p95Ms": 1.966
     },
     {
       "id": "J8",
@@ -491,8 +870,8 @@
       "maxStepBytes": 5310,
       "estimatedTokens": 1611,
       "estimatedCostUsd": 0.004833,
-      "p50Ms": 5.869,
-      "p95Ms": 6.016
+      "p50Ms": 3.056,
+      "p95Ms": 3.408
     }
   ]
 }
