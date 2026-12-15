@@ -21,7 +21,17 @@ import {
   type ExpenseReviewViewModel,
 } from "../mcp-apps/expense-review.js";
 import { computeMcpAppHtmlSha256, renderMcpAppHtml } from "../mcp-apps/html-shell.js";
-import { buildInvoiceReview, type InvoiceReviewViewModel } from "../mcp-apps/invoice-review.js";
+import {
+  buildInvoiceReview,
+  INVOICE_REVIEW_RESOURCE_URI,
+  type InvoiceReviewViewModel,
+} from "../mcp-apps/invoice-review.js";
+import {
+  buildMonthlyBillingReview,
+  formatMonthlyBillingReviewText,
+  MONTHLY_BILLING_REVIEW_RESOURCE_URI,
+  type MonthlyBillingReviewViewModel,
+} from "../mcp-apps/monthly-billing-review.js";
 import {
   MCP_APP_EXTENSION_ID,
   MCP_APP_MIME_TYPE,
@@ -32,6 +42,7 @@ import {
   RECONCILIATION_REVIEW_RESOURCE_URI,
   type ReconciliationReviewViewModel,
 } from "../mcp-apps/reconciliation-review.js";
+import { registerMcpApps } from "../mcp-apps/register.js";
 import {
   buildTodaySummary,
   formatTodaySummaryText,
@@ -39,6 +50,7 @@ import {
   type TodaySummaryViewModel,
 } from "../mcp-apps/today-summary.js";
 import { classifyMcpAppClientError } from "../mcp-apps/view-model.js";
+import { auditMcpAppWidgetOriginReadiness } from "../mcp-apps/widget-origin.js";
 import { localMcpSurfaceComposition, registerMcpSurface } from "../server-composition.js";
 
 function makeReadOnlyGuardClient(
@@ -108,8 +120,8 @@ async function connectMcpAppsHost(
   };
 }
 
-describe("MCP Apps all 4 surfaces registration & isolation (#351)", () => {
-  test("registers all 4 ui:// resources and 4 read-only review_* tools", async () => {
+describe("MCP Apps all 5 surfaces registration & isolation (#351)", () => {
+  test("registers all 5 ui:// resources and 5 read-only review_* tools within 50 KB and widget-origin readiness", async () => {
     const { client, close } = await connectMcpAppsHost(new DemoFrihetClient(), {
       uiClient: true,
       clientName: "Antigravity",
@@ -117,17 +129,19 @@ describe("MCP Apps all 4 surfaces registration & isolation (#351)", () => {
     try {
       const resources = await client.listResources();
       const uris = new Set(resources.resources.map((r) => r.uri));
-      assert.equal(uris.has("ui://frihet/invoice-review.html"), true);
+      assert.equal(uris.has(INVOICE_REVIEW_RESOURCE_URI), true);
       assert.equal(uris.has(RECONCILIATION_REVIEW_RESOURCE_URI), true);
       assert.equal(uris.has(EXPENSE_REVIEW_RESOURCE_URI), true);
       assert.equal(uris.has(TODAY_SUMMARY_RESOURCE_URI), true);
+      assert.equal(uris.has(MONTHLY_BILLING_REVIEW_RESOURCE_URI), true);
 
       const tools = await client.listTools();
       for (const [name, uri] of [
-        ["review_invoices", "ui://frihet/invoice-review.html"],
+        ["review_invoices", INVOICE_REVIEW_RESOURCE_URI],
         ["review_reconciliation", RECONCILIATION_REVIEW_RESOURCE_URI],
         ["review_expenses", EXPENSE_REVIEW_RESOURCE_URI],
         ["review_today", TODAY_SUMMARY_RESOURCE_URI],
+        ["review_monthly_billing", MONTHLY_BILLING_REVIEW_RESOURCE_URI],
       ] as const) {
         const t = tools.tools.find((item) => item.name === name);
         assert.ok(t, `Missing tool ${name}`);
@@ -145,19 +159,41 @@ describe("MCP Apps all 4 surfaces registration & isolation (#351)", () => {
       }
 
       for (const uri of [
+        INVOICE_REVIEW_RESOURCE_URI,
         RECONCILIATION_REVIEW_RESOURCE_URI,
         EXPENSE_REVIEW_RESOURCE_URI,
         TODAY_SUMMARY_RESOURCE_URI,
+        MONTHLY_BILLING_REVIEW_RESOURCE_URI,
       ]) {
         const res = await client.readResource({ uri });
-        const html = (res.contents[0] as { text?: string }).text ?? "";
+        const content = res.contents[0] as { text?: string; _meta?: Record<string, unknown> };
+        const html = content.text ?? "";
+        assert.ok(Buffer.byteLength(html, "utf8") < 50_000, `${uri} exceeded 50_000 bytes`);
         assert.ok(html.includes("default-src 'none'"));
         assert.ok(!/https?:\/\//iu.test(html));
+        const originReport = auditMcpAppWidgetOriginReadiness(html, content._meta);
+        assert.equal(originReport.compatible, true, `Widget origin audit failed for ${uri}: ${originReport.issues.join("; ")}`);
         const digest = await computeMcpAppHtmlSha256(html);
         assert.match(digest, /^[0-9a-f]{64}$/u);
       }
     } finally {
       await close();
+    }
+
+    const excludedServer = new McpServer({ name: "exclude-test", version: "1.0.0" });
+    registerMcpApps(excludedServer, new DemoFrihetClient(), {
+      excludeSurfaces: new Set(["monthly-billing-review"]),
+    });
+    const exClient = new Client({ name: "test", version: "1.0.0" }, { capabilities: {} });
+    const [ct, st] = InMemoryTransport.createLinkedPair();
+    await Promise.all([excludedServer.connect(st), exClient.connect(ct)]);
+    try {
+      const exTools = await exClient.listTools();
+      const exRes = await exClient.listResources();
+      assert.equal(exTools.tools.some((t) => t.name === "review_monthly_billing"), false);
+      assert.equal(exRes.resources.some((r) => r.uri === MONTHLY_BILLING_REVIEW_RESOURCE_URI), false);
+    } finally {
+      await Promise.allSettled([exClient.close(), excludedServer.close()]);
     }
   });
 });
@@ -603,5 +639,212 @@ describe("PR #362 hardening fixes (shell security, error fallback, query persist
     assert.equal(attrsByEl.get("status-banner")?.["data-kind"], "bad");
     assert.ok(getEl("status-banner").textContent.includes("MCP"));
     assert.equal(getEl("table-region").innerHTML, renderedTableHtml);
+  });
+});
+
+describe("monthly-billing-review surface (MCP Apps 2.0)", () => {
+  test("unifies 5 billing sources, preserves uninvented rates, checks series/period, and executes zero writes", async () => {
+    const writes: string[] = [];
+    const api = makeReadOnlyGuardClient(
+      {
+        getBusinessContext: async () => ({ business: { name: "Estudio Iberia SL", currency: "EUR", fiscalZone: "PENINSULA" } }),
+        listInvoices: async () => ({
+          data: [
+            {
+              id: "inv_nov_acme",
+              documentNumber: "F2026-201",
+              clientId: "cli_acme",
+              clientName: "Acme Corp",
+              status: "sent",
+              issueDate: "2026-11-10",
+              currency: "EUR",
+              taxRate: 21,
+              irpfRate: 15,
+              items: [{ description: "Monthly retainer", quantity: 1, unitPrice: 1000 }],
+            },
+            {
+              id: "inv_oct_beta",
+              documentNumber: "F2026-180",
+              clientId: "cli_beta",
+              clientName: "Beta Lab",
+              status: "paid",
+              issueDate: "2026-10-10",
+              currency: "EUR",
+              taxRate: 21,
+              items: [{ description: "Advisory", quantity: 1, unitPrice: 500 }],
+            },
+            {
+              id: "inv_nov_beta",
+              documentNumber: "F2026-205",
+              clientId: "cli_beta",
+              clientName: "Beta Lab",
+              status: "sent",
+              issueDate: "2026-11-12",
+              currency: "EUR",
+              taxRate: 7,
+              items: [{ description: "Advisory", quantity: 1, unitPrice: 500 }],
+            },
+            {
+              id: "inv_dec_beta",
+              documentNumber: "F2026-220",
+              clientId: "cli_beta",
+              clientName: "Beta Lab",
+              status: "draft",
+              issueDate: "2026-12-03",
+              currency: "EUR",
+            },
+          ],
+          total: 4,
+          limit: 100,
+          offset: 0,
+        }),
+        listRecurringInvoices: async () => ({
+          data: [
+            {
+              id: "rec_1",
+              templateName: "Soporte mensual",
+              clientId: "cli_gamma",
+              recipient: "Gamma SA",
+              frequency: "monthly",
+              nextRun: "2026-12-15",
+              status: "active",
+              lineItems: [{ description: "Soporte", quantity: 1, unitPrice: 300 }],
+            },
+          ],
+          total: 1,
+          limit: 25,
+          offset: 0,
+        }),
+        listTimeEntries: async () => ({
+          data: [
+            { id: "te_1", projectId: "proj_norate", projectName: "Proyecto Alpha", hours: 5, billable: true, date: "2026-12-05", description: "Backend API" },
+            { id: "te_2", projectId: "proj_rated", projectName: "Proyecto Rated", hours: 4, hourlyRate: 80, billable: true, date: "2026-12-06", description: "Audit" },
+          ],
+          total: 2,
+          limit: 50,
+          offset: 0,
+        }),
+        getTimeSummary: async () => ({
+          from: "2026-12-01",
+          to: "2026-12-31",
+          totalHours: 9,
+          billableHours: 9,
+          nonBillableHours: 0,
+          groups: [
+            { key: "proj_norate", label: "Proyecto Alpha", totalHours: 5, billableHours: 5, nonBillableHours: 0 },
+            { key: "proj_rated", label: "Proyecto Rated", totalHours: 4, billableHours: 4, nonBillableHours: 0 },
+          ],
+        }),
+        listExpenses: async () => ({
+          data: [
+            { id: "exp_billable", description: "Dominio cliente", amount: 25, currency: "EUR", vendor: "Registrar", shouldBeInvoiced: true, date: "2026-12-04" },
+            { id: "exp_already", description: "Ya facturado", amount: 50, currency: "EUR", shouldBeInvoiced: true, billedInvoiceId: "inv_99", date: "2026-12-04" },
+            { id: "exp_internal", description: "Interno", amount: 12, currency: "EUR", shouldBeInvoiced: false, date: "2026-12-04" },
+          ],
+          total: 3,
+          limit: 50,
+          offset: 0,
+        }),
+        listQuotes: async () => ({
+          data: [
+            { id: "quo_open", documentNumber: "P2026-09", clientId: "cli_delta", clientName: "Delta SL", status: "accepted", total: 1450, currency: "EUR" },
+            { id: "quo_conv", documentNumber: "P2026-08", clientId: "cli_old", clientName: "Old SL", status: "accepted", convertedInvoiceId: "inv_old", total: 900, currency: "EUR" },
+          ],
+          total: 2,
+          limit: 25,
+          offset: 0,
+        }),
+        listSeries: async () => ({
+          data: [{ id: "ser_main", name: "General", prefix: "F2026", pattern: "F2026-{SEQ}", purpose: "ordinary" }],
+        }),
+        getCurrentPeriod: async () => ({
+          fiscalYear: "2026",
+          status: "open",
+          dateRange: { from: "2026-01-01", to: "2026-12-31" },
+        }),
+      },
+      writes,
+    );
+
+    const { client, close } = await connectMcpAppsHost(api, { uiClient: true, clientName: "Antigravity" });
+    try {
+      const res = await client.callTool({
+        name: "review_monthly_billing",
+        arguments: { targetMonth: "2026-12", lookbackMonths: 2, locale: "es" },
+      });
+      assert.notEqual(res.isError, true);
+      const model = res.structuredContent as unknown as MonthlyBillingReviewViewModel;
+      assert.equal(model.surface, "monthly-billing-review");
+      assert.equal(model.state, "ready");
+      assert.equal(model.data.mutationsExecuted, 0);
+      assert.equal(model.data.seriesOptions.length, 1);
+      assert.equal(model.data.periodStatus?.status, "open");
+      assert.deepEqual(model.query, { targetMonth: "2026-12", lookbackMonths: 2 });
+
+      const acme = model.data.rows.find((r) => r.id === "habitual:cli_acme")!;
+      assert.equal(acme.alreadyBilledInTargetMonth, false);
+      assert.equal(acme.taxConsistency, "consistent");
+      assert.equal(acme.recommendedIdempotencyKey, "monthly-2026-12-cli_acme");
+      assert.equal(acme.appUrl, "https://app.frihet.io/invoices/inv_nov_acme");
+
+      const beta = model.data.rows.find((r) => r.id === "habitual:cli_beta")!;
+      assert.equal(beta.alreadyBilledInTargetMonth, true);
+      assert.equal(beta.taxConsistency, "varies_requires_user_choice");
+
+      const rec = model.data.rows.find((r) => r.id === "recurring:rec_1")!;
+      assert.equal(rec.sourceKind, "recurring_template");
+      assert.equal(rec.amount.kind, "value");
+
+      const noRateHours = model.data.rows.find((r) => r.id === "time:proj_norate")!;
+      assert.equal(noRateHours.rateStatus, "requires_user_rate");
+      assert.equal(noRateHours.amount.kind, "missing");
+      assert.equal(noRateHours.amount.amount, null);
+
+      const ratedHours = model.data.rows.find((r) => r.id === "time:proj_rated")!;
+      assert.equal(ratedHours.rateStatus, "stored_rate");
+      assert.equal(ratedHours.amount.kind, "value");
+      assert.equal(ratedHours.amount.amount, 320);
+
+      assert.equal(model.data.rows.some((r) => r.id === "expense:exp_billable"), true);
+      assert.equal(model.data.rows.some((r) => r.id === "expense:exp_already"), false);
+      assert.equal(model.data.rows.some((r) => r.id === "expense:exp_internal"), false);
+
+      assert.equal(model.data.rows.some((r) => r.id === "quote:quo_open"), true);
+      assert.equal(model.data.rows.some((r) => r.id === "quote:quo_conv"), false);
+
+      const detailRes = await client.callTool({
+        name: "review_monthly_billing",
+        arguments: { targetMonth: "2026-12", itemId: "quote:quo_open", locale: "en" },
+      });
+      const detailModel = detailRes.structuredContent as unknown as MonthlyBillingReviewViewModel;
+      assert.equal(detailModel.state, "ready");
+      assert.equal(detailModel.data.detail?.appUrl, "https://app.frihet.io/quotes/quo_open");
+      assert.equal(detailModel.data.detail?.mutationsExecuted, 0);
+
+      const textFallback = formatMonthlyBillingReviewText(model);
+      assert.ok(textFallback.includes("Revisión de facturación mensual"));
+      assert.ok(textFallback.includes("monthly-2026-12-cli_acme"));
+      assert.deepEqual(writes, []);
+    } finally {
+      await close();
+    }
+
+    // Best-effort degradation when optional endpoints reject
+    const partialClient = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { currency: "EUR" } }),
+      listInvoices: async () => ({ data: [], total: 0, limit: 100, offset: 0 }),
+      listRecurringInvoices: async () => { throw new Error("not deployed"); },
+      listTimeEntries: async () => { throw new Error("not deployed"); },
+      getTimeSummary: async () => { throw new Error("not deployed"); },
+      listSeries: async () => { throw new Error("not deployed"); },
+      getCurrentPeriod: async () => { throw new Error("501"); },
+    });
+    const partialModel = await buildMonthlyBillingReview(partialClient, { targetMonth: "2026-12", locale: "en" });
+    assert.equal(partialModel.state, "empty");
+    assert.equal(partialModel.data.mutationsExecuted, 0);
+
+    const notFoundModel = await buildMonthlyBillingReview(api, { targetMonth: "2026-12", itemId: "missing_item", locale: "en" });
+    assert.equal(notFoundModel.state, "error");
+    assert.equal(notFoundModel.error?.code, "not_found");
   });
 });
