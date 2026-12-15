@@ -776,60 +776,105 @@ function emptyOrErrorEnvelope(params: {
   };
 }
 
-/** Format compact plain-text fallback equivalent for non-UI MCP hosts. */
+const TEXT_ENCODER = new TextEncoder();
+
+function boundFallbackMarkdown(
+  headerLines: readonly string[],
+  bodyLines: readonly string[],
+  footerLines: readonly string[],
+  moreLabel: (omitted: number) => string,
+  maxBytes = 3960,
+): string {
+  const head = headerLines.join("\n");
+  const footer = footerLines.filter(Boolean).join("\n");
+  let used = TEXT_ENCODER.encode(head).byteLength + (footer ? TEXT_ENCODER.encode("\n\n" + footer).byteLength : 0);
+  const kept: string[] = [];
+  for (let i = 0; i < bodyLines.length; i++) {
+    const line = bodyLines[i]!;
+    const left = bodyLines.length - (i + 1);
+    const reserve = left > 0 ? TEXT_ENCODER.encode("\n" + moreLabel(left)).byteLength : 0;
+    const cost = TEXT_ENCODER.encode("\n" + line).byteLength;
+    if (used + cost + reserve > maxBytes) {
+      kept.push(moreLabel(bodyLines.length - i));
+      break;
+    }
+    kept.push(line);
+    used += cost;
+  }
+  let out = [head, ...kept, ...(footer ? ["", footer] : [])].join("\n");
+  while (TEXT_ENCODER.encode(out).byteLength > 4095 && out.length > 0) {
+    out = out.slice(0, -16).trimEnd() + "…";
+  }
+  return out;
+}
+
+/** Format compact scannable Markdown fallback equivalent for non-UI MCP hosts (< 4 KB). */
 export function formatReconciliationReviewText(model: ReconciliationReviewViewModel): string {
-  const lines: string[] = [
-    `${model.title} — ${model.subtitle} [${model.provenance.source}]`,
+  const headerLines: string[] = [
+    `## ${model.title}`,
+    `_${model.subtitle}_ · \`${model.provenance.source}\``,
   ];
 
   if (model.error) {
-    lines.push(
-      `${trLocale(model.locale, { es: "Estado", en: "Status", sv: "Status" })}: ${model.state} — ${model.error.message}`,
-      `${trLocale(model.locale, { es: "Siguiente paso", en: "Next step", sv: "Nästa steg" })}: ${model.error.remediation}`,
-    );
-    return lines.join("\n");
+    return [
+      ...headerLines,
+      `**${trLocale(model.locale, { es: "Estado", en: "Status", sv: "Status" })}:** ${model.state} — ${model.error.message}`,
+      `**${trLocale(model.locale, { es: "Siguiente paso", en: "Next step", sv: "Nästa steg" })}:** ${model.error.remediation}`,
+    ].join("\n");
   }
 
   if (model.state === "empty") {
-    lines.push(trLocale(model.locale, {
-      es: "Sin movimientos bancarios para los filtros actuales.",
-      en: "No bank transactions match the current filter.",
-      sv: "Inga banktransaktioner matchar aktuellt filter.",
-    }));
-    return lines.join("\n");
+    return [
+      ...headerLines,
+      trLocale(model.locale, {
+        es: "_Sin movimientos bancarios para los filtros actuales._",
+        en: "_No bank transactions match the current filter._",
+        sv: "_Inga banktransaktioner matchar aktuellt filter._",
+      }),
+    ].join("\n");
   }
 
+  headerLines.push("", `### ${trLocale(model.locale, { es: "KPIs y totales", en: "KPIs & totals", sv: "Nyckeltal och summor" })}`);
   for (const card of model.data.cards) {
-    lines.push(`- ${card.label}: ${card.value}${card.note ? ` (${card.note})` : ""}`);
+    headerLines.push(`- **${card.label}:** ${card.value}${card.note ? ` (${card.note})` : ""}`);
   }
 
+  const bodyLines: string[] = [""];
   if (model.data.detail) {
     const d = model.data.detail;
-    lines.push("", d.heading);
-    for (const f of d.fields) lines.push(`  • ${f.label}: ${f.value}`);
+    bodyLines.push(`### ${d.heading}`, `_${d.subheading}_`);
+    for (const f of d.fields) bodyLines.push(`- **${f.label}:** ${f.value}`);
     if (d.candidates.length > 0) {
-      lines.push(trLocale(model.locale, {
-        es: "  Candidatos alternativos (sin selección automática):",
-        en: "  Candidate alternatives (zero auto-selection):",
-        sv: "  Alternativa förslag (inget automatiskt val):",
-      }));
+      bodyLines.push(`**${trLocale(model.locale, { es: "Candidatos alternativos (sin selección automática)", en: "Candidate alternatives (zero auto-selection)", sv: "Alternativa förslag (inget automatiskt val)" })}:**`);
       for (const c of d.candidates) {
-        lines.push(`    - ${c.documentLabel} | conf=${formatConfidencePercent(c.confidence)} | diff=${c.amountDiff ?? "?"} | ${c.reasons.join(", ")}`);
+        bodyLines.push(`- ${c.documentLabel} | conf=${formatConfidencePercent(c.confidence)} | diff=${c.amountDiff ?? "?"} | ${c.reasons.join(", ")}`);
       }
     } else {
-      lines.push(trLocale(model.locale, {
-        es: "  Sin candidatos sugeridos.",
-        en: "  No candidate matches suggested.",
-        sv: "  Inga matchningsförslag hittades.",
+      bodyLines.push(trLocale(model.locale, {
+        es: "_Sin candidatos sugeridos._",
+        en: "_No candidate matches suggested._",
+        sv: "_Inga matchningsförslag hittades._",
       }));
     }
   } else {
-    lines.push("");
+    bodyLines.push(`### ${trLocale(model.locale, { es: "Movimientos", en: "Transactions", sv: "Transaktioner" })} (${model.pagination.returned}/${model.pagination.total})`);
     for (const row of model.data.rows) {
-      lines.push(`• ${row.cells.date} | ${row.cells.description} | ${row.status} | ${row.cells.amount} | cand=${row.cells.candidates}`);
+      bodyLines.push(`- **${row.cells.date}** · ${row.cells.description} | ${row.status} | **${row.cells.amount}** | cand=${row.cells.candidates}`);
     }
   }
 
-  lines.push("", model.data.note, `Provenance: ${model.provenance.tools.join(", ")} @ ${model.provenance.fetchedAt}`);
-  return lines.join("\n");
+  const footerLines = [
+    model.data.note,
+    `Provenance: ${model.provenance.tools.join(", ")} @ ${model.provenance.fetchedAt}`,
+  ];
+  return boundFallbackMarkdown(
+    headerLines,
+    bodyLines,
+    footerLines,
+    (n) => trLocale(model.locale, {
+      es: `… (+${n} más; usa \`limit\`/\`offset\`)`,
+      en: `… (+${n} more; use \`limit\`/\`offset\`)`,
+      sv: `… (+${n} till; använd \`limit\`/\`offset\`)`,
+    }),
+  );
 }
