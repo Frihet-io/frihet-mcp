@@ -1,0 +1,473 @@
+{
+  "schemaVersion": 1,
+  "kind": "frihet-release-train-105-106-matrix",
+  "stateLayers": [
+    "MAIN",
+    "LIVE",
+    "IN_REVIEW",
+    "CANDIDATE"
+  ],
+  "baselineSnapshotDate": "2026-12-15",
+  "repoFacts": {
+    "packageName": "@frihet/mcp-server",
+    "packageVersion": "3.0.1",
+    "mcpName": "io.frihet/erp",
+    "serverJsonVersion": "3.0.1",
+    "serverJsonPackageVersion": "3.0.1",
+    "canonicalToolCount": 163,
+    "latestReleaseEntryVersion": "3.0.1",
+    "fullOauthContractPath": "workers/remote-mcp/full-oauth-release-contract.json",
+    "fullOauthContract": {
+      "schemaVersion": 1,
+      "status": "hold",
+      "reason": "separate-full-oauth-authority-not-implemented",
+      "accessProfile": "full",
+      "oauthResource": "https://mcp.frihet.io",
+      "authorityUrl": null,
+      "credentialName": null,
+      "sharedOpenAiCredentialAllowed": false
+    },
+    "fullTopologyStatus": "established",
+    "fullTopologyRecovery": "forward-only",
+    "fullWorkerToolMode": "grouped",
+    "fullWorkerOpenAiMode": "false",
+    "claudeWorkerToolMode": "grouped",
+    "claudeWorkerMode": "true",
+    "openApiPathCount": 94,
+    "openApiInfoVersion": "2026-03-18",
+    "openAiPackages": {
+      "v1_0_2": {
+        "dir": "marketplace/openai",
+        "pluginVersion": "1.0.2",
+        "toolCount": 33,
+        "skills": [
+          "clients-crm",
+          "expenses-and-vendors",
+          "frihet-workspace",
+          "invoices-and-quotes"
+        ],
+        "countries": [
+          "ES"
+        ],
+        "translationLocaleCount": 1,
+        "pluginSha256": "a888089141f24f822d2c0029b56badc1972091ebb8859b6d14e41f3ee3eff7a2",
+        "submissionSha256": "724aa6e6a3cfe8feb1a940f10d41b7b19c3c40c8cee44a472eeb9f89ad605616"
+      },
+      "v1_0_3": {
+        "dir": "marketplace/openai-1.0.3",
+        "pluginVersion": "1.0.3",
+        "toolCount": 37,
+        "skills": [
+          "clients-crm",
+          "expenses-and-vendors",
+          "frihet-workspace",
+          "invoices-and-quotes"
+        ],
+        "countries": [
+          "ES"
+        ],
+        "translationLocaleCount": 1,
+        "pluginSha256": "b6326cd4e9608470918d7e54c109f24643b5b7c6fb4f10105b69fda0be518ec5",
+        "submissionSha256": "1a4fed3bfab51ab1cdf7c67c2e3c40ca15d7f3a913c91fd1381e59b546d62d79"
+      },
+      "v1_0_4": {
+        "dir": "marketplace/openai-1.0.4",
+        "pluginVersion": "1.0.4",
+        "toolCount": 37,
+        "skills": [
+          "clients-crm",
+          "expenses-and-vendors",
+          "frihet-workspace",
+          "invoices-and-quotes"
+        ],
+        "countries": [],
+        "translationLocaleCount": 16,
+        "pluginSha256": "1dfd6e12a6f0bbca86ebaa0def945fedd153cf1b783de26372ee557c066d81dc",
+        "submissionSha256": "cdc7f6b869e1ad801c6c909a297421ae779f0f860d2717105fae2f5151a6f6b0"
+      },
+      "v1_0_5": {
+        "dir": "marketplace/openai-1.0.5",
+        "pluginVersion": "1.0.5",
+        "toolCount": 52,
+        "skills": [
+          "clients-crm",
+          "expenses-and-vendors",
+          "frihet-workspace",
+          "invoices-and-quotes",
+          "monthly-billing-and-codex",
+          "receivables-and-collections"
+        ],
+        "countries": [],
+        "translationLocaleCount": 16,
+        "pluginSha256": "df9fe01b61b6c4b14437aced5d382cb4b3f3658e6c6322fd0d8df00d1b471123",
+        "submissionSha256": "46e66560f6174fdfaf6b4eb8fd518dde10dd8f5b0e5e7c5563be08d48ed341a8"
+      }
+    },
+    "claude": {
+      "pluginVersion": "1.18.0-preview.5",
+      "operationalPluginVersion": "1.18.0-preview.5",
+      "skillsCount": 8,
+      "skills": [
+        "clientes",
+        "cobros",
+        "documentos",
+        "frihet-mcp",
+        "gastos",
+        "operaciones",
+        "revision-mensual",
+        "tesoreria"
+      ],
+      "nextCandidate333Present": true
+    },
+    "platform106": {
+      "contractFile": "src/platform-106/progressive-oauth-and-demo.ts",
+      "hasSep2350StepUp": true,
+      "hasDemoContainment": true,
+      "quoteAtomicCasReady": false,
+      "quoteAtomicCasGated": true
+    }
+  },
+  "tracks": [
+    {
+      "id": "npm_and_mcp_registry",
+      "title": "npm & Official MCP Registry",
+      "surface": "@frihet/mcp-server & io.frihet/erp",
+      "sourceOfTruth": [
+        "package.json",
+        "server.json",
+        "CHANGELOG.md",
+        "workers/remote-mcp/public/releases.json"
+      ],
+      "states": {
+        "MAIN": {
+          "version": "3.0.1",
+          "detail": "@frihet/mcp-server@3.0.1 (163 canonical operations) plus unreleased post-531526d commits on main."
+        },
+        "LIVE": {
+          "version": "3.0.1",
+          "detail": "3.0.1 live on npm & Official MCP Registry (#276; post-531526d commits on main are unreleased)."
+        },
+        "IN_REVIEW": {
+          "version": null,
+          "detail": "None (no external store review queue)."
+        },
+        "CANDIDATE": {
+          "version": "next-semver-on-main",
+          "detail": "Next semver cut from origin/main via .github/workflows/release-mcp-npm.yml (release_target: npm-only) followed by publish-mcp-registry.yml."
+        }
+      },
+      "promotionPath": {
+        "workflow": ".github/workflows/release-mcp-npm.yml",
+        "inputs": {
+          "release_target": "npm-only",
+          "dry_run": false
+        },
+        "cascadeWorkflow": ".github/workflows/publish-mcp-registry.yml"
+      },
+      "rollback": {
+        "summary": "Repoint npm `latest` dist-tag to previous verified release and reconcile registry/git tag.",
+        "steps": [
+          "Run `npm dist-tag add @frihet/mcp-server@<previous-good-version> latest` (never unpublish).",
+          "Verify `npm view @frihet/mcp-server dist-tags --json` and `node scripts/published-artifact-drift.mjs`.",
+          "Ensure git release tag `v<previous-good-version>` and MCP Registry `isLatest` agree with the active tarball."
+        ]
+      },
+      "driftTracker": "#276",
+      "repoCheck": {
+        "packageAndServerJsonAligned": true,
+        "openApiAndReleaseParityCheckedBy": "scripts/published-artifact-drift.mjs"
+      }
+    },
+    {
+      "id": "remote_full_worker",
+      "title": "Remote Full Worker (mcp.frihet.io)",
+      "surface": "https://mcp.frihet.io/mcp (frihet-remote-mcp)",
+      "sourceOfTruth": [
+        "workers/remote-mcp/wrangler.toml",
+        "workers/remote-mcp/full-oauth-release-contract.json",
+        "workers/remote-mcp/full-topology-baseline.json",
+        "workers/remote-mcp/public/openapi.json"
+      ],
+      "states": {
+        "MAIN": {
+          "version": "3.0.1",
+          "openApiPaths": 94,
+          "detail": "3.0.1 worker source with 94 OpenAPI paths (#261); held by workers/remote-mcp/full-oauth-release-contract.json (status: hold)."
+        },
+        "LIVE": {
+          "version": "2.0.2",
+          "openApiPaths": 87,
+          "detail": "2.0.2 (2.0.2-hotfix.1, sha 9cfdc20d, 87 OpenAPI paths served)."
+        },
+        "IN_REVIEW": {
+          "version": null,
+          "detail": "None (held internally prior to full-profile OAuth authority completion)."
+        },
+        "CANDIDATE": {
+          "version": "3.0.1",
+          "openApiPaths": 94,
+          "detail": "Blocked in release-mcp-npm.yml preflight while full-oauth-release-contract status == \"hold\" (reason: separate-full-oauth-authority-not-implemented)."
+        }
+      },
+      "promotionPath": {
+        "workflow": ".github/workflows/release-mcp-npm.yml",
+        "inputs": {
+          "release_target": "npm-and-worker",
+          "dry_run": false
+        },
+        "blockedBy": {
+          "contractFile": "workers/remote-mcp/full-oauth-release-contract.json",
+          "status": "hold",
+          "reason": "separate-full-oauth-authority-not-implemented",
+          "sharedOpenAiCredentialAllowed": false,
+          "tracker": "#336"
+        }
+      },
+      "rollback": {
+        "summary": "Forward-only Durable Object migrations; roll back traffic with Cloudflare version deployment.",
+        "steps": [
+          "Do NOT use legacy rollback commands across Durable Object SQLite migrations (`v1`, `v2` are forward-only).",
+          "Restore previous Worker version at 100%: `wrangler versions deploy \"<PREVIOUS_VERSION_ID>@100%\" --config workers/remote-mcp/wrangler.toml --yes`.",
+          "Verify `https://mcp.frihet.io/health` and `https://mcp.frihet.io/.well-known/oauth-protected-resource`."
+        ]
+      },
+      "repoCheck": {
+        "fullOauthHoldEnforced": true,
+        "sharedOpenAiCredentialBlocked": true,
+        "mainOpenApiPathCount": 94,
+        "liveOpenApiPathCount": 87,
+        "topologyRecoveryStrategy": "forward-only"
+      }
+    },
+    {
+      "id": "openai_chatgpt",
+      "title": "OpenAI ChatGPT & Codex Connector",
+      "surface": "https://openai-mcp.frihet.io/mcp (frihet-openai-mcp) & marketplace/openai*",
+      "sourceOfTruth": [
+        "workers/remote-mcp/wrangler.toml",
+        "src/openai-profile.ts",
+        "src/openai-v8/openai-v8-profile.ts",
+        "marketplace/openai-1.0.4/plugin.json",
+        "marketplace/openai-1.0.5/plugin.json"
+      ],
+      "states": {
+        "MAIN": {
+          "version": "1.0.5",
+          "detail": "Preserves 1.0.2 (33 tools), 1.0.3 (37 tools), and 1.0.4 (37 tools, global) intact while staging 1.0.5+ v8 (52 tools, 6 skills, 4 MCP Apps 2.0) behind FRIHET_OPENAI_CANDIDATE_V8=1."
+        },
+        "LIVE": {
+          "version": "1.0.3",
+          "detail": "1.0.3 live in ChatGPT directory; openai-mcp.frihet.io serving reviewed baseline (fd59f0ae)."
+        },
+        "IN_REVIEW": {
+          "version": "1.0.4",
+          "detail": "1.0.4 in OpenAI Portal review (37 tools, 17 languages, countries=[]). Must remain untouched during active review."
+        },
+        "CANDIDATE": {
+          "version": "1.0.5+",
+          "detail": "1.0.5+ (v8) staged with 52 tools, 4 decoupled MCP Apps 2.0 (excluding banking reconciliation), 6 skills, and 17 languages."
+        }
+      },
+      "promotionPath": {
+        "workflow": ".github/workflows/deploy-openai-mcp.yml",
+        "packagingCommand": "npm run package:openai-105-plugin",
+        "runtimeFlag": "FRIHET_OPENAI_CANDIDATE_V8=1",
+        "guardrail": "Keep marketplace/openai-1.0.4/ immutable while 1.0.4 is under OpenAI Portal review."
+      },
+      "rollback": {
+        "summary": "Automatic JIT Cloudflare version rollback in deploy-openai-mcp.yml plus immutable prior marketplace bundles.",
+        "steps": [
+          "deploy-openai-mcp.yml captures `previousVersionId` in `capture-rollback-state` and runs `rollback-openai` on deploy/verify failure.",
+          "Manual Cloudflare rollback: `wrangler versions deploy \"<PREVIOUS_VERSION_ID>@100%\" --env openai --name frihet-openai-mcp --yes`.",
+          "Keep `marketplace/openai-1.0.3/` and `marketplace/openai-1.0.4/` unchanged in git so prior artifacts remain immediately verifiable."
+        ]
+      },
+      "repoCheck": {
+        "v104Preserved": {
+          "version": "1.0.4",
+          "toolCount": 37,
+          "countries": [],
+          "pluginSha256": "1dfd6e12a6f0bbca86ebaa0def945fedd153cf1b783de26372ee557c066d81dc",
+          "submissionSha256": "cdc7f6b869e1ad801c6c909a297421ae779f0f860d2717105fae2f5151a6f6b0"
+        },
+        "v105Staged": {
+          "version": "1.0.5",
+          "toolCount": 52,
+          "skillsCount": 6,
+          "countries": [],
+          "pluginSha256": "df9fe01b61b6c4b14437aced5d382cb4b3f3658e6c6322fd0d8df00d1b471123",
+          "submissionSha256": "46e66560f6174fdfaf6b4eb8fd518dde10dd8f5b0e5e7c5563be08d48ed341a8"
+        }
+      }
+    },
+    {
+      "id": "claude_anthropic",
+      "title": "Claude Plugin & Connector Directory",
+      "surface": "https://claude-mcp.frihet.io/mcp (frihet-claude-mcp) & plugins/claude/frihet-erp",
+      "sourceOfTruth": [
+        "plugins/claude/frihet-erp/.claude-plugin/plugin.json",
+        "plugins/claude/operational/.claude-plugin/plugin.json",
+        "workers/remote-mcp/wrangler.claude.toml",
+        "marketplace/anthropic/SUBMISSION.md",
+        "src/__tests__/claude-next-candidate-333.test.ts"
+      ],
+      "states": {
+        "MAIN": {
+          "version": "1.18.0-preview.5",
+          "detail": "Plugin export (1.18.0-preview.5, 8 skills) preserved by default; #333 candidate (claudeCandidateNext: true) staged with confirm parity across 15 tools + conditional invoice/quote paths."
+        },
+        "LIVE": {
+          "version": "1.18.0-preview.5",
+          "detail": "Plugin Directory frihet-erp 1.18.0-preview.5 (e18c2ab) live; claude-mcp.frihet.io serving 1.18.0 (d6258b42) in customers mode."
+        },
+        "IN_REVIEW": {
+          "version": "1.18.0",
+          "detail": "Connector Directory listing in CHANGES_REQUESTED (plain-word disclosure of tools that send, publish, delete, pay, or change access; #214) + Plugin Directory icon review."
+        },
+        "CANDIDATE": {
+          "version": "#333 (candidate/claude-preview6-333)",
+          "detail": "Next candidate (`claudeCandidateNext: true`) gated on ERP ceiling verification and hosted single-identity pilot acceptance."
+        }
+      },
+      "promotionPath": {
+        "workerCommand": "npm --prefix workers/remote-mcp run deploy:claude",
+        "gates": [
+          "npm run gate:claude-candidate",
+          "npm run gate:claude-hosted-source",
+          "node scripts/check-claude-hosted-release.mjs"
+        ]
+      },
+      "rollback": {
+        "summary": "Keep claudeCandidateNext disabled by default; roll back Worker via version deploy and admission policy toggle.",
+        "steps": [
+          "Source rollback: omit `claudeCandidateNext` (defaults to `false`, preserving preview.5 fixtures byte-for-byte).",
+          "Worker rollback: `wrangler versions deploy \"<PREVIOUS_VERSION_ID>@100%\" --config workers/remote-mcp/wrangler.claude.toml --yes`.",
+          "Admission rollback: switch runtime admission policy back to `qa` without destroying existing grants (see docs/claude-customer-admission.md)."
+        ]
+      },
+      "repoCheck": {
+        "pluginAndOperationalMatch": true,
+        "claudeWorkerIsolated": true,
+        "nextCandidate333Present": true
+      }
+    },
+    {
+      "id": "frihet_sdk",
+      "title": "Frihet TypeScript SDK & CLI",
+      "surface": "Frihet-io/frihet-sdk (@frihet/sdk & frihet)",
+      "sourceOfTruth": [
+        "docs/distribution/destination-matrix.md",
+        "scripts/prepare-release-train-matrix.mjs"
+      ],
+      "states": {
+        "MAIN": {
+          "version": "1.4.0",
+          "detail": "1.4.0 staged at ae8bb1f on Frihet-io/frihet-sdk (cross-surface contract truth, error requestId preservation, webhooks pagination default)."
+        },
+        "LIVE": {
+          "version": "1.3.0",
+          "detail": "1.3.0 currently published on npm for @frihet/sdk and frihet."
+        },
+        "IN_REVIEW": {
+          "version": null,
+          "detail": "None."
+        },
+        "CANDIDATE": {
+          "version": "1.4.0",
+          "detail": "PENDING_PUBLISH: awaiting manual owner-triggered release workflow in Frihet-io/frihet-sdk (no unauthorized npm publish)."
+        }
+      },
+      "promotionPath": {
+        "repo": "Frihet-io/frihet-sdk",
+        "status": "PENDING_PUBLISH",
+        "policy": "Manual owner-triggered release only; never run unauthorized publish."
+      },
+      "rollback": {
+        "summary": "Repoint npm `latest` dist-tag for both @frihet/sdk and frihet CLI to 1.3.0 if 1.4.0 promotion regresses.",
+        "steps": [
+          "Run `npm dist-tag add @frihet/sdk@1.3.0 latest && npm dist-tag add frihet@1.3.0 latest`.",
+          "Run `npm run check:publish-drift` inside Frihet-io/frihet-sdk to verify tarball/tag consistency."
+        ]
+      },
+      "repoCheck": {
+        "detectionSource": "baseline_snapshot",
+        "stagedVersion": "1.4.0",
+        "stagedCommit": "ae8bb1f",
+        "npmPublishedVersion": "1.3.0",
+        "publishStatus": "PENDING_PUBLISH"
+      }
+    },
+    {
+      "id": "platform_106_decoupled",
+      "title": "Platform 1.0.6 Decoupled Readiness",
+      "surface": "SEP-2350 Progressive OAuth + Sandbox106DemoFrihetClient + Receipt File Params + Quote CAS",
+      "sourceOfTruth": [
+        "src/platform-106/progressive-oauth-and-demo.ts",
+        "src/__tests__/platform-106-readiness.test.ts"
+      ],
+      "states": {
+        "MAIN": {
+          "version": "1.0.6",
+          "detail": "Read-first step-up OAuth (`SEP-2350`), zero-account demo sandbox containment, `openai/fileParams` schema, and `QUOTE_ATOMIC_CAS_ERP_GATE` (`ready: false, gated: true`) landed behind gate."
+        },
+        "LIVE": {
+          "version": null,
+          "detail": "Not promoted to any live endpoint or marketplace package."
+        },
+        "IN_REVIEW": {
+          "version": null,
+          "detail": "Decoupled from 1.0.4 OpenAI review and Claude Connector Directory review."
+        },
+        "CANDIDATE": {
+          "version": "1.0.6",
+          "detail": "Sandbox106DemoFrihetClient + SEP-2350 read-first candidate behind gate; decoupled from 1.0.5+ promotion until ERP assertQuotePreconditions & OAuth step-up support ship."
+        }
+      },
+      "promotionPath": {
+        "decoupled": true,
+        "blockingGate": "QUOTE_ATOMIC_CAS_ERP_GATE (assertQuotePreconditions in Frihet-ERP) + SEP-2350 OAuth server support"
+      },
+      "rollback": {
+        "summary": "Decoupled and gated; revert or keep promotion flag disabled with zero impact on 1.0.3-1.0.5+ tracks.",
+        "steps": [
+          "Keep 1.0.6 progressive OAuth and sandbox demo promotion decoupled from public 1.0.4/1.0.5+ releases.",
+          "Revert the gate toggle or candidate commit if a downstream host integration fails readiness checks."
+        ]
+      },
+      "repoCheck": {
+        "decoupledFromPublicPromotion": true,
+        "hasSep2350StepUp": true,
+        "hasDemoContainment": true,
+        "quoteAtomicCasGated": true,
+        "quoteAtomicCasReady": false
+      }
+    }
+  ],
+  "releaseGates": [
+    {
+      "id": "test-counts-strict",
+      "command": "npm run check:test-counts -- --strict",
+      "purpose": "Fail-closed guard ensuring no test suites were dropped or uncounted."
+    },
+    {
+      "id": "verify-all-parity",
+      "command": "npm run verify:all -- --skip-install",
+      "purpose": "Run full CI workflow parity locally (build, tests, conformance, authority, packaging)."
+    },
+    {
+      "id": "published-artifact-drift",
+      "command": "node scripts/published-artifact-drift.mjs",
+      "purpose": "Compare local package.json/HEAD against npm latest gitHead, MCP Registry, and mcp.frihet.io /health."
+    },
+    {
+      "id": "no-public-leak",
+      "command": "bash scripts/no-public-leak.sh",
+      "purpose": "Verify public docs and code contain zero internal notes, submission directives, or secret patterns."
+    },
+    {
+      "id": "release-train-matrix-check",
+      "command": "node scripts/prepare-release-train-matrix.mjs --check",
+      "purpose": "Verify generated release-train JSON and Markdown match committed repository sources."
+    }
+  ]
+}
