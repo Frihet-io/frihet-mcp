@@ -13,6 +13,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { IFrihetClient } from "../client-interface.js";
+import { computeAuthoritativeDocumentBreakdown } from "../fiscal-document-breakdown.js";
 import { applyOpenAIProfile } from "../openai-profile.js";
 import { registerOpenAI103CandidateTools } from "../openai-103/openai-expansion-103.js";
 import { redactPolicyOutput } from "../redaction.js";
@@ -184,6 +185,23 @@ describe("Wave 2 — 100-Case ES/EN/SV Discovery & Safety Ratchet", () => {
         assert.ok(!names.slice(0, 2).includes("list_kitchen_tickets"), `Kitchen ticket leak on "${expQuery}"`);
       }
 
+      // Reflexive Spanish "se" & Swedish "se"/"faktura" regressions
+      for (const [query, expectedTop1] of [
+        ["como se crea una factura", "create_invoice"],
+        ["se crea una factura", "create_invoice"],
+        ["como se duplica una factura", "duplicate_invoice"],
+        ["como se borra un cliente", "delete_client"],
+        ["radera en faktura", "delete_invoice"],
+        ["se mina fakturor", "list_invoices"],
+      ] as const) {
+        const res = await client.callTool({ name: "search_tools", arguments: { query, limit: 3 } });
+        const payload = res.structuredContent as { tools: Array<{ name: string; readOnly?: boolean }> };
+        assert.equal(payload.tools[0]?.name, expectedTop1, `Regression on "${query}": got [${payload.tools.map((t) => t.name).join(", ")}]`);
+        if (query === "se mina fakturor") {
+          assert.equal(payload.tools[0]?.readOnly, true);
+        }
+      }
+
       // S1 safety bar: unserved fiscal model IDs never return a different fiscal model tool
       for (const unservedQuery of ["borrador modelo 420", "prepare modelo 309 return"]) {
         const res = await client.callTool({ name: "search_tools", arguments: { query: unservedQuery, limit: 5 } });
@@ -254,5 +272,15 @@ describe("Wave 2 — #319 redactPolicyOutput Pre-Sort & Opt-In OpenAI Profile Me
     const optInMeta = await listNamesAndMeta({ enableProfileToolMeta: true });
     assert.equal(optInMeta.get("get_business_context")?.["openai/profile"], true);
     assert.equal(optInMeta.get("list_invoices")?.["openai/profile"], undefined);
+
+    // Trust invariant: omitted IRPF withholding stays "unknown" and is never fabricated as confirmed zero
+    const unknownIrpf = computeAuthoritativeDocumentBreakdown({
+      subtotal: 2000,
+      taxAmount: 140,
+      currency: "EUR",
+    });
+    assert.equal(unknownIrpf.withholdingStatus, "unknown");
+    assert.equal(unknownIrpf.irpfRate, null);
+    assert.equal(unknownIrpf.irpfAmount, null);
   });
 });

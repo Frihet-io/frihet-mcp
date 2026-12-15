@@ -140,7 +140,7 @@ const STOPWORDS = new Set([
   "what", "which", "who", "whom", "when", "where", "why", "much", "many", "did", "was", "were", "has", "had", "been", "this", "that", "these", "those", "any", "some", "your", "our", "their",
   "cual", "cuales", "quien", "quienes", "cuanto", "cuanta", "cuantos", "cuantas", "donde", "cuando", "este", "esta", "estos", "estas", "ese", "esa", "esos", "esas", "hay", "tengo", "tiene", "tienen", "tenemos", "nos", "les", "le", "me", "te",
   "quiero", "quisiera", "necesito", "necesitamos", "puedes", "podrias", "podeis", "podria", "ayudame", "ayuda", "favor", "ya", "oye", "hola", "hey", "toca",
-  "och", "att", "som", "det", "den", "min", "mitt", "mina", "vara", "har", "kan", "ska", "vill", "vad", "vilka", "vilken", "vilket", "hur", "med", "fran", "till", "alla", "nar", "vara", "pa", "ett", "hos", "om",
+  "och", "att", "som", "det", "den", "min", "mitt", "mina", "vara", "har", "kan", "ska", "vill", "vad", "vilka", "vilken", "vilket", "hur", "med", "fran", "till", "alla", "nar", "pa", "ett", "hos", "om",
 ]);
 
 /** Words that introduce a model number in the languages seen so far. Used to drop the word from the terms. */
@@ -197,13 +197,13 @@ export interface VerbFamily {
 
 const VERB_FAMILIES: readonly VerbFamily[] = [
   // --- read
-  { kind: "read", words: ["list", "listar", "lista", "listado", "listame", "show", "mostrar", "muestra", "muestrame", "mostrame", "mostra", "view", "ensena", "ensename", "pasame", "dame", "dime", "cuentame", "tell", "give", "pull", "visa", "lista", "hamta", "granska"], primary: ["list"], secondary: ["get", "search", "report", "status"] },
-  { kind: "read", words: ["ver", "veo", "se"], primary: ["list", "get"], secondary: ["search", "report", "status"] },
+  { kind: "read", words: ["list", "listar", "lista", "listado", "listame", "show", "mostrar", "muestra", "muestrame", "mostrame", "mostra", "view", "ensena", "ensename", "pasame", "dame", "dime", "cuentame", "tell", "give", "pull", "visa", "hamta", "granska"], primary: ["list"], secondary: ["get", "search", "report", "status"] },
+  { kind: "read", words: ["ver", "veo"], primary: ["list", "get"], secondary: ["search", "report", "status"] },
   { kind: "read", words: ["get", "obtener", "obtiene", "consultar", "consulta", "read", "leer", "review", "revisar", "revisa", "check", "chequear", "comprobar", "inspect", "prepare", "preparar", "prepara", "calcular", "calcula", "calculate", "compute", "kontrollera", "jamfor", "sammanfatta", "oppsummera"], primary: ["get"], secondary: ["list", "search", "report", "status", "read"] },
   { kind: "read", words: ["search", "buscar", "busca", "find", "encontrar", "localizar", "look", "sok", "hitta", "leta"], primary: ["search", "list"], secondary: ["get"] },
   { kind: "read", verb: false, words: ["status", "estado", "state", "history", "historial", "historik"], primary: ["status", "get"], secondary: ["list"] },
   { kind: "read", verb: false, words: ["report", "informe", "rapport"], primary: ["report", "get"], secondary: ["list"] },
-  { kind: "read", verb: false, keep: true, words: ["overdue", "vencida", "vencidas", "vencido", "vencidos", "pendiente", "pendientes", "unpaid", "impagada", "impagadas", "impagadas", "outstanding", "forfallen", "forfallna", "obetald", "obetalda"], primary: ["list", "search"], secondary: ["report"] },
+  { kind: "read", verb: false, keep: true, words: ["overdue", "vencida", "vencidas", "vencido", "vencidos", "pendiente", "pendientes", "unpaid", "impagada", "impagadas", "outstanding", "forfallen", "forfallna", "obetald", "obetalda"], primary: ["list", "search"], secondary: ["report"] },
   { kind: "read", verb: false, keep: true, words: ["paid", "pagada", "pagadas", "pagado", "pagados", "cobrada", "cobradas", "betald", "betalda"], primary: ["list", "search"] },
   // --- write (non-destructive)
   { kind: "write", words: ["create", "crear", "crea", "registrar", "registra", "record", "add", "anadir", "anade", "agregar", "agrega", "log", "emitir", "emite", "issue", "hacer", "haz", "apuntar", "apunta", "meter", "mete", "anotar", "anota", "generar", "genera", "generate", "pedir", "pide", "request", "solicitar", "book", "reservar", "start", "make", "build", "skapa", "registrera", "bokfor", "lagg"], primary: ["create", "add", "log", "issue"] },
@@ -221,7 +221,7 @@ const VERB_FAMILIES: readonly VerbFamily[] = [
   { kind: "write", verb: false, words: ["rectificativa", "rectificativo", "kreditfaktura"], primary: ["create"], tokens: ["credit"], covers: ["note"] },
   { kind: "write", words: ["conciliar", "concilia", "reconcile", "match", "casar", "casa", "matcha"], primary: ["match"], tokens: ["transaction"], covers: ["invoice", "transaction"] },
   { kind: "write", words: ["categorizar", "categoriza", "categorize", "clasificar", "clasifica", "classify", "kategorisera"], primary: ["categorize"] },
-  { kind: "write", words: ["pausar", "pausa", "pause", "stop", "parar", "detener", "detiene", "frenar", "frena", "suspender", "suspende", "halt", "stoppa", "pausa"], primary: ["pause"] },
+  { kind: "write", words: ["pausar", "pausa", "pause", "stop", "parar", "detener", "detiene", "frenar", "frena", "suspender", "suspende", "halt", "stoppa"], primary: ["pause"] },
   { kind: "write", words: ["reanudar", "reanuda", "resume", "retomar", "retoma", "unpause", "continuar", "reactivar", "reactiva", "restart", "ateruppta"], primary: ["resume"] },
   { kind: "write", words: ["aprobar", "aprueba", "approve", "godkann"], primary: ["approve"] },
   { kind: "write", words: ["invitar", "invita", "invite", "bjud"], primary: ["invite"] },
@@ -448,7 +448,9 @@ export const USER_LEXICON: UserLexicon = {
     [/\b(?:concili(?:a|ar|ame)|reconcil(?:e|ing)) (?:el |la |mi |mis |the |my )?(?:banco|cuentas? bancarias?|extractos?|bank|bank accounts?|statements?)\b/g, "conciliar transaction invoice", true],
     [/\bconciliacion bancaria\b/g, "transaction invoice"],
     // Swedish (sv) phrases
-    [/\b(skapa|hamta|duplicera|skicka|markera|granska|visa) (?:(?:ett|en|utkast|till|befintlig) ){0,3}faktura\b/g, "$1 invoice", true],
+    [/\bse (?:(?:mina|alla|dina|vara|senaste|obetalda|forfallna|min|din|en|ett) ){0,2}(fakturor|faktura|offerter|offert|utgifter|utgift|kunder|leverantorer|produkter|bankkonton|konton|transaktioner|kvitton)\b/g, "visa $1"],
+    [/\b(skapa|hamta|duplicera|skicka|markera|granska|visa|radera|uppdatera|andra|bokfor|registrera|betala|kreditera) (?:(?:ett|en|utkast|till|befintlig|min|din|denna|ny) ){0,3}faktura\b/g, "$1 invoice"],
+    [/\b(?:ett|en|min|din|vara|befintlig|betald|forfallen|obetald|ny) faktura\b/g, "invoice"],
     [/\bfaktura (?:efter id|via epost|som betald)\b/g, "invoice"],
     [/\bleverantorsfaktur(?:a|or)\b/g, "expense"],
     [/\bstam(?:ma)? av (?:banken|kontot|transaktioner(?:na)?)\b/g, "match transaction invoice", true],
