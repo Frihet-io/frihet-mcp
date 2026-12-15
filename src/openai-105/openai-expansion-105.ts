@@ -108,14 +108,14 @@ const billingPlanCandidateOutputSchema = z.object({
   clientName: z.string(),
   requiresClientIdLookup: z.boolean(),
   sourceInvoiceId: z.string().nullable(),
-  sourceDocumentNumber: z.string().nullable(),
+  sourceInvoiceNumber: z.string().nullable(),
   sourceIssueDate: z.string().nullable(),
   lookbackInvoiceCount: z.number(),
   alreadyBilledInTargetMonth: z.boolean(),
   existingTargetInvoices: z.array(
     z.object({
       id: z.string(),
-      documentNumber: z.string().nullable(),
+      invoiceNumber: z.string().nullable(),
       status: z.string(),
     }),
   ),
@@ -141,6 +141,7 @@ const prepareMonthlyBillingPlanOutputSchema = z.object({
 const draftInvoiceResultOutputSchema = z.object({
   id: z.string().optional(),
   documentNumber: z.string().optional(),
+  invoiceNumber: z.string().optional(),
   seriesId: z.string().optional(),
   clientId: z.string().optional(),
   clientName: z.string().optional(),
@@ -238,7 +239,7 @@ export function registerOpenAI105CandidateTools(server: McpServer, client: IFrih
         }
 
         const targetPrefix = `${targetMonth}-`;
-        const alreadyInTarget = new Map<string, Array<{ id: string; documentNumber: string | null; status: string }>>();
+        const alreadyInTarget = new Map<string, Array<{ id: string; invoiceNumber: string | null; status: string }>>();
         const lookbackByClient = new Map<string, Array<Record<string, unknown>>>();
 
         const clientKeyFor = (inv: Record<string, unknown>): string => {
@@ -257,7 +258,12 @@ export function registerOpenAI105CandidateTools(server: McpServer, client: IFrih
             const arr = alreadyInTarget.get(key) ?? [];
             arr.push({
               id: typeof inv.id === "string" ? inv.id : "unknown",
-              documentNumber: typeof inv.documentNumber === "string" && inv.documentNumber.trim() ? inv.documentNumber.trim() : null,
+              invoiceNumber:
+                typeof inv.invoiceNumber === "string" && inv.invoiceNumber.trim()
+                  ? inv.invoiceNumber.trim()
+                  : typeof inv.documentNumber === "string" && inv.documentNumber.trim()
+                    ? inv.documentNumber.trim()
+                    : null,
               status,
             });
             alreadyInTarget.set(key, arr);
@@ -313,7 +319,12 @@ export function registerOpenAI105CandidateTools(server: McpServer, client: IFrih
             clientName,
             requiresClientIdLookup: canonicalClientId === null,
             sourceInvoiceId: typeof latest.id === "string" ? latest.id : null,
-            sourceDocumentNumber: typeof latest.documentNumber === "string" ? latest.documentNumber : null,
+            sourceInvoiceNumber:
+              typeof latest.invoiceNumber === "string"
+                ? latest.invoiceNumber
+                : typeof latest.documentNumber === "string"
+                  ? latest.documentNumber
+                  : null,
             sourceIssueDate: typeof latest.issueDate === "string" ? latest.issueDate.slice(0, 10) : null,
             lookbackInvoiceCount: docs.length,
             alreadyBilledInTargetMonth: existingTarget.length > 0,
@@ -434,14 +445,30 @@ export function registerOpenAI105CandidateTools(server: McpServer, client: IFrih
             structuredContent: projected,
           };
         } catch (err) {
+          const statusCode =
+            typeof err === "object" && err !== null && typeof (err as { statusCode?: unknown }).statusCode === "number"
+              ? (err as { statusCode: number }).statusCode
+              : undefined;
+          const errorCode =
+            typeof err === "object" && err !== null && typeof (err as { errorCode?: unknown }).errorCode === "string"
+              ? (err as { errorCode: string }).errorCode
+              : "";
           const msg = err instanceof Error ? err.message : String(err);
-          if (/INVOICE_STATUS_PRECONDITION_FAILED|INVOICE_REVISION_PRECONDITION_FAILED|409/u.test(msg)) {
+          if (
+            statusCode === 409
+            || /INVOICE_STATUS_PRECONDITION_FAILED|INVOICE_REVISION_PRECONDITION_FAILED/u.test(errorCode)
+            || /INVOICE_STATUS_PRECONDITION_FAILED|INVOICE_REVISION_PRECONDITION_FAILED|\b409\b/u.test(msg)
+          ) {
             return {
               content: [{
                 type: "text" as const,
-                text: `Error: draft update refused by atomic precondition (${msg}). Call get_invoice('${id}') to inspect current status/updatedAt; issued or fiscally hashed invoices cannot be edited here.`,
+                text: `Error: draft update refused by atomic precondition (HTTP 409 conflict). Call get_invoice('${id}') to inspect current status/updatedAt; issued, fiscally hashed, or concurrently modified invoices cannot be edited here.`,
               }],
               isError: true,
+              _meta: {
+                "io.frihet/conflict": true,
+                "io.frihet/retryable": false,
+              },
             };
           }
           throw err;

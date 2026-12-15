@@ -9,6 +9,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
+import { FrihetApiError } from "../client.js";
 import type { IFrihetClient } from "../client-interface.js";
 import { MCP_APP_LOCALES } from "../mcp-apps/view-model.js";
 import { OPENAI_ALLOWED_TOOL_COUNT } from "../openai-profile.js";
@@ -306,7 +307,9 @@ describe("OpenAI Connector v8 / 1.0.5 Epic Megasprint", () => {
         readyToDraftCount: number;
         candidates: Array<{
           clientId: string | null;
+          sourceInvoiceNumber: string | null;
           alreadyBilledInTargetMonth: boolean;
+          existingTargetInvoices: Array<{ id: string; invoiceNumber: string | null; status: string }>;
           taxConsistency: string;
           recommendedIdempotencyKey: string;
           fiscalBreakdown: { netTotal: number | null; withholdingStatus: string };
@@ -319,6 +322,7 @@ describe("OpenAI Connector v8 / 1.0.5 Epic Megasprint", () => {
 
       const acme = sc.candidates.find((c) => c.clientId === "cli_acme")!;
       assert.equal(acme.alreadyBilledInTargetMonth, false);
+      assert.equal(acme.sourceInvoiceNumber, "F-101");
       assert.equal(acme.taxConsistency, "consistent");
       assert.equal(acme.fiscalBreakdown.netTotal, 1060);
       assert.equal(acme.fiscalBreakdown.withholdingStatus, "applied");
@@ -326,6 +330,7 @@ describe("OpenAI Connector v8 / 1.0.5 Epic Megasprint", () => {
 
       const beta = sc.candidates.find((c) => c.clientId === "cli_beta")!;
       assert.equal(beta.alreadyBilledInTargetMonth, true);
+      assert.equal(beta.existingTargetInvoices[0]?.invoiceNumber, "F-112");
       assert.equal(beta.taxConsistency, "varies_requires_user_choice");
     } finally {
       await conn.close();
@@ -339,7 +344,7 @@ describe("OpenAI Connector v8 / 1.0.5 Epic Megasprint", () => {
       updateInvoice: async (id, body) => {
         patchCalls.push({ id, body });
         if (shouldConflict) {
-          throw new Error("HTTP 409 INVOICE_STATUS_PRECONDITION_FAILED: invoice already issued");
+          throw new FrihetApiError(409, "INVOICE_STATUS_PRECONDITION_FAILED", "Only drafts can be edited");
         }
         return {
           id,
@@ -389,6 +394,8 @@ describe("OpenAI Connector v8 / 1.0.5 Epic Megasprint", () => {
       assert.equal(patchCalls[0]?.body.status, "draft");
       assert.equal(patchCalls[0]?.body.ifUpdatedAt, "2026-12-01T00:00:00Z");
       const sc = ok.structuredContent as Record<string, unknown>;
+      assert.equal(sc.invoiceNumber, "F-DRAFT-12");
+      assert.equal("documentNumber" in sc, false);
       assert.equal(sc.appUrl, "https://app.frihet.io/invoices/inv_d1");
       assert.equal((sc.fiscalBreakdown as { netTotal: number }).netTotal, 2000);
       assert.equal("createdAt" in sc, false);
@@ -401,8 +408,11 @@ describe("OpenAI Connector v8 / 1.0.5 Epic Megasprint", () => {
         arguments: { id: "inv_d1", notes: "Late edit", confirm: true },
       });
       assert.equal(conflict.isError, true);
-      assert.match(firstText(conflict), /INVOICE_STATUS_PRECONDITION_FAILED/);
+      assert.match(firstText(conflict), /HTTP 409 conflict/i);
+      assert.doesNotMatch(firstText(conflict), /Only drafts can be edited/);
       assert.match(firstText(conflict), /get_invoice\('inv_d1'\)/);
+      assert.equal((conflict._meta as Record<string, unknown>)?.["io.frihet/conflict"], true);
+      assert.equal((conflict._meta as Record<string, unknown>)?.["io.frihet/retryable"], false);
     } finally {
       await conn.close();
     }
@@ -469,6 +479,8 @@ describe("OpenAI Connector v8 / 1.0.5 Epic Megasprint", () => {
       assert.equal(createCalls[0]?.payload.status, "draft");
       const convSc = convOk.structuredContent as Record<string, unknown>;
       assert.equal(convSc.sourceQuoteId, "q_1");
+      assert.equal(convSc.invoiceNumber, "F-2026-1");
+      assert.equal("documentNumber" in convSc, false);
       assert.equal(convSc.appUrl, "https://app.frihet.io/invoices/inv_new_1");
       assert.equal((convSc.fiscalBreakdown as { netTotal: number }).netTotal, 1060);
 
@@ -480,6 +492,8 @@ describe("OpenAI Connector v8 / 1.0.5 Epic Megasprint", () => {
       assert.equal(createCalls[1]?.payload.seriesId, "SER-2026");
       const cloneSc = cloneOk.structuredContent as Record<string, unknown>;
       assert.equal(cloneSc.sourceInvoiceId, "inv_src_1");
+      assert.equal(cloneSc.invoiceNumber, "F-2026-2");
+      assert.equal("documentNumber" in cloneSc, false);
       assert.equal(cloneSc.appUrl, "https://app.frihet.io/invoices/inv_new_2");
       assert.equal((cloneSc.fiscalBreakdown as { netTotal: number }).netTotal, 1452);
     } finally {

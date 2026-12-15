@@ -894,6 +894,9 @@ const REVIEWED_INVOICE_OUTPUT_TOOLS = new Set([
   "search_invoices",
   "get_invoice",
   "create_invoice",
+  "update_draft_invoice",
+  "convert_quote_to_draft_invoice",
+  "clone_invoice_to_draft",
 ]);
 
 const REVIEWED_QUOTE_OUTPUT_TOOLS = new Set([
@@ -2073,7 +2076,11 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   server.registerResource = (name: string, ...rest: any[]) => {
     const uri = rest[0];
-    const allowV8UiResource = isV8 && typeof uri === "string" && uri.startsWith("ui://frihet/");
+    const allowV8UiResource =
+      isV8 &&
+      typeof uri === "string" &&
+      /^ui:\/\/frihet\/[a-z0-9-]+\.html$/u.test(uri) &&
+      uri !== "ui://frihet/reconciliation-review.html";
     // Public ChatGPT Apps do not need general MCP resources (raw fiscal reference
     // or raw workspace lists). In v8, allow only standalone ui://frihet/*.html templates.
     if (PROFILE.excludeResources && !allowV8UiResource) return;
