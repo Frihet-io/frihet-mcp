@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "98d2fe64d632cdb89e2f4e53148b0ba0b4b8d2a4dd0c4d5352bda711a4ca1f1f", // adds Wave 2 mcp-events-pulse-4574, a2a-mcp-interop-4555, claude-workflows-352-353 tests to `test` only. Earlier: 471c7717ea3230de13ef08045994f5d1aee9007db997df3263cdf2decd278f61 (create-quote-client-identity, telemetry-spans-and-cache).
+  "package.json": "6d08c0527a3be1639635ab067535cbefcf0b4301606e4e65c3d761aad48ac87c", // adds Wave 3 mpp-economy-adr0024, ecosystem-2027-five-flagship-journeys, and ecosystem-release-and-sdk-canary tests to `test` only. Earlier: 98d2fe64d632cdb89e2f4e53148b0ba0b4b8d2a4dd0c4d5352bda711a4ca1f1f (Wave 2).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
