@@ -565,6 +565,12 @@ describe("2027 End-to-End Golden Business Journeys", () => {
       });
       assert.equal(blockedMixedCard.isError, true);
 
+      const safeCommercialPrefix = await conn.client.callTool({
+        name: "search_workspace_context",
+        arguments: { query: "ES21 Services Ltd" },
+      });
+      assert.notEqual(safeCommercialPrefix.isError, true, "Legitimate commercial query with ES21 prefix must not false-positive as IBAN");
+
       const safe = await conn.client.callTool({
         name: "search_workspace_context",
         arguments: { query: "Acme" },

@@ -419,10 +419,13 @@ function isIsoDateInClosedPeriod(
 function isFinancialOrGovIdentifierQuery(raw: string): boolean {
   if (isLikelyGovernmentIdQuery(raw)) return true;
   const labelStripped = raw.replace(/\b(?:iban|ccc|cuenta|account|card|tarjeta|pan)\b\s*[:#=-]?/giu, " ");
+  const hasIbanDigits = (candidate: string): boolean => (candidate.match(/\d/gu)?.length ?? 0) >= 6;
   const compact = labelStripped.replace(/[\s-]+/gu, "").toUpperCase();
-  if (/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/u.test(compact)) return true;
+  if (/^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/u.test(compact) && hasIbanDigits(compact)) return true;
   if (/^\d{13,19}$/u.test(compact)) return true;
-  if (/(?:^|[^A-Z0-9])[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){10,30}(?:$|[^A-Z0-9])/iu.test(labelStripped)) return true;
+  for (const m of labelStripped.matchAll(/\b[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]){10,30}\b/giu)) {
+    if (hasIbanDigits(m[0])) return true;
+  }
   if (/(?:^|[^\d])(?:\d[\s-]*){13,19}(?:$|[^\d])/u.test(labelStripped)) return true;
   return false;
 }
