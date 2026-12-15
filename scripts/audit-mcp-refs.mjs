@@ -191,6 +191,10 @@ export function inspectPublishedArtifact(metadata, tarball, requestedVersion) {
       'get_daily_operational_brief', 'get_business_period_summary',
       'search_clients', 'search_vendors',
     ])],
+    ['package/dist/openai-105/openai-expansion-105.js', new Set([
+      'prepare_monthly_billing_plan', 'update_draft_invoice',
+      'convert_quote_to_draft_invoice', 'clone_invoice_to_draft',
+    ])],
   ]);
   // 3.0.0 added dist/effect-policy.js, which wraps registration through a local
   // alias of the server: `const target = server; const registerTool =

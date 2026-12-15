@@ -41,6 +41,7 @@ import {
   hasExactOpenAIReviewScopes,
   OPENAI_REVIEW_OAUTH_SCOPES,
 } from "./openai-review-oauth.js";
+import type { IFrihetClient } from "./client-interface.js";
 import {
   customizeOpenAiV7CreateInputSchema,
   formatBreakdownNoteForV7,
@@ -53,6 +54,19 @@ import {
   toOpenAiV7FiscalBreakdown,
   type OpenAIProfileCandidateVersion,
 } from "./openai-v7/openai-v7-profile.js";
+import {
+  attachOpenAiV8AppUrlSchema,
+  buildFrihetAppUrl,
+  createOpenAiV8ExpenseGuard,
+  customizeOpenAiV8CreateExpenseInputSchema,
+  OPENAI_V8_CONFIRM_REQUIRED_TOOLS,
+  OPENAI_V8_DESCRIPTION_OVERRIDES,
+  OPENAI_V8_EXTRA_INCLUDED_TOOLS,
+  OPENAI_V8_MCP_APP_OUTPUT_SCHEMAS,
+  OPENAI_V8_MCP_APP_TOOLS,
+  OPENAI_V8_WEBHOOK_EVENT_TOOLS,
+  resolveOpenAiV8StripFields,
+} from "./openai-v8/openai-v8-profile.js";
 
 /* ------------------------------------------------------------------ */
 /*  Profile definition                                                 */
@@ -597,6 +611,8 @@ export interface ApplyOpenAIProfileOptions {
   candidateVersion?: OpenAIProfileCandidateVersion;
   /** Opt-in: advertise `_meta["openai/profile"] = true` on `get_business_context` for multi-profile recognition. */
   enableProfileToolMeta?: boolean;
+  /** Optional API client used by v8 for pre-write duplicate-expense detection. */
+  client?: IFrihetClient;
 }
 
 export const OPENAI_WORKSPACE_WEBHOOK_EVENT_TOOLS: ReadonlySet<string> = new Set([
@@ -878,6 +894,9 @@ const REVIEWED_INVOICE_OUTPUT_TOOLS = new Set([
   "search_invoices",
   "get_invoice",
   "create_invoice",
+  "update_draft_invoice",
+  "convert_quote_to_draft_invoice",
+  "clone_invoice_to_draft",
 ]);
 
 const REVIEWED_QUOTE_OUTPUT_TOOLS = new Set([
@@ -981,7 +1000,7 @@ function capReviewedBusinessContext(name: string, schema: z.ZodObject): z.ZodObj
 }
 
 /** Contextual reviewed DTO refinements after the generic closed projection. */
-function customizeReviewedOutputSchema(name: string, schema: unknown, isV7 = false): unknown {
+function customizeReviewedOutputSchema(name: string, schema: unknown, isV7 = false, isV8 = false): unknown {
   if (!(schema instanceof z.ZodObject)) {
     throw new Error(`${name} must expose a top-level object output schema`);
   }
@@ -1108,6 +1127,9 @@ function customizeReviewedOutputSchema(name: string, schema: unknown, isV7 = fal
       success: z.literal(true),
       result: z.discriminatedUnion("outcome", [deleted, cancelled]),
     }).strict();
+  }
+  if (isV8) {
+    reviewed = attachOpenAiV8AppUrlSchema(name, reviewed);
   }
   return reviewed;
 }
@@ -1243,13 +1265,16 @@ function reviewedStructuredContentSummary(
   value: unknown,
   preRedactFiscalNote = "",
 ): string {
+  const appUrlSuffix = isRecord(value) && typeof value.appUrl === "string" && value.appUrl
+    ? ` Open in Frihet: ${value.appUrl}`
+    : "";
   if (isRecord(value) && Array.isArray(value.data)) {
-    return `Frihet returned ${value.data.length} reviewed summary record(s) for ${name}. The declared fields are available in structuredContent.${preRedactFiscalNote}`;
+    return `Frihet returned ${value.data.length} reviewed summary record(s) for ${name}. The declared fields are available in structuredContent.${preRedactFiscalNote}${appUrlSuffix}`;
   }
-  if (OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name)) {
-    return `Frihet completed ${name}. The reviewed result and any disclosed external effects are available in structuredContent.${preRedactFiscalNote}`;
+  if (OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name) || OPENAI_V8_CONFIRM_REQUIRED_TOOLS.has(name)) {
+    return `Frihet completed ${name}. The reviewed result and any disclosed external effects are available in structuredContent.${preRedactFiscalNote}${appUrlSuffix}`;
   }
-  return `Frihet returned the reviewed ${name} result in structuredContent.${preRedactFiscalNote}`;
+  return `Frihet returned the reviewed ${name} result in structuredContent.${preRedactFiscalNote}${appUrlSuffix}`;
 }
 
 /** Remove reviewed input fields while preserving a Zod object's strictness. */
@@ -1536,12 +1561,19 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
   installOpenAIToolsListSecurityProjection(server);
   const fieldsToRedact = PROFILE.redactOutputFields;
   const activeIncludeTools = new Set<string>(PROFILE.includeTools);
-  const isV7 = options?.candidateVersion === "v7";
+  const isV8 = options?.candidateVersion === "v8";
+  const isV7 = options?.candidateVersion === "v7" || isV8;
   if (options?.candidateVersion === "1.0.3" || isV7) {
     for (const tool of OPENAI_103_READ_ONLY_CANDIDATE_TOOLS) {
       activeIncludeTools.add(tool);
     }
   }
+  if (isV8) {
+    for (const tool of OPENAI_V8_EXTRA_INCLUDED_TOOLS) {
+      activeIncludeTools.add(tool);
+    }
+  }
+  const expenseGuard = isV8 ? createOpenAiV8ExpenseGuard(options?.client) : undefined;
 
   /* ── Intercept registerTool ─────────────────────────────────────── */
 
@@ -1576,7 +1608,8 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
     };
 
     // 3. Replace descriptions
-    const descOverride = (isV7 ? OPENAI_V7_DESCRIPTION_OVERRIDES[name] : undefined)
+    const descOverride = (isV8 ? OPENAI_V8_DESCRIPTION_OVERRIDES[name] : undefined)
+      ?? (isV7 ? OPENAI_V7_DESCRIPTION_OVERRIDES[name] : undefined)
       ?? PROFILE.descriptionOverrides[name];
     if (descOverride) {
       config.description = descOverride;
@@ -1627,7 +1660,8 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
 
     // 4. Strip sensitive input fields
     const baseInputStrip = PROFILE.stripInputFields[name];
-    const inputStrip = isV7 ? resolveOpenAiV7StripFields(name, baseInputStrip) : baseInputStrip;
+    const v7Strip = isV7 ? resolveOpenAiV7StripFields(name, baseInputStrip) : baseInputStrip;
+    const inputStrip = isV8 ? resolveOpenAiV8StripFields(name, v7Strip) : v7Strip;
     if (inputStrip && config.inputSchema) {
       config.inputSchema = stripReviewedInputFields(config.inputSchema, inputStrip);
     }
@@ -1637,6 +1671,9 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
     }
     if (isV7 && config.inputSchema) {
       config.inputSchema = customizeOpenAiV7CreateInputSchema(name, config.inputSchema);
+    }
+    if (isV8 && name === "create_expense" && config.inputSchema) {
+      config.inputSchema = customizeOpenAiV8CreateExpenseInputSchema(config.inputSchema);
     }
     if (OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name) && config.inputSchema) {
       config.inputSchema = addReviewedConfirmation(
@@ -1669,6 +1706,10 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
     }
     config.inputSchema = closeReviewedInputSchema(config.inputSchema ?? {});
 
+    if (isV8 && !config.outputSchema && OPENAI_V8_MCP_APP_OUTPUT_SCHEMAS[name]) {
+      config.outputSchema = OPENAI_V8_MCP_APP_OUTPUT_SCHEMAS[name];
+    }
+
     // 4a. Strip sensitive fields from the OUTPUT schema descriptor too.
     // The handler wrapper (step 5) redacts VALUES at runtime; this removes the
     // field DECLARATIONS (taxId/secret/iban/…) from the outputSchema advertised
@@ -1678,6 +1719,7 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
           name,
           buildReviewedOutputSchema(config.outputSchema, fieldsToRedact),
           isV7,
+          isV8,
         )
       : undefined;
     if (reviewedOutputSchema) config.outputSchema = reviewedOutputSchema;
@@ -1689,14 +1731,14 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const wrappedHandler = async (input: any) => {
       if (
-        OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name) &&
+        (OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name) || (isV8 && OPENAI_V8_CONFIRM_REQUIRED_TOOLS.has(name))) &&
         input?.confirm !== true
       ) {
         const consequence = name === "delete_quote"
           ? "A clean draft with no delivery, response, attachment, or conversion evidence is permanently deleted; a protected draft is refused; a non-draft quote is retained and cancelled, and cancellation may deliver a quote-updated event to active endpoints configured by the workspace owner."
           : REVIEWED_PERMANENT_DELETE_TOOLS.has(name)
             ? "This permanently deletes a Frihet record and cannot be undone."
-            : OPENAI_WORKSPACE_WEBHOOK_EVENT_TOOLS.has(name)
+            : OPENAI_WORKSPACE_WEBHOOK_EVENT_TOOLS.has(name) || (isV8 && OPENAI_V8_WEBHOOK_EVENT_TOOLS.has(name))
               ? "This write may deliver one or more business events to active endpoints configured by the workspace owner."
               : "This changes a record in the Frihet workspace.";
         return {
@@ -1776,6 +1818,47 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
           }],
           isError: true,
         };
+      }
+      let expenseIdempotencyKey: string | undefined;
+      let expenseFingerprint: string | undefined;
+      if (isV8 && name === "create_expense" && expenseGuard) {
+        expenseIdempotencyKey = typeof handlerInput.idempotencyKey === "string" ? handlerInput.idempotencyKey : undefined;
+        const allowDup = handlerInput.allowPossibleDuplicate === true;
+        delete handlerInput.idempotencyKey;
+        delete handlerInput.allowPossibleDuplicate;
+        const decision = await expenseGuard.checkBeforeCreate({
+          description: typeof handlerInput.description === "string" ? handlerInput.description : undefined,
+          taxDeductible: typeof handlerInput.taxDeductible === "boolean" ? handlerInput.taxDeductible : undefined,
+          category: typeof handlerInput.category === "string" ? handlerInput.category : undefined,
+          vendorId: typeof handlerInput.vendorId === "string" ? handlerInput.vendorId : undefined,
+          vendor: typeof handlerInput.vendor === "string" ? handlerInput.vendor : undefined,
+          amount: typeof handlerInput.amount === "number" ? handlerInput.amount : 0,
+          date: typeof handlerInput.date === "string" ? handlerInput.date : undefined,
+          idempotencyKey: expenseIdempotencyKey,
+          allowPossibleDuplicate: allowDup,
+        });
+        if (decision.kind === "idempotency_mismatch") {
+          return {
+            content: [{
+              type: "text" as const,
+              text: `Error: idempotencyKey "${decision.key}" was already used with different expense parameters. Supply a new idempotencyKey to create a distinct expense.`,
+            }],
+            isError: true,
+          };
+        }
+        if (decision.kind === "replay") {
+          return decision.result;
+        }
+        if (decision.kind === "duplicate_blocked") {
+          return {
+            content: [{
+              type: "text" as const,
+              text: `Possible duplicate expense detected: existing expense ${decision.match.existingId} (${decision.match.vendor}, ${decision.match.amount}, ${decision.match.date ?? "undated"}). Inspect via review_expenses or retry with allowPossibleDuplicate=true if this is a separate charge.`,
+            }],
+            isError: true,
+          };
+        }
+        expenseFingerprint = decision.fingerprint;
       }
       const result = await handler(handlerInput);
 
@@ -1921,6 +2004,10 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
           }
         }
         customizeReviewedOutputValue(name, result.structuredContent);
+        if (isV8 && isRecord(result.structuredContent)) {
+          const appUrl = buildFrihetAppUrl(name, result.structuredContent.id);
+          if (appUrl) result.structuredContent.appUrl = appUrl;
+        }
         deepRedact(result.structuredContent, fieldsToRedact);
         if (reviewedOutputSchema instanceof z.ZodType) {
           const projected = await reviewedOutputSchema.safeParseAsync(
@@ -1958,9 +2045,10 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
 
       // Do not duplicate the full structured payload into the display block.
       // That doubled PII/free text and response size without adding model value.
-      // Text-only errors still use the conservative redaction fallback.
+      // Text-only errors and MCP Apps visual fallbacks still use bounded redaction.
+      const preserveMcpAppText = isV8 && OPENAI_V8_MCP_APP_TOOLS.has(name);
       if (Array.isArray(result.content)) {
-        const safeStructuredText = result.structuredContent
+        const safeStructuredText = result.structuredContent && !preserveMcpAppText
           ? reviewedStructuredContentSummary(name, result.structuredContent, preRedactFiscalNote)
           : undefined;
         for (const block of result.content) {
@@ -1968,6 +2056,10 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
             block.text = safeStructuredText ?? redactText(block.text, fieldsToRedact);
           }
         }
+      }
+
+      if (isV8 && name === "create_expense" && expenseGuard && expenseIdempotencyKey && expenseFingerprint !== undefined && result.isError !== true) {
+        expenseGuard.rememberResult(expenseIdempotencyKey, expenseFingerprint, result);
       }
 
       return result;
@@ -1983,10 +2075,15 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
   // registerResource(name, uri, config, handler) — 4 args
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   server.registerResource = (name: string, ...rest: any[]) => {
-    // Public ChatGPT Apps do not need MCP resources. Several full-server
-    // resources contain broad fiscal/compliance reference material or raw
-    // workspace lists that are outside the reviewed 33-tool MCP surface.
-    if (PROFILE.excludeResources) return;
+    const uri = rest[0];
+    const allowV8UiResource =
+      isV8 &&
+      typeof uri === "string" &&
+      /^ui:\/\/frihet\/[a-z0-9-]+\.html$/u.test(uri) &&
+      uri !== "ui://frihet/reconciliation-review.html";
+    // Public ChatGPT Apps do not need general MCP resources (raw fiscal reference
+    // or raw workspace lists). In v8, allow only standalone ui://frihet/*.html templates.
+    if (PROFILE.excludeResources && !allowV8UiResource) return;
 
     // Skip resources that expose too much raw PII
     if (EXCLUDE_RESOURCES.has(name)) return;
@@ -1999,7 +2096,7 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
         const result = await handler(...args);
 
         // Resources return { contents: [{ uri, text?, blob? }] }
-        if (result?.contents && Array.isArray(result.contents)) {
+        if (!allowV8UiResource && result?.contents && Array.isArray(result.contents)) {
           for (const content of result.contents) {
             if (typeof content.text === "string") {
               // Parse JSON, redact, re-serialize for clean removal

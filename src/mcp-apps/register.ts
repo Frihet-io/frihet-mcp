@@ -38,7 +38,11 @@ import {
   formatTodaySummaryText,
   TODAY_SUMMARY_RESOURCE_URI,
 } from "./today-summary.js";
-import type { McpAppEnvelopeBase, McpAppSurfaceId } from "./view-model.js";
+import {
+  MCP_APP_LOCALES,
+  type McpAppEnvelopeBase,
+  type McpAppSurfaceId,
+} from "./view-model.js";
 
 function readClientCapabilities(server: McpServer): unknown {
   try {
@@ -112,11 +116,20 @@ function formatAdaptedResult<TSurface extends McpAppSurfaceId, TPayload>(
   };
 }
 
+export interface RegisterMcpAppsOptions {
+  readonly excludeSurfaces?: ReadonlySet<McpAppSurfaceId>;
+}
+
 /**
  * Register Frihet's shared MCP Apps resources (`ui://`) and deliberate read-only
  * review tools on `server`.
  */
-export function registerMcpApps(server: McpServer, client: IFrihetClient): void {
+export function registerMcpApps(
+  server: McpServer,
+  client: IFrihetClient,
+  options?: RegisterMcpAppsOptions,
+): void {
+  const excluded = options?.excludeSurfaces;
   registerHtmlSurfaceResource(
     server,
     "frihet-ui-invoice-review",
@@ -134,22 +147,24 @@ export function registerMcpApps(server: McpServer, client: IFrihetClient): void 
     },
   );
 
-  registerHtmlSurfaceResource(
-    server,
-    "frihet-ui-reconciliation-review",
-    RECONCILIATION_REVIEW_RESOURCE_URI,
-    "Frihet Bank Reconciliation Review UI",
-    "Read-only SEP-1865 interactive bank reconciliation comparison view with candidate evidence and zero automatic selection.",
-    {
-      surface: "reconciliation-review",
-      toolName: "review_reconciliation",
-      detailParam: "transactionId",
-      titleEs: "Revisión de conciliación bancaria",
-      titleEn: "Bank Reconciliation Review",
-      titleSv: "Bankavstämning",
-      initialLocale: "es",
-    },
-  );
+  if (!excluded?.has("reconciliation-review")) {
+    registerHtmlSurfaceResource(
+      server,
+      "frihet-ui-reconciliation-review",
+      RECONCILIATION_REVIEW_RESOURCE_URI,
+      "Frihet Bank Reconciliation Review UI",
+      "Read-only SEP-1865 interactive bank reconciliation comparison view with candidate evidence and zero automatic selection.",
+      {
+        surface: "reconciliation-review",
+        toolName: "review_reconciliation",
+        detailParam: "transactionId",
+        titleEs: "Revisión de conciliación bancaria",
+        titleEn: "Bank Reconciliation Review",
+        titleSv: "Bankavstämning",
+        initialLocale: "es",
+      },
+    );
+  }
 
   registerHtmlSurfaceResource(
     server,
@@ -203,7 +218,7 @@ export function registerMcpApps(server: McpServer, client: IFrihetClient): void 
           to: z.string().trim().max(32).optional().describe("End date YYYY-MM-DD / Fecha fin"),
           limit: z.number().int().min(1).max(25).optional().describe("Page size (1-25, default 10) / Tamaño de página"),
           offset: z.number().int().min(0).optional().describe("Pagination offset / Desplazamiento"),
-          locale: z.enum(["es", "en", "sv"]).optional().describe("Display language (es, en, sv) / Idioma de la vista"),
+          locale: z.enum(MCP_APP_LOCALES).optional().describe("Display language across 17 Frihet locales / Idioma de la vista"),
         })
         .strict(),
       _meta: {
@@ -233,54 +248,56 @@ export function registerMcpApps(server: McpServer, client: IFrihetClient): void 
       }),
   );
 
-  server.registerTool(
-    "review_reconciliation",
-    {
-      title: "Review Bank Reconciliation (Visual / UI)",
-      description:
-        "Read-only bank reconciliation review displaying transactions, candidate match scores/evidence, amount/date diffs, " +
-        "and alternatives without automatic selection. Attaches ui://frihet/reconciliation-review.html plus text fallback. Executes zero writes. " +
-        "/ Revisión comparativa de conciliación bancaria en solo lectura con candidatos, evidencia y cero selección automática.",
-      annotations: READ_ONLY_ANNOTATIONS,
-      inputSchema: z
-        .object({
-          transactionId: z.string().trim().min(1).max(128).optional().describe("Inspect candidates for a single bank transaction / Ver candidatos de movimiento"),
-          accountId: z.string().trim().min(1).max(128).optional().describe("Filter by bank account id / Filtrar por cuenta"),
-          status: z.string().trim().min(1).max(32).optional().describe("Filter by transaction status / Filtrar por estado"),
-          from: z.string().trim().max(32).optional().describe("Start date YYYY-MM-DD / Fecha inicio"),
-          to: z.string().trim().max(32).optional().describe("End date YYYY-MM-DD / Fecha fin"),
-          limit: z.number().int().min(1).max(25).optional().describe("Page size (1-25, default 10) / Tamaño de página"),
-          offset: z.number().int().min(0).optional().describe("Pagination offset / Desplazamiento"),
-          locale: z.enum(["es", "en", "sv"]).optional().describe("Display language (es, en, sv) / Idioma de la vista"),
-        })
-        .strict(),
-      _meta: {
-        ui: {
-          resourceUri: RECONCILIATION_REVIEW_RESOURCE_URI,
-          visibility: ["model", "app"],
+  if (!excluded?.has("reconciliation-review")) {
+    server.registerTool(
+      "review_reconciliation",
+      {
+        title: "Review Bank Reconciliation (Visual / UI)",
+        description:
+          "Read-only bank reconciliation review displaying transactions, candidate match scores/evidence, amount/date diffs, " +
+          "and alternatives without automatic selection. Attaches ui://frihet/reconciliation-review.html plus text fallback. Executes zero writes. " +
+          "/ Revisión comparativa de conciliación bancaria en solo lectura con candidatos, evidencia y cero selección automática.",
+        annotations: READ_ONLY_ANNOTATIONS,
+        inputSchema: z
+          .object({
+            transactionId: z.string().trim().min(1).max(128).optional().describe("Inspect candidates for a single bank transaction / Ver candidatos de movimiento"),
+            accountId: z.string().trim().min(1).max(128).optional().describe("Filter by bank account id / Filtrar por cuenta"),
+            status: z.string().trim().min(1).max(32).optional().describe("Filter by transaction status / Filtrar por estado"),
+            from: z.string().trim().max(32).optional().describe("Start date YYYY-MM-DD / Fecha inicio"),
+            to: z.string().trim().max(32).optional().describe("End date YYYY-MM-DD / Fecha fin"),
+            limit: z.number().int().min(1).max(25).optional().describe("Page size (1-25, default 10) / Tamaño de página"),
+            offset: z.number().int().min(0).optional().describe("Pagination offset / Desplazamiento"),
+            locale: z.enum(MCP_APP_LOCALES).optional().describe("Display language across 17 Frihet locales / Idioma de la vista"),
+          })
+          .strict(),
+        _meta: {
+          ui: {
+            resourceUri: RECONCILIATION_REVIEW_RESOURCE_URI,
+            visibility: ["model", "app"],
+          },
         },
       },
-    },
-    async ({ transactionId, accountId, status, from, to, limit, offset, locale }) =>
-      withToolLogging("review_reconciliation", async () => {
-        const negotiated = negotiateMcpAppClient(
-          readClientCapabilities(server),
-          readClientName(server),
-        );
-        const boundedLimit = Math.min(limit ?? negotiated.maxListItems, negotiated.maxListItems);
-        const model = await buildReconciliationReview(client, {
-          transactionId,
-          accountId,
-          status,
-          from,
-          to,
-          limit: boundedLimit,
-          offset,
-          locale,
-        });
-        return formatAdaptedResult(model, formatReconciliationReviewText(model), negotiated);
-      }),
-  );
+      async ({ transactionId, accountId, status, from, to, limit, offset, locale }) =>
+        withToolLogging("review_reconciliation", async () => {
+          const negotiated = negotiateMcpAppClient(
+            readClientCapabilities(server),
+            readClientName(server),
+          );
+          const boundedLimit = Math.min(limit ?? negotiated.maxListItems, negotiated.maxListItems);
+          const model = await buildReconciliationReview(client, {
+            transactionId,
+            accountId,
+            status,
+            from,
+            to,
+            limit: boundedLimit,
+            offset,
+            locale,
+          });
+          return formatAdaptedResult(model, formatReconciliationReviewText(model), negotiated);
+        }),
+    );
+  }
 
   server.registerTool(
     "review_expenses",
@@ -300,7 +317,7 @@ export function registerMcpApps(server: McpServer, client: IFrihetClient): void 
           to: z.string().trim().max(32).optional().describe("End date YYYY-MM-DD / Fecha fin"),
           limit: z.number().int().min(1).max(25).optional().describe("Page size (1-25, default 10) / Tamaño de página"),
           offset: z.number().int().min(0).optional().describe("Pagination offset / Desplazamiento"),
-          locale: z.enum(["es", "en", "sv"]).optional().describe("Display language (es, en, sv) / Idioma de la vista"),
+          locale: z.enum(MCP_APP_LOCALES).optional().describe("Display language across 17 Frihet locales / Idioma de la vista"),
         })
         .strict(),
       _meta: {
@@ -345,7 +362,7 @@ export function registerMcpApps(server: McpServer, client: IFrihetClient): void 
           itemId: z.string().trim().min(1).max(160).optional().describe("Inspect a single priority item / Ver detalle de prioridad"),
           limit: z.number().int().min(1).max(25).optional().describe("Maximum priority rows / Máximo de prioridades"),
           staleAfterDays: z.number().int().min(1).max(365).optional().describe("Freshness threshold in days / Umbral de frescura (días)"),
-          locale: z.enum(["es", "en", "sv"]).optional().describe("Display language (es, en, sv) / Idioma de la vista"),
+          locale: z.enum(MCP_APP_LOCALES).optional().describe("Display language across 17 Frihet locales / Idioma de la vista"),
         })
         .strict(),
       _meta: {

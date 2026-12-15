@@ -33,18 +33,70 @@ export type McpAppStateKind =
   | "expired"
   | "stale";
 
-export type McpAppLocale = "es" | "en" | "sv";
+export const MCP_APP_LOCALES = [
+  "es",
+  "en",
+  "sv",
+  "pt-BR",
+  "fr",
+  "de",
+  "it",
+  "nb",
+  "da",
+  "fi",
+  "nl",
+  "tr",
+  "pl",
+  "ro",
+  "el",
+  "hu",
+  "ja",
+] as const;
+
+export type McpAppLocale = (typeof MCP_APP_LOCALES)[number];
+
+const BCP47_LOCALE_TAGS: Readonly<Record<McpAppLocale, string>> = {
+  es: "es-ES",
+  en: "en-US",
+  sv: "sv-SE",
+  "pt-BR": "pt-BR",
+  fr: "fr-FR",
+  de: "de-DE",
+  it: "it-IT",
+  nb: "nb-NO",
+  da: "da-DK",
+  fi: "fi-FI",
+  nl: "nl-NL",
+  tr: "tr-TR",
+  pl: "pl-PL",
+  ro: "ro-RO",
+  el: "el-GR",
+  hu: "hu-HU",
+  ja: "ja-JP",
+};
 
 export function normalizeMcpAppLocale(raw: unknown): McpAppLocale {
-  if (raw === "en" || raw === "sv") return raw;
+  if (typeof raw !== "string") return "es";
+  const trimmed = raw.trim();
+  if ((MCP_APP_LOCALES as readonly string[]).includes(trimmed)) {
+    return trimmed as McpAppLocale;
+  }
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith("pt")) return "pt-BR";
+  if (lower === "no" || lower.startsWith("nb") || lower.startsWith("nn")) return "nb";
+  const short = lower.split("-")[0] ?? "";
+  if ((MCP_APP_LOCALES as readonly string[]).includes(short)) {
+    return short as McpAppLocale;
+  }
   return "es";
 }
 
 export function trLocale<T>(
   locale: McpAppLocale,
-  copy: { readonly es: T; readonly en: T; readonly sv: T },
+  copy: { readonly es: T; readonly en: T; readonly sv: T } & Partial<Record<McpAppLocale, T>>,
 ): T {
-  return copy[locale];
+  const override = copy[locale];
+  return override !== undefined ? override : copy.en;
 }
 
 export type TriStateAmount =
@@ -243,17 +295,53 @@ export function accumulateCurrencyBuckets(
 
 export function formatMoneyTriState(triState: TriStateAmount, locale: McpAppLocale): string {
   if (triState.kind === "missing") {
-    return trLocale(locale, { es: "Sin dato", en: "Missing", sv: "Saknas" });
+    return trLocale(locale, {
+      es: "Sin dato",
+      en: "Missing",
+      sv: "Saknas",
+      "pt-BR": "Ausente",
+      fr: "Manquant",
+      de: "Fehlend",
+      it: "Mancante",
+      nb: "Mangler",
+      da: "Mangler",
+      fi: "Puuttuu",
+      nl: "Ontbreekt",
+      tr: "Eksik",
+      pl: "Brak",
+      ro: "Lipsă",
+      el: "Λείπει",
+      hu: "Hiányzik",
+      ja: "未入力",
+    });
   }
   if (triState.kind === "unavailable") {
-    return trLocale(locale, { es: "No disponible", en: "Unavailable", sv: "Ej tillgänglig" });
+    return trLocale(locale, {
+      es: "No disponible",
+      en: "Unavailable",
+      sv: "Ej tillgänglig",
+      "pt-BR": "Indisponível",
+      fr: "Indisponible",
+      de: "Nicht verfügbar",
+      it: "Non disponibile",
+      nb: "Utilgjengelig",
+      da: "Ikke tilgængelig",
+      fi: "Ei saatavilla",
+      nl: "Niet beschikbaar",
+      tr: "Kullanılamıyor",
+      pl: "Niedostępne",
+      ro: "Indisponibil",
+      el: "Μη διαθέσιμο",
+      hu: "Nem elérhető",
+      ja: "利用不可",
+    });
   }
   return formatCurrencyScalar(triState.amount, triState.currency, locale);
 }
 
 export function formatCurrencyScalar(amount: number, currency: string, locale: McpAppLocale): string {
   try {
-    const bcp47 = locale === "es" ? "es-ES" : locale === "sv" ? "sv-SE" : "en-US";
+    const bcp47 = BCP47_LOCALE_TAGS[locale] ?? "en-US";
     return new Intl.NumberFormat(bcp47, {
       style: "currency",
       currency: currency || "EUR",
