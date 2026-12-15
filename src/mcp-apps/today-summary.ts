@@ -161,7 +161,7 @@ function projectPriorityRow(
       category: item.category,
       title: truncateBoundedText(item.title, 76),
       amount: formatPriorityAmount(item.amount, locale),
-      nextAction: `${item.suggestedNextAction.recommendedTool} (0 writes)`,
+      nextAction: `${item.suggestedNextAction.recommendedTool} (${trLocale(locale, { es: "0 escrituras", en: "0 writes", sv: "0 ändringar" })})`,
     },
     status: item.priority,
     priority: item.priority,
@@ -376,7 +376,9 @@ export async function buildTodaySummary(
       label: trLocale(locale, { es: "Borradores (separados)", en: "Drafts (separated)", sv: "Utkast (separerade)" }),
       value: locale === "sv"
         ? `${sep.draftActivity.invoiceDraftsCount} fakt. · ${sep.draftActivity.quoteDraftsCount} off.`
-        : `${sep.draftActivity.invoiceDraftsCount} fact. · ${sep.draftActivity.quoteDraftsCount} pres.`,
+        : locale === "en"
+          ? `${sep.draftActivity.invoiceDraftsCount} inv. · ${sep.draftActivity.quoteDraftsCount} quo.`
+          : `${sep.draftActivity.invoiceDraftsCount} fact. · ${sep.draftActivity.quoteDraftsCount} pres.`,
       note: formatProvenancedAmount(sep.draftActivity.invoiceDraftsTotal),
     },
     {

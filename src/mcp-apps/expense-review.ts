@@ -148,7 +148,6 @@ function formatReceiptProvenanceLabel(provenance: ExpenseReceiptProvenance, loca
 function isCloseExpenseDate(a: string | null, b: string | null): boolean {
   if (!a && !b) return true;
   if (!a || !b) return false;
-  if (a === b) return true;
   const aMs = Date.parse(a);
   const bMs = Date.parse(b);
   if (!Number.isFinite(aMs) || !Number.isFinite(bMs)) return false;
@@ -211,8 +210,8 @@ function projectExpenseRow(
     || trLocale(locale, { es: "(Sin descripción)", en: "(No description)", sv: "(Utan beskrivning)" });
   const vendor = readVendorLabel(doc);
   const category = readCategoryLabel(doc);
-  const date = typeof doc.date === "string" ? doc.date.slice(0, 10) : null;
-  const paidDate = typeof doc.paidDate === "string" ? doc.paidDate.slice(0, 10) : null;
+  const date = typeof doc.date === "string" && doc.date.trim() ? doc.date.trim().slice(0, 10) : null;
+  const paidDate = typeof doc.paidDate === "string" && doc.paidDate.trim() ? doc.paidDate.trim().slice(0, 10) : null;
   const taxDeductible = typeof doc.taxDeductible === "boolean" ? doc.taxDeductible : null;
   const currency = typeof doc.currency === "string" && doc.currency.trim() ? doc.currency.trim().toUpperCase() : defaultCurrency;
   const receiptProvenance = readReceiptProvenance(doc);

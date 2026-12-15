@@ -1033,8 +1033,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           banner.textContent = t("readOnlyNotice");
         }
 
-        if (model.query && typeof model.query.status === "string") activeStatusFilter = model.query.status;
-        else if (model.query && model.query.status === undefined) activeStatusFilter = "";
+        activeStatusFilter = (model.query && typeof model.query.status === "string") ? model.query.status : "";
         renderFilterBar();
         renderCards(buildSummaryCards(model));
         var spec = buildTableSpec(model);
@@ -1150,13 +1149,16 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       document.getElementById("btn-locale").addEventListener("click", function () {
         locale = locale === "es" ? "en" : locale === "en" ? "sv" : "es";
         if (bridgeReady) {
+          var localeArgs = {
+            locale: locale,
+            limit: (currentModel && currentModel.pagination && currentModel.pagination.limit) || undefined
+          };
+          if (SHELL_CFG.surface !== "today-summary") {
+            localeArgs.offset = (currentModel && currentModel.pagination && currentModel.pagination.offset) || 0;
+          }
           sendRpcRequest("tools/call", {
             name: SHELL_CFG.toolName,
-            arguments: buildToolArgs({
-              locale: locale,
-              limit: (currentModel && currentModel.pagination && currentModel.pagination.limit) || undefined,
-              offset: (currentModel && currentModel.pagination && currentModel.pagination.offset) || 0
-            }, false)
+            arguments: buildToolArgs(localeArgs, false)
           }).then(function (res) { handleToolCallResult(res); })
             .catch(function () { showRpcBannerError(); });
         } else if (currentModel) {
@@ -1166,11 +1168,14 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
 
       document.getElementById("btn-refresh").addEventListener("click", function () {
         if (!bridgeReady) return;
-        var offset = (currentModel && currentModel.pagination && currentModel.pagination.offset) || 0;
         var limit = (currentModel && currentModel.pagination && currentModel.pagination.limit) || 10;
+        var refreshArgs = { locale: locale, limit: limit };
+        if (SHELL_CFG.surface !== "today-summary") {
+          refreshArgs.offset = (currentModel && currentModel.pagination && currentModel.pagination.offset) || 0;
+        }
         sendRpcRequest("tools/call", {
           name: SHELL_CFG.toolName,
-          arguments: buildToolArgs({ locale: locale, offset: offset, limit: limit }, false)
+          arguments: buildToolArgs(refreshArgs, false)
         }).then(function (res) {
           handleToolCallResult(res);
         }).catch(function () { showRpcBannerError(); });

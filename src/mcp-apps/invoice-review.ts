@@ -515,7 +515,7 @@ export async function buildInvoiceReview(
     {
       label: trLocale(locale, { es: "Vencidas", en: "Overdue", sv: "Förfallna" }),
       value: String(overdueCount),
-      note: locale === "sv" ? `per ${asOfDate}` : `as of ${asOfDate}`,
+      note: trLocale(locale, { es: `a ${asOfDate}`, en: `as of ${asOfDate}`, sv: `per ${asOfDate}` }),
     },
   ];
 
@@ -652,10 +652,12 @@ export function formatInvoiceReviewText(model: InvoiceReviewViewModel): string {
     }
   } else {
     lines.push("");
+    const dueLbl = trLocale(model.locale, { es: "vence", en: "due", sv: "förfaller" });
+    const balLbl = trLocale(model.locale, { es: "saldo", en: "balance", sv: "saldo" });
     for (const row of model.data.rows) {
       lines.push(
         `• ${row.cells.number} | ${row.cells.client} | ${row.status} | `
-        + `vence=${row.cells.due} | total=${row.cells.total} | saldo=${row.cells.balance}`,
+        + `${dueLbl}=${row.cells.due} | total=${row.cells.total} | ${balLbl}=${row.cells.balance}`,
       );
     }
   }

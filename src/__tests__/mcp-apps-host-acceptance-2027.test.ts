@@ -429,6 +429,29 @@ describe("2027 Host Acceptance — ES/EN/SV, ChatGPT/Claude/Text Fallback & Secu
     assert.ok(text.includes("receipt=attached_original"));
     assert.ok(text.includes("dup=exp_dup_2"));
     assert.ok(text.includes("receipt=not_recorded"));
+
+    const edgeClient = new Proxy(
+      {},
+      {
+        get: (_t, prop) =>
+          prop === "getBusinessContext"
+            ? async () => ({ business: { currency: "EUR" } })
+            : prop === "listExpenses"
+              ? async () => ({
+                  data: [
+                    { id: "e_ws", date: "   ", vendor: "EdgeCo", amount: 10, currency: "EUR" },
+                    { id: "e_bad1", date: "invalid", vendor: "EdgeCo", amount: 10, currency: "EUR" },
+                    { id: "e_bad2", date: "invalid", vendor: "EdgeCo", amount: 10, currency: "EUR" },
+                  ],
+                  total: 3,
+                })
+              : async () => ({ data: [], total: 0 }),
+      },
+    ) as IFrihetClient;
+    const edgeModel = await buildExpenseReview(edgeClient, { locale: "sv" });
+    assert.equal(edgeModel.data.rows[0]?.date, null);
+    assert.equal(edgeModel.data.rows[0]?.cells.date, "Saknas");
+    assert.equal(edgeModel.data.duplicateCandidateCount, 0);
     assert.deepEqual(writes, []);
   });
 
@@ -573,6 +596,27 @@ describe("2027 Host Acceptance — ES/EN/SV, ChatGPT/Claude/Text Fallback & Secu
       todayPills[1]!.dispatch("click");
       const callsAfter = vmToday.posted.filter((m) => m.method === "tools/call").length;
       assert.equal(callsAfter, callsBefore, "Client category filter must not hit server");
+
+      // Live McpServer roundtrip for `today-summary` locale & refresh buttons (strict schema must NOT receive `offset`)
+      vmToday.getEl("btn-locale").dispatch("click");
+      const todayLocaleCall = vmToday.posted.filter((m) => m.method === "tools/call").at(-1)!;
+      const todayLocaleParams = todayLocaleCall.params as { name: string; arguments: Record<string, unknown> };
+      assert.equal("offset" in todayLocaleParams.arguments, false);
+      const todayLocaleRes = await conn.client.callTool({ name: todayLocaleParams.name, arguments: todayLocaleParams.arguments });
+      assert.notEqual(todayLocaleRes.isError, true, "review_today btn-locale args failed strict validation");
+
+      vmToday.getEl("btn-refresh").dispatch("click");
+      const todayRefreshCall = vmToday.posted.filter((m) => m.method === "tools/call").at(-1)!;
+      const todayRefreshParams = todayRefreshCall.params as { name: string; arguments: Record<string, unknown> };
+      assert.equal("offset" in todayRefreshParams.arguments, false);
+      const todayRefreshRes = await conn.client.callTool({ name: todayRefreshParams.name, arguments: todayRefreshParams.arguments });
+      assert.notEqual(todayRefreshRes.isError, true, "review_today btn-refresh args failed strict validation");
+
+      // Unfiltered invoice-review tool-result resets activeStatusFilter cleanly (no stale filter pill highlighted)
+      vmInv.dispatchMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: { ...listInv, query: { status: "overdue" } } } });
+      assert.ok(vmInv.getEl("filter-bar").innerHTML.includes('data-status="overdue" aria-pressed="true"'));
+      vmInv.dispatchMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: listInv } });
+      assert.ok(vmInv.getEl("filter-bar").innerHTML.includes('data-status="" aria-pressed="true"'));
 
       // 3. `expense-review` client-side duplicate & no-receipt filter pills
       const expHtml = ((await conn.client.readResource({ uri: EXPENSE_REVIEW_RESOURCE_URI })).contents[0] as { text?: string }).text ?? "";
