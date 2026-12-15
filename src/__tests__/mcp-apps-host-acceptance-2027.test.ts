@@ -27,6 +27,11 @@ import {
   type InvoiceReviewViewModel,
 } from "../mcp-apps/invoice-review.js";
 import {
+  buildMonthlyBillingReview,
+  MONTHLY_BILLING_REVIEW_RESOURCE_URI,
+  type MonthlyBillingReviewViewModel,
+} from "../mcp-apps/monthly-billing-review.js";
+import {
   MCP_APP_EXTENSION_ID,
   MCP_APP_MIME_TYPE,
 } from "../mcp-apps/negotiation.js";
@@ -40,6 +45,7 @@ import {
   TODAY_SUMMARY_RESOURCE_URI,
   type TodaySummaryViewModel,
 } from "../mcp-apps/today-summary.js";
+import { auditMcpAppWidgetOriginReadiness } from "../mcp-apps/widget-origin.js";
 import { localMcpSurfaceComposition, registerMcpSurface } from "../server-composition.js";
 
 function createSyntheticAcceptClient(writes: string[]): IFrihetClient {
@@ -250,6 +256,8 @@ async function connectAcceptanceHost(
 interface MockDomNode {
   tagName: string;
   id: string;
+  value: string;
+  placeholder: string;
   textContent: string;
   innerHTML: string;
   hidden: boolean;
@@ -268,7 +276,10 @@ interface MockDomNode {
   focus: () => void;
 }
 
-function mountShellInVm(html: string) {
+function mountShellInVm(
+  html: string,
+  opts: { openai?: Record<string, unknown> } = {},
+) {
   const match = html.match(/<script>([\s\S]*?)<\/script>/u);
   assert.ok(match && match[1], "Expected inline shell script");
 
@@ -285,6 +296,8 @@ function mountShellInVm(html: string) {
     const node: MockDomNode = {
       tagName,
       id,
+      value: "",
+      placeholder: "",
       textContent: "",
       innerHTML: "",
       hidden: false,
@@ -364,6 +377,7 @@ function mountShellInVm(html: string) {
   const parentWin = { postMessage: (msg: Record<string, unknown>) => posted.push(msg) };
   const win: Record<string, unknown> = {
     parent: parentWin,
+    ...(opts.openai ? { openai: opts.openai } : {}),
     addEventListener: (ev: string, fn: (e: unknown) => void) => {
       const list = docListeners.get(ev) ?? [];
       list.push(fn);
@@ -455,7 +469,7 @@ describe("2027 Host Acceptance — ES/EN/SV, ChatGPT/Claude/Text Fallback & Secu
     assert.deepEqual(writes, []);
   });
 
-  test("all 4 MCP Apps serve trilingual ES/EN/SV across UI & text-only hosts within 30 KB and zero writes", async () => {
+  test("all 5 MCP Apps serve trilingual ES/EN/SV across UI & text-only hosts within 50 KB / 30 KB and zero writes", async () => {
     const writes: string[] = [];
     const api = createSyntheticAcceptClient(writes);
 
@@ -464,6 +478,7 @@ describe("2027 Host Acceptance — ES/EN/SV, ChatGPT/Claude/Text Fallback & Secu
       TODAY_SUMMARY_RESOURCE_URI,
       EXPENSE_REVIEW_RESOURCE_URI,
       RECONCILIATION_REVIEW_RESOURCE_URI,
+      MONTHLY_BILLING_REVIEW_RESOURCE_URI,
     ] as const;
 
     const uiConn = await connectAcceptanceHost(api, { uiClient: true, clientName: "ChatGPT" });
@@ -471,8 +486,10 @@ describe("2027 Host Acceptance — ES/EN/SV, ChatGPT/Claude/Text Fallback & Secu
     try {
       for (const uri of resourceUris) {
         const res = await uiConn.client.readResource({ uri });
-        const html = (res.contents[0] as { text?: string }).text ?? "";
+        const content = res.contents[0] as { text?: string; _meta?: Record<string, unknown> };
+        const html = content.text ?? "";
         assert.ok(Buffer.byteLength(html, "utf8") < 50_000, `${uri} exceeded 50 KB (${Buffer.byteLength(html, "utf8")} bytes)`);
+        assert.equal(auditMcpAppWidgetOriginReadiness(html, content._meta).compatible, true, `${uri} failed widget-origin audit`);
         assert.ok(html.includes("@container frihet-table (max-width: 599px)"));
         assert.ok(html.includes('data-label="'));
         assert.ok(html.includes("ES / EN / SV"));
@@ -485,6 +502,7 @@ describe("2027 Host Acceptance — ES/EN/SV, ChatGPT/Claude/Text Fallback & Secu
           ["review_invoices", { limit: 10, locale }],
           ["review_expenses", { limit: 10, locale }],
           ["review_reconciliation", { limit: 10, locale }],
+          ["review_monthly_billing", { targetMonth: "2026-12", lookbackMonths: 2, locale }],
         ] as const) {
           const uiRes = await uiConn.client.callTool({ name: toolName, arguments: args });
           assert.notEqual(uiRes.isError, true, `UI call ${toolName} (${locale}) failed`);
@@ -636,6 +654,78 @@ describe("2027 Host Acceptance — ES/EN/SV, ChatGPT/Claude/Text Fallback & Secu
       noRecPill.dispatch("click");
       assert.ok(vmExp.getEl("table-region").innerHTML.includes("exp_norec_3"));
       assert.ok(!vmExp.getEl("table-region").innerHTML.includes("exp_dup_1"));
+
+      // 4. MCP Apps 2.0: tool-input-partial streaming pill, window.openai widgetState, ui/open-link + fallback, monthly-billing-review
+      const mbHtml = ((await conn.client.readResource({ uri: MONTHLY_BILLING_REVIEW_RESOURCE_URI })).contents[0] as { text?: string }).text ?? "";
+      const savedWidgetStates: Array<Record<string, unknown>> = [];
+      const vmMb = mountShellInVm(mbHtml, {
+        openai: {
+          widgetState: {
+            privateContent: { locale: "en", q: "Nordic", checkedIds: ["habitual:cli_nordic"] },
+          },
+          setWidgetState: (state: Record<string, unknown>) => {
+            savedWidgetStates.push(state);
+          },
+        },
+      });
+      assert.equal(vmMb.doc.documentElement.lang, "en");
+      assert.equal(vmMb.getEl("search-input").value, "Nordic");
+
+      // tool-input-partial while currentModel === null displays streaming preview without calling writes
+      const callsBeforeStream = vmMb.posted.filter((m) => m.method === "tools/call").length;
+      vmMb.dispatchMsg({
+        jsonrpc: "2.0",
+        method: "ui/notifications/tool-input-partial",
+        params: { arguments: { targetMonth: "2027-01" } },
+      });
+      assert.equal(vmMb.getEl("status-banner").attrs["data-recovery-state"], "streaming");
+      assert.ok(vmMb.getEl("status-banner").innerHTML.includes("2027-01"));
+      assert.equal(vmMb.posted.filter((m) => m.method === "tools/call").length, callsBeforeStream);
+
+      const mbInit = vmMb.posted.find((m) => m.method === "ui/initialize")!;
+      vmMb.dispatchMsg({ jsonrpc: "2.0", id: mbInit.id, result: {} });
+      await new Promise((r) => setTimeout(r, 10));
+
+      const mbModel: MonthlyBillingReviewViewModel = await buildMonthlyBillingReview(api, {
+        targetMonth: "2027-01",
+        lookbackMonths: 2,
+        locale: "en",
+      });
+      vmMb.dispatchMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: mbModel } });
+      assert.equal(vmMb.getEl("status-banner").attrs["data-recovery-state"], "ready");
+      assert.equal(vmMb.getEl("btn-open-app").disabled, false);
+
+      // Clear search filter -> calls setWidgetState, then check row -> calls setWidgetState
+      vmMb.getEl("search-input").value = "";
+      vmMb.getEl("search-input").dispatch("input");
+      assert.ok(savedWidgetStates.length >= 1);
+      const mbBoxes = vmMb.getEl("table-region").querySelectorAll("input.row-check[data-check-index]");
+      assert.ok(mbBoxes.length >= 1);
+      mbBoxes[0]!.checked = true;
+      mbBoxes[0]!.dispatch("change");
+      const lastState = savedWidgetStates.at(-1) as { privateContent?: { checkedIds?: string[] } };
+      assert.ok((lastState.privateContent?.checkedIds?.length ?? 0) >= 1);
+
+      // #btn-open-app sends ui/open-link and falls back gracefully when host rejects
+      vmMb.getEl("btn-open-app").dispatch("click");
+      const openLinkRpc = vmMb.posted.filter((m) => m.method === "ui/open-link").at(-1)!;
+      assert.ok(String((openLinkRpc.params as { url?: string })?.url).includes("//app.frihet.io/"));
+      vmMb.dispatchMsg({ jsonrpc: "2.0", id: openLinkRpc.id, error: { code: -32601, message: "unsupported" } });
+      await new Promise((r) => setTimeout(r, 10));
+      assert.equal(vmMb.getEl("status-banner").attrs["data-kind"], "warn");
+
+      // #btn-followup on monthly-billing-review uses monthly draft preparation prompt
+      vmMb.getEl("btn-followup").dispatch("click");
+      const mbFollowup = vmMb.posted.filter((m) => m.method === "ui/message").at(-1)!;
+      const mbPrompt = String(((mbFollowup.params as { content: Array<{ text: string }> }).content[0]!).text);
+      assert.ok(mbPrompt.startsWith("Prepare the selected Frihet monthly billing drafts after confirming series, tax/withholding, and period state: "));
+
+      // #btn-refresh on monthly-billing-review omits offset and passes targetMonth
+      vmMb.getEl("btn-refresh").dispatch("click");
+      const mbRefreshCall = vmMb.posted.filter((m) => m.method === "tools/call").at(-1)!;
+      const mbRefreshArgs = (mbRefreshCall.params as { arguments: Record<string, unknown> }).arguments;
+      assert.equal("offset" in mbRefreshArgs, false);
+      assert.equal(mbRefreshArgs.targetMonth, "2027-01");
 
       assert.deepEqual(writes, []);
     } finally {

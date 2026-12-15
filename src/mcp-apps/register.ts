@@ -23,6 +23,11 @@ import {
   INVOICE_REVIEW_RESOURCE_URI,
 } from "./invoice-review.js";
 import {
+  buildMonthlyBillingReview,
+  formatMonthlyBillingReviewText,
+  MONTHLY_BILLING_REVIEW_RESOURCE_URI,
+} from "./monthly-billing-review.js";
+import {
   MCP_APP_CSP_META,
   MCP_APP_MIME_TYPE,
   negotiateMcpAppClient,
@@ -388,4 +393,82 @@ export function registerMcpApps(
         return formatAdaptedResult(model, formatTodaySummaryText(model), negotiated);
       }),
   );
+
+  if (!excluded?.has("monthly-billing-review")) {
+    const monthlyTool = server.registerTool(
+      "review_monthly_billing",
+      {
+        title: "Review Monthly Billing (Visual / UI)",
+        description:
+          "Read-only Monthly Billing Preparation Center unifying habitual clients, active recurring templates, billable project hours " +
+          "(without inventing hourly rates), unbilled billable expenses, accepted unconverted quotes, series, and period status. " +
+          "Attaches ui://frihet/monthly-billing-review.html plus text fallback. Executes zero writes. " +
+          "/ Revisión mensual de facturación en solo lectura con habituales, recurrentes, horas, gastos refacturables y presupuestos aceptados.",
+        annotations: READ_ONLY_ANNOTATIONS,
+        inputSchema: z
+          .object({
+            targetMonth: z
+              .string()
+              .trim()
+              .regex(/^\d{4}-(?:0[1-9]|1[0-2])$/u, "Use YYYY-MM format (e.g. 2026-12)")
+              .optional()
+              .describe("Target billing calendar month YYYY-MM / Mes objetivo YYYY-MM"),
+            lookbackMonths: z
+              .number()
+              .int()
+              .min(1)
+              .max(3)
+              .optional()
+              .describe("Number of prior months to inspect (1-3, default 1) / Meses previos a analizar (1-3)"),
+            clientId: z.string().trim().min(1).max(128).optional().describe("Filter by canonical clientId / Filtrar por clientId"),
+            itemId: z.string().trim().min(1).max(160).optional().describe("Inspect a single preparation item / Ver detalle de candidato"),
+            limit: z.number().int().min(1).max(25).optional().describe("Maximum rows (1-25) / Máximo de filas"),
+            locale: z.enum(MCP_APP_LOCALES).optional().describe("Display language across 17 Frihet locales / Idioma de la vista"),
+          })
+          .strict(),
+        _meta: {
+          ui: {
+            resourceUri: MONTHLY_BILLING_REVIEW_RESOURCE_URI,
+            visibility: ["model", "app"],
+          },
+        },
+      },
+      async ({ targetMonth, lookbackMonths, clientId, itemId, limit, locale }) =>
+        withToolLogging("review_monthly_billing", async () => {
+          const negotiated = negotiateMcpAppClient(
+            readClientCapabilities(server),
+            readClientName(server),
+          );
+          const boundedLimit = Math.min(limit ?? negotiated.maxListItems, negotiated.maxListItems);
+          const model = await buildMonthlyBillingReview(client, {
+            targetMonth,
+            lookbackMonths,
+            clientId,
+            itemId,
+            limit: boundedLimit,
+            locale,
+          });
+          return formatAdaptedResult(model, formatMonthlyBillingReviewText(model), negotiated);
+        }),
+    );
+
+    if (monthlyTool !== undefined) {
+      registerHtmlSurfaceResource(
+        server,
+        "frihet-ui-monthly-billing-review",
+        MONTHLY_BILLING_REVIEW_RESOURCE_URI,
+        "Frihet Monthly Billing Review UI",
+        "Read-only SEP-1865 monthly billing preparation center unifying habitual clients, recurring templates, billable hours, expenses, and accepted quotes.",
+        {
+          surface: "monthly-billing-review",
+          toolName: "review_monthly_billing",
+          detailParam: "itemId",
+          titleEs: "Revisión de facturación mensual",
+          titleEn: "Monthly Billing Review",
+          titleSv: "Granskning av månadsfakturering",
+          initialLocale: "es",
+        },
+      );
+    }
+  }
 }

@@ -102,398 +102,64 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
   <title>${pageTitle}</title>
   <style>
     /* hallmark: modern-minimal frihet-mcp-apps 2026 */
-    :root {
-      color-scheme: light dark;
-      --bg-canvas: #fafafa;
-      --bg-surface: #ffffff;
-      --bg-subtle: #f4f4f5;
-      --bg-hover: #f0f0f2;
-      --text-primary: #111111;
-      --text-secondary: #52525b;
-      --border-hairline: #e4e4e7;
-      --border-strong: #171717;
-      --badge-ok-bg: #ecfdf5;
-      --badge-ok-fg: #065f46;
-      --badge-warn-bg: #fffbeb;
-      --badge-warn-fg: #92400e;
-      --badge-bad-bg: #fef2f2;
-      --badge-bad-fg: #991b1b;
-      --badge-neutral-bg: #f4f4f5;
-      --badge-neutral-fg: #3f3f46;
-      --focus-ring: #171717;
-      --font-sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Helvetica, Arial, sans-serif;
-      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      --radius-md: 8px;
-      --radius-sm: 6px;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) {
-        --bg-canvas: #0d0d0e;
-        --bg-surface: #161618;
-        --bg-subtle: #1f1f23;
-        --bg-hover: #27272c;
-        --text-primary: #f4f4f5;
-        --text-secondary: #a1a1aa;
-        --border-hairline: #2e2e34;
-        --border-strong: #f4f4f5;
-        --badge-ok-bg: #052e23;
-        --badge-ok-fg: #6ee7b7;
-        --badge-warn-bg: #422006;
-        --badge-warn-fg: #fcd34d;
-        --badge-bad-bg: #450a0a;
-        --badge-bad-fg: #fca5a5;
-        --badge-neutral-bg: #27272a;
-        --badge-neutral-fg: #d4d4d8;
-        --focus-ring: #fafafa;
-      }
-    }
-
-    html[data-theme="dark"] {
-      --bg-canvas: #0d0d0e;
-      --bg-surface: #161618;
-      --bg-subtle: #1f1f23;
-      --bg-hover: #27272c;
-      --text-primary: #f4f4f5;
-      --text-secondary: #a1a1aa;
-      --border-hairline: #2e2e34;
-      --border-strong: #f4f4f5;
-      --badge-ok-bg: #052e23;
-      --badge-ok-fg: #6ee7b7;
-      --badge-warn-bg: #422006;
-      --badge-warn-fg: #fcd34d;
-      --badge-bad-bg: #450a0a;
-      --badge-bad-fg: #fca5a5;
-      --badge-neutral-bg: #27272a;
-      --badge-neutral-fg: #d4d4d8;
-      --focus-ring: #fafafa;
-    }
-
-    *, *::before, *::after { box-sizing: border-box; }
-
-    html, body {
-      overflow-x: clip;
-    }
-
-    body {
-      margin: 0;
-      padding: 16px;
-      background: light-dark(var(--bg-canvas), var(--bg-canvas));
-      color: var(--text-primary);
-      font-family: var(--font-sans);
-      font-size: 14px;
-      line-height: 1.5;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .app-shell {
-      max-width: 960px;
-      margin: 0 auto;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .app-header {
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      border: 1px solid var(--border-hairline);
-      border-radius: var(--radius-md);
-      padding: 12px 16px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .brand-row {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      min-width: 0;
-    }
-
-    .brand-mark {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      background: var(--border-strong);
-      color: var(--bg-surface);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 13px;
-      flex-shrink: 0;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      text-wrap: balance;
-    }
-
-    .subtitle {
-      margin: 2px 0 0;
-      font-size: 12px;
-      color: var(--text-secondary);
-    }
-
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
-
-    button {
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 500;
-      border: 1px solid var(--border-hairline);
-      border-radius: var(--radius-sm);
-      background: transparent;
-      color: var(--text-primary);
-      padding: 8px 12px;
-      cursor: pointer;
-    }
-
-    button:hover:not(:disabled) {
-      background: var(--bg-hover);
-      border-color: var(--border-strong);
-    }
-
-    button:active:not(:disabled) {
-      transform: translateY(1px);
-    }
-
-    button.primary {
-      background: var(--border-strong);
-      color: var(--bg-surface);
-      border-color: var(--border-strong);
-    }
-
-    .filter-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .filter-pill {
-      font-size: 11px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border-hairline);
-      background: var(--bg-surface);
-      color: var(--text-secondary);
-    }
-
-    .filter-pill[aria-pressed="true"] {
-      background: var(--border-strong);
-      color: var(--bg-surface);
-      border-color: var(--border-strong);
-    }
-
-    .row-check-col {
-      width: 32px;
-      text-align: center;
-    }
-
-    .row-check {
-      width: 15px;
-      height: 15px;
-      accent-color: var(--border-strong);
-      cursor: pointer;
-      vertical-align: middle;
-    }
-
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    :focus-visible {
-      outline: 2px solid var(--focus-ring);
-      outline-offset: 2px;
-    }
-
-    .summary-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 12px;
-    }
-
-    .metric-card {
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      border: 1px solid var(--border-hairline);
-      border-radius: var(--radius-md);
-      padding: 12px 16px;
-    }
-
-    .metric-label {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-secondary);
-      margin-bottom: 4px;
-    }
-
-    .metric-value {
-      font-size: 18px;
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-    }
-
-    .metric-note {
-      font-size: 11px;
-      color: var(--text-secondary);
-      margin-top: 2px;
-    }
-
-    .status-banner {
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      border: 1px solid var(--border-hairline);
-      border-radius: var(--radius-md);
-      padding: 12px 16px;
-      font-size: 13px;
-    }
-
-    .status-banner[data-kind="bad"] {
-      background: var(--badge-bad-bg);
-      color: var(--badge-bad-fg);
-      border-color: currentColor;
-    }
-
-    .status-banner[data-kind="warn"] {
-      background: var(--badge-warn-bg);
-      color: var(--badge-warn-fg);
-      border-color: currentColor;
-    }
-
-    .table-wrapper {
-      container-type: inline-size;
-      container-name: frihet-table;
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      border: 1px solid var(--border-hairline);
-      border-radius: var(--radius-md);
-      overflow: auto;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      text-align: left;
-      font-variant-numeric: tabular-nums;
-    }
-
-    thead th {
-      position: sticky;
-      top: 0;
-      background: var(--bg-subtle);
-      color: var(--text-secondary);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 8px 12px;
-      border-bottom: 1px solid var(--border-hairline);
-      white-space: nowrap;
-    }
-
-    tbody tr {
-      border-bottom: 1px solid var(--border-hairline);
-      cursor: pointer;
-    }
-
-    tbody tr:last-child { border-bottom: none; }
-    tbody tr:hover, tbody tr[aria-selected="true"] { background: var(--bg-hover); }
-
-    tbody td {
-      padding: 8px 12px;
-      vertical-align: top;
-      font-size: 13px;
-    }
-
-    .num {
-      text-align: right;
-      font-family: var(--font-mono);
-      white-space: nowrap;
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 600;
-      background: var(--badge-neutral-bg);
-      color: var(--badge-neutral-fg);
-    }
-    .badge.ok { background: var(--badge-ok-bg); color: var(--badge-ok-fg); }
-    .badge.warn { background: var(--badge-warn-bg); color: var(--badge-warn-fg); }
-    .badge.bad { background: var(--badge-bad-bg); color: var(--badge-bad-fg); }
-
-    .detail-panel {
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      border: 1px solid var(--border-strong);
-      border-radius: var(--radius-md);
-      padding: 12px 16px;
-    }
-
-    .detail-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
-
-    .detail-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 8px 12px;
-      margin-bottom: 12px;
-    }
-
-    .detail-kv-label { font-size: 11px; color: var(--text-secondary); }
-    .detail-kv-value { font-size: 13px; font-weight: 500; word-break: break-word; }
-
-    .provenance-footer {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: 11px;
-      color: var(--text-secondary);
-      padding: 4px 2px;
-    }
-
+    :root{color-scheme:light dark;--bg-canvas:#fafafa;--bg-surface:#ffffff;--bg-subtle:#f4f4f5;--bg-hover:#f0f0f2;--text-primary:#111111;--text-secondary:#52525b;--border-hairline:#e4e4e7;--border-strong:#171717;--badge-ok-bg:#ecfdf5;--badge-ok-fg:#065f46;--badge-warn-bg:#fffbeb;--badge-warn-fg:#92400e;--badge-bad-bg:#fef2f2;--badge-bad-fg:#991b1b;--badge-neutral-bg:#f4f4f5;--badge-neutral-fg:#3f3f46;--focus-ring:#171717;--font-sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;--radius-md:8px;--radius-sm:6px}
+    @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg-canvas:#0d0d0e;--bg-surface:#161618;--bg-subtle:#1f1f23;--bg-hover:#27272c;--text-primary:#f4f4f5;--text-secondary:#a1a1aa;--border-hairline:#2e2e34;--border-strong:#f4f4f5;--badge-ok-bg:#052e23;--badge-ok-fg:#6ee7b7;--badge-warn-bg:#422006;--badge-warn-fg:#fcd34d;--badge-bad-bg:#450a0a;--badge-bad-fg:#fca5a5;--badge-neutral-bg:#27272a;--badge-neutral-fg:#d4d4d8;--focus-ring:#fafafa}}
+    html[data-theme="dark"]{--bg-canvas:#0d0d0e;--bg-surface:#161618;--bg-subtle:#1f1f23;--bg-hover:#27272c;--text-primary:#f4f4f5;--text-secondary:#a1a1aa;--border-hairline:#2e2e34;--border-strong:#f4f4f5;--badge-ok-bg:#052e23;--badge-ok-fg:#6ee7b7;--badge-warn-bg:#422006;--badge-warn-fg:#fcd34d;--badge-bad-bg:#450a0a;--badge-bad-fg:#fca5a5;--badge-neutral-bg:#27272a;--badge-neutral-fg:#d4d4d8;--focus-ring:#fafafa}
+    *,*::before,*::after{box-sizing:border-box}
+    html,body{overflow-x:clip}
+    body{margin:0;padding:16px;background:light-dark(var(--bg-canvas),var(--bg-canvas));color:var(--text-primary);font-family:var(--font-sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+    .app-shell{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+    .app-header{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-hairline);border-radius:var(--radius-md);padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+    .brand-row{display:flex;align-items:center;gap:12px;min-width:0}
+    .brand-mark{width:28px;height:28px;border-radius:50%;background:var(--border-strong);color:var(--bg-surface);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0}
+    h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-0.01em;text-wrap:balance}
+    .subtitle{margin:2px 0 0;font-size:12px;color:var(--text-secondary)}
+    .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+    button{font-family:inherit;font-size:12px;font-weight:500;border:1px solid var(--border-hairline);border-radius:var(--radius-sm);background:transparent;color:var(--text-primary);padding:8px 12px;cursor:pointer}
+    button:hover:not(:disabled){background:var(--bg-hover);border-color:var(--border-strong)}
+    button:active:not(:disabled){transform:translateY(1px)}
+    button.primary{background:var(--border-strong);color:var(--bg-surface);border-color:var(--border-strong)}
+    .search-input{font-family:inherit;font-size:12px;border:1px solid var(--border-hairline);border-radius:var(--radius-sm);background:var(--bg-surface);color:var(--text-primary);padding:6px 10px;min-width:140px}
+    .filter-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+    .filter-pill{font-size:11px;padding:4px 10px;border-radius:999px;border:1px solid var(--border-hairline);background:var(--bg-surface);color:var(--text-secondary)}
+    .filter-pill[aria-pressed="true"]{background:var(--border-strong);color:var(--bg-surface);border-color:var(--border-strong)}
+    .row-check-col{width:32px;text-align:center}
+    .row-check{width:15px;height:15px;accent-color:var(--border-strong);cursor:pointer;vertical-align:middle}
+    button:disabled{opacity:0.45;cursor:not-allowed}
+    :focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+    .summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+    .metric-card{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-hairline);border-radius:var(--radius-md);padding:12px 16px}
+    .metric-label{font-size:12px;font-weight:500;color:var(--text-secondary);margin-bottom:4px}
+    .metric-value{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+    .metric-note{font-size:11px;color:var(--text-secondary);margin-top:2px}
+    .status-banner{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-hairline);border-radius:var(--radius-md);padding:12px 16px;font-size:13px}
+    .status-banner[data-kind="bad"]{background:var(--badge-bad-bg);color:var(--badge-bad-fg);border-color:currentColor}
+    .status-banner[data-kind="warn"]{background:var(--badge-warn-bg);color:var(--badge-warn-fg);border-color:currentColor}
+    .table-wrapper{container-type:inline-size;container-name:frihet-table;background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-hairline);border-radius:var(--radius-md);overflow:auto}
+    table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+    thead th{position:sticky;top:0;background:var(--bg-subtle);color:var(--text-secondary);font-size:12px;font-weight:600;padding:8px 12px;border-bottom:1px solid var(--border-hairline);white-space:nowrap}
+    tbody tr{border-bottom:1px solid var(--border-hairline);cursor:pointer}
+    tbody tr:last-child{border-bottom:none}
+    tbody tr:hover,tbody tr[aria-selected="true"]{background:var(--bg-hover)}
+    tbody td{padding:8px 12px;vertical-align:top;font-size:13px}
+    .num{text-align:right;font-family:var(--font-mono);white-space:nowrap}
+    .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--badge-neutral-bg);color:var(--badge-neutral-fg)}
+    .badge.ok{background:var(--badge-ok-bg);color:var(--badge-ok-fg)}
+    .badge.warn{background:var(--badge-warn-bg);color:var(--badge-warn-fg)}
+    .badge.bad{background:var(--badge-bad-bg);color:var(--badge-bad-fg)}
+    .detail-panel{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-strong);border-radius:var(--radius-md);padding:12px 16px}
+    .detail-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+    .detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px;margin-bottom:12px}
+    .detail-kv-label{font-size:11px;color:var(--text-secondary)}
+    .detail-kv-value{font-size:13px;font-weight:500;word-break:break-word}
+    .provenance-footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:11px;color:var(--text-secondary);padding:4px 2px}
     @container frihet-table (max-width: 599px) {
-      table, thead, tbody, tr, th, td { display: block; width: 100%; }
-      thead { display: none; }
-      tbody tr {
-        padding: 8px 12px;
-        border-bottom: 1px solid var(--border-hairline);
-      }
-      tbody td {
-        display: flex;
-        justify-content: space-between;
-        gap: 12px;
-        padding: 4px 0;
-        text-align: right;
-      }
-      tbody td::before {
-        content: attr(data-label);
-        font-weight: 600;
-        color: var(--text-secondary);
-        text-align: left;
-      }
-      .num { text-align: right; }
+      table,thead,tbody,tr,th,td{display:block;width:100%}
+      thead{display:none}
+      tbody tr{padding:8px 12px;border-bottom:1px solid var(--border-hairline)}
+      tbody td{display:flex;justify-content:space-between;gap:12px;padding:4px 0;text-align:right}
+      tbody td::before{content:attr(data-label);font-weight:600;color:var(--text-secondary);text-align:left}
+      .num{text-align:right}
     }
   </style>
 </head>
@@ -508,8 +174,10 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         </div>
       </div>
       <div class="toolbar">
+        <input type="search" id="search-input" class="search-input" aria-label="Search rows" />
         <button type="button" id="btn-locale" aria-label="Switch language">ES / EN / SV</button>
         <button type="button" id="btn-refresh"></button>
+        <button type="button" id="btn-open-app" disabled></button>
         <button type="button" id="btn-followup" disabled></button>
         <button type="button" id="btn-attach" class="primary" disabled></button>
       </div>
@@ -540,6 +208,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       var checkedRows = Object.create(null);
       var activeStatusFilter = "";
       var activeClientFilter = "";
+      var searchQuery = "";
       var nextRpcId = 1;
       var pendingRequests = Object.create(null);
       var bridgeReady = false;
@@ -582,7 +251,12 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           filterDuplicates: "Posibles duplicados",
           filterNoReceipt: "Sin justificante",
           selectRowLabel: "Seleccionar fila",
-          selectAllLabel: "Seleccionar página"
+          selectAllLabel: "Seleccionar página",
+          openApp: "Abrir en Frihet",
+          openLinkFailed: "El cliente no permite abrir enlaces externos. URL segura: ",
+          searchPlaceholder: "Buscar…",
+          streamingPartial: "Recibiendo entrada…",
+          streamingInput: "Entrada lista"
         },
         en: {
           loading: "Waiting for authorized Frihet data…",
@@ -613,7 +287,12 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           filterDuplicates: "Possible duplicates",
           filterNoReceipt: "Without receipt",
           selectRowLabel: "Select row",
-          selectAllLabel: "Select page"
+          selectAllLabel: "Select page",
+          openApp: "Open in Frihet",
+          openLinkFailed: "Host declined opening external link. Safe URL: ",
+          searchPlaceholder: "Search…",
+          streamingPartial: "Streaming input…",
+          streamingInput: "Input ready"
         },
         sv: {
           loading: "Väntar på auktoriserad data från Frihet…",
@@ -644,7 +323,12 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           filterDuplicates: "Möjliga dubbletter",
           filterNoReceipt: "Utan kvitto",
           selectRowLabel: "Välj rad",
-          selectAllLabel: "Välj sida"
+          selectAllLabel: "Välj sida",
+          openApp: "Öppna i Frihet",
+          openLinkFailed: "Klienten nekade extern länk. Säker URL: ",
+          searchPlaceholder: "Sök…",
+          streamingPartial: "Strömmar indata…",
+          streamingInput: "Indata klar"
         },
         "pt-BR": { refresh: "Atualizar", attach: "Anexar ao contexto", followupBtn: "Preparar no chat", prev: "Anterior", next: "Próxima", missing: "Ausente", unavailable: "Indisponível" },
         fr: { refresh: "Actualiser", attach: "Joindre au contexte", followupBtn: "Préparer dans le chat", prev: "Précédent", next: "Suivant", missing: "Manquant", unavailable: "Indisponible" },
@@ -662,6 +346,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         ja: { refresh: "更新", attach: "コンテキストに添付", followupBtn: "チャットで準備", prev: "前へ", next: "次へ", missing: "未入力", unavailable: "利用不可" }
       };
 
+      function byId(id) { return document.getElementById(id); }
       function t(key) {
         if (COPY[locale] && COPY[locale][key]) return COPY[locale][key];
         if (locale === "es") return COPY.es[key] || key;
@@ -701,7 +386,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       }
 
       function showRpcBannerError(customMessage) {
-        var banner = document.getElementById("status-banner");
+        var banner = byId("status-banner");
         if (!banner) return;
         banner.setAttribute("data-kind", "bad");
         banner.textContent = customMessage || t("rpcError");
@@ -776,14 +461,61 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
 
       function badgeClassForStatus(status) {
         var s = String(status || "").toLowerCase();
-        if (s === "paid" || s === "matched" || s === "reconciled" || s === "fresh" || s === "deductible" || s === "yes" || s === "sí" || s === "ja" || s === "low" || s === "baja" || s === "låg" || s === "original") return "badge ok";
-        if (s === "overdue" || s === "expired" || s === "denied" || s === "error" || s === "high" || s === "alta" || s === "hög" || s.indexOf("dup") !== -1) return "badge bad";
-        if (s === "sent" || s === "pending" || s === "stale" || s === "unmatched" || s === "medium" || s === "media" || s === "medel" || s === "ocr" || s === "none" || s === "sin adjunto" || s === "saknas") return "badge warn";
+        if (s === "paid" || s === "matched" || s === "reconciled" || s === "fresh" || s === "deductible" || s === "yes" || s === "sí" || s === "ja" || s === "low" || s === "baja" || s === "låg" || s === "original" || s === "ready" || s === "ready_to_draft" || s === "consistent" || s === "open") return "badge ok";
+        if (s === "overdue" || s === "expired" || s === "denied" || s === "error" || s === "high" || s === "alta" || s === "hög" || s === "blocked_period" || s === "closed" || s.indexOf("dup") !== -1) return "badge bad";
+        if (s === "sent" || s === "pending" || s === "stale" || s === "unmatched" || s === "medium" || s === "media" || s === "medel" || s === "ocr" || s === "none" || s === "sin adjunto" || s === "saknas" || s === "already_billed" || s === "requires_user_choice" || s === "requires_user_rate" || s === "varies_requires_user_choice") return "badge warn";
         return "badge";
       }
 
+      function isSupportedLocale(loc) {
+        return Boolean(loc && (SHELL_CFG.supportedLocales ? SHELL_CFG.supportedLocales.indexOf(loc) !== -1 : (loc === "es" || loc === "en" || loc === "sv")));
+      }
+
+      function safeAppUrl(u) {
+        if (typeof u !== "string") return "";
+        var idx = u.indexOf("//app.frihet.io/");
+        if (idx === -1) return "";
+        if (idx === 0 || (idx === 6 && u.slice(0, 6) === "https:")) return u;
+        return "";
+      }
+
+      function hydrateWidgetState() {
+        try {
+          var oai = window.openai;
+          var ws = oai && oai.widgetState;
+          if (!ws || typeof ws !== "object") return;
+          var priv = ws.privateContent && typeof ws.privateContent === "object" ? ws.privateContent : ws;
+          if (typeof priv.locale === "string" && isSupportedLocale(priv.locale)) {
+            locale = priv.locale;
+            document.documentElement.lang = locale;
+          }
+          if (typeof priv.q === "string") {
+            searchQuery = priv.q;
+            var sEl = byId("search-input");
+            if (sEl) sEl.value = searchQuery;
+          }
+          if (Array.isArray(priv.checkedIds)) {
+            for (var wi = 0; wi < priv.checkedIds.length; wi++) {
+              var wid = priv.checkedIds[wi];
+              if (typeof wid === "string" && wid) checkedRows[wid] = wid;
+            }
+          }
+        } catch (_e) {}
+      }
+
+      function persistWidgetState() {
+        try {
+          var oai = window.openai;
+          if (!oai || typeof oai.setWidgetState !== "function") return;
+          oai.setWidgetState({
+            modelContent: buildSelectionSummary(),
+            privateContent: { locale: locale, q: searchQuery, checkedIds: checkedIdsList() }
+          });
+        } catch (_e) {}
+      }
+
       function renderCards(cards) {
-        var box = document.getElementById("summary-cards");
+        var box = byId("summary-cards");
         if (!Array.isArray(cards) || cards.length === 0) {
           box.innerHTML = "";
           return;
@@ -798,7 +530,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       }
 
       function renderDetail(detail) {
-        var panel = document.getElementById("detail-region");
+        var panel = byId("detail-region");
         if (!detail) {
           panel.hidden = true;
           panel.innerHTML = "";
@@ -841,7 +573,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           + '</div>'
           + '<div class="detail-grid">' + rowsHtml + '</div>'
           + itemsHtml;
-        var closeBtn = document.getElementById("btn-close-detail");
+        var closeBtn = byId("btn-close-detail");
         if (closeBtn) {
           closeBtn.addEventListener("click", function () {
             selectedIndex = -1;
@@ -865,9 +597,9 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         var rId = row && typeof row.id === "string" ? row.id : "";
         var cells = (row && row.cells) || {};
         var parts = [
-          cellDisplayText(cells.number) || rId,
+          cellDisplayText(cells.number) || cellDisplayText(cells.source) || rId,
           cellDisplayText(cells.client) || cellDisplayText(cells.vendor) || cellDisplayText(cells.title) || cellDisplayText(cells.description),
-          cellDisplayText(cells.status) || cellDisplayText(cells.priority),
+          cellDisplayText(cells.status) || cellDisplayText(cells.priority) || cellDisplayText(cells.readiness),
           cellDisplayText(cells.total) || cellDisplayText(cells.amount)
         ].filter(Boolean);
         return parts.join(" · ");
@@ -875,20 +607,34 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
 
       function filterDisplayRows(rows) {
         if (!Array.isArray(rows)) return [];
+        var out = rows;
         if (SHELL_CFG.surface === "today-summary" && activeClientFilter) {
-          return rows.filter(function (r) { return r && r.category === activeClientFilter; });
+          out = out.filter(function (r) { return r && r.category === activeClientFilter; });
+        } else if (SHELL_CFG.surface === "monthly-billing-review" && activeClientFilter) {
+          out = out.filter(function (r) { return r && r.sourceKind === activeClientFilter; });
+        } else if (SHELL_CFG.surface === "expense-review" && activeClientFilter === "duplicates") {
+          out = out.filter(function (r) { return Boolean(r && r.duplicateCandidateOf); });
+        } else if (SHELL_CFG.surface === "expense-review" && activeClientFilter === "no_receipt") {
+          out = out.filter(function (r) { return r && r.receiptProvenance === "not_recorded"; });
         }
-        if (SHELL_CFG.surface === "expense-review" && activeClientFilter === "duplicates") {
-          return rows.filter(function (r) { return Boolean(r && r.duplicateCandidateOf); });
+        var q = String(searchQuery || "").trim().toLowerCase();
+        if (q) {
+          out = out.filter(function (r) {
+            if (!r) return false;
+            if (typeof r.id === "string" && r.id.toLowerCase().indexOf(q) !== -1) return true;
+            var c = r.cells || {};
+            var ks = Object.keys(c);
+            for (var k = 0; k < ks.length; k++) {
+              if (cellDisplayText(c[ks[k]]).toLowerCase().indexOf(q) !== -1) return true;
+            }
+            return false;
+          });
         }
-        if (SHELL_CFG.surface === "expense-review" && activeClientFilter === "no_receipt") {
-          return rows.filter(function (r) { return r && r.receiptProvenance === "not_recorded"; });
-        }
-        return rows;
+        return out;
       }
 
       function renderFilterBar() {
-        var bar = document.getElementById("filter-bar");
+        var bar = byId("filter-bar");
         if (!bar) return;
         if (SHELL_CFG.surface === "invoice-review") {
           bar.hidden = false;
@@ -927,7 +673,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           return;
         }
 
-        if (SHELL_CFG.surface === "today-summary" || SHELL_CFG.surface === "expense-review") {
+        if (SHELL_CFG.surface === "today-summary" || SHELL_CFG.surface === "expense-review" || SHELL_CFG.surface === "monthly-billing-review") {
           var rows = (currentModel && currentModel.data && currentModel.data.rows) || [];
           var pillSpecs = [{ key: "", label: t("filterAll") }];
           if (SHELL_CFG.surface === "today-summary") {
@@ -937,6 +683,15 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
               if (typeof cat === "string" && cat && !seenCats[cat]) {
                 seenCats[cat] = true;
                 pillSpecs.push({ key: cat, label: cat.replace(/_/g, " ") });
+              }
+            }
+          } else if (SHELL_CFG.surface === "monthly-billing-review") {
+            var seenSrc = Object.create(null);
+            for (var sc = 0; sc < rows.length; sc++) {
+              var sk = rows[sc] && rows[sc].sourceKind;
+              if (typeof sk === "string" && sk && !seenSrc[sk]) {
+                seenSrc[sk] = true;
+                pillSpecs.push({ key: sk, label: (rows[sc].cells && rows[sc].cells.source) || sk.replace(/_/g, " ") });
               }
             }
           } else {
@@ -970,14 +725,45 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         bar.innerHTML = "";
       }
 
+      function resolveActiveAppUrl() {
+        if (!currentModel || !currentModel.data) return "";
+        var rows = filterDisplayRows(currentModel.data.rows || []);
+        var selected = selectedIndex >= 0 && selectedIndex < rows.length ? rows[selectedIndex] : null;
+        if (selected && selected.appUrl) {
+          var sUrl = safeAppUrl(selected.appUrl);
+          if (sUrl) return sUrl;
+        }
+        if (currentModel.data.detail && currentModel.data.detail.appUrl) {
+          var dUrl = safeAppUrl(currentModel.data.detail.appUrl);
+          if (dUrl) return dUrl;
+        }
+        var checked = checkedIdsList();
+        if (checked.length > 0) {
+          for (var i = 0; i < rows.length; i++) {
+            if (rows[i] && rows[i].id && checkedRows[rows[i].id] && rows[i].appUrl) {
+              var cUrl = safeAppUrl(rows[i].appUrl);
+              if (cUrl) return cUrl;
+            }
+          }
+        }
+        return safeAppUrl(currentModel.data.appUrl);
+      }
+
       function updateActionButtons() {
-        var btnRefresh = document.getElementById("btn-refresh");
-        var btnFollowup = document.getElementById("btn-followup");
-        var btnAttach = document.getElementById("btn-attach");
-        var btnPrev = document.getElementById("btn-prev");
-        var btnNext = document.getElementById("btn-next");
+        var searchInputEl = byId("search-input");
+        var btnRefresh = byId("btn-refresh");
+        var btnOpenApp = byId("btn-open-app");
+        var btnFollowup = byId("btn-followup");
+        var btnAttach = byId("btn-attach");
+        var btnPrev = byId("btn-prev");
+        var btnNext = byId("btn-next");
+        if (searchInputEl) searchInputEl.placeholder = t("searchPlaceholder");
         btnRefresh.textContent = t("refresh");
         var checkedCount = checkedIdsList().length;
+        if (btnOpenApp) {
+          btnOpenApp.textContent = "\u2197 " + t("openApp");
+          btnOpenApp.disabled = !(bridgeReady && Boolean(resolveActiveAppUrl()));
+        }
         if (btnFollowup) btnFollowup.textContent = checkedCount > 0 ? t("followupBtn") + " (" + checkedCount + ")" : t("followupBtn");
         btnAttach.textContent = checkedCount > 0 ? t("attach") + " (" + checkedCount + ")" : t("attach");
         btnPrev.textContent = t("prev");
@@ -994,7 +780,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           var p = currentModel.pagination;
           btnPrev.disabled = !(bridgeReady && p.offset > 0);
           btnNext.disabled = !(bridgeReady && p.hasMore);
-          document.getElementById("page-indicator").textContent =
+          byId("page-indicator").textContent =
             p.returned + " / " + p.total + " (offset " + p.offset + ")";
         }
       }
@@ -1050,10 +836,10 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           : locale === "sv"
             ? (SHELL_CFG.titleSv || SHELL_CFG.titleEn)
             : SHELL_CFG.titleEn;
-        document.getElementById("surface-title").textContent = model.title || defaultTitle;
-        document.getElementById("surface-subtitle").textContent = model.subtitle || "";
+        byId("surface-title").textContent = model.title || defaultTitle;
+        byId("surface-subtitle").textContent = model.subtitle || "";
 
-        var banner = document.getElementById("status-banner");
+        var banner = byId("status-banner");
         var recoveryState = typeof model.state === "string" ? model.state : "ready";
         banner.setAttribute("data-recovery-state", recoveryState);
         if (model.error && typeof model.error === "object") {
@@ -1078,7 +864,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         renderFilterBar();
         renderCards(buildSummaryCards(model));
         var spec = buildTableSpec(model);
-        var region = document.getElementById("table-region");
+        var region = byId("table-region");
         if (spec.rows.length === 0 || spec.cols.length === 0) {
           region.innerHTML = "";
         } else {
@@ -1087,6 +873,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           }).join("");
           var bodyHtml = spec.rows.map(function (row, idx) {
             var rowId = row && typeof row.id === "string" ? row.id : "";
+            if (rowId && checkedRows[rowId]) checkedRows[rowId] = formatRowSelectionLabel(row);
             var isChecked = rowId && checkedRows[rowId] ? " checked" : "";
             var checkCell = '<td class="row-check-col"><input type="checkbox" class="row-check" data-check-index="' + idx + '"' + isChecked + ' aria-label="' + escapeText(t("selectRowLabel")) + ' ' + escapeText(rowId || String(idx + 1)) + '" /></td>';
             var cells = spec.cols.map(function (c) {
@@ -1102,7 +889,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           }).join("");
           region.innerHTML = '<table><thead><tr>' + thHtml + '</tr></thead><tbody>' + bodyHtml + '</tbody></table>';
 
-          var checkAll = document.getElementById("check-all-rows");
+          var checkAll = byId("check-all-rows");
           var rowBoxes = region.querySelectorAll("input.row-check[data-check-index]");
           function syncHeaderCheck() {
             if (!checkAll || rowBoxes.length === 0) return;
@@ -1127,6 +914,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
               for (var m = 0; m < rowBoxes.length; m++) rowBoxes[m].checked = checkAll.checked;
               syncHeaderCheck();
               updateActionButtons();
+              persistWidgetState();
             });
           }
           for (var cIdx = 0; cIdx < rowBoxes.length; cIdx++) {
@@ -1143,6 +931,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
                 }
                 syncHeaderCheck();
                 updateActionButtons();
+                persistWidgetState();
               });
             })(rowBoxes[cIdx]);
           }
@@ -1176,7 +965,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
 
         renderDetail(model.data && model.data.detail ? model.data.detail : null);
 
-        var footer = document.getElementById("provenance-footer");
+        var footer = byId("provenance-footer");
         if (model.provenance) {
           var p = model.provenance;
           footer.innerHTML = '<span>' + escapeText(p.source === "demo_fixture" ? t("demoTag") : t("liveTag"))
@@ -1187,15 +976,29 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         notifySize();
       }
 
-      document.getElementById("btn-locale").addEventListener("click", function () {
+      var searchInputEl = byId("search-input");
+      if (searchInputEl) {
+        searchInputEl.addEventListener("input", function () {
+          searchQuery = typeof searchInputEl.value === "string" ? searchInputEl.value : "";
+          selectedIndex = -1;
+          if (currentModel) renderViewModel(currentModel);
+          persistWidgetState();
+        });
+      }
+
+      byId("btn-locale").addEventListener("click", function () {
         locale = locale === "es" ? "en" : locale === "en" ? "sv" : "es";
+        persistWidgetState();
         if (bridgeReady) {
           var localeArgs = {
             locale: locale,
             limit: (currentModel && currentModel.pagination && currentModel.pagination.limit) || undefined
           };
-          if (SHELL_CFG.surface !== "today-summary") {
+          if (SHELL_CFG.surface !== "today-summary" && SHELL_CFG.surface !== "monthly-billing-review") {
             localeArgs.offset = (currentModel && currentModel.pagination && currentModel.pagination.offset) || 0;
+          }
+          if (SHELL_CFG.surface === "monthly-billing-review" && currentModel && currentModel.query && currentModel.query.targetMonth) {
+            localeArgs.targetMonth = currentModel.query.targetMonth;
           }
           sendRpcRequest("tools/call", {
             name: SHELL_CFG.toolName,
@@ -1207,12 +1010,15 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         }
       });
 
-      document.getElementById("btn-refresh").addEventListener("click", function () {
+      byId("btn-refresh").addEventListener("click", function () {
         if (!bridgeReady) return;
         var limit = (currentModel && currentModel.pagination && currentModel.pagination.limit) || 10;
         var refreshArgs = { locale: locale, limit: limit };
-        if (SHELL_CFG.surface !== "today-summary") {
+        if (SHELL_CFG.surface !== "today-summary" && SHELL_CFG.surface !== "monthly-billing-review") {
           refreshArgs.offset = (currentModel && currentModel.pagination && currentModel.pagination.offset) || 0;
+        }
+        if (SHELL_CFG.surface === "monthly-billing-review" && currentModel && currentModel.query && currentModel.query.targetMonth) {
+          refreshArgs.targetMonth = currentModel.query.targetMonth;
         }
         sendRpcRequest("tools/call", {
           name: SHELL_CFG.toolName,
@@ -1222,7 +1028,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         }).catch(function () { showRpcBannerError(); });
       });
 
-      document.getElementById("btn-prev").addEventListener("click", function () {
+      byId("btn-prev").addEventListener("click", function () {
         if (!bridgeReady || !currentModel || !currentModel.pagination) return;
         var nextOffset = Math.max(0, currentModel.pagination.offset - currentModel.pagination.limit);
         sendRpcRequest("tools/call", {
@@ -1233,7 +1039,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         }).catch(function () { showRpcBannerError(); });
       });
 
-      document.getElementById("btn-next").addEventListener("click", function () {
+      byId("btn-next").addEventListener("click", function () {
         if (!bridgeReady || !currentModel || !currentModel.pagination || !currentModel.pagination.hasMore) return;
         var nextOffset = currentModel.pagination.offset + currentModel.pagination.limit;
         sendRpcRequest("tools/call", {
@@ -1261,7 +1067,22 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         return "";
       }
 
-      var followupBtnEl = document.getElementById("btn-followup");
+      var openAppBtnEl = byId("btn-open-app");
+      if (openAppBtnEl) {
+        openAppBtnEl.addEventListener("click", function () {
+          if (!bridgeReady || !currentModel) return;
+          var safeUrl = resolveActiveAppUrl();
+          if (!safeUrl) return;
+          sendRpcRequest("ui/open-link", { url: safeUrl }).catch(function () {
+            var banner = byId("status-banner");
+            if (!banner) return;
+            banner.setAttribute("data-kind", "warn");
+            banner.textContent = t("openLinkFailed") + safeUrl;
+          });
+        });
+      }
+
+      var followupBtnEl = byId("btn-followup");
       if (followupBtnEl) {
         followupBtnEl.addEventListener("click", function () {
           if (!bridgeReady || !currentModel) return;
@@ -1271,26 +1092,28 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
             ? "Review these selected Frihet invoices/drafts and prepare the next step (confirm before any write): "
             : SHELL_CFG.surface === "expense-review"
               ? "Review these selected Frihet expenses/duplicates before taking action (confirm before any write): "
-              : "Review these prioritized Frihet items and propose the next confirmed action: ";
+              : SHELL_CFG.surface === "monthly-billing-review"
+                ? "Prepare the selected Frihet monthly billing drafts after confirming series, tax/withholding, and period state: "
+                : "Review these prioritized Frihet items and propose the next confirmed action: ";
           sendRpcRequest("ui/message", {
             role: "user",
             content: [{ type: "text", text: promptPrefix + summaryText }]
           }).then(function () {
-            var banner = document.getElementById("status-banner");
+            var banner = byId("status-banner");
             banner.removeAttribute("data-kind");
             banner.textContent = t("followupSent");
           }).catch(function () { showRpcBannerError(); });
         });
       }
 
-      document.getElementById("btn-attach").addEventListener("click", function () {
+      byId("btn-attach").addEventListener("click", function () {
         if (!bridgeReady || !currentModel) return;
         var summaryText = buildSelectionSummary();
         if (!summaryText) return;
         sendRpcRequest("ui/update-model-context", {
           content: [{ type: "text", text: summaryText }]
         }).then(function () {
-          var banner = document.getElementById("status-banner");
+          var banner = byId("status-banner");
           banner.removeAttribute("data-kind");
           banner.textContent = t("attached");
         }).catch(function () { showRpcBannerError(); });
@@ -1322,19 +1145,39 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           applyHostContext(msg.params);
           return;
         }
+        if (msg.method === "ui/notifications/tool-input-partial" || msg.method === "ui/notifications/tool-input") {
+          if (currentModel === null) {
+            var sBanner = byId("status-banner");
+            if (sBanner) {
+              sBanner.setAttribute("data-recovery-state", "streaming");
+              sBanner.removeAttribute("data-kind");
+              var rawArgs = (msg.params && msg.params.arguments) || msg.params || {};
+              var preview = "";
+              try {
+                preview = typeof rawArgs === "string" ? rawArgs : JSON.stringify(rawArgs);
+              } catch (_e) { preview = ""; }
+              if (preview.length > 96) preview = preview.slice(0, 95) + "\u2026";
+              var tagText = msg.method === "ui/notifications/tool-input-partial" ? t("streamingPartial") : t("streamingInput");
+              sBanner.innerHTML = '<span class="badge warn">' + escapeText(tagText) + '</span>' + (preview ? ' ' + escapeText(preview) : '');
+              notifySize();
+            }
+          }
+          return;
+        }
         if (msg.method === "ui/notifications/tool-result") {
           handleToolCallResult(msg.params);
           return;
         }
         if (msg.method === "ui/notifications/tool-cancelled") {
-          var banner = document.getElementById("status-banner");
+          var banner = byId("status-banner");
           banner.setAttribute("data-kind", "warn");
           banner.textContent = t("cancelled");
           return;
         }
       });
 
-      document.getElementById("status-banner").textContent = t("loading");
+      hydrateWidgetState();
+      byId("status-banner").textContent = t("loading");
       updateActionButtons();
 
       if (typeof ResizeObserver === "function") {
@@ -1359,5 +1202,5 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
   </script>
 </body>
 </html>
-`.replace(/\n[ \t]+/gu, "\n");
+`.replace(/\n[ \t]+/gu, "\n").replace(/\n{2,}/gu, "\n");
 }
