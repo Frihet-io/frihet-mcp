@@ -189,6 +189,8 @@ export interface PulseReplayInput {
   workspaceId: string;
   principalId: string;
   sinceCursor?: string;
+  sessionAuthenticated?: boolean;
+  lockScreenSurface?: boolean;
 }
 
 export interface PulseReplayResult {
@@ -219,23 +221,22 @@ const CURSOR_RE = /^evt_seq_([1-9]\d*)$/u;
 // PII & monetary redaction patterns (zero-dependency, edge-safe)
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/giu;
 const IBAN_RE = /\b[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]{4}){2,7}(?:[\s-]?[A-Z0-9]{1,4})?\b/gu;
-const NIF_DNI_RE = /\b\d{8}[A-HJ-NP-TV-Z]\b/giu;
-const NIE_RE = /\b[XYZ]\d{7}[A-HJ-NP-TV-Z]\b/giu;
-const CIF_RE = /\b[ABCDEFGHJNPQRSUVW]\d{7}[0-9A-J]\b/giu;
+const NIF_DNI_RE = /\b\d{8}[-\s]?[A-HJ-NP-TV-Z]\b/giu;
+const NIE_RE = /\b[XYZ][-\s]?\d{7}[-\s]?[A-HJ-NP-TV-Z]\b/giu;
+const CIF_RE = /\b[ABCDEFGHJNPQRSUVW][-\s]?\d{7}[-\s]?[0-9A-J]\b/giu;
 const EU_VAT_RE = /\b(?:ES|FR|DE|IT|PT|NL|BE|SE|AT|IE|PL|DK|FI)[-\s]?(?=[A-Z0-9]*\d)[A-Z0-9]{8,12}\b/giu;
 const CURRENCY_PREFIX_RE = /(?:€|\$|£|\b(?:EUR|USD|GBP|SEK)\b)\s*-?\d+(?:[.,]\d{3}|\s\d{3}(?!\d)|[.,]\d{1,2})*/giu;
 const CURRENCY_SUFFIX_RE = /-?\d+(?:[.,]\d{3}|\s\d{3}(?!\d)|[.,]\d{1,2})*\s*(?:€|\$|£|\b(?:EUR|USD|GBP|SEK|kr)\b)/giu;
 
-const SENSITIVE_METADATA_KEYS = new Set([
+const MONEY_KEY_SUFFIXES = [
   "amount",
   "total",
   "subtotal",
-  "taxamount",
-  "netamount",
-  "grossamount",
-  "formattedamount",
   "balance",
   "price",
+] as const;
+
+const PII_METADATA_KEYS = new Set([
   "clienttaxid",
   "taxid",
   "nif",
@@ -250,8 +251,15 @@ const SENSITIVE_METADATA_KEYS = new Set([
   "accountnumber",
   "email",
   "clientemail",
+  "customeremail",
   "clientname",
+  "customername",
+  "vendorname",
 ]);
+
+function isMoneyMetadataKey(normalized: string): boolean {
+  return MONEY_KEY_SUFFIXES.some((suffix) => normalized.endsWith(suffix));
+}
 
 function normalizeMetadataKey(key: string): string {
   return key.replace(/[^a-z0-9]/giu, "").toLowerCase();
@@ -412,17 +420,8 @@ function sanitizeMetadata(
   const output: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(metadata)) {
     const normalized = normalizeMetadataKey(key);
-    const isMoneyKey =
-      normalized === "amount"
-      || normalized === "total"
-      || normalized === "subtotal"
-      || normalized === "taxamount"
-      || normalized === "netamount"
-      || normalized === "grossamount"
-      || normalized === "formattedamount"
-      || normalized === "balance"
-      || normalized === "price";
-    if (SENSITIVE_METADATA_KEYS.has(normalized) && (!isMoneyKey || redactMonetary)) {
+    const isMoneyKey = isMoneyMetadataKey(normalized);
+    if (PII_METADATA_KEYS.has(normalized) || (isMoneyKey && redactMonetary)) {
       continue;
     }
     if (typeof value === "string") {
@@ -686,6 +685,7 @@ export function evaluateCalmAllClearState(
 interface BufferedWorkspaceEntry {
   seq: number;
   targetPrincipalId?: string;
+  rawEvent: PulseRawEventInput;
   event: PulseDeliveredEvent;
 }
 
@@ -930,6 +930,7 @@ export class McpEventsPulseEngine {
     state.buffer.push({
       seq: state.seq,
       targetPrincipalId: event.principalId?.trim(),
+      rawEvent: event,
       event: deliveredEvent,
     });
 
@@ -1020,6 +1021,9 @@ export class McpEventsPulseEngine {
       minExclusiveSeq = requestedSeq;
     }
 
+    const replaySessionAuthenticated = input.sessionAuthenticated === true;
+    const replayLockScreenSurface = input.lockScreenSurface ?? true;
+
     const events = state.buffer
       .filter(
         (entry) =>
@@ -1028,7 +1032,14 @@ export class McpEventsPulseEngine {
           && prefs.topics.includes(entry.event.topic)
           && SEVERITY_RANK[entry.event.severity] >= SEVERITY_RANK[prefs.minSeverity],
       )
-      .map((entry) => entry.event);
+      .map((entry) => ({
+        ...entry.event,
+        payload: formatPulseEventPayload(entry.rawEvent, {
+          showAmountsOnLockScreen: prefs.showAmountsOnLockScreen === true,
+          sessionAuthenticated: replaySessionAuthenticated,
+          lockScreenSurface: replayLockScreenSurface,
+        }),
+      }));
 
     return {
       events,

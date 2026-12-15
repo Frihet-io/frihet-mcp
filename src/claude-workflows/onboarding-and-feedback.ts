@@ -709,10 +709,33 @@ const EXTRA_CONTEXT_SENSITIVE_KEYS: ReadonlySet<string> = new Set([
   "phonenumber",
   "mobile",
   "searchtokens",
+  "clientname",
+  "customername",
+  "vendorname",
+  "suppliername",
+  "cardnumber",
+  "pan",
 ]);
+
+const MONETARY_CONTEXT_SUFFIXES = [
+  "amount",
+  "total",
+  "subtotal",
+  "balance",
+  "price",
+] as const;
 
 function normalizeContextKey(key: string): string {
   return key.replace(/[^a-z0-9]/giu, "").toLowerCase();
+}
+
+function isSensitiveContextKey(normalized: string): boolean {
+  if (EXTRA_CONTEXT_SENSITIVE_KEYS.has(normalized)) {
+    return true;
+  }
+  return MONETARY_CONTEXT_SUFFIXES.some(
+    (suffix) => normalized === suffix || normalized.endsWith(suffix),
+  );
 }
 
 const CURRENCY_CODES_RE =
@@ -722,7 +745,7 @@ const AMOUNT_NUMBER_RE =
 
 const TEXT_SCRUB_PATTERNS: readonly RegExp[] = [
   // 1. Authorization headers, Bearer/Basic tokens, JWTs, API/OAuth/webhook keys.
-  /\b(?:bearer|basic)\s+[A-Za-z0-9._~+/-]{8,}={0,2}\b/giu,
+  /\b(?:bearer|basic)\s+[A-Za-z0-9._~+/-]{8,}={0,2}(?![A-Za-z0-9._~+/=-])/giu,
   /\beyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\b/gu,
   /\b(?:fri|sk|pk|whsec|oauth|tok|sess)_[A-Za-z0-9_-]{8,}\b/giu,
   /\bsk-[A-Za-z0-9_-]{8,}\b/giu,
@@ -794,7 +817,7 @@ function scrubContextTree(
   let scrubbedCount = 0;
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
-    if (EXTRA_CONTEXT_SENSITIVE_KEYS.has(normalizeContextKey(key))) {
+    if (isSensitiveContextKey(normalizeContextKey(key))) {
       if (item !== null && typeof item !== "boolean") {
         scrubbedCount += 1;
         continue;

@@ -274,8 +274,11 @@ test("#353 runs redactPolicyOutput plus text scrubbing on rawContextPayload with
     iban: "ES9121000418450200051332",
     apiKey: "fri_abcdefghijklmnopqrstuvwxyz123456",
     email: "finance@acme.example",
+    amount: 1250.5,
+    total: 1513.11,
+    clientName: "Acme Iberia SL",
     nested: {
-      message: "Rejected payment of 1.234,56 € for B87654321 and account ES9121000418450200051332",
+      message: "Rejected payment of 1.234,56 € for B87654321 and account ES9121000418450200051332 with Basic dXNlcjpwYXNz==",
       token: "oauth_secret_value_998877",
     },
   };
@@ -299,6 +302,9 @@ test("#353 runs redactPolicyOutput plus text scrubbing on rawContextPayload with
   assert.equal("clientTaxId" in summary, false);
   assert.equal("apiKey" in summary, false);
   assert.equal("email" in summary, false);
+  assert.equal("amount" in summary, false);
+  assert.equal("total" in summary, false);
+  assert.equal("clientName" in summary, false);
   assert.equal(summary.iban, "****1332");
 
   const nested = summary.nested as Record<string, unknown>;
@@ -306,8 +312,12 @@ test("#353 runs redactPolicyOutput plus text scrubbing on rawContextPayload with
   assert.equal(String(nested.message).includes("1.234,56 €"), false);
   assert.equal(String(nested.message).includes("B87654321"), false);
   assert.equal(String(nested.message).includes("ES9121000418450200051332"), false);
+  assert.equal(String(nested.message).includes("=="), false);
   assert.equal(res.markdownPreview.includes("B87654321"), false);
   assert.equal(res.markdownPreview.includes("fri_abcdefghijklmnopqrstuvwxyz123456"), false);
+  assert.equal(res.markdownPreview.includes("1250.5"), false);
+  assert.equal(res.markdownPreview.includes("1513.11"), false);
+  assert.equal(res.markdownPreview.includes("Acme Iberia SL"), false);
   assert.ok(res.scrubbedFieldsCount >= 5);
 });
 

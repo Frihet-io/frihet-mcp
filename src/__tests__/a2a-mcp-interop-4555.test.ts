@@ -342,6 +342,11 @@ describe("A2A 1.0 <-> MCP & Agent Work Bridge (#4555)", () => {
       "https://[::ffff:127.0.0.1]/a2a",
       "https://[::ffff:10.0.0.1]/a2a",
       "https://[::ffff:7f00:1]/a2a",
+      "https://[::ffff:0:127.0.0.1]/a2a",
+      "https://[2002:7f00:1::]/a2a",
+      "https://[2001:0000:4136:e378:8000:63bf:3fff:fdd2]/a2a",
+      "https://[64:ff9b:1::10.0.0.1]/a2a",
+      "https://[100::1]/a2a",
     ];
 
     for (const candidate of blockedUrls) {

@@ -437,6 +437,50 @@ describe("MCP Events & Now/Pulse (#4574)", () => {
     assert.equal(foreignCursorReplay.cursorExpired, true);
     assert.equal(foreignCursorReplay.resyncRequired, true);
     assert.deepEqual(foreignCursorReplay.events, []);
+
+    // Cross-principal preference isolation on replay + hyphenated CIF + suffix money keys
+    engine.setPreferences({
+      workspaceId: "ws_shared_replay",
+      principalId: "usr_unlocked",
+      optIn: true,
+      topics: ["receivables.overdue"],
+      minSeverity: "actionable",
+      showAmountsOnLockScreen: true,
+    });
+    engine.setPreferences({
+      ...createDefaultPulsePreferences("ws_shared_replay", "usr_locked"),
+      optIn: true,
+      topics: ["receivables.overdue"],
+      showAmountsOnLockScreen: false,
+    });
+    const sharedPub = engine.publish({
+      workspaceId: "ws_shared_replay",
+      topic: "receivables.overdue",
+      severity: "actionable",
+      entityId: "inv_shared",
+      stateHash: "v1",
+      amount: 999.99,
+      formattedAmount: "999.99 EUR",
+      sessionAuthenticated: true,
+      summary: "CIF B-12345678 overdue 999.99 EUR",
+      metadata: { invoiceAmount: 999.99, paidTotal: 250, statusLabel: "overdue" },
+    });
+    assert.equal(sharedPub.delivered, true);
+
+    const lockedReplay = engine.replaySinceCursor({
+      workspaceId: "ws_shared_replay",
+      principalId: "usr_locked",
+      sessionAuthenticated: true,
+      lockScreenSurface: true,
+    });
+    assert.equal(lockedReplay.events.length, 1);
+    const lockedPayload = lockedReplay.events[0].payload;
+    assert.equal(lockedPayload.amountsVisible, false);
+    assert.equal("amount" in lockedPayload.structuredPayload, false);
+    const lockedSerialized = JSON.stringify(lockedPayload);
+    assert.equal(lockedSerialized.includes("999.99"), false);
+    assert.equal(lockedSerialized.includes("250"), false);
+    assert.equal(lockedSerialized.includes("B-12345678"), false);
   });
 
   test("evaluates calm all-clear state strictly fail-closed", () => {

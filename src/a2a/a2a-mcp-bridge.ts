@@ -451,8 +451,20 @@ function blockedIpv6Reason(groups: readonly number[]): string | null {
   if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff) {
     return "IPv6 IPv4-mapped range (::ffff:0:0/96) is blocked";
   }
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0xffff && g5 === 0) {
+    return "IPv6 SIIT IPv4-translated range (::ffff:0:0:0/96) is blocked";
+  }
   if (allZeroPrefix6) {
     return "IPv6 IPv4-compatible range (::/96) is blocked";
+  }
+  if (g0 === 0x0100 && g1 === 0 && g2 === 0 && g3 === 0) {
+    return "IPv6 discard-only range (100::/64) is blocked";
+  }
+  if (g0 === 0x2001 && g1 === 0x0000) {
+    return "IPv6 Teredo tunnel range (2001::/32) is blocked";
+  }
+  if (g0 === 0x2002) {
+    return "IPv6 6to4 tunnel range (2002::/16) is blocked";
   }
   if ((g0 & 0xfe00) === 0xfc00) {
     return "IPv6 unique-local range (fc00::/7) is blocked";
@@ -465,6 +477,9 @@ function blockedIpv6Reason(groups: readonly number[]): string | null {
   }
   if ((g0 & 0xff00) === 0xff00) {
     return "IPv6 multicast range (ff00::/8) is blocked";
+  }
+  if (g0 === 0x0064 && g1 === 0xff9b && g2 === 0x0001) {
+    return "IPv6 local-use NAT64 range (64:ff9b:1::/48) is blocked";
   }
   if (g0 === 0x0064 && g1 === 0xff9b) {
     const embeddedIpv4: readonly [number, number, number, number] = [
