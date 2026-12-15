@@ -49,6 +49,7 @@ export const TRACK_IDS = Object.freeze([
  */
 export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
   snapshotDate: "2026-12-15",
+  verifiedAtIso: "2026-12-15T20:30:00Z",
   npmAndRegistry: Object.freeze({
     packageName: "@frihet/mcp-server",
     registryName: "io.frihet/erp",
@@ -68,10 +69,12 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
   }),
   openaiChatgpt: Object.freeze({
     host: "openai-mcp.frihet.io",
-    livePackageVersion: "1.0.3",
-    liveRuntimeProfileVersion: "1.16.6",
-    liveReleaseSha: "fd59f0ae",
-    inReviewPackageVersion: "1.0.4",
+    livePackageVersion: "1.0.4",
+    liveRuntimeProfileVersion: "3.0.1",
+    liveReleaseSha: "77f7aefeb0e1fb88562408b0a1dcafaae01ba64f",
+    inReviewPackageVersion: null,
+    portalStatus:
+      "Published (public directory worldwide, 37 active tools, 4 skills, 17 languages; 100% install-to-first-use; ~12.5s cold upstream P95 noted)",
     candidatePackageVersion: "1.0.5+",
   }),
   claudeAnthropic: Object.freeze({
@@ -80,9 +83,17 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
     livePluginRef: "e18c2ab",
     liveHostedVersion: "1.18.0",
     liveHostedSha: "d6258b42",
-    directoryStatus: "Connector Directory listing in CHANGES_REQUESTED (plain-word disclosure of tools that send, publish, delete, pay, or change access; #214) + Plugin Directory icon review.",
+    directoryStatus:
+      "Connector PUBLISHED at claude.ai/directory/frihet (132 tools, 2 prompts; #214) + Plugin frihet-erp v1.18.0-preview.5 (e18c2ab, 8 skills) PUBLISHED (plugin icon review still pending in portal).",
     candidateBranch: "candidate/claude-preview6-333",
     candidateIssue: "#333",
+  }),
+  oauthSlidingRenewalPr311: Object.freeze({
+    pr: "#311",
+    branch: "fix/oauth-sliding-renewal",
+    isDraft: true,
+    window: "30d idle / 365d cap",
+    gate: "Owner confirmation on privacy/support/consent retention text + ERP oauthApiKey PATCH deploy",
   }),
   frihetSdk: Object.freeze({
     repo: "Frihet-io/frihet-sdk",
@@ -313,13 +324,101 @@ export function collectRepoFacts(rootDir = DEFAULT_ROOT) {
   };
 }
 
+const ISO_UTC_OR_OFFSET_TIMESTAMP_RX =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+
+function hasCleanClaudeConnectorDisclosure(listing) {
+  if (!listing || typeof listing !== "object") return false;
+  if (/^published$/i.test(String(listing.status ?? "").trim())) return true;
+  const oneLiner = typeof listing.oneLiner === "string" ? listing.oneLiner : "";
+  const description = typeof listing.description === "string" ? listing.description : "";
+  const combined = `${oneLiner}\n${description}`;
+  return (
+    listing.surface === "claude-connector-directory" &&
+    oneLiner.trim().length > 0 &&
+    description.trim().length > 0 &&
+    /\bsend\b/i.test(combined) &&
+    /\b(?:publish|submit)\b/i.test(combined) &&
+    /\bdelete\b/i.test(combined) &&
+    /\bpay\b/i.test(combined) &&
+    /\bchange\b[\s\w-]*\baccess\b/i.test(combined)
+  );
+}
+
+/**
+ * Deterministic fail-closed validator ensuring baseline snapshot claims stay
+ * aligned with committed OpenAI and Claude marketplace artifacts.
+ */
+export function assertBaselineSnapshotConsistency(
+  rootDir,
+  snapshot = VERIFIED_BASELINE_SNAPSHOT,
+) {
+  const verifiedAtIso = snapshot?.verifiedAtIso;
+  if (
+    typeof verifiedAtIso !== "string" ||
+    !ISO_UTC_OR_OFFSET_TIMESTAMP_RX.test(verifiedAtIso) ||
+    Number.isNaN(Date.parse(verifiedAtIso))
+  ) {
+    throw new Error(
+      `Invalid or missing snapshot.verifiedAtIso (${JSON.stringify(verifiedAtIso)}); expected ISO-8601 timestamp with time and timezone.`,
+    );
+  }
+
+  const liveOpenAiVersion = snapshot?.openaiChatgpt?.livePackageVersion;
+  if (typeof liveOpenAiVersion !== "string" || liveOpenAiVersion.trim().length === 0) {
+    throw new Error("Invalid or missing snapshot.openaiChatgpt.livePackageVersion.");
+  }
+  const openAiPluginRel = `marketplace/openai-${liveOpenAiVersion}/plugin.json`;
+  const openAiPluginPath = join(rootDir, openAiPluginRel);
+  if (!existsSync(openAiPluginPath)) {
+    throw new Error(
+      `Baseline snapshot openaiChatgpt.livePackageVersion "${liveOpenAiVersion}" lacks matching ${openAiPluginRel}.`,
+    );
+  }
+  const openAiPlugin = readJson(openAiPluginPath);
+  if (openAiPlugin?.version !== liveOpenAiVersion) {
+    throw new Error(
+      `Baseline snapshot openaiChatgpt.livePackageVersion "${liveOpenAiVersion}" mismatches ${openAiPluginRel} version "${openAiPlugin?.version ?? ""}".`,
+    );
+  }
+  const inReviewVersion = snapshot?.openaiChatgpt?.inReviewPackageVersion;
+  if (typeof inReviewVersion === "string" && inReviewVersion.length > 0 && inReviewVersion === liveOpenAiVersion) {
+    throw new Error(
+      `Stale openaiChatgpt snapshot: livePackageVersion "${liveOpenAiVersion}" duplicates inReviewPackageVersion "${inReviewVersion}".`,
+    );
+  }
+  if (
+    existsSync(join(rootDir, "marketplace/openai-1.0.4/plugin.json")) &&
+    liveOpenAiVersion === "1.0.3"
+  ) {
+    throw new Error(
+      `Stale openaiChatgpt.livePackageVersion "1.0.3" while marketplace/openai-1.0.4 is published live.`,
+    );
+  }
+
+  const claudeStatus = String(snapshot?.claudeAnthropic?.directoryStatus ?? "");
+  if (/\b(?:CHANGES_REQUESTED|REJECTED)\b/i.test(claudeStatus)) {
+    const claudeListingRel = "marketplace/anthropic/claude-connector-listing.json";
+    const claudeListingPath = join(rootDir, claudeListingRel);
+    if (existsSync(claudeListingPath)) {
+      const listing = readJson(claudeListingPath);
+      if (hasCleanClaudeConnectorDisclosure(listing)) {
+        throw new Error(
+          `Stale claudeAnthropic.directoryStatus (${claudeStatus}) while ${claudeListingRel} exists with published/clean disclosure.`,
+        );
+      }
+    }
+  }
+}
+
 /**
  * Build the deterministic release-train matrix document from committed repo files
  * and declared external baseline snapshots.
  */
 export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT) {
-  const facts = collectRepoFacts(rootDir);
   const snap = VERIFIED_BASELINE_SNAPSHOT;
+  assertBaselineSnapshotConsistency(rootDir, snap);
+  const facts = collectRepoFacts(rootDir);
   const sdkBaseline = detectSdkTrack(rootDir, { live: false });
 
   const tracks = [
@@ -443,11 +542,11 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT) {
         },
         LIVE: {
           version: snap.openaiChatgpt.livePackageVersion,
-          detail: `1.0.3 live in ChatGPT directory; openai-mcp.frihet.io serving reviewed baseline (${snap.openaiChatgpt.liveReleaseSha}).`,
+          detail: `${snap.openaiChatgpt.livePackageVersion} live in ChatGPT directory — ${snap.openaiChatgpt.portalStatus}; openai-mcp.frihet.io serving runtime ${snap.openaiChatgpt.liveRuntimeProfileVersion} (${snap.openaiChatgpt.liveReleaseSha.slice(0, 8)}).`,
         },
         IN_REVIEW: {
-          version: facts.openAiPackages.v1_0_4.pluginVersion,
-          detail: `1.0.4 in OpenAI Portal review (${facts.openAiPackages.v1_0_4.toolCount} tools, ${facts.openAiPackages.v1_0_4.translationLocaleCount + 1} languages, countries=${JSON.stringify(facts.openAiPackages.v1_0_4.countries)}). Must remain untouched during active review.`,
+          version: snap.openaiChatgpt.inReviewPackageVersion,
+          detail: `None (1.0.4 published worldwide with ${facts.openAiPackages.v1_0_4.toolCount} tools, ${facts.openAiPackages.v1_0_4.translationLocaleCount + 1} languages, countries=${JSON.stringify(facts.openAiPackages.v1_0_4.countries)}; 1.0.5+ v8 not yet submitted).`,
         },
         CANDIDATE: {
           version: snap.openaiChatgpt.candidatePackageVersion,
@@ -458,7 +557,7 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT) {
         workflow: ".github/workflows/deploy-openai-mcp.yml",
         packagingCommand: "npm run package:openai-105-plugin",
         runtimeFlag: "FRIHET_OPENAI_CANDIDATE_V8=1",
-        guardrail: "Keep marketplace/openai-1.0.4/ immutable while 1.0.4 is under OpenAI Portal review.",
+        guardrail: "Keep published marketplace/openai-1.0.3/ and marketplace/openai-1.0.4/ immutable so live directory artifacts remain verifiable.",
       },
       rollback: {
         summary: "Automatic JIT Cloudflare version rollback in deploy-openai-mcp.yml plus immutable prior marketplace bundles.",
@@ -504,10 +603,10 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT) {
         },
         LIVE: {
           version: snap.claudeAnthropic.livePluginVersion,
-          detail: `Plugin Directory frihet-erp ${snap.claudeAnthropic.livePluginVersion} (${snap.claudeAnthropic.livePluginRef}) live; claude-mcp.frihet.io serving ${snap.claudeAnthropic.liveHostedVersion} (${snap.claudeAnthropic.liveHostedSha}) in customers mode.`,
+          detail: `Connector PUBLISHED at claude.ai/directory/frihet (claude-mcp.frihet.io serving ${snap.claudeAnthropic.liveHostedVersion}, sha ${snap.claudeAnthropic.liveHostedSha}, customers mode) + Plugin Directory frihet-erp ${snap.claudeAnthropic.livePluginVersion} (${snap.claudeAnthropic.livePluginRef}, ${facts.claude.skillsCount} skills) PUBLISHED.`,
         },
         IN_REVIEW: {
-          version: snap.claudeAnthropic.liveHostedVersion,
+          version: snap.claudeAnthropic.livePluginVersion,
           detail: snap.claudeAnthropic.directoryStatus,
         },
         CANDIDATE: {
@@ -632,6 +731,8 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT) {
     kind: "frihet-release-train-105-106-matrix",
     stateLayers: [...STATE_LAYERS],
     baselineSnapshotDate: snap.snapshotDate,
+    baselineVerifiedAtIso: snap.verifiedAtIso,
+    oauthSlidingRenewalPr311: snap.oauthSlidingRenewalPr311,
     repoFacts: facts,
     tracks,
     releaseGates: [...REQUIRED_RELEASE_GATES],
@@ -645,7 +746,7 @@ export function renderReleaseTrainMarkdown(matrix) {
   const lines = [
     "# Release Train Matrix — 1.0.5+ & 1.0.6 Readiness",
     "",
-    `> Deterministic matrix generated by [\`scripts/prepare-release-train-matrix.mjs\`](../scripts/prepare-release-train-matrix.mjs) from committed repository sources and the \`${matrix.baselineSnapshotDate}\` verified baseline snapshot.`,
+    `> Deterministic matrix generated by [\`scripts/prepare-release-train-matrix.mjs\`](../scripts/prepare-release-train-matrix.mjs) from committed repository sources and the \`${matrix.baselineSnapshotDate}\` verified baseline snapshot (\`verifiedAtIso: ${matrix.baselineVerifiedAtIso}\`).`,
     "> Machine-readable artifact: [`docs/conformance/release-train-105-106-matrix.json`](conformance/release-train-105-106-matrix.json).",
     "",
     "## State Layer Separation (`MAIN` · `LIVE` · `IN_REVIEW` · `CANDIDATE`)",
@@ -682,6 +783,16 @@ export function renderReleaseTrainMarkdown(matrix) {
     lines.push("");
   }
 
+  if (matrix.oauthSlidingRenewalPr311) {
+    const pr = matrix.oauthSlidingRenewalPr311;
+    lines.push(
+      "## Cross-Cutting Trackers",
+      "",
+      `- **OAuth Sliding Renewal (${pr.pr})**: branch \`${pr.branch}\` (${pr.isDraft ? "Draft PR" : "Open PR"}, window \`${pr.window}\`) — gate: ${pr.gate}.`,
+      "",
+    );
+  }
+
   lines.push(
     "## Required Release Gates",
     "",
@@ -713,6 +824,12 @@ export function renderReleaseTrainMarkdown(matrix) {
 export function validateMatrix(matrix) {
   const errors = [];
   if (matrix?.schemaVersion !== 1) errors.push("INVALID_SCHEMA_VERSION");
+  if (
+    typeof matrix?.baselineVerifiedAtIso !== "string" ||
+    !ISO_UTC_OR_OFFSET_TIMESTAMP_RX.test(matrix.baselineVerifiedAtIso)
+  ) {
+    errors.push("INVALID_BASELINE_VERIFIED_AT_ISO");
+  }
   if (!Array.isArray(matrix?.tracks) || matrix.tracks.length !== TRACK_IDS.length) {
     errors.push("TRACK_COUNT_MISMATCH");
   } else {

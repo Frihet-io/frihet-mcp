@@ -8,6 +8,14 @@
     "CANDIDATE"
   ],
   "baselineSnapshotDate": "2026-12-15",
+  "baselineVerifiedAtIso": "2026-12-15T20:30:00Z",
+  "oauthSlidingRenewalPr311": {
+    "pr": "#311",
+    "branch": "fix/oauth-sliding-renewal",
+    "isDraft": true,
+    "window": "30d idle / 365d cap",
+    "gate": "Owner confirmation on privacy/support/consent retention text + ERP oauthApiKey PATCH deploy"
+  },
   "repoFacts": {
     "packageName": "@frihet/mcp-server",
     "packageVersion": "3.0.1",
@@ -256,12 +264,12 @@
           "detail": "Preserves 1.0.2 (33 tools), 1.0.3 (37 tools), and 1.0.4 (37 tools, global) intact while staging 1.0.5+ v8 (52 tools, 6 skills, 4 MCP Apps 2.0) behind FRIHET_OPENAI_CANDIDATE_V8=1."
         },
         "LIVE": {
-          "version": "1.0.3",
-          "detail": "1.0.3 live in ChatGPT directory; openai-mcp.frihet.io serving reviewed baseline (fd59f0ae)."
+          "version": "1.0.4",
+          "detail": "1.0.4 live in ChatGPT directory — Published (public directory worldwide, 37 active tools, 4 skills, 17 languages; 100% install-to-first-use; ~12.5s cold upstream P95 noted); openai-mcp.frihet.io serving runtime 3.0.1 (77f7aefe)."
         },
         "IN_REVIEW": {
-          "version": "1.0.4",
-          "detail": "1.0.4 in OpenAI Portal review (37 tools, 17 languages, countries=[]). Must remain untouched during active review."
+          "version": null,
+          "detail": "None (1.0.4 published worldwide with 37 tools, 17 languages, countries=[]; 1.0.5+ v8 not yet submitted)."
         },
         "CANDIDATE": {
           "version": "1.0.5+",
@@ -272,7 +280,7 @@
         "workflow": ".github/workflows/deploy-openai-mcp.yml",
         "packagingCommand": "npm run package:openai-105-plugin",
         "runtimeFlag": "FRIHET_OPENAI_CANDIDATE_V8=1",
-        "guardrail": "Keep marketplace/openai-1.0.4/ immutable while 1.0.4 is under OpenAI Portal review."
+        "guardrail": "Keep published marketplace/openai-1.0.3/ and marketplace/openai-1.0.4/ immutable so live directory artifacts remain verifiable."
       },
       "rollback": {
         "summary": "Automatic JIT Cloudflare version rollback in deploy-openai-mcp.yml plus immutable prior marketplace bundles.",
@@ -318,11 +326,11 @@
         },
         "LIVE": {
           "version": "1.18.0-preview.5",
-          "detail": "Plugin Directory frihet-erp 1.18.0-preview.5 (e18c2ab) live; claude-mcp.frihet.io serving 1.18.0 (d6258b42) in customers mode."
+          "detail": "Connector PUBLISHED at claude.ai/directory/frihet (claude-mcp.frihet.io serving 1.18.0, sha d6258b42, customers mode) + Plugin Directory frihet-erp 1.18.0-preview.5 (e18c2ab, 8 skills) PUBLISHED."
         },
         "IN_REVIEW": {
-          "version": "1.18.0",
-          "detail": "Connector Directory listing in CHANGES_REQUESTED (plain-word disclosure of tools that send, publish, delete, pay, or change access; #214) + Plugin Directory icon review."
+          "version": "1.18.0-preview.5",
+          "detail": "Connector PUBLISHED at claude.ai/directory/frihet (132 tools, 2 prompts; #214) + Plugin frihet-erp v1.18.0-preview.5 (e18c2ab, 8 skills) PUBLISHED (plugin icon review still pending in portal)."
         },
         "CANDIDATE": {
           "version": "#333 (candidate/claude-preview6-333)",

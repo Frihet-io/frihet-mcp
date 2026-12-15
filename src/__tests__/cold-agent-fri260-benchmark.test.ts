@@ -43,6 +43,49 @@ interface ColdAgentBenchmarkReport {
     scoreOutOf10: number;
     contradictionsCount: number;
     contradictions: string[];
+    discovery: {
+      totalTasks: number;
+      top1Accurate: number;
+      top1AccuracyPct: number;
+      top3Resolved: number;
+      contradictionsCount: number;
+      contradictions: string[];
+    };
+    profileAvailability: {
+      totalTasks: number;
+      full168Count: number;
+      claudeCount: number;
+      openaiV8Count: number;
+      openaiV7LiveCount: number;
+      demo106ReadOnlyCount: number;
+      openaiV8OutOfScopeTasks: Array<{ taskId: string; resolvedTool: string; reason: string }>;
+    };
+    simulatedExecution: {
+      tasksExecuted: number;
+      tasksVerified: number;
+      allVerified: boolean;
+      executionPayloadBytes: number;
+      executionTokens: number;
+      recoveryCases: Array<{ id: string; passed: boolean }>;
+      contextCacheEfficiency: { hits: number; misses: number; hitRatePct: number };
+    };
+    externalOutOfProcessStdioEval: {
+      spawnCommand: string;
+      envFlags: string[];
+      transport: string;
+      toolCountObserved: number;
+      stepsRequested: number;
+      stepsSucceeded: number;
+      passed: boolean;
+      payloadBytesTotal: number;
+    };
+    costAndContext: {
+      discoveryBytesTotal: number;
+      discoveryTokens: number;
+      executionBytesTotal: number;
+      executionTokens: number;
+      estimatedCombinedCostUsd: number;
+    };
     tasks: Array<{
       id: string;
       top1Hit: boolean;
@@ -125,6 +168,22 @@ describe("FRI-260 Comparable Cold-Agent & 8 Golden Journeys Benchmark", () => {
     assert.deepEqual(report.fri260ColdAgent24.contradictions, []);
     assert.equal(report.fri260ColdAgent24.tasks.length, 24);
     assert.ok(report.fri260ColdAgent24.tasks.filter((t) => t.passed).length >= 22);
+
+    assert.equal(report.fri260ColdAgent24.discovery.top3Resolved, 24);
+    assert.equal(report.fri260ColdAgent24.discovery.contradictionsCount, 0);
+    assert.equal(report.fri260ColdAgent24.profileAvailability.full168Count, 24);
+    assert.equal(report.fri260ColdAgent24.profileAvailability.openaiV8Count, 14);
+    assert.equal(report.fri260ColdAgent24.profileAvailability.openaiV8OutOfScopeTasks.length, 10);
+    assert.equal(report.fri260ColdAgent24.simulatedExecution.tasksExecuted, 24);
+    assert.equal(report.fri260ColdAgent24.simulatedExecution.tasksVerified, 24);
+    assert.equal(report.fri260ColdAgent24.simulatedExecution.allVerified, true);
+    assert.equal(report.fri260ColdAgent24.simulatedExecution.recoveryCases.length, 3);
+    assert.equal(report.fri260ColdAgent24.simulatedExecution.recoveryCases.every((c) => c.passed), true);
+    assert.ok(report.fri260ColdAgent24.simulatedExecution.contextCacheEfficiency.hits >= 1);
+    assert.equal(report.fri260ColdAgent24.externalOutOfProcessStdioEval.transport, "stdio");
+    assert.equal(report.fri260ColdAgent24.externalOutOfProcessStdioEval.passed, true);
+    assert.equal(report.fri260ColdAgent24.externalOutOfProcessStdioEval.stepsSucceeded, 5);
+    assert.ok(report.fri260ColdAgent24.costAndContext.estimatedCombinedCostUsd > 0);
 
     assert.equal(report.toolSchemaFootprint.openaiV8.toolCount, 52);
     assert.equal(report.toolSchemaFootprint.demo106ReadOnly.declaredAllowlistCount, 29);

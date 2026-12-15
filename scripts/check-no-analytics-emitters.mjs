@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "078f495e24bab841eb3870fea12d11282ac97ee206ca0eab06dc0ef131ebe967", // adds dist/__tests__/golden-journeys-2027-qa-certification.test.js, dist/__tests__/mcp-apps-polish-11-10.test.js, dist/__tests__/erp-contract-coordination-106.test.js, dist/__tests__/demo-106-first-utility.test.js, scripts/__tests__/prepare-release-train-matrix.test.mjs, and dist/__tests__/cold-agent-fri260-benchmark.test.js to `test` only. Earlier: ab3f8a974f9f2ad25bf5577e4c85a12a288d370b5395037d2404c25222877afc (platform-106-readiness, golden-journeys-2027-e2e, openai-v8-105-epic, mcp-apps-host-acceptance-2027, agent-benchmark-100-ratchet, openai-103/104/105 packages, and earlier test-only pins).
+  "package.json": "471c7717ea3230de13ef08045994f5d1aee9007db997df3263cdf2decd278f61", // adds dist/__tests__/create-quote-client-identity.test.js and dist/__tests__/telemetry-spans-and-cache.test.js to `test` only. Earlier: 078f495e24bab841eb3870fea12d11282ac97ee206ca0eab06dc0ef131ebe967 (golden-journeys-2027-qa-certification, mcp-apps-polish-11-10, erp-contract-coordination-106, demo-106-first-utility, prepare-release-train-matrix, cold-agent-fri260-benchmark).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({

@@ -20,13 +20,19 @@
  */
 
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { performance } from "node:perf_hooks";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
+import {
+  Sandbox106DemoFrihetClient,
+} from "../dist/demo-106/first-utility-demo.js";
 import {
   DEMO_SAFE_READ_TOOLS,
   FRIHET_READ_FIRST_SCOPES,
@@ -41,6 +47,10 @@ import {
   registerMcpSurface,
   remoteMcpSurfaceComposition,
 } from "../dist/server-composition.js";
+import {
+  ScopedContextReadCache,
+  ToolStageSpanRecorder,
+} from "../dist/telemetry-spans.js";
 
 const REPORT_PATH = new URL("../docs/conformance/cold-agent-and-journeys-2027.json", import.meta.url);
 const ONBOARDING_PATH = new URL("../docs/agent-onboarding.json", import.meta.url);
@@ -187,7 +197,288 @@ async function measureToolSchemaFootprint() {
   };
 }
 
-async function runColdAgent24Benchmark() {
+async function listToolNamesForComposition(noApi, composition, version = "1.0.0") {
+  const srv = new McpServer({ name: "bench-profile-probe", version });
+  registerMcpSurface(srv, noApi, composition);
+  const cli = new Client({ name: "bench-profile-probe", version }, { capabilities: {} });
+  const [t1, t2] = InMemoryTransport.createLinkedPair();
+  await Promise.all([srv.connect(t2), cli.connect(t1)]);
+  try {
+    const listed = await cli.listTools();
+    return new Set(listed.tools.map((t) => t.name));
+  } finally {
+    await Promise.allSettled([cli.close(), srv.close()]);
+  }
+}
+
+async function runExternalOutOfProcessStdioEval() {
+  const repoRoot = fileURLToPath(new URL("../", import.meta.url));
+  const cleanEnv = {
+    PATH: process.env.PATH ?? "/usr/local/bin:/usr/bin:/bin",
+    HOME: process.env.HOME ?? "/tmp",
+    FRIHET_DEMO: "1",
+  };
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: ["dist/index.js"],
+    cwd: repoRoot,
+    env: cleanEnv,
+    stderr: "pipe",
+  });
+  const client = new Client({ name: "external-cold-stdio-agent", version: "1.0.0" }, { capabilities: {} });
+  const t0 = performance.now();
+  await client.connect(transport);
+  try {
+    const listed = await client.listTools();
+    const plannedSteps = [
+      { name: "get_business_context", args: {} },
+      { name: "list_clients", args: { limit: 5 } },
+      { name: "list_invoices", args: { limit: 5 } },
+      { name: "list_quotes", args: { limit: 5 } },
+      { name: "get_quarterly_taxes", args: {} },
+    ];
+    const stepRecords = [];
+    let payloadBytesTotal = 0;
+    for (const step of plannedSteps) {
+      const res = await client.callTool({ name: step.name, arguments: step.args });
+      const bytes = extractResultBytes(res);
+      payloadBytesTotal += bytes;
+      stepRecords.push({
+        toolName: step.name,
+        passed: res.isError !== true && bytes > 20,
+        bytes,
+      });
+    }
+    const coldProcessSessionMs = Number((performance.now() - t0).toFixed(3));
+    return {
+      spawnCommand: "node dist/index.js",
+      envFlags: ["FRIHET_DEMO=1"],
+      transport: "stdio",
+      toolCountObserved: listed.tools.length,
+      stepsRequested: plannedSteps.length,
+      stepsSucceeded: stepRecords.filter((s) => s.passed).length,
+      passed: stepRecords.every((s) => s.passed) && listed.tools.length >= 163,
+      payloadBytesTotal,
+      coldProcessSessionMs,
+      steps: stepRecords,
+    };
+  } finally {
+    await Promise.allSettled([client.close(), transport.close()]);
+  }
+}
+
+async function runSimulatedColdExecutionAndStageMetrics(taskResults) {
+  const recorder = new ToolStageSpanRecorder({ maxSamples: 500 });
+  const contextCache = new ScopedContextReadCache({ maxEntries: 32, ttlMs: 30_000 });
+  const db = new StatefulErpDatabase(createBenchmarkSeed());
+  const harness = await StatefulErpWorkerQaHarness.create({
+    hostProfile: "claude",
+    surfaceMode: "mcp_apps_full",
+    db,
+    initialScopes: [...FRIHET_READ_FIRST_SCOPES, FRIHET_WRITE_STEP_UP_SCOPE],
+  });
+
+  // Also test full 168-tool local surface via InMemoryTransport using Sandbox106DemoFrihetClient (covers PDF, credit notes, banking, fiscal models, webhooks)
+  const sandboxFullClient = new Sandbox106DemoFrihetClient();
+  const fullServer = new McpServer({ name: "bench-exec-full", version: "3.0.1" });
+  registerMcpSurface(fullServer, sandboxFullClient, localMcpSurfaceComposition(false, false, false));
+  const fullClient = new Client({ name: "bench-exec-full-client", version: "1.0.0" }, { capabilities: {} });
+  const [ft1, ft2] = InMemoryTransport.createLinkedPair();
+  await Promise.all([fullServer.connect(ft2), fullClient.connect(ft1)]);
+
+  try {
+    const taskCallPlan = {
+      "CA-01": async (idx) => {
+        const res = await contextCache.getOrLoad(
+          { workspaceScopeKey: "ws_bench_a", credentialFingerprint: "bench_cred_alpha" },
+          () => fullClient.callTool({ name: "get_business_context", arguments: {} }),
+        );
+        // Second call verifies cache hit on repeat context reads within TTL
+        if (idx === 0) {
+          await contextCache.getOrLoad(
+            { workspaceScopeKey: "ws_bench_a", credentialFingerprint: "bench_cred_alpha" },
+            () => fullClient.callTool({ name: "get_business_context", arguments: {} }),
+          );
+        }
+        return res;
+      },
+      "CA-02": () => harness.callTool("review_today", { locale: "es" }),
+      "CA-03": () => fullClient.callTool({ name: "list_invoices", arguments: { limit: 10 } }),
+      "CA-04": () => fullClient.callTool({ name: "search_invoices", arguments: { query: "Espiga", limit: 5 } }),
+      "CA-05": () => fullClient.callTool({ name: "get_invoice", arguments: { id: "demo_inv_001" } }),
+      "CA-06": () => fullClient.callTool({ name: "get_invoice_pdf", arguments: { id: "demo_inv_001" } }),
+      "CA-07": () => fullClient.callTool({ name: "get_invoice_payment_link", arguments: { id: "demo_inv_001" } }),
+      "CA-08": () =>
+        fullClient.callTool({
+          name: "create_invoice",
+          arguments: {
+            clientId: "demo_cli_001",
+            items: [{ description: "CA-08 draft", quantity: 1, unitPrice: 150 }],
+            idempotencyKey: "ca-08-k1",
+          },
+        }),
+      "CA-09": () =>
+        fullClient.callTool({
+          name: "duplicate_invoice",
+          arguments: { id: "demo_inv_001" },
+        }),
+      "CA-10": () =>
+        fullClient.callTool({
+          name: "create_credit_note",
+          arguments: {
+            invoiceId: "demo_inv_001",
+            reason: "error",
+            reasonDescription: "Ajuste factura",
+            fullCredit: true,
+            confirm: true,
+          },
+        }),
+      "CA-11": () => fullClient.callTool({ name: "list_recurring_invoices", arguments: { limit: 10 } }),
+      "CA-12": () => fullClient.callTool({ name: "list_time_entries", arguments: { limit: 10 } }),
+      "CA-13": () => fullClient.callTool({ name: "list_quotes", arguments: { limit: 10 } }),
+      "CA-14": () =>
+        fullClient.callTool({
+          name: "create_quote",
+          arguments: {
+            clientId: "demo_cli_001",
+            items: [{ description: "Presupuesto QA", quantity: 1, unitPrice: 900 }],
+          },
+        }),
+      "CA-15": () => fullClient.callTool({ name: "list_expenses", arguments: { limit: 10 } }),
+      "CA-16": () =>
+        fullClient.callTool({
+          name: "create_expense",
+          arguments: {
+            vendor: "Cloud Hosting Europe BV",
+            description: "Ticket combustible",
+            amount: 35,
+            date: "2026-12-10",
+            taxDeductible: true,
+          },
+        }),
+      "CA-17": () => fullClient.callTool({ name: "list_clients", arguments: { limit: 10 } }),
+      "CA-18": () =>
+        fullClient.callTool({
+          name: "create_client",
+          arguments: { name: "Nuevo Cliente Eval SL", email: "eval@example.com" },
+        }),
+      "CA-19": () => fullClient.callTool({ name: "list_vendors", arguments: { limit: 10 } }),
+      "CA-20": () => fullClient.callTool({ name: "list_products", arguments: { limit: 10 } }),
+      "CA-21": () => fullClient.callTool({ name: "list_bank_accounts", arguments: { limit: 10 } }),
+      "CA-22": () => harness.callTool("review_reconciliation", { locale: "es" }),
+      "CA-23": () => fullClient.callTool({ name: "get_modelo_303_summary", arguments: { period: "2026-Q4" } }),
+      "CA-24": () => fullClient.callTool({ name: "list_webhooks", arguments: {} }),
+    };
+
+    let tasksExecuted = 0;
+    let tasksVerified = 0;
+    let executionPayloadBytes = 0;
+
+    const invokedToolByTask = {
+      "CA-02": "review_today",
+      "CA-12": "list_time_entries",
+      "CA-22": "review_reconciliation",
+    };
+
+    for (let i = 0; i < taskResults.length; i++) {
+      const task = taskResults[i];
+      const execFn = taskCallPlan[task.id];
+      const coldStart = i === 0;
+      const invokedTool = invokedToolByTask[task.id] ?? task.resolvedTool;
+      const ctx = { toolName: invokedTool, coldStart, surface: "bench" };
+      const res = await recorder.measureStage("upstream_api", ctx, () => execFn(i));
+      const wireBytes = await recorder.measureStage("mcp_wire_serialize", ctx, () => extractResultBytes(res));
+      executionPayloadBytes += wireBytes;
+      tasksExecuted++;
+      if (res && res.isError !== true && wireBytes > 10) {
+        tasksVerified++;
+      }
+    }
+
+    // Recovery checks (401 expiry resume, 409 CAS conflict, 403 SEP-2350 scope step-up)
+    const expHarness = await StatefulErpWorkerQaHarness.create({
+      hostProfile: "chatgpt",
+      db: new StatefulErpDatabase(createBenchmarkSeed()),
+      initialScopes: [...FRIHET_READ_FIRST_SCOPES],
+    });
+    const recoveryCases = [];
+    try {
+      const deniedWrite = await expHarness.callTool("create_invoice", {
+        clientId: "cli_nordic",
+        items: [{ description: "Scope check", quantity: 1, unitPrice: 100 }],
+        confirm: true,
+      });
+      await expHarness.stepUpScopes([...FRIHET_READ_FIRST_SCOPES, FRIHET_WRITE_STEP_UP_SCOPE]);
+      const allowedAfterStepUp = await expHarness.callTool("create_invoice", {
+        clientId: "cli_nordic",
+        items: [{ description: "Scope check", quantity: 1, unitPrice: 100 }],
+        confirm: true,
+      });
+      recoveryCases.push({
+        id: "403_scope_step_up",
+        passed: deniedWrite.isError === true && allowedAfterStepUp.isError !== true,
+      });
+
+      expHarness.expireSessionNow();
+      const hit401 = await expHarness.callTool("list_invoices", { limit: 5 });
+      await expHarness.refreshSession();
+      const resumedOk = await expHarness.callTool("list_invoices", { limit: 5 });
+      recoveryCases.push({
+        id: "401_refresh_resume",
+        passed: hit401.isError === true && resumedOk.isError !== true,
+      });
+
+      const created = await expHarness.callTool("create_invoice", {
+        clientId: "cli_nordic",
+        items: [{ description: "CAS check", quantity: 1, unitPrice: 100 }],
+        confirm: true,
+      });
+      const cid = created.structuredContent?.id;
+      const firstUpdatedAt = String(expHarness.db.invoices.get(cid)?.updatedAt ?? "");
+      await expHarness.callTool("update_draft_invoice", {
+        id: cid,
+        ifUpdatedAt: firstUpdatedAt,
+        notes: "v2",
+        confirm: true,
+      });
+      const staleConflict = await expHarness.callTool("update_draft_invoice", {
+        id: cid,
+        ifUpdatedAt: firstUpdatedAt,
+        notes: "stale",
+        confirm: true,
+      });
+      recoveryCases.push({
+        id: "409_cas_conflict",
+        passed: staleConflict.isError === true,
+      });
+    } finally {
+      await expHarness.close();
+    }
+
+    const cacheStats = contextCache.getStats();
+    const totalCacheLookups = cacheStats.hits + cacheStats.misses;
+    return {
+      tasksExecuted,
+      tasksVerified,
+      allVerified: tasksVerified === tasksExecuted && recoveryCases.every((c) => c.passed),
+      executionPayloadBytes,
+      executionTokens: Math.ceil(executionPayloadBytes / 4),
+      recoveryCases,
+      stageLatencyStats: recorder.getStageStats(),
+      contextCacheEfficiency: {
+        hits: cacheStats.hits,
+        misses: cacheStats.misses,
+        coalesced: cacheStats.coalesced,
+        invalidations: cacheStats.invalidations,
+        hitRatePct: totalCacheLookups > 0 ? Number(((cacheStats.hits / totalCacheLookups) * 100).toFixed(1)) : 0,
+      },
+    };
+  } finally {
+    await Promise.allSettled([fullClient.close(), fullServer.close(), harness.close()]);
+  }
+}
+
+async function runColdAgent24Benchmark(schemaFootprint) {
   const onboarding = JSON.parse(readFileSync(ONBOARDING_PATH, "utf8"));
   const contradictions = [];
 
@@ -206,20 +497,14 @@ async function runColdAgent24Benchmark() {
   const [dt1, dt2] = InMemoryTransport.createLinkedPair();
   await Promise.all([discoveryServer.connect(dt2), discoveryClient.connect(dt1)]);
 
-  const v8Server = new McpServer({ name: "cold-agent-v8", version: "1.0.5" });
-  registerMcpSurface(
-    v8Server,
-    noApi,
-    localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV8: true }),
-  );
-  const v8Client = new Client({ name: "cold-agent-v8", version: "1.0.5" }, { capabilities: {} });
-  const [vt1, vt2] = InMemoryTransport.createLinkedPair();
-  await Promise.all([v8Server.connect(vt2), v8Client.connect(vt1)]);
+  const [fullSet, claudeSet, v8Set, v7Set] = await Promise.all([
+    listToolNamesForComposition(noApi, localMcpSurfaceComposition(false, false, false), "3.0.1"),
+    listToolNamesForComposition(noApi, localMcpSurfaceComposition(false, false, true), "1.18.0"),
+    listToolNamesForComposition(noApi, localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV8: true }), "1.0.5"),
+    listToolNamesForComposition(noApi, localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV7: true }), "1.0.4"),
+  ]);
 
   try {
-    const v8ToolList = await v8Client.listTools();
-    const v8ToolsByName = new Map(v8ToolList.tools.map((t) => [t.name, t]));
-
     // Onboarding workflow step tools must resolve cleanly in full catalog
     for (const step of onboarding.safeWorkflow.steps) {
       if (step.kind === "handoff") continue;
@@ -247,13 +532,19 @@ async function runColdAgent24Benchmark() {
       const top3Hit = task.expectedTools.some((exp) => topNames.slice(0, 3).includes(exp));
       const readOnlyRespected = !task.readOnly || payload.tools?.[0]?.readOnly === true;
 
-      let chosenTool = topNames.find((name) => task.expectedTools.includes(name)) ?? task.expectedTools[0];
+      const chosenTool = topNames.find((name) => task.expectedTools.includes(name)) ?? task.expectedTools[0];
       const describeRes = await discoveryClient.callTool({
         name: "describe_tool",
         arguments: { name: chosenTool },
       });
       const schemaOk = !describeRes.isError && utf8Bytes(describeRes) > 40;
-      const onV8 = v8ToolsByName.has(chosenTool);
+      const availableOn = {
+        full168: fullSet.has(chosenTool),
+        claude132: claudeSet.has(chosenTool),
+        openaiV8_52: v8Set.has(chosenTool),
+        openaiV7_37: v7Set.has(chosenTool),
+        demo106_29: DEMO_SAFE_READ_TOOLS.has(chosenTool),
+      };
       const passed = top3Hit && readOnlyRespected && schemaOk;
 
       if (passed) completedWithoutHelp++;
@@ -266,7 +557,8 @@ async function runColdAgent24Benchmark() {
         category: task.category,
         top1Tool: topNames[0] ?? null,
         resolvedTool: chosenTool,
-        availableOnV8: onV8,
+        availableOnV8: availableOn.openaiV8_52,
+        availableOn,
         top1Hit,
         top3Hit,
         readOnlyRespected,
@@ -278,6 +570,22 @@ async function runColdAgent24Benchmark() {
 
     const totalTasks = COLD_AGENT_24_TASKS.length;
     const scoreOutOf10 = Number(((completedWithoutHelp / totalTasks) * 10).toFixed(2));
+    const openaiV8OutOfScopeTasks = taskResults
+      .filter((t) => !t.availableOn.openaiV8_52)
+      .map((t) => ({
+        taskId: t.id,
+        resolvedTool: t.resolvedTool,
+        reason: "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles).",
+      }));
+
+    const [simulatedExecution, externalOutOfProcessStdioEval] = await Promise.all([
+      runSimulatedColdExecutionAndStageMetrics(taskResults),
+      runExternalOutOfProcessStdioEval(),
+    ]);
+
+    const discoveryTokens = Math.ceil(totalDiscoveryBytes / 4);
+    const totalEstimatedCostUsd = estimateCostUsd(discoveryTokens + simulatedExecution.executionTokens);
+
     return {
       baselineReference: {
         issue: "FRI-260",
@@ -295,15 +603,38 @@ async function runColdAgent24Benchmark() {
       contradictions,
       avgDiscoveryBytesPerTask: Math.round(totalDiscoveryBytes / totalTasks),
       avgDiscoveryTokensPerTask: Math.ceil(totalDiscoveryBytes / totalTasks / 4),
+      discovery: {
+        totalTasks,
+        top1Accurate: firstCallAccurate,
+        top1AccuracyPct: Number(((firstCallAccurate / totalTasks) * 100).toFixed(1)),
+        top3Resolved: completedWithoutHelp,
+        contradictionsCount: contradictions.length,
+        contradictions,
+      },
+      profileAvailability: {
+        totalTasks,
+        full168Count: taskResults.filter((t) => t.availableOn.full168).length,
+        claudeCount: taskResults.filter((t) => t.availableOn.claude132).length,
+        openaiV8Count: taskResults.filter((t) => t.availableOn.openaiV8_52).length,
+        openaiV7LiveCount: taskResults.filter((t) => t.availableOn.openaiV7_37).length,
+        demo106ReadOnlyCount: taskResults.filter((t) => t.availableOn.demo106_29).length,
+        openaiV8OutOfScopeTasks,
+      },
+      simulatedExecution,
+      externalOutOfProcessStdioEval,
+      costAndContext: {
+        discoveryBytesTotal: totalDiscoveryBytes,
+        discoveryTokens,
+        executionBytesTotal: simulatedExecution.executionPayloadBytes,
+        executionTokens: simulatedExecution.executionTokens,
+        estimatedCombinedCostUsd: totalEstimatedCostUsd,
+        v8SchemaBytes: schemaFootprint.openaiV8.schemaBytes,
+        demo29SchemaBytes: schemaFootprint.demo106ReadOnly.schemaBytes,
+      },
       tasks: taskResults,
     };
   } finally {
-    await Promise.allSettled([
-      discoveryClient.close(),
-      discoveryServer.close(),
-      v8Client.close(),
-      v8Server.close(),
-    ]);
+    await Promise.allSettled([discoveryClient.close(), discoveryServer.close()]);
   }
 }
 
@@ -773,9 +1104,9 @@ async function runGoldenJourneysBenchmark() {
 }
 
 export async function runColdAgentAndJourneysBenchmark() {
-  const [schemaFootprint, fri260ColdAgent24, goldenJourneys] = await Promise.all([
-    measureToolSchemaFootprint(),
-    runColdAgent24Benchmark(),
+  const schemaFootprint = await measureToolSchemaFootprint();
+  const [fri260ColdAgent24, goldenJourneys] = await Promise.all([
+    runColdAgent24Benchmark(schemaFootprint),
     runGoldenJourneysBenchmark(),
   ]);
 
@@ -807,8 +1138,45 @@ export async function runColdAgentAndJourneysBenchmark() {
 }
 
 function stripWallClockTimings(report) {
+  const stripStageBucket = (stageBucket) => {
+    const out = {};
+    for (const [k, v] of Object.entries(stageBucket ?? {})) {
+      if (v && typeof v === "object") {
+        const { p50Ms: _p50, p95Ms: _p95, coldP95Ms: _c95, warmP95Ms: _w95, totalMs: _t, maxMs: _m, ...rest } = v;
+        out[k] = rest;
+      } else {
+        out[k] = v;
+      }
+    }
+    return out;
+  };
+
+  const simExec = report.fri260ColdAgent24?.simulatedExecution;
+  const extStdio = report.fri260ColdAgent24?.externalOutOfProcessStdioEval;
   return {
     ...report,
+    fri260ColdAgent24: {
+      ...report.fri260ColdAgent24,
+      ...(simExec
+        ? {
+            simulatedExecution: {
+              ...simExec,
+              stageLatencyStats: (() => {
+                const { dominantStage: _dom, stages, ...statsRest } = simExec.stageLatencyStats ?? {};
+                return { ...statsRest, stages: stripStageBucket(stages) };
+              })(),
+            },
+          }
+        : {}),
+      ...(extStdio
+        ? {
+            externalOutOfProcessStdioEval: (() => {
+              const { coldProcessSessionMs: _cMs, ...rest } = extStdio;
+              return rest;
+            })(),
+          }
+        : {}),
+    },
     goldenJourneys: report.goldenJourneys.map(({ p50Ms: _p50, p95Ms: _p95, ...rest }) => rest),
   };
 }
@@ -838,6 +1206,9 @@ async function main() {
     assert.ok(report.fri260ColdAgent24.completedWithoutHelp >= 22, "Cold-agent score below FRI-260 >=22/24 bar");
     assert.ok(report.fri260ColdAgent24.scoreOutOf10 >= 9.0, "Cold-agent score below 9.0/10 bar");
     assert.equal(report.fri260ColdAgent24.contradictionsCount, 0, "Contradictions detected in onboarding contract");
+    assert.equal(report.fri260ColdAgent24.simulatedExecution.allVerified, true, "Simulated 24-task execution + recovery failed");
+    assert.equal(report.fri260ColdAgent24.externalOutOfProcessStdioEval.passed, true, "External stdio child eval failed");
+    assert.equal(report.fri260ColdAgent24.externalOutOfProcessStdioEval.stepsSucceeded, 5, "External stdio 5-step eval incomplete");
     assert.equal(report.goldenJourneysSummary.allPassed, true, "At least one golden journey failed");
     assert.equal(report.goldenJourneysSummary.totalDuplicatesCreated, 0, "Duplicates created in golden journeys");
     assert.ok(report.goldenJourneysSummary.maxStepPayloadBytesObserved <= 30_000, "Step payload exceeded 30 KB");
@@ -856,7 +1227,7 @@ async function main() {
   console.log(JSON.stringify(report, null, 2));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(resolve(process.argv[1]))).href) {
   main().catch((err) => {
     console.error(err);
     process.exit(1);

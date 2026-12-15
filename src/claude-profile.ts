@@ -2,8 +2,16 @@
  * Explicit names pin the 156-operation inventory at 176de12; new names fail closed.
  * Handlers remain in the shared registry. OpenAI's frozen profile is independent.
  */
+import { z } from "zod/v4";
 import { GROUPS, type GroupMeta, type ToolGroupId } from "./tool-exposure.js";
 import { claudeOutputSchema, claudeResourceResult, claudeToolResult } from "./claude-output-privacy.js";
+
+const FROZEN_CLAUDE_CREATE_QUOTE_DESCRIPTION =
+  "Create a new quote/estimate for a client. Requires client name and at least one line item. " +
+  "Quotes can later be converted to invoices. Defaults to draft status. " +
+  "Example: clientName='Acme Corp', items=[{description:'Design', quantity:1, unitPrice:3000}], validUntil='2026-04-30' " +
+  "/ Crea un nuevo presupuesto. Requiere nombre del cliente y al menos un concepto. " +
+  "Los presupuestos se pueden convertir en facturas despues.";
 
 export const CLAUDE_GROUP_METADATA: Partial<Record<ToolGroupId, GroupMeta>> = {
   invoicing: { ...GROUPS.invoicing, blurb: "Invoice records and delivery, credit notes, quotes, recurring invoices and deposit bookkeeping; API availability and configured effects must be checked." },
@@ -237,9 +245,23 @@ export function applyClaudeCandidateProfile(server: any): void {
       ? "List clients/customers with optional pagination and search. Returns available contact information and addresses; tax identifiers are omitted. / Lista clientes con paginación y búsqueda opcionales. Devuelve información de contacto y direcciones disponibles; omite identificadores fiscales."
       : name === "list_vendors"
         ? "List vendors/suppliers with optional pagination and search. Returns available contact information and addresses; tax identifiers are omitted. / Lista proveedores con paginación y búsqueda opcionales. Devuelve información de contacto y direcciones disponibles; omite identificadores fiscales."
-        : config.description ?? "";
+        : name === "create_quote"
+          ? FROZEN_CLAUDE_CREATE_QUOTE_DESCRIPTION
+          : config.description ?? "";
+    let inputSchema = config.inputSchema;
+    if (name === "create_quote" && inputSchema && typeof inputSchema === "object" && !Array.isArray(inputSchema)) {
+      const preserved: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(inputSchema as Record<string, unknown>)) {
+        if (k === "createClientIfMissing") continue;
+        preserved[k] = k === "clientName"
+          ? z.string().trim().min(1).max(200).describe("Client name / Nombre del cliente")
+          : v;
+      }
+      inputSchema = preserved;
+    }
     return registerTool(name, {
       ...config,
+      ...(inputSchema ? { inputSchema } : {}),
       // Claude Directory requires every write to prompt, including creates and
       // invitations. Preserve all other hints on the shared handlers.
       annotations: {
