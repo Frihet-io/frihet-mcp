@@ -20,6 +20,8 @@ import {
   formatCurrencyScalar,
   isDemoClientInstance,
   MCP_APP_VIEW_MODEL_VERSION,
+  normalizeMcpAppLocale,
+  trLocale,
   truncateBoundedText,
   type McpAppEnvelopeBase,
   type McpAppLocale,
@@ -78,21 +80,29 @@ export interface TodaySummaryPayload {
 export type TodaySummaryViewModel = McpAppEnvelopeBase<"today-summary", TodaySummaryPayload>;
 
 function columnsForLocale(locale: McpAppLocale) {
-  return locale === "es"
-    ? [
-        { key: "priority", label: "Prioridad", badge: true },
-        { key: "category", label: "Área" },
-        { key: "title", label: "Qué revisar" },
-        { key: "amount", label: "Importe", numeric: true },
-        { key: "nextAction", label: "Siguiente paso" },
-      ]
-    : [
-        { key: "priority", label: "Priority", badge: true },
-        { key: "category", label: "Area" },
-        { key: "title", label: "Review item" },
-        { key: "amount", label: "Amount", numeric: true },
-        { key: "nextAction", label: "Suggested next step" },
-      ];
+  return trLocale(locale, {
+    es: [
+      { key: "priority", label: "Prioridad", badge: true },
+      { key: "category", label: "Área" },
+      { key: "title", label: "Qué revisar" },
+      { key: "amount", label: "Importe", numeric: true },
+      { key: "nextAction", label: "Siguiente paso" },
+    ],
+    en: [
+      { key: "priority", label: "Priority", badge: true },
+      { key: "category", label: "Area" },
+      { key: "title", label: "Review item" },
+      { key: "amount", label: "Amount", numeric: true },
+      { key: "nextAction", label: "Suggested next step" },
+    ],
+    sv: [
+      { key: "priority", label: "Prioritet", badge: true },
+      { key: "category", label: "Område" },
+      { key: "title", label: "Att granska" },
+      { key: "amount", label: "Belopp", numeric: true },
+      { key: "nextAction", label: "Nästa steg" },
+    ],
+  });
 }
 
 function provenancedToTriState(p?: ProvenancedAmount): TriStateAmount | null {
@@ -116,9 +126,9 @@ function provenancedToTriState(p?: ProvenancedAmount): TriStateAmount | null {
 }
 
 function formatPriorityAmount(p: ProvenancedAmount | undefined, locale: McpAppLocale): string {
-  if (!p) return locale === "es" ? "-" : "-";
+  if (!p) return "-";
   if (p.amount === null || p.provenance === "unavailable") {
-    return locale === "es" ? "No disponible" : "Unavailable";
+    return trLocale(locale, { es: "No disponible", en: "Unavailable", sv: "Ej tillgänglig" });
   }
   if (p.provenance === "mixed_currency_unconverted") {
     return formatProvenancedAmount(p);
@@ -139,7 +149,9 @@ function projectPriorityRow(
   const id = priorityItemId(item, index);
   const priorityLabel = locale === "es"
     ? (item.priority === "high" ? "alta" : item.priority === "medium" ? "media" : "baja")
-    : item.priority;
+    : locale === "sv"
+      ? (item.priority === "high" ? "hög" : item.priority === "medium" ? "medel" : "låg")
+      : item.priority;
 
   return {
     id,
@@ -170,22 +182,22 @@ function buildDetailBlock(
   locale: McpAppLocale,
 ): TodaySummaryDetail {
   const fields: Array<{ readonly label: string; readonly value: string }> = [
-    { label: locale === "es" ? "Prioridad" : "Priority", value: item.priority },
-    { label: locale === "es" ? "Por qué hoy" : "Why prioritized", value: truncateBoundedText(item.why, 240) },
+    { label: trLocale(locale, { es: "Prioridad", en: "Priority", sv: "Prioritet" }), value: item.priority },
+    { label: trLocale(locale, { es: "Por qué hoy", en: "Why prioritized", sv: "Varför idag" }), value: truncateBoundedText(item.why, 240) },
     {
-      label: locale === "es" ? "Importe asociado" : "Associated amount",
+      label: trLocale(locale, { es: "Importe asociado", en: "Associated amount", sv: "Kopplat belopp" }),
       value: formatPriorityAmount(item.amount, locale),
     },
     {
-      label: locale === "es" ? "Acción sugerida" : "Suggested next action",
+      label: trLocale(locale, { es: "Acción sugerida", en: "Suggested next action", sv: "Föreslaget nästa steg" }),
       value: truncateBoundedText(item.suggestedNextAction.description, 200),
     },
     {
-      label: locale === "es" ? "Herramienta recomendada" : "Recommended tool",
+      label: trLocale(locale, { es: "Herramienta recomendada", en: "Recommended tool", sv: "Rekommenderat verktyg" }),
       value: `${item.suggestedNextAction.recommendedTool} (requiresConfirmation=${String(item.suggestedNextAction.requiresConfirmation)}, autoExecuted=false)`,
     },
     {
-      label: locale === "es" ? "Escrituras ejecutadas" : "Mutations executed",
+      label: trLocale(locale, { es: "Escrituras ejecutadas", en: "Mutations executed", sv: "Utförda ändringar" }),
       value: "0",
     },
   ];
@@ -197,7 +209,7 @@ function buildDetailBlock(
       detail: truncateBoundedText(ref.label, 120),
     })),
     ...brief.knownUnknowns.slice(0, 4).map((u, idx) => ({
-      kind: locale === "es" ? `incógnita_${idx + 1}` : `unknown_${idx + 1}`,
+      kind: locale === "es" ? `incógnita_${idx + 1}` : locale === "sv" ? `okänd_${idx + 1}` : `unknown_${idx + 1}`,
       reference: "knownUnknown",
       detail: truncateBoundedText(u, 140),
     })),
@@ -206,14 +218,16 @@ function buildDetailBlock(
   return {
     id,
     heading: truncateBoundedText(item.title, 120),
-    subheading: locale === "es"
-      ? `${item.recordRefs.length} referencia(s) respaldadas · ${brief.knownUnknowns.length} incógnita(s) declaradas`
-      : `${item.recordRefs.length} record ref(s) · ${brief.knownUnknowns.length} declared unknown(s)`,
+    subheading: trLocale(locale, {
+      es: `${item.recordRefs.length} referencia(s) respaldadas · ${brief.knownUnknowns.length} incógnita(s) declaradas`,
+      en: `${item.recordRefs.length} record ref(s) · ${brief.knownUnknowns.length} declared unknown(s)`,
+      sv: `${item.recordRefs.length} postref. · ${brief.knownUnknowns.length} deklarerade okända`,
+    }),
     fields,
     itemColumns: [
-      { key: "kind", label: locale === "es" ? "Tipo" : "Type" },
-      { key: "reference", label: locale === "es" ? "Referencia" : "Reference" },
-      { key: "detail", label: locale === "es" ? "Detalle / límite" : "Detail / limit" },
+      { key: "kind", label: trLocale(locale, { es: "Tipo", en: "Type", sv: "Typ" }) },
+      { key: "reference", label: trLocale(locale, { es: "Referencia", en: "Reference", sv: "Referens" }) },
+      { key: "detail", label: trLocale(locale, { es: "Detalle / límite", en: "Detail / limit", sv: "Detalj / gräns" }) },
     ],
     items,
     mutationsExecuted: 0,
@@ -227,7 +241,7 @@ export async function buildTodaySummary(
   client: IFrihetClient,
   input: TodaySummaryInput = {},
 ): Promise<TodaySummaryViewModel> {
-  const locale: McpAppLocale = input.locale === "en" ? "en" : "es";
+  const locale: McpAppLocale = normalizeMcpAppLocale(input.locale);
   const limit = Math.min(25, Math.max(1, Math.trunc(input.limit ?? 15)));
   const staleAfterSeconds = typeof input.staleAfterDays === "number" && Number.isFinite(input.staleAfterDays)
     ? Math.max(60, Math.trunc(input.staleAfterDays * 86_400))
@@ -313,12 +327,16 @@ export async function buildTodaySummary(
         state: "error",
         error: {
           code: "not_found",
-          message: locale === "es"
-            ? "Elemento prioritario no encontrado en el resumen «Hoy» actual."
-            : "Priority item not found in current Today summary.",
-          remediation: locale === "es"
-            ? "Actualiza la vista de «Hoy» para ver los elementos vigentes."
-            : "Refresh the Today summary view to inspect active priority items.",
+          message: trLocale(locale, {
+            es: "Elemento prioritario no encontrado en el resumen «Hoy» actual.",
+            en: "Priority item not found in current Today summary.",
+            sv: "Prioriterad post hittades inte i aktuell «Idag»-översikt.",
+          }),
+          remediation: trLocale(locale, {
+            es: "Actualiza la vista de «Hoy» para ver los elementos vigentes.",
+            en: "Refresh the Today summary view to inspect active priority items.",
+            sv: "Uppdatera «Idag»-vyn för att visa aktuella prioriteringar.",
+          }),
         },
         source,
         toolsUsed,
@@ -339,43 +357,51 @@ export async function buildTodaySummary(
 
   const cards = [
     {
-      label: locale === "es" ? "Prioridades hoy" : "Today priorities",
+      label: trLocale(locale, { es: "Prioridades hoy", en: "Today priorities", sv: "Dagens prioriteringar" }),
       value: `${visibleRows.length} / ${brief.priorities.length}`,
       note: brief.coverage.isPartial
-        ? (locale === "es" ? "Muestra parcial (paginar)" : "Partial sample (paginated)")
-        : (locale === "es" ? `Cobertura completa (${asOfDate})` : `Full coverage (${asOfDate})`),
+        ? trLocale(locale, { es: "Muestra parcial (paginar)", en: "Partial sample (paginated)", sv: "Delurval (sidindelat)" })
+        : trLocale(locale, { es: `Cobertura completa (${asOfDate})`, en: `Full coverage (${asOfDate})`, sv: `Full täckning (${asOfDate})` }),
     },
     {
-      label: locale === "es" ? "Emitidas pendientes (nominal)" : "Unpaid issued (nominal)",
+      label: trLocale(locale, { es: "Emitidas pendientes (nominal)", en: "Unpaid issued (nominal)", sv: "Obetalda utfärdade (nominellt)" }),
       value: formatProvenancedAmount(sep.issuedActivity.unpaidNominalTotal),
-      note: locale === "es"
-        ? `${sep.issuedActivity.overdueNominalInvoicesCount} vencida(s) · sin cobros parciales`
-        : `${sep.issuedActivity.overdueNominalInvoicesCount} overdue · partial payments unknown`,
+      note: trLocale(locale, {
+        es: `${sep.issuedActivity.overdueNominalInvoicesCount} vencida(s) · sin cobros parciales`,
+        en: `${sep.issuedActivity.overdueNominalInvoicesCount} overdue · partial payments unknown`,
+        sv: `${sep.issuedActivity.overdueNominalInvoicesCount} förfallna · delbetalningar okända`,
+      }),
     },
     {
-      label: locale === "es" ? "Borradores (separados)" : "Drafts (separated)",
-      value: `${sep.draftActivity.invoiceDraftsCount} fact. · ${sep.draftActivity.quoteDraftsCount} pres.`,
+      label: trLocale(locale, { es: "Borradores (separados)", en: "Drafts (separated)", sv: "Utkast (separerade)" }),
+      value: locale === "sv"
+        ? `${sep.draftActivity.invoiceDraftsCount} fakt. · ${sep.draftActivity.quoteDraftsCount} off.`
+        : `${sep.draftActivity.invoiceDraftsCount} fact. · ${sep.draftActivity.quoteDraftsCount} pres.`,
       note: formatProvenancedAmount(sep.draftActivity.invoiceDraftsTotal),
     },
     {
-      label: locale === "es" ? "Gastos e incógnitas" : "Expenses & unknowns",
+      label: trLocale(locale, { es: "Gastos e incógnitas", en: "Expenses & unknowns", sv: "Utgifter och okända" }),
       value: formatProvenancedAmount(sep.recordedExpenses.expensesTotal),
-      note: locale === "es"
-        ? `${knownUnknowns.length} incógnita(s) · ${sep.recordedExpenses.pendingReviewCount} gasto(s) por revisar`
-        : `${knownUnknowns.length} unknown(s) · ${sep.recordedExpenses.pendingReviewCount} expense(s) to review`,
+      note: trLocale(locale, {
+        es: `${knownUnknowns.length} incógnita(s) · ${sep.recordedExpenses.pendingReviewCount} gasto(s) por revisar`,
+        en: `${knownUnknowns.length} unknown(s) · ${sep.recordedExpenses.pendingReviewCount} expense(s) to review`,
+        sv: `${knownUnknowns.length} okänd(a) · ${sep.recordedExpenses.pendingReviewCount} utgift(er) att granska`,
+      }),
     },
   ];
 
-  const note = locale === "es"
-    ? "Resumen operativo «Hoy» en solo lectura: separa borradores de actividad emitida, muestra nominales sin asumir cobros parciales no consultados y declara incógnitas conocidas (0 escrituras)."
-    : "Read-only «Today» operational summary: separates drafts from issued activity, labels nominal unpaid balances without assuming unseen partial payments, and lists known unknowns (0 writes).";
+  const note = trLocale(locale, {
+    es: "Resumen operativo «Hoy» en solo lectura: separa borradores de actividad emitida, muestra nominales sin asumir cobros parciales no consultados y declara incógnitas conocidas (0 escrituras).",
+    en: "Read-only «Today» operational summary: separates drafts from issued activity, labels nominal unpaid balances without assuming unseen partial payments, and lists known unknowns (0 writes).",
+    sv: "Skrivskyddad «Idag»-översikt: skiljer utkast från utfärdade fakturor, visar nominella obetalda saldon utan att anta dolda delbetalningar och redovisar kända luckor (0 ändringar).",
+  });
 
   return {
     schemaVersion: MCP_APP_VIEW_MODEL_VERSION,
     surface: "today-summary",
     state,
     locale,
-    title: locale === "es" ? "Resumen operativo «Hoy»" : "Today Operational Summary",
+    title: trLocale(locale, { es: "Resumen operativo «Hoy»", en: "Today Operational Summary", sv: "Daglig översikt «Idag»" }),
     subtitle: workspaceName
       ? `${workspaceName} · ${workspaceCurrency} · ${asOfDate}`
       : `${workspaceCurrency} · ${asOfDate}`,
@@ -433,7 +459,7 @@ function emptyOrErrorEnvelope(params: {
     surface: "today-summary",
     state: params.state,
     locale: params.locale,
-    title: params.locale === "es" ? "Resumen operativo «Hoy»" : "Today Operational Summary",
+    title: trLocale(params.locale, { es: "Resumen operativo «Hoy»", en: "Today Operational Summary", sv: "Daglig översikt «Idag»" }),
     subtitle: params.workspace.name ?? params.workspace.currency,
     provenance: {
       source: params.source,
@@ -468,7 +494,10 @@ export function formatTodaySummaryText(model: TodaySummaryViewModel): string {
   ];
 
   if (model.error) {
-    lines.push(`Estado: ${model.state} — ${model.error.message}`, `Siguiente paso: ${model.error.remediation}`);
+    lines.push(
+      `${trLocale(model.locale, { es: "Estado", en: "Status", sv: "Status" })}: ${model.state} — ${model.error.message}`,
+      `${trLocale(model.locale, { es: "Siguiente paso", en: "Next step", sv: "Nästa steg" })}: ${model.error.remediation}`,
+    );
     return lines.join("\n");
   }
 
@@ -481,7 +510,7 @@ export function formatTodaySummaryText(model: TodaySummaryViewModel): string {
     lines.push("", d.heading);
     for (const f of d.fields) lines.push(`  • ${f.label}: ${f.value}`);
     if (d.items.length > 0) {
-      lines.push(model.locale === "es" ? "  Referencias y límites:" : "  References & limits:");
+      lines.push(trLocale(model.locale, { es: "  Referencias y límites:", en: "  References & limits:", sv: "  Referenser och gränser:" }));
       for (const it of d.items) lines.push(`    - [${it.kind}] ${it.reference}: ${it.detail}`);
     }
   } else if (model.data.rows.length > 0) {
@@ -490,11 +519,19 @@ export function formatTodaySummaryText(model: TodaySummaryViewModel): string {
       lines.push(`• [${row.cells.priority}] ${row.cells.title} | ${row.cells.amount} -> ${row.cells.nextAction}`);
     }
   } else {
-    lines.push(model.locale === "es" ? "Sin alertas prioritarias hoy." : "No priority alerts for today.");
+    lines.push(trLocale(model.locale, {
+      es: "Sin alertas prioritarias hoy.",
+      en: "No priority alerts for today.",
+      sv: "Inga prioriterade aviseringar idag.",
+    }));
   }
 
   if (model.data.knownUnknowns.length > 0) {
-    lines.push("", model.locale === "es" ? "Incógnitas declaradas:" : "Known unknowns:");
+    lines.push("", trLocale(model.locale, {
+      es: "Incógnitas declaradas:",
+      en: "Known unknowns:",
+      sv: "Deklarerade okända:",
+    }));
     for (const u of model.data.knownUnknowns.slice(0, 4)) lines.push(`  - ${u}`);
   }
 
