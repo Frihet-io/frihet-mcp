@@ -129,6 +129,7 @@ export function registerMcpApps(server: McpServer, client: IFrihetClient): void 
       detailParam: "invoiceId",
       titleEs: "Revisión de facturas",
       titleEn: "Invoice Review",
+      titleSv: "Fakturagranskning",
       initialLocale: "es",
     },
   );
@@ -145,6 +146,7 @@ export function registerMcpApps(server: McpServer, client: IFrihetClient): void 
       detailParam: "transactionId",
       titleEs: "Revisión de conciliación bancaria",
       titleEn: "Bank Reconciliation Review",
+      titleSv: "Bankavstämning",
       initialLocale: "es",
     },
   );
@@ -161,6 +163,7 @@ export function registerMcpApps(server: McpServer, client: IFrihetClient): void 
       detailParam: "expenseId",
       titleEs: "Revisión de gastos",
       titleEn: "Expense Review",
+      titleSv: "Utgiftsgranskning",
       initialLocale: "es",
     },
   );
@@ -177,6 +180,7 @@ export function registerMcpApps(server: McpServer, client: IFrihetClient): void 
       detailParam: "itemId",
       titleEs: "Resumen operativo «Hoy»",
       titleEn: "Today Operational Summary",
+      titleSv: "Daglig översikt «Idag»",
       initialLocale: "es",
     },
   );
@@ -199,7 +203,7 @@ export function registerMcpApps(server: McpServer, client: IFrihetClient): void 
           to: z.string().trim().max(32).optional().describe("End date YYYY-MM-DD / Fecha fin"),
           limit: z.number().int().min(1).max(25).optional().describe("Page size (1-25, default 10) / Tamaño de página"),
           offset: z.number().int().min(0).optional().describe("Pagination offset / Desplazamiento"),
-          locale: z.enum(["es", "en"]).optional().describe("Display language / Idioma de la vista"),
+          locale: z.enum(["es", "en", "sv"]).optional().describe("Display language (es, en, sv) / Idioma de la vista"),
         })
         .strict(),
       _meta: {
@@ -247,7 +251,7 @@ export function registerMcpApps(server: McpServer, client: IFrihetClient): void 
           to: z.string().trim().max(32).optional().describe("End date YYYY-MM-DD / Fecha fin"),
           limit: z.number().int().min(1).max(25).optional().describe("Page size (1-25, default 10) / Tamaño de página"),
           offset: z.number().int().min(0).optional().describe("Pagination offset / Desplazamiento"),
-          locale: z.enum(["es", "en"]).optional().describe("Display language / Idioma de la vista"),
+          locale: z.enum(["es", "en", "sv"]).optional().describe("Display language (es, en, sv) / Idioma de la vista"),
         })
         .strict(),
       _meta: {
@@ -296,7 +300,7 @@ export function registerMcpApps(server: McpServer, client: IFrihetClient): void 
           to: z.string().trim().max(32).optional().describe("End date YYYY-MM-DD / Fecha fin"),
           limit: z.number().int().min(1).max(25).optional().describe("Page size (1-25, default 10) / Tamaño de página"),
           offset: z.number().int().min(0).optional().describe("Pagination offset / Desplazamiento"),
-          locale: z.enum(["es", "en"]).optional().describe("Display language / Idioma de la vista"),
+          locale: z.enum(["es", "en", "sv"]).optional().describe("Display language (es, en, sv) / Idioma de la vista"),
         })
         .strict(),
       _meta: {
@@ -341,7 +345,7 @@ export function registerMcpApps(server: McpServer, client: IFrihetClient): void 
           itemId: z.string().trim().min(1).max(160).optional().describe("Inspect a single priority item / Ver detalle de prioridad"),
           limit: z.number().int().min(1).max(25).optional().describe("Maximum priority rows / Máximo de prioridades"),
           staleAfterDays: z.number().int().min(1).max(365).optional().describe("Freshness threshold in days / Umbral de frescura (días)"),
-          locale: z.enum(["es", "en"]).optional().describe("Display language / Idioma de la vista"),
+          locale: z.enum(["es", "en", "sv"]).optional().describe("Display language (es, en, sv) / Idioma de la vista"),
         })
         .strict(),
       _meta: {

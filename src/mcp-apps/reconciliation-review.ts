@@ -17,7 +17,9 @@ import {
   formatMoneyTriState,
   isDemoClientInstance,
   MCP_APP_VIEW_MODEL_VERSION,
+  normalizeMcpAppLocale,
   parseTriStateScalar,
+  trLocale,
   truncateBoundedText,
   type McpAppEnvelopeBase,
   type McpAppLocale,
@@ -96,39 +98,55 @@ export type ReconciliationReviewViewModel = McpAppEnvelopeBase<
 >;
 
 function columnsForLocale(locale: McpAppLocale) {
-  return locale === "es"
-    ? [
-        { key: "date", label: "Fecha" },
-        { key: "description", label: "Concepto" },
-        { key: "status", label: "Estado", badge: true },
-        { key: "amount", label: "Importe", numeric: true },
-        { key: "candidates", label: "Candidatos", numeric: true },
-      ]
-    : [
-        { key: "date", label: "Date" },
-        { key: "description", label: "Description" },
-        { key: "status", label: "Status", badge: true },
-        { key: "amount", label: "Amount", numeric: true },
-        { key: "candidates", label: "Candidates", numeric: true },
-      ];
+  return trLocale(locale, {
+    es: [
+      { key: "date", label: "Fecha" },
+      { key: "description", label: "Concepto" },
+      { key: "status", label: "Estado", badge: true },
+      { key: "amount", label: "Importe", numeric: true },
+      { key: "candidates", label: "Candidatos", numeric: true },
+    ],
+    en: [
+      { key: "date", label: "Date" },
+      { key: "description", label: "Description" },
+      { key: "status", label: "Status", badge: true },
+      { key: "amount", label: "Amount", numeric: true },
+      { key: "candidates", label: "Candidates", numeric: true },
+    ],
+    sv: [
+      { key: "date", label: "Datum" },
+      { key: "description", label: "Beskrivning" },
+      { key: "status", label: "Status", badge: true },
+      { key: "amount", label: "Belopp", numeric: true },
+      { key: "candidates", label: "Förslag", numeric: true },
+    ],
+  });
 }
 
 function candidateColumnsForLocale(locale: McpAppLocale) {
-  return locale === "es"
-    ? [
-        { key: "document", label: "Documento candidato" },
-        { key: "confidence", label: "Confianza", numeric: true },
-        { key: "amountDiff", label: "Dif. importe", numeric: true },
-        { key: "dateDiff", label: "Dif. días", numeric: true },
-        { key: "evidence", label: "Evidencia / señales" },
-      ]
-    : [
-        { key: "document", label: "Candidate document" },
-        { key: "confidence", label: "Confidence", numeric: true },
-        { key: "amountDiff", label: "Amount diff", numeric: true },
-        { key: "dateDiff", label: "Day diff", numeric: true },
-        { key: "evidence", label: "Evidence / signals" },
-      ];
+  return trLocale(locale, {
+    es: [
+      { key: "document", label: "Documento candidato" },
+      { key: "confidence", label: "Confianza", numeric: true },
+      { key: "amountDiff", label: "Dif. importe", numeric: true },
+      { key: "dateDiff", label: "Dif. días", numeric: true },
+      { key: "evidence", label: "Evidencia / señales" },
+    ],
+    en: [
+      { key: "document", label: "Candidate document" },
+      { key: "confidence", label: "Confidence", numeric: true },
+      { key: "amountDiff", label: "Amount diff", numeric: true },
+      { key: "dateDiff", label: "Day diff", numeric: true },
+      { key: "evidence", label: "Evidence / signals" },
+    ],
+    sv: [
+      { key: "document", label: "Kandidatdokument" },
+      { key: "confidence", label: "Träffsäkerhet", numeric: true },
+      { key: "amountDiff", label: "Beloppsdiff", numeric: true },
+      { key: "dateDiff", label: "Dagsdiff", numeric: true },
+      { key: "evidence", label: "Bevis / signaler" },
+    ],
+  });
 }
 
 function formatConfidencePercent(value: number | null): string {
@@ -164,7 +182,7 @@ function projectTransactionRow(
   const matchedDocId = readMatchedDocId(tx);
   const matched = isTransactionMatched(tx);
   const description = truncateBoundedText(tx.description ?? tx.counterpartyName ?? tx.reference, 80)
-    || (locale === "es" ? "(Sin concepto)" : "(No description)");
+    || trLocale(locale, { es: "(Sin concepto)", en: "(No description)", sv: "(Utan beskrivning)" });
   const status = typeof tx.status === "string" ? tx.status : "unknown";
   const currency = typeof tx.currency === "string" && tx.currency.trim() ? tx.currency.trim().toUpperCase() : defaultCurrency;
   const amount = parseTriStateScalar(tx.amount, currency, "tx.amount", { missingWhenAbsent: true });
@@ -173,19 +191,19 @@ function projectTransactionRow(
   const topConfidence = candidateInfo?.topConfidence ?? null;
   const candDisplay = matched
     ? matchedDocId
-      ? (locale === "es" ? `Conciliado (${matchedDocId})` : `Matched (${matchedDocId})`)
-      : (locale === "es" ? "Conciliado" : "Matched")
+      ? trLocale(locale, { es: `Conciliado (${matchedDocId})`, en: `Matched (${matchedDocId})`, sv: `Avstämd (${matchedDocId})` })
+      : trLocale(locale, { es: "Conciliado", en: "Matched", sv: "Avstämd" })
     : status === "excluded"
-      ? (locale === "es" ? "Excluido" : "Excluded")
+      ? trLocale(locale, { es: "Excluido", en: "Excluded", sv: "Exkluderad" })
       : count !== null
         ? `${count}${topConfidence !== null ? ` (${formatConfidencePercent(topConfidence)})` : ""}`
-        : (candidateInfo?.note ?? (locale === "es" ? "Ver detalle" : "Inspect"));
+        : (candidateInfo?.note ?? trLocale(locale, { es: "Ver detalle", en: "Inspect", sv: "Granska" }));
 
   return {
     id,
     detailArgs: { transactionId: id },
     cells: {
-      date: date ?? (locale === "es" ? "Sin dato" : "Missing"),
+      date: date ?? trLocale(locale, { es: "Sin dato", en: "Missing", sv: "Saknas" }),
       description,
       status,
       amount: formatMoneyTriState(amount, locale),
@@ -208,8 +226,8 @@ function mapSuggestion(
   docIndex: ReadonlyMap<string, string>,
 ): ReconciliationCandidateView {
   const typeLabel = s.documentType === "invoice"
-    ? (locale === "es" ? "Factura" : "Invoice")
-    : (locale === "es" ? "Gasto" : "Expense");
+    ? trLocale(locale, { es: "Factura", en: "Invoice", sv: "Faktura" })
+    : trLocale(locale, { es: "Gasto", en: "Expense", sv: "Utgift" });
   const extraLabel = docIndex.get(`${s.documentType}:${s.documentId}`);
   const documentLabel = extraLabel
     ? `${typeLabel} · ${extraLabel}`
@@ -251,8 +269,9 @@ function buildDetailBlock(
   const id = typeof tx.id === "string" ? tx.id : "unknown";
   const date = readTransactionDate(tx);
   const matchedDocId = readMatchedDocId(tx);
+  const missingText = trLocale(locale, { es: "Sin dato", en: "Missing", sv: "Saknas" });
   const description = truncateBoundedText(tx.description ?? tx.reference, 120)
-    || (locale === "es" ? "(Sin concepto)" : "(No description)");
+    || trLocale(locale, { es: "(Sin concepto)", en: "(No description)", sv: "(Utan beskrivning)" });
   const status = typeof tx.status === "string" ? tx.status : "unknown";
   const currency = typeof tx.currency === "string" && tx.currency.trim() ? tx.currency.trim().toUpperCase() : defaultCurrency;
   const amount = parseTriStateScalar(tx.amount, currency, "tx.amount", { missingWhenAbsent: true });
@@ -263,40 +282,46 @@ function buildDetailBlock(
     .map((s) => mapSuggestion(s, currency, locale, docIndex));
 
   const fields: Array<{ readonly label: string; readonly value: string }> = [
-    { label: locale === "es" ? "Movimiento" : "Transaction", value: id },
-    { label: locale === "es" ? "Fecha" : "Date", value: date ?? (locale === "es" ? "Sin dato" : "Missing") },
-    { label: locale === "es" ? "Importe" : "Amount", value: formatMoneyTriState(amount, locale) },
-    { label: locale === "es" ? "Estado" : "Status", value: status },
+    { label: trLocale(locale, { es: "Movimiento", en: "Transaction", sv: "Transaktion" }), value: id },
+    { label: trLocale(locale, { es: "Fecha", en: "Date", sv: "Datum" }), value: date ?? missingText },
+    { label: trLocale(locale, { es: "Importe", en: "Amount", sv: "Belopp" }), value: formatMoneyTriState(amount, locale) },
+    { label: trLocale(locale, { es: "Estado", en: "Status", sv: "Status" }), value: status },
     {
-      label: locale === "es" ? "Cuenta (ID)" : "Account ID",
-      value: typeof tx.accountId === "string" && tx.accountId.trim() ? tx.accountId : (locale === "es" ? "Sin dato" : "Missing"),
+      label: trLocale(locale, { es: "Cuenta (ID)", en: "Account ID", sv: "Konto-ID" }),
+      value: typeof tx.accountId === "string" && tx.accountId.trim() ? tx.accountId : missingText,
     },
     ...(matchedDocId
-      ? [{ label: locale === "es" ? "Documento enlazado" : "Linked document", value: matchedDocId }]
+      ? [{ label: trLocale(locale, { es: "Documento enlazado", en: "Linked document", sv: "Kopplat dokument" }), value: matchedDocId }]
       : []),
     {
-      label: locale === "es" ? "Selección automática" : "Auto-selection",
-      value: locale === "es" ? "Desactivada (solo revisión comparativa)" : "Disabled (review alternatives only)",
+      label: trLocale(locale, { es: "Selección automática", en: "Auto-selection", sv: "Automatval" }),
+      value: trLocale(locale, {
+        es: "Desactivada (solo revisión comparativa)",
+        en: "Disabled (review alternatives only)",
+        sv: "Inaktiverad (endast jämförande granskning)",
+      }),
     },
     ...(suggestionsErrorNote
-      ? [{ label: locale === "es" ? "Estado de sugerencias" : "Suggestions status", value: suggestionsErrorNote }]
+      ? [{ label: trLocale(locale, { es: "Estado de sugerencias", en: "Suggestions status", sv: "Förslagsstatus" }), value: suggestionsErrorNote }]
       : []),
   ];
 
   const items = candidates.map((c) => ({
-    document: `${c.documentLabel}${c.suggested ? (locale === "es" ? " ★" : " ★") : ""}`,
+    document: `${c.documentLabel}${c.suggested ? " ★" : ""}`,
     confidence: `${formatConfidencePercent(c.confidence)} (${c.score})`,
-    amountDiff: c.amountDiff !== null ? formatCurrencyScalar(c.amountDiff, currency, locale) : (locale === "es" ? "Sin dato" : "Missing"),
-    dateDiff: c.dateDiff !== null ? `${c.dateDiff}d` : (locale === "es" ? "Sin dato" : "Missing"),
+    amountDiff: c.amountDiff !== null ? formatCurrencyScalar(c.amountDiff, currency, locale) : missingText,
+    dateDiff: c.dateDiff !== null ? `${c.dateDiff}d` : missingText,
     evidence: c.breakdownSummary || c.reasons.join("; ") || "-",
   }));
 
   return {
     id,
     heading: `${date ?? id} · ${description}`,
-    subheading: locale === "es"
-      ? `${candidates.length} candidato(s) con evidencia · 0 escrituras ejecutadas`
-      : `${candidates.length} candidate(s) with evidence · 0 writes executed`,
+    subheading: trLocale(locale, {
+      es: `${candidates.length} candidato(s) con evidencia · 0 escrituras ejecutadas`,
+      en: `${candidates.length} candidate(s) with evidence · 0 writes executed`,
+      sv: `${candidates.length} förslag med underlag · 0 ändringar utförda`,
+    }),
     autoSelected: null,
     mutationsExecuted: 0,
     fields,
@@ -313,7 +338,7 @@ export async function buildReconciliationReview(
   client: IFrihetClient,
   input: ReconciliationReviewInput = {},
 ): Promise<ReconciliationReviewViewModel> {
-  const locale: McpAppLocale = input.locale === "en" ? "en" : "es";
+  const locale: McpAppLocale = normalizeMcpAppLocale(input.locale);
   const limit = Math.min(25, Math.max(1, Math.trunc(input.limit ?? 10)));
   const offset = Math.max(0, Math.trunc(input.offset ?? 0));
   const staleAfterSeconds = Math.max(1, Math.trunc(input.staleAfterSeconds ?? DEFAULT_STALE_AFTER_SECONDS));
@@ -457,12 +482,16 @@ export async function buildReconciliationReview(
         state: "error",
         error: {
           code: "not_found",
-          message: locale === "es"
-            ? "Movimiento bancario no encontrado en el espacio de trabajo autorizado."
-            : "Bank transaction not found in the authorized workspace.",
-          remediation: locale === "es"
-            ? "Lista de nuevo los movimientos autorizados antes de inspeccionar candidatos."
-            : "Refresh the authorized transaction list before inspecting candidates.",
+          message: trLocale(locale, {
+            es: "Movimiento bancario no encontrado en el espacio de trabajo autorizado.",
+            en: "Bank transaction not found in the authorized workspace.",
+            sv: "Banktransaktionen hittades inte i den auktoriserade arbetsytan.",
+          }),
+          remediation: trLocale(locale, {
+            es: "Lista de nuevo los movimientos autorizados antes de inspeccionar candidatos.",
+            en: "Refresh the authorized transaction list before inspecting candidates.",
+            sv: "Ladda om de auktoriserade transaktionerna innan du granskar förslag.",
+          }),
         },
         source,
         toolsUsed,
@@ -487,12 +516,16 @@ export async function buildReconciliationReview(
           state: "error",
           error: {
             code: "error",
-            message: locale === "es"
-              ? "Las sugerencias devueltas no corresponden al identificador de movimiento solicitado."
-              : "Returned suggestions failed transactionId parity verification.",
-            remediation: locale === "es"
-              ? "Se descartó la respuesta por seguridad; reintenta sobre el movimiento seleccionado."
-              : "Response discarded for safety; retry on the selected transaction.",
+            message: trLocale(locale, {
+              es: "Las sugerencias devueltas no corresponden al identificador de movimiento solicitado.",
+              en: "Returned suggestions failed transactionId parity verification.",
+              sv: "Returnerade förslag matchade inte begärt transaktions-ID.",
+            }),
+            remediation: trLocale(locale, {
+              es: "Se descartó la respuesta por seguridad; reintenta sobre el movimiento seleccionado.",
+              en: "Response discarded for safety; retry on the selected transaction.",
+              sv: "Svaret avvisades av säkerhetsskäl; försök igen på vald transaktion.",
+            }),
           },
           source,
           toolsUsed,
@@ -533,7 +566,7 @@ export async function buildReconciliationReview(
       projectTransactionRow(matchedTx, workspaceCurrency, locale, {
         count: suggestionsRes ? suggestionsRes.suggestions.length : null,
         topConfidence: suggestionsRes?.suggestions[0]?.confidence ?? null,
-        note: suggestionsUnavailableCount > 0 ? (locale === "es" ? "No disponible" : "Unavailable") : undefined,
+        note: suggestionsUnavailableCount > 0 ? trLocale(locale, { es: "No disponible", en: "Unavailable", sv: "Ej tillgänglig" }) : undefined,
       }),
     ];
     total = 1;
@@ -565,7 +598,7 @@ export async function buildReconciliationReview(
             suggestionMap.set(r.value.requestedId, {
               count: null,
               topConfidence: null,
-              note: locale === "es" ? "Desajuste ID" : "ID mismatch",
+              note: trLocale(locale, { es: "Desajuste ID", en: "ID mismatch", sv: "ID-avvikelse" }),
             });
           }
         } else {
@@ -600,7 +633,7 @@ export async function buildReconciliationReview(
   const totalsByCurrency = accumulateCurrencyBuckets(rows.map((r) => ({ triState: r.amount })));
   const formatBucketLine = (buckets: ReturnType<typeof accumulateCurrencyBuckets>) => {
     const entries = Object.values(buckets);
-    if (entries.length === 0) return locale === "es" ? "Sin importes disponibles" : "No amounts available";
+    if (entries.length === 0) return trLocale(locale, { es: "Sin importes disponibles", en: "No amounts available", sv: "Inga belopp tillgängliga" });
     return entries.map((b) => formatCurrencyScalar(b.amount, b.currency, locale)).join(" · ");
   };
 
@@ -612,45 +645,51 @@ export async function buildReconciliationReview(
 
   const cards = [
     {
-      label: locale === "es" ? "Movimientos mostrados" : "Transactions shown",
+      label: trLocale(locale, { es: "Movimientos mostrados", en: "Transactions shown", sv: "Visade transaktioner" }),
       value: `${rows.length} / ${total}`,
       note: coverageComplete
-        ? (locale === "es" ? "Cobertura completa" : "Full coverage")
-        : (locale === "es" ? "Página parcial (usar paginación)" : "Partial page (use pagination)"),
+        ? trLocale(locale, { es: "Cobertura completa", en: "Full coverage", sv: "Fullständig täckning" })
+        : trLocale(locale, { es: "Página parcial (usar paginación)", en: "Partial page (use pagination)", sv: "Delvy (använd sidvisning)" }),
     },
     {
-      label: locale === "es" ? "Pendientes de conciliar" : "Unmatched",
+      label: trLocale(locale, { es: "Pendientes de conciliar", en: "Unmatched", sv: "Ej avstämda" }),
       value: String(unmatchedCount),
-      note: locale === "es"
-        ? `${withCandidatesCount} con candidatos revisables`
-        : `${withCandidatesCount} with reviewable candidates`,
+      note: trLocale(locale, {
+        es: `${withCandidatesCount} con candidatos revisables`,
+        en: `${withCandidatesCount} with reviewable candidates`,
+        sv: `${withCandidatesCount} med granskningsbara förslag`,
+      }),
     },
     {
-      label: locale === "es" ? "Flujo neto listado" : "Net flow shown",
+      label: trLocale(locale, { es: "Flujo neto listado", en: "Net flow shown", sv: "Visat nettoflöde" }),
       value: formatBucketLine(totalsByCurrency),
-      note: locale === "es" ? "Divisas separadas sin conversión" : "Separate currencies, unconverted",
+      note: trLocale(locale, { es: "Divisas separadas sin conversión", en: "Separate currencies, unconverted", sv: "Valutor åtskilda utan omräkning" }),
     },
     {
-      label: locale === "es" ? "Selección automática" : "Auto-selection",
-      value: locale === "es" ? "Desactivada" : "Off",
+      label: trLocale(locale, { es: "Selección automática", en: "Auto-selection", sv: "Automatval" }),
+      value: trLocale(locale, { es: "Desactivada", en: "Off", sv: "Avstängd" }),
       note: suggestionsUnavailableCount > 0
-        ? (locale === "es"
-            ? `${suggestionsUnavailableCount} consulta(s) de sugerencias no disponibles`
-            : `${suggestionsUnavailableCount} suggestion lookup(s) unavailable`)
-        : (locale === "es" ? "0 escrituras ejecutadas" : "0 writes executed"),
+        ? trLocale(locale, {
+            es: `${suggestionsUnavailableCount} consulta(s) de sugerencias no disponibles`,
+            en: `${suggestionsUnavailableCount} suggestion lookup(s) unavailable`,
+            sv: `${suggestionsUnavailableCount} förslagsuppslagning(ar) ej tillgängliga`,
+          })
+        : trLocale(locale, { es: "0 escrituras ejecutadas", en: "0 writes executed", sv: "0 ändringar utförda" }),
     },
   ];
 
-  const note = locale === "es"
-    ? "Vista comparativa de conciliación bancaria en solo lectura: muestra candidatos, puntuación y diferencias para revisión humana sin confirmar ni aplicar emparejamientos automáticamente."
-    : "Read-only bank reconciliation review surface: surfaces candidate matches, scores, and diffs for human inspection without auto-selecting or applying any match.";
+  const note = trLocale(locale, {
+    es: "Vista comparativa de conciliación bancaria en solo lectura: muestra candidatos, puntuación y diferencias para revisión humana sin confirmar ni aplicar emparejamientos automáticamente.",
+    en: "Read-only bank reconciliation review surface: surfaces candidate matches, scores, and diffs for human inspection without auto-selecting or applying any match.",
+    sv: "Skrivskyddad bankavstämningsvy: visar kandidatmatchningar, poäng och avvikelser för manuell granskning utan att välja eller spara något automatiskt.",
+  });
 
   return {
     schemaVersion: MCP_APP_VIEW_MODEL_VERSION,
     surface: "reconciliation-review",
     state,
     locale,
-    title: locale === "es" ? "Revisión de conciliación bancaria" : "Bank Reconciliation Review",
+    title: trLocale(locale, { es: "Revisión de conciliación bancaria", en: "Bank Reconciliation Review", sv: "Bankavstämning" }),
     subtitle: workspaceName
       ? `${workspaceName} · ${workspaceCurrency}${workspaceZone ? ` · ${workspaceZone}` : ""}`
       : workspaceCurrency,
@@ -709,7 +748,7 @@ function emptyOrErrorEnvelope(params: {
     surface: "reconciliation-review",
     state: params.state,
     locale: params.locale,
-    title: params.locale === "es" ? "Revisión de conciliación bancaria" : "Bank Reconciliation Review",
+    title: trLocale(params.locale, { es: "Revisión de conciliación bancaria", en: "Bank Reconciliation Review", sv: "Bankavstämning" }),
     subtitle: params.workspace.name ?? params.workspace.currency,
     provenance: {
       source: params.source,
@@ -744,12 +783,19 @@ export function formatReconciliationReviewText(model: ReconciliationReviewViewMo
   ];
 
   if (model.error) {
-    lines.push(`Estado: ${model.state} — ${model.error.message}`, `Siguiente paso: ${model.error.remediation}`);
+    lines.push(
+      `${trLocale(model.locale, { es: "Estado", en: "Status", sv: "Status" })}: ${model.state} — ${model.error.message}`,
+      `${trLocale(model.locale, { es: "Siguiente paso", en: "Next step", sv: "Nästa steg" })}: ${model.error.remediation}`,
+    );
     return lines.join("\n");
   }
 
   if (model.state === "empty") {
-    lines.push(model.locale === "es" ? "Sin movimientos bancarios para los filtros actuales." : "No bank transactions match the current filter.");
+    lines.push(trLocale(model.locale, {
+      es: "Sin movimientos bancarios para los filtros actuales.",
+      en: "No bank transactions match the current filter.",
+      sv: "Inga banktransaktioner matchar aktuellt filter.",
+    }));
     return lines.join("\n");
   }
 
@@ -762,12 +808,20 @@ export function formatReconciliationReviewText(model: ReconciliationReviewViewMo
     lines.push("", d.heading);
     for (const f of d.fields) lines.push(`  • ${f.label}: ${f.value}`);
     if (d.candidates.length > 0) {
-      lines.push(model.locale === "es" ? "  Candidatos alternativos (sin selección automática):" : "  Candidate alternatives (zero auto-selection):");
+      lines.push(trLocale(model.locale, {
+        es: "  Candidatos alternativos (sin selección automática):",
+        en: "  Candidate alternatives (zero auto-selection):",
+        sv: "  Alternativa förslag (inget automatiskt val):",
+      }));
       for (const c of d.candidates) {
         lines.push(`    - ${c.documentLabel} | conf=${formatConfidencePercent(c.confidence)} | diff=${c.amountDiff ?? "?"} | ${c.reasons.join(", ")}`);
       }
     } else {
-      lines.push(model.locale === "es" ? "  Sin candidatos sugeridos." : "  No candidate matches suggested.");
+      lines.push(trLocale(model.locale, {
+        es: "  Sin candidatos sugeridos.",
+        en: "  No candidate matches suggested.",
+        sv: "  Inga matchningsförslag hittades.",
+      }));
     }
   } else {
     lines.push("");

@@ -33,7 +33,19 @@ export type McpAppStateKind =
   | "expired"
   | "stale";
 
-export type McpAppLocale = "es" | "en";
+export type McpAppLocale = "es" | "en" | "sv";
+
+export function normalizeMcpAppLocale(raw: unknown): McpAppLocale {
+  if (raw === "en" || raw === "sv") return raw;
+  return "es";
+}
+
+export function trLocale<T>(
+  locale: McpAppLocale,
+  copy: { readonly es: T; readonly en: T; readonly sv: T },
+): T {
+  return copy[locale];
+}
 
 export type TriStateAmount =
   | {
@@ -231,17 +243,18 @@ export function accumulateCurrencyBuckets(
 
 export function formatMoneyTriState(triState: TriStateAmount, locale: McpAppLocale): string {
   if (triState.kind === "missing") {
-    return locale === "es" ? "Sin dato" : "Missing";
+    return trLocale(locale, { es: "Sin dato", en: "Missing", sv: "Saknas" });
   }
   if (triState.kind === "unavailable") {
-    return locale === "es" ? "No disponible" : "Unavailable";
+    return trLocale(locale, { es: "No disponible", en: "Unavailable", sv: "Ej tillgänglig" });
   }
   return formatCurrencyScalar(triState.amount, triState.currency, locale);
 }
 
 export function formatCurrencyScalar(amount: number, currency: string, locale: McpAppLocale): string {
   try {
-    return new Intl.NumberFormat(locale === "es" ? "es-ES" : "en-US", {
+    const bcp47 = locale === "es" ? "es-ES" : locale === "sv" ? "sv-SE" : "en-US";
+    return new Intl.NumberFormat(bcp47, {
       style: "currency",
       currency: currency || "EUR",
       maximumFractionDigits: 2,
@@ -300,12 +313,16 @@ export function classifyMcpAppClientError(
       state: "expired",
       error: {
         code: "expired",
-        message: locale === "es"
-          ? "La sesión ha caducado o la credencial fue revocada."
-          : "Session expired or credentials were revoked.",
-        remediation: locale === "es"
-          ? "Vuelve a autenticar o renueva la API key de Frihet antes de reintentar."
-          : "Reconnect or refresh your Frihet credential before retrying.",
+        message: trLocale(locale, {
+          es: "La sesión ha caducado o la credencial fue revocada.",
+          en: "Session expired or credentials were revoked.",
+          sv: "Sessionen har gått ut eller så har autentiseringsuppgiften återkallats.",
+        }),
+        remediation: trLocale(locale, {
+          es: "Vuelve a autenticar o renueva la API key de Frihet antes de reintentar.",
+          en: "Reconnect or refresh your Frihet credential before retrying.",
+          sv: "Logga in igen eller förnya din Frihet-autentisering innan du försöker igen.",
+        }),
       },
     };
   }
@@ -314,12 +331,16 @@ export function classifyMcpAppClientError(
       state: "denied",
       error: {
         code: "denied",
-        message: locale === "es"
-          ? "Permisos insuficientes o recurso fuera del espacio de trabajo autorizado."
-          : "Insufficient workspace permissions or plan scope for this resource.",
-        remediation: locale === "es"
-          ? "Comprueba el workspace activo y los permisos del usuario; no reintentes en bucle."
-          : "Verify your active workspace and role permissions; do not retry in a loop.",
+        message: trLocale(locale, {
+          es: "Permisos insuficientes o recurso fuera del espacio de trabajo autorizado.",
+          en: "Insufficient workspace permissions or plan scope for this resource.",
+          sv: "Otillräckliga behörigheter eller resurs utanför auktoriserad arbetsyta.",
+        }),
+        remediation: trLocale(locale, {
+          es: "Comprueba el workspace activo y los permisos del usuario; no reintentes en bucle.",
+          en: "Verify your active workspace and role permissions; do not retry in a loop.",
+          sv: "Kontrollera aktiv arbetsyta och användarbehörighet; undvik upprepade försök i loop.",
+        }),
       },
     };
   }
@@ -328,12 +349,16 @@ export function classifyMcpAppClientError(
       state: "error",
       error: {
         code: "not_found",
-        message: locale === "es"
-          ? "Registro no encontrado en el espacio de trabajo autorizado."
-          : "Record not found in the authorized workspace.",
-        remediation: locale === "es"
-          ? "Verifica el identificador o lista de nuevo los registros disponibles."
-          : "Verify the identifier or refresh the authorized list.",
+        message: trLocale(locale, {
+          es: "Registro no encontrado en el espacio de trabajo autorizado.",
+          en: "Record not found in the authorized workspace.",
+          sv: "Posten hittades inte i den auktoriserade arbetsytan.",
+        }),
+        remediation: trLocale(locale, {
+          es: "Verifica el identificador o lista de nuevo los registros disponibles.",
+          en: "Verify the identifier or refresh the authorized list.",
+          sv: "Kontrollera ID:t eller ladda om listan med tillgängliga poster.",
+        }),
       },
     };
   }
@@ -342,12 +367,16 @@ export function classifyMcpAppClientError(
       state: "error",
       error: {
         code: "unavailable",
-        message: locale === "es"
-          ? "Este servicio o módulo no está disponible en el entorno conectado."
-          : "This capability is not deployed or enabled for this workspace.",
-        remediation: locale === "es"
-          ? "Revisa si el módulo está activo en Frihet antes de consultarlo."
-          : "Verify workspace enablement in Frihet before querying again.",
+        message: trLocale(locale, {
+          es: "Este servicio o módulo no está disponible en el entorno conectado.",
+          en: "This capability is not deployed or enabled for this workspace.",
+          sv: "Den här funktionen är inte driftsatt eller aktiverad för arbetsytan.",
+        }),
+        remediation: trLocale(locale, {
+          es: "Revisa si el módulo está activo en Frihet antes de consultarlo.",
+          en: "Verify workspace enablement in Frihet before querying again.",
+          sv: "Kontrollera att modulen är aktiverad i Frihet innan du försöker igen.",
+        }),
       },
     };
   }
@@ -355,12 +384,16 @@ export function classifyMcpAppClientError(
     state: "error",
     error: {
       code: "error",
-      message: locale === "es"
-        ? "No se pudo cargar la vista desde Frihet en este momento."
-        : "Unable to load this Frihet view right now.",
-      remediation: locale === "es"
-        ? "Reintenta una vez más o consulta la herramienta de lectura correspondiente."
-        : "Retry once or inspect the underlying read-only tool.",
+      message: trLocale(locale, {
+        es: "No se pudo cargar la vista desde Frihet en este momento.",
+        en: "Unable to load this Frihet view right now.",
+        sv: "Kunde inte läsa in den här Frihet-vyn just nu.",
+      }),
+      remediation: trLocale(locale, {
+        es: "Reintenta una vez más o consulta la herramienta de lectura correspondiente.",
+        en: "Retry once or inspect the underlying read-only tool.",
+        sv: "Försök igen en gång eller kontrollera motsvarande skrivskyddade verktyg.",
+      }),
     },
   };
 }

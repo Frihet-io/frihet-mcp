@@ -22,6 +22,7 @@ export interface McpAppHtmlConfig {
   readonly toolName: string;
   readonly titleEs: string;
   readonly titleEn: string;
+  readonly titleSv?: string;
   readonly detailParam?: string;
   readonly initialLocale?: McpAppLocale;
 }
@@ -63,14 +64,23 @@ export async function computeMcpAppHtmlSha256(html: string): Promise<string> {
  * Build a reproducible self-contained HTML5 document for an MCP App view surface.
  */
 export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
-  const initialLocale: McpAppLocale = config.initialLocale === "en" ? "en" : "es";
-  const pageTitle = escapeHtmlText(initialLocale === "es" ? config.titleEs : config.titleEn);
+  const initialLocale: McpAppLocale = config.initialLocale === "en" || config.initialLocale === "sv"
+    ? config.initialLocale
+    : "es";
+  const pageTitle = escapeHtmlText(
+    initialLocale === "es"
+      ? config.titleEs
+      : initialLocale === "sv"
+        ? (config.titleSv ?? config.titleEn)
+        : config.titleEn,
+  );
   const embeddedConfig = safeJsonEmbed({
     surface: config.surface,
     toolName: config.toolName,
     detailParam: config.detailParam ?? null,
     titleEs: config.titleEs,
     titleEn: config.titleEn,
+    titleSv: config.titleSv ?? config.titleEn,
     initialLocale,
     protocolVersion: MCP_APP_PROTOCOL_VERSION,
   });
@@ -492,7 +502,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         </div>
       </div>
       <div class="toolbar">
-        <button type="button" id="btn-locale" aria-label="Switch language">ES / EN</button>
+        <button type="button" id="btn-locale" aria-label="Switch language">ES / EN / SV</button>
         <button type="button" id="btn-refresh"></button>
         <button type="button" id="btn-attach" class="primary" disabled></button>
       </div>
@@ -522,6 +532,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       var selectedIndex = -1;
       var checkedRows = Object.create(null);
       var activeStatusFilter = "";
+      var activeClientFilter = "";
       var nextRpcId = 1;
       var pendingRequests = Object.create(null);
       var bridgeReady = false;
@@ -553,6 +564,8 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           filterSent: "Enviadas",
           filterOverdue: "Vencidas",
           filterPaid: "Cobradas",
+          filterDuplicates: "Posibles duplicados",
+          filterNoReceipt: "Sin justificante",
           selectRowLabel: "Seleccionar fila",
           selectAllLabel: "Seleccionar página"
         },
@@ -580,8 +593,39 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           filterSent: "Sent",
           filterOverdue: "Overdue",
           filterPaid: "Paid",
+          filterDuplicates: "Possible duplicates",
+          filterNoReceipt: "Without receipt",
           selectRowLabel: "Select row",
           selectAllLabel: "Select page"
+        },
+        sv: {
+          loading: "Väntar på auktoriserad data från Frihet…",
+          refresh: "Uppdatera",
+          attach: "Bifoga till kontext",
+          prev: "Föregående",
+          next: "Nästa",
+          close: "Stäng detalj",
+          openDetail: "Granska detalj",
+          noRows: "Inga poster matchar aktuellt filter.",
+          readOnlyNotice: "Skrivskyddad vy · visning och navigering utför inga ändringar.",
+          demoTag: "DEMOLÄGE (syntetiska data)",
+          liveTag: "AUKTORISERAT LIVE-API",
+          staleTag: "INAKTUELL ÖGONBLICKSBILD",
+          freshTag: "AKTUELL STATUS",
+          missing: "Saknas",
+          unavailable: "Ej tillgänglig",
+          cancelled: "Verktygsanrop avbrutet av användare eller klient.",
+          attached: "Urval bifogat i konversationskontexten (skrivskyddat).",
+          rpcError: "Det gick inte att slutföra anropet till MCP-servern.",
+          filterAll: "Alla",
+          filterDraft: "Utkast",
+          filterSent: "Skickade",
+          filterOverdue: "Förfallna",
+          filterPaid: "Betalda",
+          filterDuplicates: "Möjliga dubbletter",
+          filterNoReceipt: "Utan kvitto",
+          selectRowLabel: "Välj rad",
+          selectAllLabel: "Välj sida"
         }
       };
 
@@ -603,7 +647,8 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         if (tri.kind === "missing") return t("missing");
         if (tri.kind === "unavailable" || typeof tri.amount !== "number") return t("unavailable");
         try {
-          return new Intl.NumberFormat(locale === "es" ? "es-ES" : "en-US", {
+          var bcp47 = locale === "es" ? "es-ES" : locale === "sv" ? "sv-SE" : "en-US";
+          return new Intl.NumberFormat(bcp47, {
             style: "currency",
             currency: tri.currency || "EUR",
             minimumFractionDigits: 2,
@@ -696,9 +741,9 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
 
       function badgeClassForStatus(status) {
         var s = String(status || "").toLowerCase();
-        if (s === "paid" || s === "matched" || s === "reconciled" || s === "fresh" || s === "deductible" || s === "yes" || s === "sí" || s === "low") return "badge ok";
-        if (s === "overdue" || s === "expired" || s === "denied" || s === "error" || s === "high" || s === "alta") return "badge bad";
-        if (s === "sent" || s === "pending" || s === "stale" || s === "unmatched" || s === "medium" || s === "media") return "badge warn";
+        if (s === "paid" || s === "matched" || s === "reconciled" || s === "fresh" || s === "deductible" || s === "yes" || s === "sí" || s === "ja" || s === "low" || s === "baja" || s === "låg" || s === "original") return "badge ok";
+        if (s === "overdue" || s === "expired" || s === "denied" || s === "error" || s === "high" || s === "alta" || s === "hög" || s.indexOf("dup") !== -1) return "badge bad";
+        if (s === "sent" || s === "pending" || s === "stale" || s === "unmatched" || s === "medium" || s === "media" || s === "medel" || s === "ocr" || s === "none" || s === "sin adjunto" || s === "saknas") return "badge warn";
         return "badge";
       }
 
@@ -734,9 +779,9 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           var itemCols = Array.isArray(detail.itemColumns) && detail.itemColumns.length > 0
             ? detail.itemColumns
             : [
-                { key: "description", label: locale === "es" ? "Concepto" : "Description" },
-                { key: "quantity", label: locale === "es" ? "Cant." : "Qty", numeric: true },
-                { key: "unitPrice", label: locale === "es" ? "Precio" : "Unit price", numeric: true }
+                { key: "description", label: locale === "es" ? "Concepto" : locale === "sv" ? "Beskrivning" : "Description" },
+                { key: "quantity", label: locale === "es" ? "Cant." : locale === "sv" ? "Antal" : "Qty", numeric: true },
+                { key: "unitPrice", label: locale === "es" ? "Precio" : locale === "sv" ? "Á-pris" : "Unit price", numeric: true }
               ];
           var itemHeadHtml = itemCols.map(function (c) {
             return '<th scope="col"' + (c.numeric ? ' class="num"' : '') + '>' + escapeText(c.label) + '</th>';
@@ -776,47 +821,118 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         return Object.keys(checkedRows).filter(function (id) { return Boolean(checkedRows[id]); });
       }
 
+      function cellDisplayText(cell) {
+        if (cell && typeof cell === "object" && "display" in cell) return String(cell.display || "");
+        return cell == null ? "" : String(cell);
+      }
+
+      function formatRowSelectionLabel(row) {
+        var rId = row && typeof row.id === "string" ? row.id : "";
+        var cells = (row && row.cells) || {};
+        var parts = [
+          cellDisplayText(cells.number) || rId,
+          cellDisplayText(cells.client) || cellDisplayText(cells.vendor) || cellDisplayText(cells.title) || cellDisplayText(cells.description),
+          cellDisplayText(cells.status) || cellDisplayText(cells.priority),
+          cellDisplayText(cells.total) || cellDisplayText(cells.amount)
+        ].filter(Boolean);
+        return parts.join(" · ");
+      }
+
+      function filterDisplayRows(rows) {
+        if (!Array.isArray(rows)) return [];
+        if (SHELL_CFG.surface === "today-summary" && activeClientFilter) {
+          return rows.filter(function (r) { return r && r.category === activeClientFilter; });
+        }
+        if (SHELL_CFG.surface === "expense-review" && activeClientFilter === "duplicates") {
+          return rows.filter(function (r) { return Boolean(r && r.duplicateCandidateOf); });
+        }
+        if (SHELL_CFG.surface === "expense-review" && activeClientFilter === "no_receipt") {
+          return rows.filter(function (r) { return r && r.receiptProvenance === "not_recorded"; });
+        }
+        return rows;
+      }
+
       function renderFilterBar() {
         var bar = document.getElementById("filter-bar");
         if (!bar) return;
-        if (SHELL_CFG.surface !== "invoice-review") {
-          bar.hidden = true;
-          bar.innerHTML = "";
+        if (SHELL_CFG.surface === "invoice-review") {
+          bar.hidden = false;
+          var labels = {
+            "": t("filterAll"),
+            "draft": t("filterDraft"),
+            "sent": t("filterSent"),
+            "overdue": t("filterOverdue"),
+            "paid": t("filterPaid")
+          };
+          bar.innerHTML = INVOICE_STATUS_OPTIONS.map(function (st) {
+            var active = activeStatusFilter === st ? "true" : "false";
+            return '<button type="button" class="filter-pill" data-status="' + escapeText(st) + '" aria-pressed="' + active + '">' + escapeText(labels[st] || st) + '</button>';
+          }).join("");
+          var btns = bar.querySelectorAll(".filter-pill");
+          for (var i = 0; i < btns.length; i++) {
+            (function (btn) {
+              btn.addEventListener("click", function () {
+                var nextStatus = btn.getAttribute("data-status") || "";
+                activeStatusFilter = nextStatus;
+                checkedRows = Object.create(null);
+                selectedIndex = -1;
+                renderFilterBar();
+                updateActionButtons();
+                if (!bridgeReady) return;
+                var limit = (currentModel && currentModel.pagination && currentModel.pagination.limit) || 10;
+                sendRpcRequest("tools/call", {
+                  name: SHELL_CFG.toolName,
+                  arguments: buildToolArgs({ status: nextStatus, offset: 0, limit: limit, locale: locale }, true)
+                }).then(function (res) {
+                  handleToolCallResult(res);
+                }).catch(function () { showRpcBannerError(); });
+              });
+            })(btns[i]);
+          }
           return;
         }
-        bar.hidden = false;
-        var labels = {
-          "": t("filterAll"),
-          "draft": t("filterDraft"),
-          "sent": t("filterSent"),
-          "overdue": t("filterOverdue"),
-          "paid": t("filterPaid")
-        };
-        bar.innerHTML = INVOICE_STATUS_OPTIONS.map(function (st) {
-          var active = activeStatusFilter === st ? "true" : "false";
-          return '<button type="button" class="filter-pill" data-status="' + escapeText(st) + '" aria-pressed="' + active + '">' + escapeText(labels[st] || st) + '</button>';
-        }).join("");
-        var btns = bar.querySelectorAll(".filter-pill");
-        for (var i = 0; i < btns.length; i++) {
-          (function (btn) {
-            btn.addEventListener("click", function () {
-              var nextStatus = btn.getAttribute("data-status") || "";
-              activeStatusFilter = nextStatus;
-              checkedRows = Object.create(null);
-              selectedIndex = -1;
-              renderFilterBar();
-              updateActionButtons();
-              if (!bridgeReady) return;
-              var limit = (currentModel && currentModel.pagination && currentModel.pagination.limit) || 10;
-              sendRpcRequest("tools/call", {
-                name: SHELL_CFG.toolName,
-                arguments: buildToolArgs({ status: nextStatus, offset: 0, limit: limit, locale: locale }, true)
-              }).then(function (res) {
-                handleToolCallResult(res);
-              }).catch(function () { showRpcBannerError(); });
-            });
-          })(btns[i]);
+
+        if (SHELL_CFG.surface === "today-summary" || SHELL_CFG.surface === "expense-review") {
+          var rows = (currentModel && currentModel.data && currentModel.data.rows) || [];
+          var pillSpecs = [{ key: "", label: t("filterAll") }];
+          if (SHELL_CFG.surface === "today-summary") {
+            var seenCats = Object.create(null);
+            for (var c = 0; c < rows.length; c++) {
+              var cat = rows[c] && rows[c].category;
+              if (typeof cat === "string" && cat && !seenCats[cat]) {
+                seenCats[cat] = true;
+                pillSpecs.push({ key: cat, label: cat.replace(/_/g, " ") });
+              }
+            }
+          } else {
+            pillSpecs.push({ key: "duplicates", label: t("filterDuplicates") });
+            pillSpecs.push({ key: "no_receipt", label: t("filterNoReceipt") });
+          }
+          if (pillSpecs.length <= 1) {
+            bar.hidden = true;
+            bar.innerHTML = "";
+            return;
+          }
+          bar.hidden = false;
+          bar.innerHTML = pillSpecs.map(function (sp) {
+            var active = activeClientFilter === sp.key ? "true" : "false";
+            return '<button type="button" class="filter-pill" data-client-filter="' + escapeText(sp.key) + '" aria-pressed="' + active + '">' + escapeText(sp.label) + '</button>';
+          }).join("");
+          var localBtns = bar.querySelectorAll(".filter-pill");
+          for (var j = 0; j < localBtns.length; j++) {
+            (function (btn) {
+              btn.addEventListener("click", function () {
+                activeClientFilter = btn.getAttribute("data-client-filter") || "";
+                selectedIndex = -1;
+                if (currentModel) renderViewModel(currentModel);
+              });
+            })(localBtns[j]);
+          }
+          return;
         }
+
+        bar.hidden = true;
+        bar.innerHTML = "";
       }
 
       function updateActionButtons() {
@@ -830,7 +946,8 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         btnPrev.textContent = t("prev");
         btnNext.textContent = t("next");
 
-        var rows = (currentModel && currentModel.data && currentModel.data.rows) || [];
+        var rawRows = (currentModel && currentModel.data && currentModel.data.rows) || [];
+        var rows = filterDisplayRows(rawRows);
         var hasSelection = selectedIndex >= 0 && selectedIndex < rows.length;
         btnAttach.disabled = !(bridgeReady && (checkedCount > 0 || hasSelection || (currentModel && currentModel.data && currentModel.data.detail)));
 
@@ -844,7 +961,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       }
 
       function selectRow(idx, inspectRemote) {
-        var rows = (currentModel && currentModel.data && currentModel.data.rows) || [];
+        var rows = filterDisplayRows((currentModel && currentModel.data && currentModel.data.rows) || []);
         if (idx < 0 || idx >= rows.length) return;
         selectedIndex = idx;
         var trList = document.querySelectorAll("#table-region tbody tr");
@@ -877,20 +994,27 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       function buildTableSpec(model) {
         var data = model.data || {};
         var cols = Array.isArray(data.columns) ? data.columns : [];
-        var rows = Array.isArray(data.rows) ? data.rows : [];
+        var rows = filterDisplayRows(Array.isArray(data.rows) ? data.rows : []);
         return { cols: cols, rows: rows };
       }
 
       function renderViewModel(model) {
         if (!model || typeof model !== "object") return;
         currentModel = model;
-        if (model.locale === "es" || model.locale === "en") locale = model.locale;
+        if (model.locale === "es" || model.locale === "en" || model.locale === "sv") locale = model.locale;
         document.documentElement.lang = locale;
         document.querySelector("main").setAttribute("aria-busy", "false");
-        document.getElementById("surface-title").textContent = model.title || (locale === "es" ? SHELL_CFG.titleEs : SHELL_CFG.titleEn);
+        var defaultTitle = locale === "es"
+          ? SHELL_CFG.titleEs
+          : locale === "sv"
+            ? (SHELL_CFG.titleSv || SHELL_CFG.titleEn)
+            : SHELL_CFG.titleEn;
+        document.getElementById("surface-title").textContent = model.title || defaultTitle;
         document.getElementById("surface-subtitle").textContent = model.subtitle || "";
 
         var banner = document.getElementById("status-banner");
+        var recoveryState = typeof model.state === "string" ? model.state : "ready";
+        banner.setAttribute("data-recovery-state", recoveryState);
         if (model.error && typeof model.error === "object") {
           banner.setAttribute("data-kind", model.state === "stale" ? "warn" : "bad");
           banner.textContent = [model.error.message, model.error.remediation].filter(Boolean).join(" ") || t("rpcError");
@@ -898,6 +1022,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           banner.setAttribute("data-kind", "bad");
           banner.textContent = t("rpcError");
         } else if (model.provenance && model.provenance.freshness === "stale") {
+          banner.setAttribute("data-recovery-state", "stale");
           banner.setAttribute("data-kind", "warn");
           banner.textContent = t("staleTag") + " · " + t("readOnlyNotice");
         } else if (model.state === "empty") {
@@ -908,8 +1033,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           banner.textContent = t("readOnlyNotice");
         }
 
-        if (model.query && typeof model.query.status === "string") activeStatusFilter = model.query.status;
-        else if (model.query && model.query.status === undefined) activeStatusFilter = "";
+        activeStatusFilter = (model.query && typeof model.query.status === "string") ? model.query.status : "";
         renderFilterBar();
         renderCards(buildSummaryCards(model));
         var spec = buildTableSpec(model);
@@ -956,10 +1080,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
                 var r = spec.rows[k];
                 var rId = r && typeof r.id === "string" ? r.id : "";
                 if (!rId) continue;
-                var labelParts = [rId];
-                if (r.cells && r.cells.status && r.cells.status.display) labelParts.push(r.cells.status.display);
-                if (r.cells && r.cells.total && r.cells.total.display) labelParts.push(r.cells.total.display);
-                if (checkAll.checked) checkedRows[rId] = labelParts.join(" ");
+                if (checkAll.checked) checkedRows[rId] = formatRowSelectionLabel(r);
                 else delete checkedRows[rId];
               }
               for (var m = 0; m < rowBoxes.length; m++) rowBoxes[m].checked = checkAll.checked;
@@ -976,10 +1097,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
                 var r = spec.rows[rIdx];
                 var rId = r && typeof r.id === "string" ? r.id : "";
                 if (rId) {
-                  var labelParts = [rId];
-                  if (r.cells && r.cells.status && r.cells.status.display) labelParts.push(r.cells.status.display);
-                  if (r.cells && r.cells.total && r.cells.total.display) labelParts.push(r.cells.total.display);
-                  if (box.checked) checkedRows[rId] = labelParts.join(" ");
+                  if (box.checked) checkedRows[rId] = formatRowSelectionLabel(r);
                   else delete checkedRows[rId];
                 }
                 syncHeaderCheck();
@@ -1029,15 +1147,18 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       }
 
       document.getElementById("btn-locale").addEventListener("click", function () {
-        locale = locale === "es" ? "en" : "es";
+        locale = locale === "es" ? "en" : locale === "en" ? "sv" : "es";
         if (bridgeReady) {
+          var localeArgs = {
+            locale: locale,
+            limit: (currentModel && currentModel.pagination && currentModel.pagination.limit) || undefined
+          };
+          if (SHELL_CFG.surface !== "today-summary") {
+            localeArgs.offset = (currentModel && currentModel.pagination && currentModel.pagination.offset) || 0;
+          }
           sendRpcRequest("tools/call", {
             name: SHELL_CFG.toolName,
-            arguments: buildToolArgs({
-              locale: locale,
-              limit: (currentModel && currentModel.pagination && currentModel.pagination.limit) || undefined,
-              offset: (currentModel && currentModel.pagination && currentModel.pagination.offset) || 0
-            }, false)
+            arguments: buildToolArgs(localeArgs, false)
           }).then(function (res) { handleToolCallResult(res); })
             .catch(function () { showRpcBannerError(); });
         } else if (currentModel) {
@@ -1047,11 +1168,14 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
 
       document.getElementById("btn-refresh").addEventListener("click", function () {
         if (!bridgeReady) return;
-        var offset = (currentModel && currentModel.pagination && currentModel.pagination.offset) || 0;
         var limit = (currentModel && currentModel.pagination && currentModel.pagination.limit) || 10;
+        var refreshArgs = { locale: locale, limit: limit };
+        if (SHELL_CFG.surface !== "today-summary") {
+          refreshArgs.offset = (currentModel && currentModel.pagination && currentModel.pagination.offset) || 0;
+        }
         sendRpcRequest("tools/call", {
           name: SHELL_CFG.toolName,
-          arguments: buildToolArgs({ locale: locale, offset: offset, limit: limit }, false)
+          arguments: buildToolArgs(refreshArgs, false)
         }).then(function (res) {
           handleToolCallResult(res);
         }).catch(function () { showRpcBannerError(); });
@@ -1082,7 +1206,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       document.getElementById("btn-attach").addEventListener("click", function () {
         if (!bridgeReady || !currentModel) return;
         var checkedIds = checkedIdsList();
-        var rows = (currentModel.data && currentModel.data.rows) || [];
+        var rows = filterDisplayRows((currentModel.data && currentModel.data.rows) || []);
         var selected = selectedIndex >= 0 && selectedIndex < rows.length ? rows[selectedIndex] : null;
         var detail = currentModel.data && currentModel.data.detail;
         var summaryText = checkedIds.length > 0

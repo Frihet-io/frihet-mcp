@@ -15,7 +15,9 @@ import {
   formatMoneyTriState,
   isDemoClientInstance,
   MCP_APP_VIEW_MODEL_VERSION,
+  normalizeMcpAppLocale,
   parseTriStateScalar,
+  trLocale,
   truncateBoundedText,
   type McpAppEnvelopeBase,
   type McpAppLocale,
@@ -38,6 +40,8 @@ export interface ExpenseReviewInput {
   readonly nowIso?: string;
 }
 
+export type ExpenseReceiptProvenance = "attached_original" | "ocr_extracted" | "not_recorded";
+
 export interface ExpenseReviewRow {
   readonly id: string;
   readonly detailArgs: { readonly expenseId: string };
@@ -51,6 +55,8 @@ export interface ExpenseReviewRow {
   readonly taxDeductible: boolean | null;
   readonly missingVendor: boolean;
   readonly missingCategory: boolean;
+  readonly receiptProvenance: ExpenseReceiptProvenance;
+  readonly duplicateCandidateOf: string | null;
   readonly amount: TriStateAmount;
 }
 
@@ -61,6 +67,8 @@ export interface ExpenseReviewDetail {
   readonly fields: ReadonlyArray<{ readonly label: string; readonly value: string }>;
   readonly itemColumns: ReadonlyArray<{ readonly key: string; readonly label: string; readonly numeric?: boolean }>;
   readonly items: ReadonlyArray<Record<string, string>>;
+  readonly receiptProvenance: ExpenseReceiptProvenance;
+  readonly duplicateCandidateOf: string | null;
   readonly amount: TriStateAmount;
 }
 
@@ -72,29 +80,109 @@ export interface ExpenseReviewPayload {
   readonly totalsByCurrency: ReturnType<typeof accumulateCurrencyBuckets>;
   readonly missingVendorCount: number;
   readonly missingCategoryCount: number;
+  readonly duplicateCandidateCount: number;
+  readonly withoutReceiptCount: number;
   readonly note: string;
 }
 
 export type ExpenseReviewViewModel = McpAppEnvelopeBase<"expense-review", ExpenseReviewPayload>;
 
 function columnsForLocale(locale: McpAppLocale) {
-  return locale === "es"
-    ? [
-        { key: "date", label: "Fecha" },
-        { key: "vendor", label: "Proveedor" },
-        { key: "description", label: "Concepto" },
-        { key: "category", label: "Categoría" },
-        { key: "deductible", label: "Deducible", badge: true },
-        { key: "amount", label: "Importe", numeric: true },
-      ]
-    : [
-        { key: "date", label: "Date" },
-        { key: "vendor", label: "Vendor" },
-        { key: "description", label: "Description" },
-        { key: "category", label: "Category" },
-        { key: "deductible", label: "Deductible", badge: true },
-        { key: "amount", label: "Amount", numeric: true },
-      ];
+  return trLocale(locale, {
+    es: [
+      { key: "date", label: "Fecha" },
+      { key: "vendor", label: "Proveedor" },
+      { key: "description", label: "Concepto" },
+      { key: "category", label: "Categoría" },
+      { key: "deductible", label: "Deducible", badge: true },
+      { key: "receipt", label: "Justificante", badge: true },
+      { key: "amount", label: "Importe", numeric: true },
+    ],
+    en: [
+      { key: "date", label: "Date" },
+      { key: "vendor", label: "Vendor" },
+      { key: "description", label: "Description" },
+      { key: "category", label: "Category" },
+      { key: "deductible", label: "Deductible", badge: true },
+      { key: "receipt", label: "Receipt", badge: true },
+      { key: "amount", label: "Amount", numeric: true },
+    ],
+    sv: [
+      { key: "date", label: "Datum" },
+      { key: "vendor", label: "Leverantör" },
+      { key: "description", label: "Beskrivning" },
+      { key: "category", label: "Kategori" },
+      { key: "deductible", label: "Avdragsgill", badge: true },
+      { key: "receipt", label: "Underlag", badge: true },
+      { key: "amount", label: "Belopp", numeric: true },
+    ],
+  });
+}
+
+function readReceiptProvenance(doc: Record<string, unknown>): ExpenseReceiptProvenance {
+  const urlFields = [doc.receiptUrl, doc.attachmentUrl, doc.fileUrl, doc.documentUrl, doc.originalUrl];
+  if (
+    urlFields.some((u) => typeof u === "string" && u.trim() !== "")
+    || doc.hasReceipt === true
+    || (Array.isArray(doc.attachments) && doc.attachments.length > 0)
+  ) {
+    return "attached_original";
+  }
+  if (
+    doc.extractedByOcr === true
+    || doc.source === "ocr"
+    || (typeof doc.ocrSource === "string" && doc.ocrSource.trim() !== "")
+    || (typeof doc.ocrConfidence === "number" && Number.isFinite(doc.ocrConfidence))
+  ) {
+    return "ocr_extracted";
+  }
+  return "not_recorded";
+}
+
+function formatReceiptProvenanceLabel(provenance: ExpenseReceiptProvenance, locale: McpAppLocale): string {
+  if (provenance === "attached_original") return "Original";
+  if (provenance === "ocr_extracted") return "OCR";
+  return trLocale(locale, { es: "Sin adjunto", en: "None", sv: "Saknas" });
+}
+
+function isCloseExpenseDate(a: string | null, b: string | null): boolean {
+  if (!a && !b) return true;
+  if (!a || !b) return false;
+  const aMs = Date.parse(a);
+  const bMs = Date.parse(b);
+  if (!Number.isFinite(aMs) || !Number.isFinite(bMs)) return false;
+  return Math.abs(aMs - bMs) <= 3 * 86_400_000;
+}
+
+function annotateDuplicateExpenses(rows: readonly ExpenseReviewRow[], locale: McpAppLocale): ExpenseReviewRow[] {
+  const partners: Array<string | null> = rows.map(() => null);
+  for (let i = 0; i < rows.length; i++) {
+    const a = rows[i]!;
+    if (!a.vendor || a.amount.kind !== "value") continue;
+    const vendorA = a.vendor.trim().toLowerCase();
+    for (let j = i + 1; j < rows.length; j++) {
+      const b = rows[j]!;
+      if (!b.vendor || b.amount.kind !== "value") continue;
+      if (b.vendor.trim().toLowerCase() !== vendorA) continue;
+      if (a.amount.currency !== b.amount.currency || a.amount.amount !== b.amount.amount) continue;
+      if (!isCloseExpenseDate(a.date, b.date)) continue;
+      if (partners[i] === null) partners[i] = b.id;
+      if (partners[j] === null) partners[j] = a.id;
+    }
+  }
+  return rows.map((row, idx) => {
+    const dupOf = partners[idx] ?? null;
+    if (!dupOf) return row;
+    const receiptCell = `${formatReceiptProvenanceLabel(row.receiptProvenance, locale)} · DUP`;
+    return {
+      ...row,
+      duplicateCandidateOf: dupOf,
+      cells: {
+        ...row.cells,
+        receipt: receiptCell,
+      },
+    };
+  });
 }
 
 function readVendorLabel(doc: Record<string, unknown>): string | null {
@@ -118,23 +206,25 @@ function projectExpenseRow(
   locale: McpAppLocale,
 ): ExpenseReviewRow {
   const id = typeof doc.id === "string" && doc.id.trim() ? doc.id.trim() : "unknown";
-  const description = truncateBoundedText(doc.description, 80) || (locale === "es" ? "(Sin descripción)" : "(No description)");
+  const description = truncateBoundedText(doc.description, 80)
+    || trLocale(locale, { es: "(Sin descripción)", en: "(No description)", sv: "(Utan beskrivning)" });
   const vendor = readVendorLabel(doc);
   const category = readCategoryLabel(doc);
-  const date = typeof doc.date === "string" ? doc.date.slice(0, 10) : null;
-  const paidDate = typeof doc.paidDate === "string" ? doc.paidDate.slice(0, 10) : null;
+  const date = typeof doc.date === "string" && doc.date.trim() ? doc.date.trim().slice(0, 10) : null;
+  const paidDate = typeof doc.paidDate === "string" && doc.paidDate.trim() ? doc.paidDate.trim().slice(0, 10) : null;
   const taxDeductible = typeof doc.taxDeductible === "boolean" ? doc.taxDeductible : null;
   const currency = typeof doc.currency === "string" && doc.currency.trim() ? doc.currency.trim().toUpperCase() : defaultCurrency;
+  const receiptProvenance = readReceiptProvenance(doc);
 
   const rawField = doc.amount !== undefined ? doc.amount : doc.total;
   const fieldName = doc.amount !== undefined ? "doc.amount" : "doc.total";
   const amount = parseTriStateScalar(rawField, currency, fieldName, { missingWhenAbsent: true });
 
   const deductibleDisplay = taxDeductible === true
-    ? (locale === "es" ? "Sí" : "Yes")
+    ? trLocale(locale, { es: "Sí", en: "Yes", sv: "Ja" })
     : taxDeductible === false
-      ? "No"
-      : (locale === "es" ? "Sin dato" : "Missing");
+      ? trLocale(locale, { es: "No", en: "No", sv: "Nej" })
+      : trLocale(locale, { es: "Sin dato", en: "Missing", sv: "Saknas" });
 
   const status = taxDeductible === true
     ? "deductible"
@@ -146,11 +236,12 @@ function projectExpenseRow(
     id,
     detailArgs: { expenseId: id },
     cells: {
-      date: date ?? (locale === "es" ? "Sin fecha" : "Missing"),
-      vendor: vendor ?? (locale === "es" ? "Sin proveedor" : "Missing vendor"),
+      date: date ?? trLocale(locale, { es: "Sin fecha", en: "Missing", sv: "Saknas" }),
+      vendor: vendor ?? trLocale(locale, { es: "Sin proveedor", en: "Missing vendor", sv: "Saknar leverantör" }),
       description,
-      category: category ?? (locale === "es" ? "Sin categoría" : "Uncategorized"),
+      category: category ?? trLocale(locale, { es: "Sin categoría", en: "Uncategorized", sv: "Okategoriserad" }),
       deductible: deductibleDisplay,
+      receipt: formatReceiptProvenanceLabel(receiptProvenance, locale),
       amount: formatMoneyTriState(amount, locale),
     },
     status,
@@ -162,6 +253,8 @@ function projectExpenseRow(
     taxDeductible,
     missingVendor: vendor === null,
     missingCategory: category === null,
+    receiptProvenance,
+    duplicateCandidateOf: null,
     amount,
   };
 }
@@ -170,27 +263,41 @@ function buildDetailBlock(
   doc: Record<string, unknown>,
   defaultCurrency: string,
   locale: McpAppLocale,
+  duplicateCandidateOf: string | null = null,
 ): ExpenseReviewDetail {
   const row = projectExpenseRow(doc, defaultCurrency, locale);
   const missingFlags: string[] = [];
-  if (row.missingVendor) missingFlags.push(locale === "es" ? "falta proveedor" : "missing vendor");
-  if (row.missingCategory) missingFlags.push(locale === "es" ? "falta categoría" : "missing category");
-  if (row.taxDeductible === null) missingFlags.push(locale === "es" ? "deducibilidad sin confirmar" : "deductibility unset");
+  if (row.missingVendor) missingFlags.push(trLocale(locale, { es: "falta proveedor", en: "missing vendor", sv: "saknar leverantör" }));
+  if (row.missingCategory) missingFlags.push(trLocale(locale, { es: "falta categoría", en: "missing category", sv: "saknar kategori" }));
+  if (row.taxDeductible === null) missingFlags.push(trLocale(locale, { es: "deducibilidad sin confirmar", en: "deductibility unset", sv: "avdragsrätt ej bekräftad" }));
+  if (row.receiptProvenance === "not_recorded") missingFlags.push(trLocale(locale, { es: "sin justificante", en: "no receipt recorded", sv: "inget kvitto registrerat" }));
+  if (duplicateCandidateOf) missingFlags.push(trLocale(locale, { es: `posible duplicado (${duplicateCandidateOf})`, en: `possible duplicate (${duplicateCandidateOf})`, sv: `möjlig dubblett (${duplicateCandidateOf})` }));
+
+  const missingText = trLocale(locale, { es: "Sin dato", en: "Missing", sv: "Saknas" });
+  const provenanceText = row.receiptProvenance === "attached_original"
+    ? trLocale(locale, { es: "Original adjunto", en: "Attached original", sv: "Bifogat original" })
+    : row.receiptProvenance === "ocr_extracted"
+      ? trLocale(locale, { es: "Extraído por OCR (revisar)", en: "OCR-extracted (verify)", sv: "OCR-tolkad (granska)" })
+      : trLocale(locale, { es: "Sin justificante registrado", en: "No receipt recorded", sv: "Inget kvitto registrerat" });
 
   const fields = [
-    { label: locale === "es" ? "Gasto (ID)" : "Expense ID", value: row.id },
-    { label: locale === "es" ? "Proveedor" : "Vendor", value: row.cells.vendor },
-    { label: locale === "es" ? "Categoría" : "Category", value: row.cells.category },
-    { label: locale === "es" ? "Fecha" : "Date", value: row.cells.date },
-    { label: locale === "es" ? "Fecha pago" : "Paid date", value: row.paidDate ?? (locale === "es" ? "Sin dato" : "Missing") },
-    { label: locale === "es" ? "Deducible" : "Tax deductible", value: row.cells.deductible },
-    { label: locale === "es" ? "Importe" : "Amount", value: formatMoneyTriState(row.amount, locale) },
-    { label: locale === "es" ? "Procedencia importe" : "Amount provenance", value: `${row.amount.provenance} (${row.amount.sourceField})` },
+    { label: trLocale(locale, { es: "Gasto (ID)", en: "Expense ID", sv: "Utgifts-ID" }), value: row.id },
+    { label: trLocale(locale, { es: "Proveedor", en: "Vendor", sv: "Leverantör" }), value: row.cells.vendor },
+    { label: trLocale(locale, { es: "Categoría", en: "Category", sv: "Kategori" }), value: row.cells.category },
+    { label: trLocale(locale, { es: "Fecha", en: "Date", sv: "Datum" }), value: row.cells.date },
+    { label: trLocale(locale, { es: "Fecha pago", en: "Paid date", sv: "Betaldatum" }), value: row.paidDate ?? missingText },
+    { label: trLocale(locale, { es: "Deducible", en: "Tax deductible", sv: "Avdragsgill" }), value: row.cells.deductible },
+    { label: trLocale(locale, { es: "Importe", en: "Amount", sv: "Belopp" }), value: formatMoneyTriState(row.amount, locale) },
+    { label: trLocale(locale, { es: "Procedencia importe", en: "Amount provenance", sv: "Beloppskälla" }), value: `${row.amount.provenance} (${row.amount.sourceField})` },
+    { label: trLocale(locale, { es: "Justificante / OCR", en: "Receipt / OCR provenance", sv: "Underlag / OCR-källa" }), value: provenanceText },
+    ...(duplicateCandidateOf
+      ? [{ label: trLocale(locale, { es: "Posible duplicado de", en: "Possible duplicate of", sv: "Möjlig dubblett av" }), value: duplicateCandidateOf }]
+      : []),
     ...(missingFlags.length > 0
-      ? [{ label: locale === "es" ? "Revisiones pendientes" : "Completeness flags", value: missingFlags.join(", ") }]
+      ? [{ label: trLocale(locale, { es: "Revisiones pendientes", en: "Completeness flags", sv: "Granskningspunkter" }), value: missingFlags.join(", ") }]
       : []),
     ...(typeof doc.notes === "string" && doc.notes.trim()
-      ? [{ label: locale === "es" ? "Notas" : "Notes", value: truncateBoundedText(doc.notes, 200) }]
+      ? [{ label: trLocale(locale, { es: "Notas", en: "Notes", sv: "Anteckningar" }), value: truncateBoundedText(doc.notes, 200) }]
       : []),
   ];
 
@@ -198,7 +305,7 @@ function buildDetailBlock(
   const rawItems = Array.isArray(doc.items) ? doc.items.slice(0, 15) : [];
   const items = rawItems.map((entry) => {
     const it = (entry ?? {}) as Record<string, unknown>;
-    const qty = typeof it.quantity === "number" && Number.isFinite(it.quantity) ? String(it.quantity) : (locale === "es" ? "Sin dato" : "Missing");
+    const qty = typeof it.quantity === "number" && Number.isFinite(it.quantity) ? String(it.quantity) : missingText;
     const unit = parseTriStateScalar(it.unitPrice, currency, "item.unitPrice", { missingWhenAbsent: true });
     return {
       description: truncateBoundedText(it.description, 120) || "-",
@@ -211,27 +318,34 @@ function buildDetailBlock(
     id: row.id,
     heading: `${row.cells.vendor} · ${row.description}`,
     subheading: missingFlags.length > 0
-      ? (locale === "es" ? `Requiere revisión (${missingFlags.join(", ")})` : `Needs review (${missingFlags.join(", ")})`)
-      : (locale === "es" ? "Gasto completo · solo lectura" : "Complete expense record · read-only"),
+      ? trLocale(locale, {
+          es: `Requiere revisión (${missingFlags.join(", ")})`,
+          en: `Needs review (${missingFlags.join(", ")})`,
+          sv: `Kräver granskning (${missingFlags.join(", ")})`,
+        })
+      : trLocale(locale, {
+          es: "Gasto completo · solo lectura",
+          en: "Complete expense record · read-only",
+          sv: "Fullständig utgiftspost · skrivskyddad",
+        }),
     fields,
     itemColumns: [
-      { key: "description", label: locale === "es" ? "Concepto" : "Description" },
-      { key: "quantity", label: locale === "es" ? "Cant." : "Qty", numeric: true },
-      { key: "unitPrice", label: locale === "es" ? "Precio" : "Unit price", numeric: true },
+      { key: "description", label: trLocale(locale, { es: "Concepto", en: "Description", sv: "Beskrivning" }) },
+      { key: "quantity", label: trLocale(locale, { es: "Cant.", en: "Qty", sv: "Antal" }), numeric: true },
+      { key: "unitPrice", label: trLocale(locale, { es: "Precio", en: "Unit price", sv: "Á-pris" }), numeric: true },
     ],
     items,
+    receiptProvenance: row.receiptProvenance,
+    duplicateCandidateOf,
     amount: row.amount,
   };
 }
 
-/**
- * Execute read-only Frihet calls for expense review and completeness inspection.
- */
 export async function buildExpenseReview(
   client: IFrihetClient,
   input: ExpenseReviewInput = {},
 ): Promise<ExpenseReviewViewModel> {
-  const locale: McpAppLocale = input.locale === "en" ? "en" : "es";
+  const locale: McpAppLocale = normalizeMcpAppLocale(input.locale);
   const limit = Math.min(25, Math.max(1, Math.trunc(input.limit ?? 10)));
   const offset = Math.max(0, Math.trunc(input.offset ?? 0));
   const staleAfterSeconds = Math.max(1, Math.trunc(input.staleAfterSeconds ?? DEFAULT_STALE_AFTER_SECONDS));
@@ -301,7 +415,7 @@ export async function buildExpenseReview(
       toolsUsed.push("list_expenses");
       const rawData = Array.isArray(listed.data) ? listed.data : [];
       total = typeof listed.total === "number" && Number.isFinite(listed.total) ? listed.total : rawData.length;
-      rows = rawData.map((doc) => projectExpenseRow(doc, workspaceCurrency, locale));
+      rows = annotateDuplicateExpenses(rawData.map((doc) => projectExpenseRow(doc, workspaceCurrency, locale)), locale);
     }
   } catch (err) {
     const classified = classifyMcpAppClientError(err, locale);
@@ -328,53 +442,61 @@ export async function buildExpenseReview(
 
   const formatBucketLine = (buckets: ReturnType<typeof accumulateCurrencyBuckets>) => {
     const entries = Object.values(buckets);
-    if (entries.length === 0) return locale === "es" ? "Sin importes disponibles" : "No amounts available";
+    if (entries.length === 0) return trLocale(locale, { es: "Sin importes disponibles", en: "No amounts available", sv: "Inga belopp tillgängliga" });
     return entries.map((b) => formatCurrencyScalar(b.amount, b.currency, locale)).join(" · ");
   };
 
   const missingVendorCount = rows.filter((r) => r.missingVendor).length;
   const missingCategoryCount = rows.filter((r) => r.missingCategory).length;
+  const duplicateCandidateCount = rows.filter((r) => r.duplicateCandidateOf !== null).length;
+  const withoutReceiptCount = rows.filter((r) => r.receiptProvenance === "not_recorded").length;
   const coverageComplete = input.expenseId ? true : offset + rows.length >= total;
 
   const cards = [
     {
-      label: locale === "es" ? "Gastos mostrados" : "Expenses shown",
+      label: trLocale(locale, { es: "Gastos mostrados", en: "Expenses shown", sv: "Visade utgifter" }),
       value: `${rows.length} / ${total}`,
       note: coverageComplete
-        ? (locale === "es" ? "Cobertura completa" : "Full coverage")
-        : (locale === "es" ? "Página parcial (usar paginación)" : "Partial page (use pagination)"),
+        ? trLocale(locale, { es: "Cobertura completa", en: "Full coverage", sv: "Fullständig täckning" })
+        : trLocale(locale, { es: "Página parcial (usar paginación)", en: "Partial page (use pagination)", sv: "Delvy (använd sidvisning)" }),
     },
     {
-      label: locale === "es" ? "Total registrado" : "Recorded total",
+      label: trLocale(locale, { es: "Total registrado", en: "Recorded total", sv: "Registrerat totalt" }),
       value: formatBucketLine(totalsByCurrency),
-      note: locale === "es" ? "Divisas separadas sin conversión" : "Separate currencies, unconverted",
+      note: trLocale(locale, { es: "Divisas separadas sin conversión", en: "Separate currencies, unconverted", sv: "Valutor åtskilda utan omräkning" }),
     },
     {
-      label: locale === "es" ? "Marcado como deducible" : "Marked deductible",
+      label: trLocale(locale, { es: "Marcado como deducible", en: "Marked deductible", sv: "Markerad som avdragsgill" }),
       value: formatBucketLine(deductibleBuckets),
-      note: locale === "es"
-        ? `${rows.filter((r) => r.taxDeductible === true).length} gasto(s)`
-        : `${rows.filter((r) => r.taxDeductible === true).length} item(s)`,
+      note: trLocale(locale, {
+        es: `${rows.filter((r) => r.taxDeductible === true).length} gasto(s)`,
+        en: `${rows.filter((r) => r.taxDeductible === true).length} item(s)`,
+        sv: `${rows.filter((r) => r.taxDeductible === true).length} post(er)`,
+      }),
     },
     {
-      label: locale === "es" ? "Datos incompletos" : "Missing metadata",
-      value: String(rows.filter((r) => r.missingVendor || r.missingCategory).length),
-      note: locale === "es"
-        ? `${missingVendorCount} sin proveedor · ${missingCategoryCount} sin categoría`
-        : `${missingVendorCount} missing vendor · ${missingCategoryCount} uncategorized`,
+      label: trLocale(locale, { es: "Revisión y duplicados", en: "Review & duplicates", sv: "Granskning och dubbletter" }),
+      value: String(rows.filter((r) => r.missingVendor || r.missingCategory || r.duplicateCandidateOf !== null || r.receiptProvenance === "not_recorded").length),
+      note: trLocale(locale, {
+        es: `${missingVendorCount} sin proveedor · ${withoutReceiptCount} sin justificante · ${duplicateCandidateCount} posibles dup.`,
+        en: `${missingVendorCount} missing vendor · ${withoutReceiptCount} no receipt · ${duplicateCandidateCount} possible dup.`,
+        sv: `${missingVendorCount} saknar lev. · ${withoutReceiptCount} utan kvitto · ${duplicateCandidateCount} möjliga dub.`,
+      }),
     },
   ];
 
-  const note = locale === "es"
-    ? "Vista de gastos en solo lectura: distingue explícitamente importes a 0 de datos ausentes o no disponibles y señala proveedor/categoría faltantes antes del cierre trimestral."
-    : "Read-only expense review surface: separates explicit 0 amounts from missing/unavailable values and flags missing vendor or category fields before tax prep.";
+  const note = trLocale(locale, {
+    es: "Vista de gastos en solo lectura: distingue 0 de sin dato/no disponible, muestra procedencia real del justificante (Original/OCR/Sin adjunto) y señala posibles duplicados sin borrar ni modificar registros.",
+    en: "Read-only expense review surface: distinguishes 0 from missing/unavailable, reports real receipt provenance (Original/OCR/None) without fabrication, and flags possible duplicates with zero writes.",
+    sv: "Skrivskyddad utgiftsvy: skiljer 0 från saknas/ej tillgänglig, redovisar verklig kvittokälla (Original/OCR/Saknas) och markerar möjliga dubbletter utan att ändra poster.",
+  });
 
   return {
     schemaVersion: MCP_APP_VIEW_MODEL_VERSION,
     surface: "expense-review",
     state,
     locale,
-    title: locale === "es" ? "Revisión de gastos" : "Expense Review",
+    title: trLocale(locale, { es: "Revisión de gastos", en: "Expense Review", sv: "Utgiftsgranskning" }),
     subtitle: workspaceName
       ? `${workspaceName} · ${workspaceCurrency}${workspaceZone ? ` · ${workspaceZone}` : ""}`
       : workspaceCurrency,
@@ -409,6 +531,8 @@ export async function buildExpenseReview(
       totalsByCurrency,
       missingVendorCount,
       missingCategoryCount,
+      duplicateCandidateCount,
+      withoutReceiptCount,
       note,
     },
   };
@@ -432,7 +556,7 @@ function emptyOrErrorEnvelope(params: {
     surface: "expense-review",
     state: params.state,
     locale: params.locale,
-    title: params.locale === "es" ? "Revisión de gastos" : "Expense Review",
+    title: trLocale(params.locale, { es: "Revisión de gastos", en: "Expense Review", sv: "Utgiftsgranskning" }),
     subtitle: params.workspace.name ?? params.workspace.currency,
     provenance: {
       source: params.source,
@@ -454,6 +578,8 @@ function emptyOrErrorEnvelope(params: {
       totalsByCurrency: {},
       missingVendorCount: 0,
       missingCategoryCount: 0,
+      duplicateCandidateCount: 0,
+      withoutReceiptCount: 0,
       note: params.error?.remediation ?? "",
     },
   };
@@ -470,12 +596,19 @@ export function formatExpenseReviewText(model: ExpenseReviewViewModel): string {
   ];
 
   if (model.error) {
-    lines.push(`Estado: ${model.state} — ${model.error.message}`, `Siguiente paso: ${model.error.remediation}`);
+    lines.push(
+      `${trLocale(model.locale, { es: "Estado", en: "Status", sv: "Status" })}: ${model.state} — ${model.error.message}`,
+      `${trLocale(model.locale, { es: "Siguiente paso", en: "Next step", sv: "Nästa steg" })}: ${model.error.remediation}`,
+    );
     return lines.join("\n");
   }
 
   if (model.state === "empty") {
-    lines.push(model.locale === "es" ? "Sin gastos para los filtros actuales." : "No expenses match the current filter.");
+    lines.push(trLocale(model.locale, {
+      es: "Sin gastos para los filtros actuales.",
+      en: "No expenses match the current filter.",
+      sv: "Inga utgifter matchar aktuellt filter.",
+    }));
     return lines.join("\n");
   }
 
@@ -491,7 +624,9 @@ export function formatExpenseReviewText(model: ExpenseReviewViewModel): string {
     lines.push("");
     for (const row of model.data.rows) {
       lines.push(
-        `• ${row.cells.date} | ${row.cells.vendor} | ${row.cells.description} | cat=${row.cells.category} | ded=${row.cells.deductible} | ${row.cells.amount}`,
+        `• ${row.cells.date} | ${row.cells.vendor} | ${row.cells.description} | cat=${row.cells.category} | ded=${row.cells.deductible} | receipt=${row.receiptProvenance}`
+        + (row.duplicateCandidateOf ? ` | dup=${row.duplicateCandidateOf}` : "")
+        + ` | ${row.cells.amount}`,
       );
     }
   }

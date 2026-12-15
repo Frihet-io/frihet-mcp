@@ -19,8 +19,10 @@ import {
   formatMoneyTriState,
   isDemoClientInstance,
   MCP_APP_VIEW_MODEL_VERSION,
+  normalizeMcpAppLocale,
   parseTriStateScalar,
   resolveTriStateDocumentTotal,
+  trLocale,
   truncateBoundedText,
   type McpAppEnvelopeBase,
   type McpAppLocale,
@@ -94,23 +96,32 @@ export interface InvoiceReviewPayload {
 export type InvoiceReviewViewModel = McpAppEnvelopeBase<"invoice-review", InvoiceReviewPayload>;
 
 function columnsForLocale(locale: McpAppLocale): readonly InvoiceReviewTableColumn[] {
-  return locale === "es"
-    ? [
-        { key: "number", label: "Factura" },
-        { key: "client", label: "Cliente" },
-        { key: "status", label: "Estado", badge: true },
-        { key: "due", label: "Vencimiento" },
-        { key: "total", label: "Total", numeric: true },
-        { key: "balance", label: "Saldo pendiente", numeric: true },
-      ]
-    : [
-        { key: "number", label: "Invoice" },
-        { key: "client", label: "Client" },
-        { key: "status", label: "Status", badge: true },
-        { key: "due", label: "Due date" },
-        { key: "total", label: "Total", numeric: true },
-        { key: "balance", label: "Balance", numeric: true },
-      ];
+  return trLocale(locale, {
+    es: [
+      { key: "number", label: "Factura" },
+      { key: "client", label: "Cliente" },
+      { key: "status", label: "Estado", badge: true },
+      { key: "due", label: "Vencimiento" },
+      { key: "total", label: "Total", numeric: true },
+      { key: "balance", label: "Saldo pendiente", numeric: true },
+    ],
+    en: [
+      { key: "number", label: "Invoice" },
+      { key: "client", label: "Client" },
+      { key: "status", label: "Status", badge: true },
+      { key: "due", label: "Due date" },
+      { key: "total", label: "Total", numeric: true },
+      { key: "balance", label: "Balance", numeric: true },
+    ],
+    sv: [
+      { key: "number", label: "Faktura" },
+      { key: "client", label: "Kund" },
+      { key: "status", label: "Status", badge: true },
+      { key: "due", label: "Förfallodag" },
+      { key: "total", label: "Totalt", numeric: true },
+      { key: "balance", label: "Kvar att betala", numeric: true },
+    ],
+  });
 }
 
 function computeInvoiceUnpaidBalance(
@@ -196,7 +207,11 @@ function projectInvoiceRow(
 ): InvoiceReviewRow {
   const id = typeof doc.id === "string" ? doc.id : "unknown";
   const documentNumber = typeof doc.documentNumber === "string" && doc.documentNumber.trim() ? doc.documentNumber.trim() : null;
-  const clientName = truncateBoundedText(doc.clientName, 80) || (locale === "es" ? "(Sin cliente)" : "(Unnamed client)");
+  const clientName = truncateBoundedText(doc.clientName, 80) || trLocale(locale, {
+    es: "(Sin cliente)",
+    en: "(Unnamed client)",
+    sv: "(Namnlös kund)",
+  });
   const status = typeof doc.status === "string" ? doc.status : "unknown";
   const issueDate = typeof doc.issueDate === "string" ? doc.issueDate.slice(0, 10) : null;
   const dueDate = typeof doc.dueDate === "string" ? doc.dueDate.slice(0, 10) : null;
@@ -211,9 +226,7 @@ function projectInvoiceRow(
     ? overdueDays && overdueDays > 0
       ? `${dueDate} (+${overdueDays}d)`
       : dueDate
-    : locale === "es"
-      ? "Sin fecha"
-      : "No due date";
+    : trLocale(locale, { es: "Sin fecha", en: "No due date", sv: "Utan förfallodag" });
 
   return {
     id,
@@ -246,7 +259,11 @@ function buildDetailBlock(
 ): InvoiceReviewDetail {
   const id = typeof doc.id === "string" ? doc.id : "unknown";
   const documentNumber = typeof doc.documentNumber === "string" && doc.documentNumber.trim() ? doc.documentNumber.trim() : null;
-  const clientName = truncateBoundedText(doc.clientName, 120) || (locale === "es" ? "(Sin cliente)" : "(Unnamed client)");
+  const clientName = truncateBoundedText(doc.clientName, 120) || trLocale(locale, {
+    es: "(Sin cliente)",
+    en: "(Unnamed client)",
+    sv: "(Namnlös kund)",
+  });
   const status = typeof doc.status === "string" ? doc.status : "unknown";
   const issueDate = typeof doc.issueDate === "string" ? doc.issueDate.slice(0, 10) : null;
   const dueDate = typeof doc.dueDate === "string" ? doc.dueDate.slice(0, 10) : null;
@@ -300,6 +317,7 @@ function buildDetailBlock(
             reason: "withholding_unknown_from_partial_fields",
           };
 
+  const missingText = trLocale(locale, { es: "Sin dato", en: "Missing", sv: "Saknas" });
   const rawItems = Array.isArray(doc.items) ? doc.items.slice(0, 20) : [];
   const items = rawItems.map((entry) => {
     const item = (entry ?? {}) as Record<string, unknown>;
@@ -307,45 +325,48 @@ function buildDetailBlock(
     const price = finiteNumberOrNull(item.unitPrice);
     return {
       description: truncateBoundedText(item.description, 140) || "-",
-      quantity: qty !== null ? String(qty) : (locale === "es" ? "Sin dato" : "Missing"),
-      unitPrice: price !== null ? formatCurrencyScalar(price, currency, locale) : (locale === "es" ? "Sin dato" : "Missing"),
+      quantity: qty !== null ? String(qty) : missingText,
+      unitPrice: price !== null ? formatCurrencyScalar(price, currency, locale) : missingText,
     };
   });
 
+  const overdueSuffix = locale === "es" ? "d vencida" : locale === "sv" ? "d förfallen" : "d overdue";
   const fields = [
-    { label: locale === "es" ? "Cliente" : "Client", value: clientName },
-    { label: locale === "es" ? "Estado" : "Status", value: status },
-    { label: locale === "es" ? "Emisión" : "Issue date", value: issueDate ?? (locale === "es" ? "Sin dato" : "Missing") },
+    { label: trLocale(locale, { es: "Cliente", en: "Client", sv: "Kund" }), value: clientName },
+    { label: trLocale(locale, { es: "Estado", en: "Status", sv: "Status" }), value: status },
+    { label: trLocale(locale, { es: "Emisión", en: "Issue date", sv: "Utfärdad" }), value: issueDate ?? missingText },
     {
-      label: locale === "es" ? "Vencimiento" : "Due date",
+      label: trLocale(locale, { es: "Vencimiento", en: "Due date", sv: "Förfallodag" }),
       value: dueDate
         ? overdueDays && overdueDays > 0
-          ? `${dueDate} (${overdueDays}d vencida)`
+          ? `${dueDate} (${overdueDays}${overdueSuffix})`
           : dueDate
-        : (locale === "es" ? "Sin dato" : "Missing"),
+        : missingText,
     },
-    { label: locale === "es" ? "Base" : "Subtotal", value: formatMoneyTriState(subtotal, locale) },
-    { label: locale === "es" ? "IVA / IGIC" : "Tax", value: formatMoneyTriState(taxAmount, locale) },
+    { label: trLocale(locale, { es: "Base", en: "Subtotal", sv: "Nettobelopp" }), value: formatMoneyTriState(subtotal, locale) },
+    { label: trLocale(locale, { es: "IVA / IGIC", en: "Tax", sv: "Moms / skatt" }), value: formatMoneyTriState(taxAmount, locale) },
     {
-      label: "IRPF",
+      label: trLocale(locale, { es: "IRPF", en: "IRPF", sv: "Källskatt / IRPF" }),
       value: irpfAmount.kind === "value" && authoritative.irpfRate !== null && authoritative.irpfRate > 0
         ? `-${formatMoneyTriState(irpfAmount, locale)} (${authoritative.irpfRate}%)`
         : formatMoneyTriState(irpfAmount, locale),
     },
-    { label: locale === "es" ? "Total" : "Total", value: formatMoneyTriState(total, locale) },
+    { label: trLocale(locale, { es: "Total", en: "Total", sv: "Totalt" }), value: formatMoneyTriState(total, locale) },
     {
-      label: locale === "es" ? "Saldo pendiente" : "Unpaid balance",
+      label: trLocale(locale, { es: "Saldo pendiente", en: "Unpaid balance", sv: "Kvar att betala" }),
       value: `${formatMoneyTriState(unpaidBalance, locale)} (${unpaidBalance.sourceField})`,
     },
-    ...(doc.notes ? [{ label: locale === "es" ? "Notas" : "Notes", value: truncateBoundedText(doc.notes, 200) }] : []),
+    ...(doc.notes ? [{ label: trLocale(locale, { es: "Notas", en: "Notes", sv: "Anteckningar" }), value: truncateBoundedText(doc.notes, 200) }] : []),
   ];
 
   return {
     id,
     heading: documentNumber ? `${documentNumber} · ${clientName}` : `${id} · ${clientName}`,
-    subheading: locale === "es"
-      ? `Detalle factura · procedencia=${unpaidBalance.provenance}`
-      : `Invoice detail · provenance=${unpaidBalance.provenance}`,
+    subheading: trLocale(locale, {
+      es: `Detalle factura · procedencia=${unpaidBalance.provenance}`,
+      en: `Invoice detail · provenance=${unpaidBalance.provenance}`,
+      sv: `Fakturadetaljer · källa=${unpaidBalance.provenance}`,
+    }),
     fields,
     items,
     total,
@@ -362,7 +383,7 @@ export async function buildInvoiceReview(
   client: IFrihetClient,
   input: InvoiceReviewInput = {},
 ): Promise<InvoiceReviewViewModel> {
-  const locale: McpAppLocale = input.locale === "en" ? "en" : "es";
+  const locale: McpAppLocale = normalizeMcpAppLocale(input.locale);
   const limit = Math.min(25, Math.max(1, Math.trunc(input.limit ?? 10)));
   const offset = Math.max(0, Math.trunc(input.offset ?? 0));
   const staleAfterSeconds = Math.max(1, Math.trunc(input.staleAfterSeconds ?? DEFAULT_STALE_AFTER_SECONDS));
@@ -464,7 +485,7 @@ export async function buildInvoiceReview(
 
   const formatBucketLine = (buckets: ReturnType<typeof accumulateCurrencyBuckets>) => {
     const entries = Object.values(buckets);
-    if (entries.length === 0) return locale === "es" ? "Sin importes disponibles" : "No amounts available";
+    if (entries.length === 0) return trLocale(locale, { es: "Sin importes disponibles", en: "No amounts available", sv: "Inga belopp tillgängliga" });
     return entries.map((b) => formatCurrencyScalar(b.amount, b.currency, locale)).join(" · ");
   };
 
@@ -473,41 +494,43 @@ export async function buildInvoiceReview(
 
   const cards: InvoiceReviewSummaryCard[] = [
     {
-      label: locale === "es" ? "Facturas mostradas" : "Invoices shown",
+      label: trLocale(locale, { es: "Facturas mostradas", en: "Invoices shown", sv: "Visade fakturor" }),
       value: `${rows.length} / ${total}`,
       note: coverageComplete
-        ? (locale === "es" ? "Cobertura completa" : "Full coverage")
-        : (locale === "es" ? "Página parcial (usar paginación)" : "Partial page (use pagination)"),
+        ? trLocale(locale, { es: "Cobertura completa", en: "Full coverage", sv: "Fullständig täckning" })
+        : trLocale(locale, { es: "Página parcial (usar paginación)", en: "Partial page (use pagination)", sv: "Delvy (använd sidvisning)" }),
     },
     {
-      label: locale === "es" ? "Importe total" : "Total amount",
+      label: trLocale(locale, { es: "Importe total", en: "Total amount", sv: "Totalt belopp" }),
       value: formatBucketLine(totalsByCurrency),
-      note: locale === "es" ? "Divisas separadas sin conversión" : "Separate currencies, unconverted",
+      note: trLocale(locale, { es: "Divisas separadas sin conversión", en: "Separate currencies, unconverted", sv: "Valutor åtskilda utan omräkning" }),
     },
     {
-      label: locale === "es" ? "Saldo pendiente" : "Unpaid balance",
+      label: trLocale(locale, { es: "Saldo pendiente", en: "Unpaid balance", sv: "Kvar att betala" }),
       value: formatBucketLine(unpaidByCurrency),
       note: detail?.authoritySource
         ? detail.authoritySource
-        : (locale === "es" ? "Nominal sin cobros parciales en lista" : "Nominal unpaid in list view"),
+        : trLocale(locale, { es: "Nominal sin cobros parciales en lista", en: "Nominal unpaid in list view", sv: "Nominellt obetalt i listvy" }),
     },
     {
-      label: locale === "es" ? "Vencidas" : "Overdue",
+      label: trLocale(locale, { es: "Vencidas", en: "Overdue", sv: "Förfallna" }),
       value: String(overdueCount),
-      note: `as of ${asOfDate}`,
+      note: trLocale(locale, { es: `a ${asOfDate}`, en: `as of ${asOfDate}`, sv: `per ${asOfDate}` }),
     },
   ];
 
-  const note = locale === "es"
-    ? "En listado, el saldo pendiente de facturas sent/overdue refleja el nominal salvo consultar el detalle con enlace de cobro; borradores no son deuda exigible."
-    : "In list view, sent/overdue balances show nominal invoice totals unless inspected in detail with payment authority; drafts carry no receivable balance.";
+  const note = trLocale(locale, {
+    es: "En listado, el saldo pendiente de facturas sent/overdue refleja el nominal salvo consultar el detalle con enlace de cobro; borradores no son deuda exigible.",
+    en: "In list view, sent/overdue balances show nominal invoice totals unless inspected in detail with payment authority; drafts carry no receivable balance.",
+    sv: "I listvyn visar skickade och förfallna fakturor nominellt saldo om inte detaljvyn med betallänk öppnas; utkast utgör ingen fordran.",
+  });
 
   return {
     schemaVersion: MCP_APP_VIEW_MODEL_VERSION,
     surface: "invoice-review",
     state,
     locale,
-    title: locale === "es" ? "Revisión de facturas" : "Invoice Review",
+    title: trLocale(locale, { es: "Revisión de facturas", en: "Invoice Review", sv: "Fakturagranskning" }),
     subtitle: workspaceName
       ? `${workspaceName} · ${workspaceCurrency}${workspaceZone ? ` · ${workspaceZone}` : ""}`
       : workspaceCurrency,
@@ -564,7 +587,7 @@ function emptyOrErrorEnvelope(params: {
     surface: "invoice-review",
     state: params.state,
     locale: params.locale,
-    title: params.locale === "es" ? "Revisión de facturas" : "Invoice Review",
+    title: trLocale(params.locale, { es: "Revisión de facturas", en: "Invoice Review", sv: "Fakturagranskning" }),
     subtitle: params.workspace.name ?? params.workspace.currency,
     provenance: {
       source: params.source,
@@ -599,12 +622,19 @@ export function formatInvoiceReviewText(model: InvoiceReviewViewModel): string {
   ];
 
   if (model.error) {
-    lines.push(`Estado: ${model.state} — ${model.error.message}`, `Siguiente paso: ${model.error.remediation}`);
+    lines.push(
+      `${trLocale(model.locale, { es: "Estado", en: "Status", sv: "Status" })}: ${model.state} — ${model.error.message}`,
+      `${trLocale(model.locale, { es: "Siguiente paso", en: "Next step", sv: "Nästa steg" })}: ${model.error.remediation}`,
+    );
     return lines.join("\n");
   }
 
   if (model.state === "empty") {
-    lines.push(model.locale === "es" ? "Sin facturas para los filtros actuales." : "No invoices match the current filter.");
+    lines.push(trLocale(model.locale, {
+      es: "Sin facturas para los filtros actuales.",
+      en: "No invoices match the current filter.",
+      sv: "Inga fakturor matchar aktuellt filter.",
+    }));
     return lines.join("\n");
   }
 
@@ -617,15 +647,17 @@ export function formatInvoiceReviewText(model: InvoiceReviewViewModel): string {
     lines.push("", d.heading);
     for (const f of d.fields) lines.push(`  • ${f.label}: ${f.value}`);
     if (d.items.length > 0) {
-      lines.push(model.locale === "es" ? "  Conceptos:" : "  Line items:");
+      lines.push(trLocale(model.locale, { es: "  Conceptos:", en: "  Line items:", sv: "  Rader:" }));
       for (const it of d.items) lines.push(`    - ${it.description} (${it.quantity} × ${it.unitPrice})`);
     }
   } else {
     lines.push("");
+    const dueLbl = trLocale(model.locale, { es: "vence", en: "due", sv: "förfaller" });
+    const balLbl = trLocale(model.locale, { es: "saldo", en: "balance", sv: "saldo" });
     for (const row of model.data.rows) {
       lines.push(
         `• ${row.cells.number} | ${row.cells.client} | ${row.status} | `
-        + `vence=${row.cells.due} | total=${row.cells.total} | saldo=${row.cells.balance}`,
+        + `${dueLbl}=${row.cells.due} | total=${row.cells.total} | ${balLbl}=${row.cells.balance}`,
       );
     }
   }
