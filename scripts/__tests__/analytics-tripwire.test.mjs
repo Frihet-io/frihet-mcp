@@ -186,7 +186,7 @@ describe("anti-defang contract", () => {
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],
-      "97890a7a20107040861c06a0357174ff6d0a4d9257b586caf8f6af735e0acb86", // #351: opt-in MCP Apps review_invoices/review_reconciliation/review_expenses/review_today in package/dist/mcp-apps/register.js; earlier #347: published-SoT parser accepts 3.0.0 wrappers; AST-only, no network sink
+      "6e913e2f4abf335d0e2486b48c471ce5174bb219e502ef8b7355f57fdd91f7a4", // opt-in v8 1.0.5 workflows + MCP Apps + 3.0.0 wrappers; AST-only, no network sink
     );
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],

@@ -15,7 +15,7 @@
 import { z } from "zod/v4";
 import type { AuthoritativeFiscalBreakdown } from "../fiscal-document-breakdown.js";
 
-export type OpenAIProfileCandidateVersion = "1.0.2" | "1.0.3" | "v7";
+export type OpenAIProfileCandidateVersion = "1.0.2" | "1.0.3" | "v7" | "v8";
 
 export const OPENAI_V7_CANDIDATE_VERSION = "v7" as const;
 

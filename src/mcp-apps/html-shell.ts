@@ -15,7 +15,12 @@
  */
 
 import { MCP_APP_PROTOCOL_VERSION } from "./negotiation.js";
-import type { McpAppLocale, McpAppSurfaceId } from "./view-model.js";
+import {
+  MCP_APP_LOCALES,
+  normalizeMcpAppLocale,
+  type McpAppLocale,
+  type McpAppSurfaceId,
+} from "./view-model.js";
 
 export interface McpAppHtmlConfig {
   readonly surface: McpAppSurfaceId;
@@ -64,8 +69,8 @@ export async function computeMcpAppHtmlSha256(html: string): Promise<string> {
  * Build a reproducible self-contained HTML5 document for an MCP App view surface.
  */
 export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
-  const initialLocale: McpAppLocale = config.initialLocale === "en" || config.initialLocale === "sv"
-    ? config.initialLocale
+  const initialLocale: McpAppLocale = config.initialLocale
+    ? normalizeMcpAppLocale(config.initialLocale)
     : "es";
   const pageTitle = escapeHtmlText(
     initialLocale === "es"
@@ -81,6 +86,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
     titleEs: config.titleEs,
     titleEn: config.titleEn,
     titleSv: config.titleSv ?? config.titleEn,
+    supportedLocales: MCP_APP_LOCALES,
     initialLocale,
     protocolVersion: MCP_APP_PROTOCOL_VERSION,
   });
@@ -504,6 +510,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       <div class="toolbar">
         <button type="button" id="btn-locale" aria-label="Switch language">ES / EN / SV</button>
         <button type="button" id="btn-refresh"></button>
+        <button type="button" id="btn-followup" disabled></button>
         <button type="button" id="btn-attach" class="primary" disabled></button>
       </div>
     </header>
@@ -538,6 +545,12 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       var bridgeReady = false;
       var DETAIL_QUERY_KEYS = ["invoiceId", "transactionId", "expenseId", "itemId"];
       var INVOICE_STATUS_OPTIONS = ["", "draft", "sent", "overdue", "paid"];
+      var BCP47_BY_LOCALE = {
+        "es": "es-ES", "en": "en-US", "sv": "sv-SE", "pt-BR": "pt-BR",
+        "fr": "fr-FR", "de": "de-DE", "it": "it-IT", "nb": "nb-NO",
+        "da": "da-DK", "fi": "fi-FI", "nl": "nl-NL", "tr": "tr-TR",
+        "pl": "pl-PL", "ro": "ro-RO", "el": "el-GR", "hu": "hu-HU", "ja": "ja-JP"
+      };
 
       var COPY = {
         es: {
@@ -558,6 +571,8 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           unavailable: "No disponible",
           cancelled: "Consulta cancelada por el usuario o el cliente.",
           attached: "Selección adjuntada al contexto de la conversación (solo lectura).",
+          followupBtn: "Preparar en chat",
+          followupSent: "Solicitud enviada al chat para revisión antes de confirmar.",
           rpcError: "No se pudo completar la petición al servidor MCP.",
           filterAll: "Todas",
           filterDraft: "Borrador",
@@ -587,6 +602,8 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           unavailable: "Unavailable",
           cancelled: "Tool call cancelled by client or operator.",
           attached: "Selection attached to conversation context (read-only).",
+          followupBtn: "Prepare in chat",
+          followupSent: "Follow-up prompt sent to chat for explicit confirmation.",
           rpcError: "Unable to complete the MCP server request.",
           filterAll: "All",
           filterDraft: "Draft",
@@ -616,6 +633,8 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           unavailable: "Ej tillgänglig",
           cancelled: "Verktygsanrop avbrutet av användare eller klient.",
           attached: "Urval bifogat i konversationskontexten (skrivskyddat).",
+          followupBtn: "Förbered i chatt",
+          followupSent: "Uppföljningsfråga skickad till chatten för bekräftelse.",
           rpcError: "Det gick inte att slutföra anropet till MCP-servern.",
           filterAll: "Alla",
           filterDraft: "Utkast",
@@ -626,11 +645,27 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
           filterNoReceipt: "Utan kvitto",
           selectRowLabel: "Välj rad",
           selectAllLabel: "Välj sida"
-        }
+        },
+        "pt-BR": { refresh: "Atualizar", attach: "Anexar ao contexto", followupBtn: "Preparar no chat", prev: "Anterior", next: "Próxima", missing: "Ausente", unavailable: "Indisponível" },
+        fr: { refresh: "Actualiser", attach: "Joindre au contexte", followupBtn: "Préparer dans le chat", prev: "Précédent", next: "Suivant", missing: "Manquant", unavailable: "Indisponible" },
+        de: { refresh: "Aktualisieren", attach: "Zum Kontext hinzufügen", followupBtn: "Im Chat vorbereiten", prev: "Zurück", next: "Weiter", missing: "Fehlend", unavailable: "Nicht verfügbar" },
+        it: { refresh: "Aggiorna", attach: "Allega al contesto", followupBtn: "Prepara in chat", prev: "Precedente", next: "Successivo", missing: "Mancante", unavailable: "Non disponibile" },
+        nb: { refresh: "Oppdater", attach: "Legg ved kontekst", followupBtn: "Forbered i chat", prev: "Forrige", next: "Neste", missing: "Mangler", unavailable: "Utilgjengelig" },
+        da: { refresh: "Opdater", attach: "Vedhæft til kontekst", followupBtn: "Forbered i chat", prev: "Forrige", next: "Næste", missing: "Mangler", unavailable: "Ikke tilgængelig" },
+        fi: { refresh: "Päivitä", attach: "Liitä kontekstiin", followupBtn: "Valmistele chatissa", prev: "Edellinen", next: "Seuraava", missing: "Puuttuu", unavailable: "Ei saatavilla" },
+        nl: { refresh: "Vernieuwen", attach: "Aan context toevoegen", followupBtn: "In chat voorbereiden", prev: "Vorige", next: "Volgende", missing: "Ontbreekt", unavailable: "Niet beschikbaar" },
+        tr: { refresh: "Yenile", attach: "Bağlama ekle", followupBtn: "Sohbette hazırla", prev: "Önceki", next: "Sonraki", missing: "Eksik", unavailable: "Kullanılamıyor" },
+        pl: { refresh: "Odśwież", attach: "Dołącz do kontekstu", followupBtn: "Przygotuj na czacie", prev: "Poprzednia", next: "Następna", missing: "Brak", unavailable: "Niedostępne" },
+        ro: { refresh: "Actualizează", attach: "Atașează la context", followupBtn: "Pregătește în chat", prev: "Înapoi", next: "Înainte", missing: "Lipsă", unavailable: "Indisponibil" },
+        el: { refresh: "Ανανέωση", attach: "Προσθήκη στο πλαίσιο", followupBtn: "Προετοιμασία στη συνομιλία", prev: "Προηγούμενη", next: "Επόμενη", missing: "Λείπει", unavailable: "Μη διαθέσιμο" },
+        hu: { refresh: "Frissítés", attach: "Csatolás kontextushoz", followupBtn: "Előkészítés chaten", prev: "Előző", next: "Következő", missing: "Hiányzik", unavailable: "Nem elérhető" },
+        ja: { refresh: "更新", attach: "コンテキストに添付", followupBtn: "チャットで準備", prev: "前へ", next: "次へ", missing: "未入力", unavailable: "利用不可" }
       };
 
       function t(key) {
-        return (COPY[locale] && COPY[locale][key]) || COPY.es[key] || key;
+        if (COPY[locale] && COPY[locale][key]) return COPY[locale][key];
+        if (locale === "es") return COPY.es[key] || key;
+        return COPY.en[key] || COPY.es[key] || key;
       }
 
       function escapeText(value) {
@@ -647,7 +682,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         if (tri.kind === "missing") return t("missing");
         if (tri.kind === "unavailable" || typeof tri.amount !== "number") return t("unavailable");
         try {
-          var bcp47 = locale === "es" ? "es-ES" : locale === "sv" ? "sv-SE" : "en-US";
+          var bcp47 = BCP47_BY_LOCALE[locale] || "en-US";
           return new Intl.NumberFormat(bcp47, {
             style: "currency",
             currency: tri.currency || "EUR",
@@ -937,11 +972,13 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
 
       function updateActionButtons() {
         var btnRefresh = document.getElementById("btn-refresh");
+        var btnFollowup = document.getElementById("btn-followup");
         var btnAttach = document.getElementById("btn-attach");
         var btnPrev = document.getElementById("btn-prev");
         var btnNext = document.getElementById("btn-next");
         btnRefresh.textContent = t("refresh");
         var checkedCount = checkedIdsList().length;
+        if (btnFollowup) btnFollowup.textContent = checkedCount > 0 ? t("followupBtn") + " (" + checkedCount + ")" : t("followupBtn");
         btnAttach.textContent = checkedCount > 0 ? t("attach") + " (" + checkedCount + ")" : t("attach");
         btnPrev.textContent = t("prev");
         btnNext.textContent = t("next");
@@ -949,7 +986,9 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         var rawRows = (currentModel && currentModel.data && currentModel.data.rows) || [];
         var rows = filterDisplayRows(rawRows);
         var hasSelection = selectedIndex >= 0 && selectedIndex < rows.length;
-        btnAttach.disabled = !(bridgeReady && (checkedCount > 0 || hasSelection || (currentModel && currentModel.data && currentModel.data.detail)));
+        var canAct = Boolean(bridgeReady && (checkedCount > 0 || hasSelection || (currentModel && currentModel.data && currentModel.data.detail)));
+        if (btnFollowup) btnFollowup.disabled = !canAct;
+        btnAttach.disabled = !canAct;
 
         if (currentModel && currentModel.pagination) {
           var p = currentModel.pagination;
@@ -1001,7 +1040,9 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
       function renderViewModel(model) {
         if (!model || typeof model !== "object") return;
         currentModel = model;
-        if (model.locale === "es" || model.locale === "en" || model.locale === "sv") locale = model.locale;
+        if (model.locale && (SHELL_CFG.supportedLocales ? SHELL_CFG.supportedLocales.indexOf(model.locale) !== -1 : (model.locale === "es" || model.locale === "en" || model.locale === "sv"))) {
+          locale = model.locale;
+        }
         document.documentElement.lang = locale;
         document.querySelector("main").setAttribute("aria-busy", "false");
         var defaultTitle = locale === "es"
@@ -1203,19 +1244,48 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
         }).catch(function () { showRpcBannerError(); });
       });
 
+      function buildSelectionSummary() {
+        var checkedIds = checkedIdsList();
+        var rows = filterDisplayRows((currentModel && currentModel.data && currentModel.data.rows) || []);
+        var selected = selectedIndex >= 0 && selectedIndex < rows.length ? rows[selectedIndex] : null;
+        var detail = currentModel && currentModel.data && currentModel.data.detail;
+        if (checkedIds.length > 0) {
+          return "Selected " + checkedIds.length + " record(s) on " + SHELL_CFG.surface + " (read-only): " + checkedIds.map(function (id) { return checkedRows[id]; }).join("; ");
+        }
+        if (detail) {
+          return "Selected record: " + detail.heading + " (surface=" + SHELL_CFG.surface + ", read-only)";
+        }
+        if (selected) {
+          return "Selected row id=" + selected.id + " (surface=" + SHELL_CFG.surface + ", read-only)";
+        }
+        return "";
+      }
+
+      var followupBtnEl = document.getElementById("btn-followup");
+      if (followupBtnEl) {
+        followupBtnEl.addEventListener("click", function () {
+          if (!bridgeReady || !currentModel) return;
+          var summaryText = buildSelectionSummary();
+          if (!summaryText) return;
+          var promptPrefix = SHELL_CFG.surface === "invoice-review"
+            ? "Review these selected Frihet invoices/drafts and prepare the next step (confirm before any write): "
+            : SHELL_CFG.surface === "expense-review"
+              ? "Review these selected Frihet expenses/duplicates before taking action (confirm before any write): "
+              : "Review these prioritized Frihet items and propose the next confirmed action: ";
+          sendRpcRequest("ui/message", {
+            role: "user",
+            content: [{ type: "text", text: promptPrefix + summaryText }]
+          }).then(function () {
+            var banner = document.getElementById("status-banner");
+            banner.removeAttribute("data-kind");
+            banner.textContent = t("followupSent");
+          }).catch(function () { showRpcBannerError(); });
+        });
+      }
+
       document.getElementById("btn-attach").addEventListener("click", function () {
         if (!bridgeReady || !currentModel) return;
-        var checkedIds = checkedIdsList();
-        var rows = filterDisplayRows((currentModel.data && currentModel.data.rows) || []);
-        var selected = selectedIndex >= 0 && selectedIndex < rows.length ? rows[selectedIndex] : null;
-        var detail = currentModel.data && currentModel.data.detail;
-        var summaryText = checkedIds.length > 0
-          ? "Selected " + checkedIds.length + " record(s) on " + SHELL_CFG.surface + " (read-only): " + checkedIds.map(function (id) { return checkedRows[id]; }).join("; ")
-          : detail
-            ? "Selected record: " + detail.heading + " (surface=" + SHELL_CFG.surface + ", read-only)"
-            : selected
-              ? "Selected row id=" + selected.id + " (surface=" + SHELL_CFG.surface + ", read-only)"
-              : "";
+        var summaryText = buildSelectionSummary();
         if (!summaryText) return;
         sendRpcRequest("ui/update-model-context", {
           content: [{ type: "text", text: summaryText }]
@@ -1289,5 +1359,5 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
   </script>
 </body>
 </html>
-`;
+`.replace(/\n[ \t]+/gu, "\n");
 }
