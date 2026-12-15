@@ -140,6 +140,7 @@ const STOPWORDS = new Set([
   "what", "which", "who", "whom", "when", "where", "why", "much", "many", "did", "was", "were", "has", "had", "been", "this", "that", "these", "those", "any", "some", "your", "our", "their",
   "cual", "cuales", "quien", "quienes", "cuanto", "cuanta", "cuantos", "cuantas", "donde", "cuando", "este", "esta", "estos", "estas", "ese", "esa", "esos", "esas", "hay", "tengo", "tiene", "tienen", "tenemos", "nos", "les", "le", "me", "te",
   "quiero", "quisiera", "necesito", "necesitamos", "puedes", "podrias", "podeis", "podria", "ayudame", "ayuda", "favor", "ya", "oye", "hola", "hey", "toca",
+  "och", "att", "som", "det", "den", "min", "mitt", "mina", "vara", "har", "kan", "ska", "vill", "vad", "vilka", "vilken", "vilket", "hur", "med", "fran", "till", "alla", "nar", "pa", "ett", "hos", "om",
 ]);
 
 /** Words that introduce a model number in the languages seen so far. Used to drop the word from the terms. */
@@ -196,38 +197,38 @@ export interface VerbFamily {
 
 const VERB_FAMILIES: readonly VerbFamily[] = [
   // --- read
-  { kind: "read", words: ["list", "listar", "lista", "listado", "listame", "show", "mostrar", "muestra", "muestrame", "mostrame", "mostra", "view", "ensena", "ensename", "pasame", "dame", "dime", "cuentame", "tell", "give", "pull"], primary: ["list"], secondary: ["get", "search", "report", "status"] },
+  { kind: "read", words: ["list", "listar", "lista", "listado", "listame", "show", "mostrar", "muestra", "muestrame", "mostrame", "mostra", "view", "ensena", "ensename", "pasame", "dame", "dime", "cuentame", "tell", "give", "pull", "visa", "hamta", "granska"], primary: ["list"], secondary: ["get", "search", "report", "status"] },
   { kind: "read", words: ["ver", "veo"], primary: ["list", "get"], secondary: ["search", "report", "status"] },
-  { kind: "read", words: ["get", "obtener", "obtiene", "consultar", "consulta", "read", "leer", "review", "revisar", "revisa", "check", "chequear", "comprobar", "inspect", "prepare", "preparar", "prepara", "calcular", "calcula", "calculate", "compute"], primary: ["get"], secondary: ["list", "search", "report", "status", "read"] },
-  { kind: "read", words: ["search", "buscar", "busca", "find", "encontrar", "localizar", "look"], primary: ["search", "list"], secondary: ["get"] },
-  { kind: "read", verb: false, words: ["status", "estado", "state", "history", "historial"], primary: ["status", "get"], secondary: ["list"] },
-  { kind: "read", verb: false, words: ["report", "informe"], primary: ["report", "get"], secondary: ["list"] },
-  { kind: "read", verb: false, keep: true, words: ["overdue", "vencida", "vencidas", "vencido", "vencidos", "pendiente", "pendientes", "unpaid", "impagada", "impagadas", "impagadas", "outstanding"], primary: ["list", "search"], secondary: ["report"] },
-  { kind: "read", verb: false, keep: true, words: ["paid", "pagada", "pagadas", "pagado", "pagados", "cobrada", "cobradas"], primary: ["list", "search"] },
+  { kind: "read", words: ["get", "obtener", "obtiene", "consultar", "consulta", "read", "leer", "review", "revisar", "revisa", "check", "chequear", "comprobar", "inspect", "prepare", "preparar", "prepara", "calcular", "calcula", "calculate", "compute", "kontrollera", "jamfor", "sammanfatta", "oppsummera"], primary: ["get"], secondary: ["list", "search", "report", "status", "read"] },
+  { kind: "read", words: ["search", "buscar", "busca", "find", "encontrar", "localizar", "look", "sok", "hitta", "leta"], primary: ["search", "list"], secondary: ["get"] },
+  { kind: "read", verb: false, words: ["status", "estado", "state", "history", "historial", "historik"], primary: ["status", "get"], secondary: ["list"] },
+  { kind: "read", verb: false, words: ["report", "informe", "rapport"], primary: ["report", "get"], secondary: ["list"] },
+  { kind: "read", verb: false, keep: true, words: ["overdue", "vencida", "vencidas", "vencido", "vencidos", "pendiente", "pendientes", "unpaid", "impagada", "impagadas", "outstanding", "forfallen", "forfallna", "obetald", "obetalda"], primary: ["list", "search"], secondary: ["report"] },
+  { kind: "read", verb: false, keep: true, words: ["paid", "pagada", "pagadas", "pagado", "pagados", "cobrada", "cobradas", "betald", "betalda"], primary: ["list", "search"] },
   // --- write (non-destructive)
-  { kind: "write", words: ["create", "crear", "crea", "registrar", "registra", "record", "add", "anadir", "anade", "agregar", "agrega", "log", "emitir", "emite", "issue", "hacer", "haz", "apuntar", "apunta", "meter", "mete", "anotar", "anota", "generar", "genera", "generate", "pedir", "pide", "request", "solicitar", "book", "reservar", "start", "make", "build"], primary: ["create", "add", "log", "issue"] },
+  { kind: "write", words: ["create", "crear", "crea", "registrar", "registra", "record", "add", "anadir", "anade", "agregar", "agrega", "log", "emitir", "emite", "issue", "hacer", "haz", "apuntar", "apunta", "meter", "mete", "anotar", "anota", "generar", "genera", "generate", "pedir", "pide", "request", "solicitar", "book", "reservar", "start", "make", "build", "skapa", "registrera", "bokfor", "lagg"], primary: ["create", "add", "log", "issue"] },
   // Billing someone is creating an invoice for them.
-  { kind: "write", words: ["bill", "facturar"], primary: ["create"], tokens: ["invoice"] },
-  { kind: "write", verb: false, words: ["new", "nuevo", "nueva", "nuevos", "nuevas"], primary: ["create", "add"] },
-  { kind: "write", words: ["update", "actualizar", "actualiza", "editar", "edita", "edit", "modificar", "modifica", "modify", "change", "cambiar", "cambia", "corregir", "corrige", "amend", "fix", "correct", "arreglar", "arregla", "rename", "renombrar"], primary: ["update"] },
-  { kind: "write", words: ["send", "enviar", "envia", "mandar", "manda", "enviale", "mandale"], primary: ["send"] },
+  { kind: "write", words: ["bill", "facturar", "fakturera"], primary: ["create"], tokens: ["invoice"] },
+  { kind: "write", verb: false, words: ["new", "nuevo", "nueva", "nuevos", "nuevas", "ny", "nytt", "nya"], primary: ["create", "add"] },
+  { kind: "write", words: ["update", "actualizar", "actualiza", "editar", "edita", "edit", "modificar", "modifica", "modify", "change", "cambiar", "cambia", "corregir", "corrige", "amend", "fix", "correct", "arreglar", "arregla", "rename", "renombrar", "uppdatera", "andra"], primary: ["update"] },
+  { kind: "write", words: ["send", "enviar", "envia", "mandar", "manda", "enviale", "mandale", "skicka"], primary: ["send"] },
   // "email the invoice" sends; "the client's email" names a field: the word stays searchable either way.
-  { kind: "write", keep: true, words: ["email", "mail"], primary: ["send"] },
-  { kind: "write", words: ["mark", "marcar", "marca"], primary: ["mark"] },
-  { kind: "write", words: ["pay", "pagar", "paga", "cobrar", "cobra", "charge", "collect", "settle"], primary: ["mark"], tokens: ["paid", "payment"] },
+  { kind: "write", keep: true, words: ["email", "mail", "epost"], primary: ["send"] },
+  { kind: "write", words: ["mark", "marcar", "marca", "markera"], primary: ["mark"] },
+  { kind: "write", words: ["pay", "pagar", "paga", "cobrar", "cobra", "charge", "collect", "settle", "betala"], primary: ["mark"], tokens: ["paid", "payment"] },
   // rectificar/abonar a invoice = credit note (its documented path)
-  { kind: "write", words: ["rectificar", "rectifica", "abonar", "abona", "credit"], primary: ["create"], tokens: ["credit"], covers: ["note"] },
-  { kind: "write", verb: false, words: ["rectificativa", "rectificativo"], primary: ["create"], tokens: ["credit"], covers: ["note"] },
-  { kind: "write", words: ["conciliar", "concilia", "reconcile", "match", "casar", "casa"], primary: ["match"], tokens: ["transaction"], covers: ["invoice", "transaction"] },
-  { kind: "write", words: ["categorizar", "categoriza", "categorize", "clasificar", "clasifica", "classify"], primary: ["categorize"] },
-  { kind: "write", words: ["pausar", "pausa", "pause", "stop", "parar", "detener", "detiene", "frenar", "frena", "suspender", "suspende", "halt"], primary: ["pause"] },
-  { kind: "write", words: ["reanudar", "reanuda", "resume", "retomar", "retoma", "unpause", "continuar", "reactivar", "reactiva", "restart"], primary: ["resume"] },
-  { kind: "write", words: ["aprobar", "aprueba", "approve"], primary: ["approve"] },
-  { kind: "write", words: ["invitar", "invita", "invite"], primary: ["invite"] },
-  { kind: "write", words: ["fichar", "ficha", "clock", "punch"], primary: ["clock"], tokens: ["attendance"] },
-  { kind: "write", words: ["duplicar", "duplica", "duplicate", "clonar"], primary: ["duplicate"] },
+  { kind: "write", words: ["rectificar", "rectifica", "abonar", "abona", "credit", "kreditera"], primary: ["create"], tokens: ["credit"], covers: ["note"] },
+  { kind: "write", verb: false, words: ["rectificativa", "rectificativo", "kreditfaktura"], primary: ["create"], tokens: ["credit"], covers: ["note"] },
+  { kind: "write", words: ["conciliar", "concilia", "reconcile", "match", "casar", "casa", "matcha"], primary: ["match"], tokens: ["transaction"], covers: ["invoice", "transaction"] },
+  { kind: "write", words: ["categorizar", "categoriza", "categorize", "clasificar", "clasifica", "classify", "kategorisera"], primary: ["categorize"] },
+  { kind: "write", words: ["pausar", "pausa", "pause", "stop", "parar", "detener", "detiene", "frenar", "frena", "suspender", "suspende", "halt", "stoppa"], primary: ["pause"] },
+  { kind: "write", words: ["reanudar", "reanuda", "resume", "retomar", "retoma", "unpause", "continuar", "reactivar", "reactiva", "restart", "ateruppta"], primary: ["resume"] },
+  { kind: "write", words: ["aprobar", "aprueba", "approve", "godkann"], primary: ["approve"] },
+  { kind: "write", words: ["invitar", "invita", "invite", "bjud"], primary: ["invite"] },
+  { kind: "write", words: ["fichar", "ficha", "clock", "punch", "stamplar", "stampla"], primary: ["clock"], tokens: ["attendance"] },
+  { kind: "write", words: ["duplicar", "duplica", "duplicate", "clonar", "duplicera"], primary: ["duplicate"] },
   // --- act (destructive, charging, regulatory)
-  { kind: "act", words: ["delete", "borrar", "borra", "eliminar", "elimina", "remove", "quitar", "quita", "suprimir", "trash", "wipe", "destroy", "erase", "echar", "kick"], primary: ["delete", "remove"] },
+  { kind: "act", words: ["delete", "borrar", "borra", "eliminar", "elimina", "remove", "quitar", "quita", "suprimir", "trash", "wipe", "destroy", "erase", "echar", "kick", "radera"], primary: ["delete", "remove"] },
   // Cancelling an invoice is delete_invoice's documented path (a sent invoice is cancelled, not destroyed).
   { kind: "act", words: ["cancel", "cancelar", "cancela", "anular", "anula", "void"], primary: ["cancel", "void", "delete"] },
   { kind: "act", words: ["apply", "aplicar", "aplica"], primary: ["apply"] },
@@ -279,8 +280,8 @@ const FIELD_BONUS = 1;
 const VERB_BONUS = 4;
 const TOKEN_BONUS = 8;
 
-/** Interrogative openers (folded, ES+EN). "how do I ..." / "como ..." are not here: they ask for the way to act. */
-const QUESTION_START = /^(?:what|which|who|whom|whose|how (?:much|many)|cuanto|cuanta|cuantos|cuantas|que|cual|cuales|quien|quienes|donde|where|when|cuando)\b/;
+/** Interrogative openers (folded, ES+EN+SV). "how do I ..." / "como ..." are not here: they ask for the way to act. */
+const QUESTION_START = /^(?:what|which|who|whom|whose|how (?:much|many)|cuanto|cuanta|cuantos|cuantas|que|cual|cuales|quien|quienes|donde|where|when|cuando|vad|vilka|vilken|vilket|vem|var|nar|hur (?:manga|mycket))\b/;
 
 /** Clitic imperatives ("anulame", "muestrame") reduce to the family word. */
 function declitic(w: string, familyWords: ReadonlySet<string> = FAMILY_WORDS): string {
@@ -311,6 +312,12 @@ const LEXICON: Readonly<Record<string, readonly string[]>> = table<readonly stri
   fraccionado: ["estimated"], pago: ["payment"], pagada: ["paid"], pagado: ["paid"], cobrada: ["paid"], cobrado: ["paid"], pagaron: ["paid"], rol: ["role"],
   customer: ["client"], supplier: ["vendor"], accountant: ["member", "team"], contador: ["member", "team"], colleague: ["member", "team"], teammate: ["member", "team"], companero: ["member", "team"],
   vacation: ["leave"], hours: ["time"], hour: ["time"], holiday: ["leave"], pto: ["leave"], booking: ["reservation"], spend: ["expense"], spent: ["expense"], gastar: ["expense"], everything: ["global"], todo: ["global"], user: ["member"], workspace: ["team"], ejercicio: ["period"], contable: ["accounting"],
+  // Swedish (sv) domain nouns
+  fakturor: ["invoice"], offert: ["quote"], offerter: ["quote"], utgift: ["expense"], utgifter: ["expense"], kvitto: ["expense"], kvitton: ["expense"],
+  kund: ["client"], kunder: ["client"], leverantor: ["vendor"], leverantorer: ["vendor"], produkt: ["product"], produkter: ["product"], tjanst: ["product"], tjanster: ["product"],
+  bankkonto: ["bank"], bankkonton: ["bank"], transaktion: ["transaction"], transaktioner: ["transaction"], moms: ["tax"], skatt: ["tax"], skatter: ["tax"],
+  aterkommande: ["recurring"], tid: ["time"], timmar: ["time"], medlem: ["member"], medlemmar: ["member"], anteckning: ["note"], anteckningar: ["note"], kontakt: ["contact"], kontakter: ["contact"],
+  manad: ["monthly"], kvartal: ["quarterly"], sammanfattning: ["summary"], bokforing: ["accounting"], kassaflode: ["summary"],
 });
 
 /**
@@ -432,6 +439,24 @@ export const USER_LEXICON: UserLexicon = {
     [/\b(?:cada mes|todos los meses|every month|each month|monthly (?:billing|invoices?)|mensualmente)\b/g, "recurring invoice"],
     [/\bturn (?:(?:it|this|that|the [a-z]+(?: [a-z]+)?) )?(?:back )?on\b/g, "resume", true],
     [/\bturn (?:(?:it|this|that|the [a-z]+(?: [a-z]+)?) )?off\b/g, "pause", true],
+    // Non-kitchen expense receipts / fuel tickets and client-field updates (#331).
+    [/\b(?:tickets?|recibos?|comprobantes?|facturas?) de (?:gasolina|combustible|diesel|parking|aparcamiento|peaje|taxi|uber|cabify|comida|restaurante|hotel|viaje|vuelo|tren|material|oficina|compra)\b/g, "gasto"],
+    [/\b(?:fuel|gas|petrol|parking|toll|taxi|hotel|meal|travel|office) (?:ticket|receipt|bill)s?\b/g, "expense"],
+    [/\b(?:apunta|apuntar|anota|anotar|registra|registrar|sube|subir|guarda|guardar|mete|meter) (?:este |esta |el |la |un |una |mi )?(?:tickets?|recibos?|comprobantes?)(?! (?:de )?cocina)\b/g, "registrar gasto", true],
+    [/\b(?:the )?(?:client|customer) (?:address|billing address|email|phone|name|contact details)\b/g, "client"],
+    [/\b(?:la |el )?(?:direccion|domicilio|correo|email|telefono|nombre) (?:de |del |de mi )cliente\b/g, "cliente"],
+    [/\b(?:concili(?:a|ar|ame)|reconcil(?:e|ing)) (?:el |la |mi |mis |the |my )?(?:banco|cuentas? bancarias?|extractos?|bank|bank accounts?|statements?)\b/g, "conciliar transaction invoice", true],
+    [/\bconciliacion bancaria\b/g, "transaction invoice"],
+    // Swedish (sv) phrases
+    [/\bse (?:(?:mina|alla|dina|vara|senaste|obetalda|forfallna|min|din|en|ett) ){0,2}(fakturor|faktura|offerter|offert|utgifter|utgift|kunder|leverantorer|produkter|bankkonton|konton|transaktioner|kvitton)\b/g, "visa $1"],
+    [/\b(skapa|hamta|duplicera|skicka|markera|granska|visa|radera|uppdatera|andra|bokfor|registrera|betala|kreditera) (?:(?:ett|en|utkast|till|befintlig|min|din|denna|ny) ){0,3}faktura\b/g, "$1 invoice"],
+    [/\b(?:ett|en|min|din|vara|befintlig|betald|forfallen|obetald|ny) faktura\b/g, "invoice"],
+    [/\bfaktura (?:efter id|via epost|som betald)\b/g, "invoice"],
+    [/\bleverantorsfaktur(?:a|or)\b/g, "expense"],
+    [/\bstam(?:ma)? av (?:banken|kontot|transaktioner(?:na)?)\b/g, "match transaction invoice", true],
+    [/\bstam(?:ma)? av\b/g, "match", true],
+    [/\bta bort\b/g, "delete", true],
+    [/\bvarje manad\b/g, "recurring invoice"],
   ],
   families: [
     // "how much / cuanto ...": an aggregate to read, never an action.

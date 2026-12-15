@@ -232,6 +232,33 @@ interface Copies {
   readonly normalized: Map<string, NormalizedCopy>;
 }
 
+interface PreparedExactCopy {
+  readonly copy: string;
+  readonly replacement: string;
+  readonly startsAlnum: boolean;
+  readonly endsAlnum: boolean;
+}
+
+interface PreparedCopies {
+  readonly exact: readonly PreparedExactCopy[];
+  readonly normalized: readonly NormalizedCopy[];
+}
+
+function prepareCopies(copies: Copies): PreparedCopies {
+  const exact: PreparedExactCopy[] = [...copies.exact]
+    .sort((a, b) => b[0].length - a[0].length)
+    .map(([copy, replacement]) => ({
+      copy,
+      replacement,
+      startsAlnum: isAlnumCode(copy.charCodeAt(0)),
+      endsAlnum: isAlnumCode(copy.charCodeAt(copy.length - 1)),
+    }));
+  const normalized: NormalizedCopy[] = [...copies.normalized.values()].sort(
+    (a, b) => b.form.length - a.form.length,
+  );
+  return { exact, normalized };
+}
+
 function createCopies(): Copies {
   return { exact: new Map(), normalized: new Map() };
 }
@@ -407,7 +434,7 @@ function resolveMatchStart(
 }
 
 /** Remove/mask JSON-looking `"key": scalar` pairs, then scrub withheld copies. */
-function scrubText(text: string, copies: Copies): string {
+function scrubText(text: string, prepared: PreparedCopies): string {
   let removed = false;
   let result = text.replace(JSON_SCALAR_PAIR, (match, key: string, colon: string, raw: string, comma = "") => {
     const category = policyOutputCategory(key);
@@ -421,34 +448,28 @@ function scrubText(text: string, copies: Copies): string {
     return `"${key}"${colon}${JSON.stringify(maskBankIdentifier(scalar))}${comma}`;
   });
   if (removed) result = result.replace(/,(\s*[}\]])/gu, "$1");
-  if (copies.exact.size === 0 && copies.normalized.size === 0) return result;
+  if (prepared.exact.length === 0 && prepared.normalized.length === 0) return result;
 
   const replacements: SpanReplacement[] = [];
 
-  // 1. Exact / punctuated secrets (longest first) with alphanumeric boundaries.
-  if (copies.exact.size > 0) {
-    const sortedExact = [...copies.exact].sort((a, b) => b[0].length - a[0].length);
-    for (const [copy, replacement] of sortedExact) {
-      let from = 0;
-      const startsAlnum = isAlnumCode(copy.charCodeAt(0));
-      const endsAlnum = isAlnumCode(copy.charCodeAt(copy.length - 1));
-      while (from <= result.length - copy.length) {
-        const idx = result.indexOf(copy, from);
-        if (idx === -1) break;
-        const end = idx + copy.length;
-        from = idx + 1;
-        if (startsAlnum && idx > 0 && isAlnumCode(result.charCodeAt(idx - 1))) continue;
-        if (endsAlnum && end < result.length && isAlnumCode(result.charCodeAt(end))) continue;
-        if (!overlapsExisting(replacements, idx, end)) {
-          replacements.push({ start: idx, end, replacement });
-        }
+  // 1. Exact / punctuated secrets (longest first, pre-sorted once) with alphanumeric boundaries.
+  for (const { copy, replacement, startsAlnum, endsAlnum } of prepared.exact) {
+    let from = 0;
+    while (from <= result.length - copy.length) {
+      const idx = result.indexOf(copy, from);
+      if (idx === -1) break;
+      const end = idx + copy.length;
+      from = idx + 1;
+      if (startsAlnum && idx > 0 && isAlnumCode(result.charCodeAt(idx - 1))) continue;
+      if (endsAlnum && end < result.length && isAlnumCode(result.charCodeAt(end))) continue;
+      if (!overlapsExisting(replacements, idx, end)) {
+        replacements.push({ start: idx, end, replacement });
       }
     }
   }
 
   // 2. Separator-tolerant, case-folded, prefix-aware normalized scan per chunk.
-  if (copies.normalized.size > 0) {
-    const sortedNormalized = [...copies.normalized.values()].sort((a, b) => b.form.length - a.form.length);
+  if (prepared.normalized.length > 0) {
     const n = result.length;
     let i = 0;
     while (i < n) {
@@ -472,7 +493,7 @@ function scrubText(text: string, copies: Copies): string {
       }
       if (chars.length < MIN_SCRUB_LENGTH) continue;
       const norm = chars.join("");
-      for (const entry of sortedNormalized) {
+      for (const entry of prepared.normalized) {
         if (entry.form.length > norm.length) continue;
         let from = 0;
         while (from <= norm.length - entry.form.length) {
@@ -503,31 +524,31 @@ function scrubText(text: string, copies: Copies): string {
   return out + result.slice(cursor);
 }
 
-function redactPolicyValue(value: unknown, copies: Copies, mode: PolicyCategory, depth: number): unknown {
+function redactPolicyValue(value: unknown, prepared: PreparedCopies, mode: PolicyCategory, depth: number): unknown {
   if (depth > MAX_POLICY_DEPTH) return REDACTED;
   if (typeof value === "string") {
     if (mode === "mask") return maskBankIdentifier(value);
     const parsed = parseEmbeddedJson(value);
     if (parsed !== undefined) {
-      const redacted = redactPolicyValue(parsed, copies, mode, depth + 1);
+      const redacted = redactPolicyValue(parsed, prepared, mode, depth + 1);
       // Re-serialize only when something was withheld: an untouched string
       // stays byte-identical (number formatting, big integers, spacing).
       if (JSON.stringify(redacted) !== JSON.stringify(parsed)) {
         return JSON.stringify(redacted, null, value.includes("\n") ? 2 : undefined);
       }
     }
-    return scrubText(value, copies);
+    return scrubText(value, prepared);
   }
   if (typeof value === "number") return mode === "mask" ? maskBankIdentifier(value) : value;
   if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return value.map((item) => redactPolicyValue(item, copies, mode, depth + 1));
+  if (Array.isArray(value)) return value.map((item) => redactPolicyValue(item, prepared, mode, depth + 1));
   const out: Record<string, unknown> = {};
   const inherited = mode === "mask" ? undefined : mode;
   for (const [key, item] of Object.entries(value)) {
     const category = inherited ?? policyOutputCategory(key);
     // Booleans and null carry no identifier (`hasSecret: true`, `iban: null`).
     if (category === "remove" && item !== null && typeof item !== "boolean") continue;
-    out[key] = redactPolicyValue(item, copies, category, depth + 1);
+    out[key] = redactPolicyValue(item, prepared, category, depth + 1);
   }
   return out;
 }
@@ -547,7 +568,7 @@ export function redactPolicyOutput<T>(result: T): T {
   if (result === null || typeof result !== "object") return result;
   const copies = createCopies();
   collectCopies(result, copies, undefined, 0);
-  return redactPolicyValue(result, copies, undefined, 0) as T;
+  return redactPolicyValue(result, prepareCopies(copies), undefined, 0) as T;
 }
 
 /** Recursively removes named fields from an object/array tree, IN PLACE. */
