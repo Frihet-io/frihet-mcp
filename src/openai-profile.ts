@@ -356,6 +356,8 @@ const PROFILE: OpenAIProfile = {
       "fiscalTreatment",
     ],
     create_quote: [
+      // #344: base-profile additions the reviewed ChatGPT contract (v6) does not offer.
+      "createClientIfMissing",
       "clientId",
       "clientTaxId",
       "clientAddress",
@@ -382,9 +384,10 @@ const PROFILE: OpenAIProfile = {
     // The base API has legacy defaults for these accounting choices. ChatGPT
     // must receive an explicit user choice instead of silently accepting them.
     create_expense: ["date", "taxDeductible"],
-    // #4299: the base tool made clientName optional (clientId can stand in); the
-    // reviewed contract has no clientId, so the name stays mandatory.
+    // #4299 / #344: the base tools made clientName optional (clientId can stand in);
+    // the reviewed v6 contract has no clientId, so the name stays mandatory.
     create_invoice: ["clientName"],
+    create_quote: ["clientName"],
   },
 
   // ── Output fields redacted ─────────────────────────────────────────
@@ -1670,7 +1673,9 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
     if (inputStrip && config.inputSchema) {
       config.inputSchema = stripReviewedInputFields(config.inputSchema, inputStrip);
     }
-    const requiredInput = (isV7 && name === "create_invoice") ? undefined : PROFILE.requireInputFields[name];
+    const requiredInput = (isV7 && (name === "create_invoice" || name === "create_quote"))
+      ? undefined
+      : PROFILE.requireInputFields[name];
     if (requiredInput && config.inputSchema) {
       config.inputSchema = requireReviewedInputFields(config.inputSchema, requiredInput);
     }
