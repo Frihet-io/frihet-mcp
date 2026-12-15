@@ -43,8 +43,17 @@ function stageMinimalCanaryRoot() {
     "src/a2a/a2a-mcp-bridge.ts",
     "docs/conformance/PHASE0-BASELINE.md",
     "workers/remote-mcp/package.json",
+    "workers/remote-mcp/package-lock.json",
+    "workers/remote-mcp/wrangler.toml",
+    "workers/remote-mcp/wrangler.claude.toml",
     "marketplace/openai-1.0.4/mcp.json",
+    "marketplace/openai-1.0.4/plugin.json",
+    "marketplace/openai-1.0.4/chatgpt-app-submission.json",
     "marketplace/openai-1.0.5/mcp.json",
+    "marketplace/openai-1.0.5/plugin.json",
+    "marketplace/openai-1.0.5/chatgpt-app-submission.json",
+    "marketplace/anthropic/claude-connector-listing.json",
+    "plugins/claude/frihet-erp/.claude-plugin/plugin.json",
   ]) {
     const dest = join(dir, rel);
     mkdirSync(dirname(dest), { recursive: true });
@@ -90,6 +99,25 @@ describe("verify-openai-v7-to-v8-upgrade", () => {
     assert.equal(parsed.ok, true);
     assert.equal(parsed.fromToolCount, 37);
     assert.equal(parsed.toToolCount, 52);
+
+    // Must fail closed (NOT false green) when dist/ runtime schemas are missing!
+    const noDistDir = makeTempDir("frihet-no-dist-");
+    cpSync(
+      join(REPO_ROOT, "marketplace/openai-1.0.4/chatgpt-app-submission.json"),
+      join(noDistDir, "marketplace/openai-1.0.4/chatgpt-app-submission.json"),
+      { recursive: true },
+    );
+    mkdirSync(join(noDistDir, "marketplace/openai-1.0.4/skills/clients-crm"), { recursive: true });
+    cpSync(
+      join(REPO_ROOT, "marketplace/openai-1.0.5/chatgpt-app-submission.json"),
+      join(noDistDir, "marketplace/openai-1.0.5/chatgpt-app-submission.json"),
+      { recursive: true },
+    );
+    mkdirSync(join(noDistDir, "marketplace/openai-1.0.5/skills/clients-crm"), { recursive: true });
+    const noDistReport = await verifyOpenAiV7ToV8Upgrade({ rootDir: noDistDir });
+    assert.equal(noDistReport.ok, false);
+    assert.equal(noDistReport.runtimeSchemasChecked, false);
+    assert.ok(noDistReport.baselineErrors.some((e) => e.includes("RUNTIME_SCHEMAS_MISSING")));
   });
 
   test("fails closed when a 1.0.4 tool is dropped in the 1.0.5 candidate", async () => {

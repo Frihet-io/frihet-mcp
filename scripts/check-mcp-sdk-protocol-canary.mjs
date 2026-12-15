@@ -142,10 +142,12 @@ export function checkMcpSdkProtocolCanary(options = {}) {
     }
   }
 
-  // Worker SDK pin parity if worker package.json exists
+  // Worker SDK pin & lockfile parity (fail-closed)
   let workerSdkSpec = null;
   const workerPkgText = readTextIfExists(join(rootDir, "workers/remote-mcp/package.json"));
-  if (workerPkgText !== null) {
+  if (workerPkgText === null) {
+    errors.push("MISSING_FILE: workers/remote-mcp/package.json");
+  } else {
     try {
       const workerPkg = JSON.parse(workerPkgText);
       workerSdkSpec = workerPkg?.dependencies?.["@modelcontextprotocol/sdk"] ?? null;
@@ -156,6 +158,32 @@ export function checkMcpSdkProtocolCanary(options = {}) {
       }
     } catch (err) {
       errors.push(`WORKER_PACKAGE_JSON_INVALID: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  const workerLockText = readTextIfExists(join(rootDir, "workers/remote-mcp/package-lock.json"));
+  if (workerLockText === null) {
+    errors.push("MISSING_FILE: workers/remote-mcp/package-lock.json");
+  } else {
+    try {
+      const workerLockJson = JSON.parse(workerLockText);
+      const workerLockSdk = workerLockJson?.packages?.["node_modules/@modelcontextprotocol/sdk"]?.version ?? null;
+      if (lockSdkVersion && workerLockSdk !== lockSdkVersion) {
+        errors.push(
+          `WORKER_LOCK_SDK_MISMATCH: workerLock=${JSON.stringify(workerLockSdk)}, rootLock=${JSON.stringify(lockSdkVersion)}`,
+        );
+      }
+      for (const v2Pkg of [
+        "@modelcontextprotocol/core",
+        "@modelcontextprotocol/server",
+        "@modelcontextprotocol/client",
+      ]) {
+        if (workerLockJson?.packages && Object.hasOwn(workerLockJson.packages, `node_modules/${v2Pkg}`)) {
+          errors.push(`WORKER_SDK_V2_UNREVIEWED_LOCKFILE_ENTRY: ${v2Pkg} present in workers/remote-mcp/package-lock.json`);
+        }
+      }
+    } catch (err) {
+      errors.push(`WORKER_PACKAGE_LOCK_INVALID: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
 
@@ -178,8 +206,10 @@ export function checkMcpSdkProtocolCanary(options = {}) {
     for (const forbidden of [
       "mcp-events-pulse",
       "a2a-mcp-bridge",
+      "mpp-economy-flows",
       "2026-07-28",
       "FRIHET_MCP_EVENTS_EXPERIMENTAL",
+      "FRIHET_MPP_EXPERIMENTAL",
       "A2A_PUBLIC_LIVE",
       "@modelcontextprotocol/server",
     ]) {
@@ -195,8 +225,10 @@ export function checkMcpSdkProtocolCanary(options = {}) {
     for (const forbidden of [
       "mcp-events-pulse",
       "a2a-mcp-bridge",
+      "mpp-economy-flows",
       "2026-07-28",
       "FRIHET_MCP_EVENTS_EXPERIMENTAL",
+      "FRIHET_MPP_EXPERIMENTAL",
       "A2A_PUBLIC_LIVE",
       "@modelcontextprotocol/server",
     ]) {
@@ -293,7 +325,10 @@ export function checkMcpSdkProtocolCanary(options = {}) {
   const scannedManifests = [];
   for (const rel of PRODUCTION_MANIFEST_RELS) {
     const content = readTextIfExists(join(rootDir, rel));
-    if (content === null) continue;
+    if (content === null) {
+      errors.push(`MISSING_MANIFEST: ${rel}`);
+      continue;
+    }
     scannedManifests.push(rel);
     for (const marker of MIXED_PROTOCOL_MARKERS) {
       if (content.includes(marker)) {

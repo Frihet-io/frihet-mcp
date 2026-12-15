@@ -93,6 +93,23 @@ function isTypeCompatible(fromProp, toProp) {
   } else if (Array.isArray(toProp.enum)) {
     return false;
   }
+  if (fromProp.items && toProp.items && !isTypeCompatible(fromProp.items, toProp.items)) {
+    return false;
+  }
+  if (fromProp.properties && toProp.properties && typeof fromProp.properties === "object" && typeof toProp.properties === "object") {
+    const fromNestedReq = new Set(Array.isArray(fromProp.required) ? fromProp.required : []);
+    const toNestedReq = new Set(Array.isArray(toProp.required) ? toProp.required : []);
+    for (const reqField of toNestedReq) {
+      if (!fromNestedReq.has(reqField)) return false;
+    }
+    for (const reqField of fromNestedReq) {
+      if (!toNestedReq.has(reqField)) return false;
+    }
+    for (const [key, nestedFrom] of Object.entries(fromProp.properties)) {
+      if (!Object.hasOwn(toProp.properties, key)) return false;
+      if (!isTypeCompatible(nestedFrom, toProp.properties[key])) return false;
+    }
+  }
   return true;
 }
 
@@ -158,6 +175,11 @@ export async function verifyOpenAiV7ToV8Upgrade(options = {}) {
 
   const breakingRequiredChanges = [];
   const annotationRegressions = [];
+  const schemaMissingTools = [];
+
+  if (options.useRuntimeSchemas !== false && runtimeSchemas === null) {
+    schemaMissingTools.push("RUNTIME_BUILD_MISSING");
+  }
 
   for (const name of fromToolNames) {
     if (!Object.hasOwn(toTools, name)) continue;
@@ -170,7 +192,9 @@ export async function verifyOpenAiV7ToV8Upgrade(options = {}) {
     const toSchema =
       toTool.inputSchema ?? runtimeSchemas?.v8Tools.get(name)?.inputSchema ?? null;
 
-    if (fromSchema && toSchema) {
+    if (!fromSchema || !toSchema) {
+      schemaMissingTools.push(name);
+    } else {
       const fromProps = fromSchema.properties ?? {};
       const toProps = toSchema.properties ?? {};
       const fromRequired = new Set(Array.isArray(fromSchema.required) ? fromSchema.required : []);
@@ -310,6 +334,28 @@ export async function verifyOpenAiV7ToV8Upgrade(options = {}) {
   }
   if (fromSkills.length === 0) {
     baselineErrors.push("Baseline submission defines 0 workflow skills");
+  }
+  if (runtimeSchemas !== null) {
+    for (const name of fromToolNames) {
+      if (!runtimeSchemas.v7Tools.has(name)) {
+        baselineErrors.push(`Runtime v7 composition missing submitted tool: ${name}`);
+      }
+    }
+    for (const name of toToolNames) {
+      if (!runtimeSchemas.v8Tools.has(name)) {
+        baselineErrors.push(`Runtime v8 composition missing submitted tool: ${name}`);
+      }
+    }
+  }
+  if (options.useRuntimeSchemas !== false && runtimeSchemas === null) {
+    baselineErrors.push(
+      "RUNTIME_SCHEMAS_MISSING: dist/server-composition.js or dist/demo-client.js not built (run npm run build first)",
+    );
+  }
+  for (const missingToolSchema of schemaMissingTools) {
+    if (missingToolSchema !== "RUNTIME_BUILD_MISSING") {
+      baselineErrors.push(`SCHEMA_MISSING: unable to resolve both v7 and v8 schemas for ${missingToolSchema}`);
+    }
   }
 
   const ok =

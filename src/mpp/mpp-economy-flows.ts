@@ -29,6 +29,7 @@ const SHA256_BLOCK_BYTES = 64;
 const LIVE_CREDENTIAL_PREFIXES = [
   "fri_live_",
   "frh_live_",
+  "rk_live_",
   "sk_live_",
   "pk_live_",
   "profile_live_",
@@ -322,8 +323,12 @@ export function assertShadowOnlyMppCredential(input: {
     throw new Error("Live credential or profile prefix detected in profileId; blocked by shadow-only boundary.");
   }
   if (input.credentialToken !== undefined) {
-    if (typeof input.credentialToken !== "string" || CONTROL_CHAR_RE.test(input.credentialToken)) {
-      throw new Error("MPP credentialToken must be a clean string when provided.");
+    if (
+      typeof input.credentialToken !== "string" ||
+      input.credentialToken.trim().length === 0 ||
+      CONTROL_CHAR_RE.test(input.credentialToken)
+    ) {
+      throw new Error("MPP credentialToken must be a clean non-empty string when provided.");
     }
     if (hasLiveCredentialPrefix(input.credentialToken)) {
       throw new Error("Live credential prefix detected in credentialToken; blocked by shadow-only boundary.");
@@ -562,7 +567,7 @@ export function negotiateAgentPayableInvoiceRepresentation(input: {
   const portalPaymentUrl = assertNonEmptyCleanString(invoice.portalPaymentUrl, "invoice.portalPaymentUrl");
   const totalMinorUnits = assertPositiveSafeInt(invoice.totalMinorUnits, "invoice.totalMinorUnits");
 
-  if (invoice.status === "draft" || invoice.status === "paid") {
+  if (invoice.status !== "sent" && invoice.status !== "overdue") {
     return {
       statusCode: 409,
       representation: "not_payable",
@@ -691,12 +696,14 @@ export function stageAgentPaymentReceiptForAccounting(input: {
     const mathValid = subtotalValid && taxValid && totalValid && inv.subtotalMinorUnits + inv.taxMinorUnits === inv.totalMinorUnits;
     amountMismatch = inv.totalMinorUnits !== receiptAmount;
 
+    const isCleanNonEmpty = (value: unknown): value is string =>
+      typeof value === "string" && value.trim().length > 0 && !CONTROL_CHAR_RE.test(value);
     const fieldsValid =
-      typeof inv.invoiceNumber === "string" && inv.invoiceNumber.trim().length > 0 &&
-      typeof inv.supplierTaxId === "string" && inv.supplierTaxId.trim().length > 0 &&
-      typeof inv.supplierName === "string" && inv.supplierName.trim().length > 0 &&
-      typeof inv.issueDate === "string" && inv.issueDate.trim().length > 0 &&
-      typeof inv.documentHash === "string" && inv.documentHash.trim().length > 0;
+      isCleanNonEmpty(inv.invoiceNumber) &&
+      isCleanNonEmpty(inv.supplierTaxId) &&
+      isCleanNonEmpty(inv.supplierName) &&
+      isCleanNonEmpty(inv.issueDate) &&
+      isCleanNonEmpty(inv.documentHash);
 
     if (inv.provenanceConfirmed === true && mathValid && !amountMismatch && fieldsValid) {
       isFiscalInvoice = true;
@@ -750,8 +757,8 @@ export function buildAgentWorkforceSpendRollup(input: {
 }): AgentWorkforceSpendRollup {
   const workspaceId = assertNonEmptyCleanString(input.workspaceId, "workspaceId");
   const totalsByCurrency: Partial<Record<"EUR" | "USD", number>> = {};
-  const byAgent: Record<string, AgentSpendGroupSummary> = {};
-  const byProject: Record<string, ProjectSpendGroupSummary> = {};
+  const byAgentMap = new Map<string, AgentSpendGroupSummary>();
+  const byProjectMap = new Map<string, ProjectSpendGroupSummary>();
   const agentProjects = new Map<string, Set<string>>();
 
   let totalRecords = 0;
@@ -778,7 +785,7 @@ export function buildAgentWorkforceSpendRollup(input: {
       missingFiscalInvoiceCount += 1;
     }
 
-    let agentSummary = byAgent[record.agentId];
+    let agentSummary = byAgentMap.get(record.agentId);
     if (!agentSummary) {
       agentSummary = {
         agentId: record.agentId,
@@ -787,7 +794,7 @@ export function buildAgentWorkforceSpendRollup(input: {
         count: 0,
         projects: [],
       };
-      byAgent[record.agentId] = agentSummary;
+      byAgentMap.set(record.agentId, agentSummary);
       agentProjects.set(record.agentId, new Set<string>());
     }
     agentSummary.totalMinorUnits += amountMinorUnits;
@@ -795,7 +802,7 @@ export function buildAgentWorkforceSpendRollup(input: {
     agentSummary.count += 1;
     agentProjects.get(record.agentId)?.add(record.projectId);
 
-    let projectSummary = byProject[record.projectId];
+    let projectSummary = byProjectMap.get(record.projectId);
     if (!projectSummary) {
       projectSummary = {
         projectId: record.projectId,
@@ -805,7 +812,7 @@ export function buildAgentWorkforceSpendRollup(input: {
         receiptOnlyCount: 0,
         fiscallyCompleteCount: 0,
       };
-      byProject[record.projectId] = projectSummary;
+      byProjectMap.set(record.projectId, projectSummary);
     }
     projectSummary.totalMinorUnits += amountMinorUnits;
     projectSummary.totalsByCurrency[currency] = (projectSummary.totalsByCurrency[currency] ?? 0) + amountMinorUnits;
@@ -817,9 +824,12 @@ export function buildAgentWorkforceSpendRollup(input: {
     }
   }
 
-  for (const [agentId, summary] of Object.entries(byAgent)) {
+  for (const [agentId, summary] of byAgentMap.entries()) {
     summary.projects = [...(agentProjects.get(agentId) ?? [])].sort();
   }
+
+  const byAgent = Object.fromEntries(byAgentMap) as Record<string, AgentSpendGroupSummary>;
+  const byProject = Object.fromEntries(byProjectMap) as Record<string, ProjectSpendGroupSummary>;
 
   return {
     workspaceId,
