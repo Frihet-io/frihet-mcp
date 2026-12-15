@@ -767,6 +767,7 @@ function buildReviewedOutputSchema(
   // transform, any, or unknown output.
   if (
     schema instanceof z.ZodString
+    || schema instanceof z.ZodStringFormat
     || schema instanceof z.ZodNumber
     || schema instanceof z.ZodBoolean
     || schema instanceof z.ZodLiteral

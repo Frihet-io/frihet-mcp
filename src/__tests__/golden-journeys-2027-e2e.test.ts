@@ -85,10 +85,10 @@ describe("2027 End-to-End Golden Business Journeys", () => {
     const seenKeys = new Map<string, Record<string, unknown>>();
     const api = makeJourneyClient({
       getBusinessContext: async () => ({ business: { name: "Nordic Studio", currency: "EUR" }, defaults: {}, plan: {} }),
-      getCurrentPeriod: async () => ({ fiscalYear: "2026", status: "open", dateRange: { from: "2026-01-01", to: "2026-12-31" } }),
-      listSeries: async () => ({ data: [{ id: "ser_main", name: "General", prefix: "FAC-", active: true, isDefault: true }], total: 1 }),
-      listInvoices: async () => ({
-        data: [
+      getCurrentPeriod: async () => ({ fiscalYear: "2026", fiscalYearStart: "01-01", status: "open", dateRange: { from: "2026-01-01", to: "2026-12-31" }, closing: null }),
+      listSeries: async () => ({ data: [{ id: "ser_main", name: "General", pattern: "FAC-{YYYY}-{N}", prefix: "FAC-", purpose: "ordinary", documentFamily: "complete" }] }),
+      listInvoices: async (q) => {
+        const all = [
           {
             id: "inv_nov_1",
             documentNumber: "FAC-101",
@@ -101,11 +101,10 @@ describe("2027 End-to-End Golden Business Journeys", () => {
             irpfRate: 7,
             items: [{ description: "Monthly Advisory", quantity: 1, unitPrice: 2000 }],
           },
-        ],
-        total: 1,
-        limit: 100,
-        offset: 0,
-      }),
+        ];
+        const filtered = all.filter((inv) => (!q?.from || inv.issueDate >= q.from) && (!q?.to || inv.issueDate <= q.to));
+        return { data: filtered, total: filtered.length, limit: 100, offset: 0 };
+      },
       getInvoice: async (id) => ({
         id,
         documentNumber: "FAC-101",
@@ -122,19 +121,27 @@ describe("2027 End-to-End Golden Business Journeys", () => {
       listRecurringInvoices: async () => ({
         data: [{ id: "rec_1", name: "Beta Support", clientId: "cli_beta", clientName: "Beta Lab", frequency: "monthly", nextRunDate: "2026-12-15", active: true, total: 800, currency: "EUR" }],
         total: 1,
+        limit: 10,
+        offset: 0,
       }),
       listTimeEntries: async () => ({
         data: [{ id: "tm_1", projectName: "Platform Migration", duration: 180, billable: true, invoiceId: null, status: "unbilled" }],
         total: 1,
+        limit: 10,
+        offset: 0,
       }),
       getTimeSummary: async () => ({ totalHours: 3, billableHours: 3, nonBillableHours: 0, billedHours: 0, unbilledHours: 3 }),
       listExpenses: async () => ({
         data: [{ id: "exp_bill_1", description: "Cloud Pass-through", amount: 150, currency: "EUR", date: "2026-12-03", shouldBeInvoiced: true, billedInvoiceId: null, markup: 10 }],
         total: 1,
+        limit: 10,
+        offset: 0,
       }),
       listQuotes: async () => ({
         data: [{ id: "q_acc_1", quoteNumber: "PRES-9", clientId: "cli_gamma", clientName: "Gamma SL", status: "accepted", total: 1200, currency: "EUR", issueDate: "2026-12-01" }],
         total: 1,
+        limit: 10,
+        offset: 0,
       }),
       getQuote: async () => ({
         id: "q_acc_1",
@@ -179,14 +186,14 @@ describe("2027 End-to-End Golden Business Journeys", () => {
       const plan = planRes.structuredContent as {
         mutationsExecuted: number;
         recurringTemplates: unknown[];
-        unbilledTimeSummary: { totalBillableHours: number };
+        unbilledTime: { totalBillableHours: number };
         billableExpenses: unknown[];
         acceptedUnconvertedQuotes: unknown[];
         availableSeries: unknown[];
       };
       assert.equal(plan.mutationsExecuted, 0);
       assert.equal(plan.recurringTemplates.length, 1);
-      assert.equal(plan.unbilledTimeSummary.totalBillableHours, 3);
+      assert.equal(plan.unbilledTime.totalBillableHours, 3);
       assert.equal(plan.billableExpenses.length, 1);
       assert.equal(plan.acceptedUnconvertedQuotes.length, 1);
       assert.equal(plan.availableSeries.length, 1);
@@ -223,8 +230,10 @@ describe("2027 End-to-End Golden Business Journeys", () => {
     const api = makeJourneyClient({
       getCurrentPeriod: async () => ({
         fiscalYear: "2026",
+        fiscalYearStart: "01-01",
         status: closedPeriod ? "closed" : "open",
         dateRange: { from: "2026-01-01", to: "2026-12-31" },
+        closing: null,
       }),
       createInvoice: async (payload) => {
         createCount++;
@@ -318,7 +327,7 @@ describe("2027 End-to-End Golden Business Journeys", () => {
         arguments: { quoteId: "q_1", confirm: true },
       });
       assert.equal(doubleConv.isError, true);
-      assert.match(firstText(doubleConv), /already been converted to invoice inv_from_q1/i);
+      assert.match(firstText(doubleConv), /already converted to invoice 'inv_from_q1'/i);
 
       const upd = await conn.client.callTool({
         name: "update_draft_invoice",
@@ -361,36 +370,48 @@ describe("2027 End-to-End Golden Business Journeys", () => {
           },
         ],
         total: 2,
+        limit: 10,
+        offset: 0,
       }),
       getInvoicePaymentLink: async (id) =>
         id === "inv_due_eur"
           ? {
               invoiceId: id,
+              invoiceNumber: "F-201",
+              status: "overdue",
               payable: true,
-              paymentState: "partially_paid",
-              paymentUrl: "https://pay.frihet.io/p/inv_due_eur",
+              unavailableReason: null,
+              paymentState: "ready" as const,
+              paymentUrl: "https://app.frihet.io/pay/ws_1/inv_due_eur/tok_1234567890abcdef",
               currency: "EUR",
-              invoiceTotal: 1210,
+              totalAmount: 1210,
               amountPaid: 400,
               amountDue: 810,
-              authoritySource: "payment_authority_v1",
-              authorityState: "verified",
+              authoritySource: "payment_authority_v1" as const,
+              authorityState: "verified" as const,
+              tokenPolicy: { version: "v1" as const, expires: false as const, revalidatesOnOpenAndPay: true as const },
+              observedAt: "2026-12-15T06:00:00Z",
             }
           : {
               invoiceId: id,
-              payable: null,
-              paymentState: "unknown",
+              invoiceNumber: "F-202",
+              status: "sent",
+              payable: false,
+              unavailableReason: "authority_state_unknown" as const,
+              paymentState: "unknown" as const,
               paymentUrl: null,
               currency: "USD",
-              invoiceTotal: 500,
+              totalAmount: 500,
               amountPaid: null,
               amountDue: null,
-              authoritySource: "invoice_only",
-              authorityState: "unknown",
+              authoritySource: "legacy_projection" as const,
+              authorityState: "unknown" as const,
+              tokenPolicy: { version: "v1" as const, expires: false as const, revalidatesOnOpenAndPay: true as const },
+              observedAt: "2026-12-15T06:00:00Z",
             },
       logClientActivity: async (_cid, body) => {
         loggedActivities.push(body);
-        return { id: "act_1", ...body };
+        return { id: "act_1", type: String(body.type ?? "email"), title: String(body.title ?? "Follow-up"), timestamp: "2026-12-15T06:00:00Z" };
       },
       createInvoice: async () => {
         checkoutSessionsCreated++;
@@ -418,7 +439,7 @@ describe("2027 End-to-End Golden Business Journeys", () => {
       assert.equal(sc.totalsByCurrency.length, 2, "Currencies EUR and USD must remain separate");
       const eurBucket = sc.totalsByCurrency.find((b) => b.currency === "EUR")!;
       assert.equal(eurBucket.verifiedAmountDueTotal, 810);
-      assert.equal(sc.priorityItems[0]?.authorizedPortalUrl, "https://pay.frihet.io/p/inv_due_eur");
+      assert.equal(sc.priorityItems[0]?.authorizedPortalUrl, "https://app.frihet.io/pay/ws_1/inv_due_eur/tok_1234567890abcdef");
 
       const linkRead = await conn.client.callTool({ name: "get_invoice_payment_link", arguments: { id: "inv_due_eur" } });
       assert.notEqual(linkRead.isError, true);
@@ -426,7 +447,7 @@ describe("2027 End-to-End Golden Business Journeys", () => {
 
       const act = await conn.client.callTool({
         name: "log_client_activity",
-        arguments: { clientId: "cli_1", type: "email", subject: "Gentle reminder F-201", confirm: true },
+        arguments: { clientId: "cli_1", type: "email", title: "Gentle reminder F-201", confirm: true },
       });
       assert.notEqual(act.isError, true);
       assert.equal(loggedActivities.length, 1);
@@ -438,11 +459,13 @@ describe("2027 End-to-End Golden Business Journeys", () => {
   test("J5: Multi-receipt Expense Document Inbox preflight + vendor resolution + idempotent creation", async () => {
     const created: Array<Record<string, unknown>> = [];
     const api = makeJourneyClient({
-      getCurrentPeriod: async () => ({ fiscalYear: "2026", status: "open", dateRange: { from: "2026-01-01", to: "2026-12-31" } }),
-      listVendors: async () => ({ data: [{ id: "ven_aws", name: "AWS Europe" }], total: 1 }),
+      getCurrentPeriod: async () => ({ fiscalYear: "2026", fiscalYearStart: "01-01", status: "open", dateRange: { from: "2026-01-01", to: "2026-12-31" }, closing: null }),
+      listVendors: async () => ({ data: [{ id: "ven_aws", name: "AWS Europe" }], total: 1, limit: 10, offset: 0 }),
       listExpenses: async () => ({
         data: [{ id: "exp_old", description: "AWS Nov", amount: 99, date: "2026-12-11", vendorId: "ven_aws" }],
         total: 1,
+        limit: 10,
+        offset: 0,
       }),
       createExpense: async (payload) => {
         created.push(payload);
@@ -499,10 +522,14 @@ describe("2027 End-to-End Golden Business Journeys", () => {
 
   test("J6: Cross-Workspace Context Search blocks NIF/IBAN lookups and returns clean deep-linked hits", async () => {
     const api = makeJourneyClient({
-      globalSearch: async ({ query }) => ({
-        query,
+      globalSearch: async ({ q, types, limit, offset }) => ({
+        query: q,
+        types: types ?? ["clients", "invoices"],
         total: 2,
-        results: [
+        limit: limit ?? 15,
+        offset: offset ?? 0,
+        hasMore: false,
+        data: [
           { type: "clients", id: "cli_acme", title: "Acme Global SL", subtitle: "Retainer client", status: "active", clientTaxId: "B99999999" },
           { type: "invoices", id: "inv_9", title: "FAC-2026-009", subtitle: "Acme Global SL", status: "overdue", date: "2026-12-01", total: 1500, currency: "EUR" },
         ],
@@ -543,6 +570,8 @@ describe("2027 End-to-End Golden Business Journeys", () => {
       listInvoices: async () => ({
         data: [{ id: "inv_d1", documentNumber: "F-01", clientName: "Acme", status: "draft", issueDate: "2026-12-14", total: 500, currency: "EUR" }],
         total: 1,
+        limit: 10,
+        offset: 0,
       }),
       updateInvoice: async () => {
         throw new FrihetApiError(409, "INVOICE_STATUS_PRECONDITION_FAILED", "No longer draft");
@@ -576,6 +605,8 @@ describe("2027 End-to-End Golden Business Journeys", () => {
       listInvoices: async () => ({
         data: [{ id: "inv_1", documentNumber: "F-10", clientId: "cli_1", clientName: "Acme", status: "sent", issueDate: "2026-12-01", total: 1000, currency: "EUR" }],
         total: 1,
+        limit: 10,
+        offset: 0,
       }),
     });
 

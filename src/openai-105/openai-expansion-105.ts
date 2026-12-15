@@ -1091,7 +1091,7 @@ export function registerOpenAI105CandidateTools(server: McpServer, client: IFrih
             }
 
             const created = await client.createInvoice(payload, retryIdempotencyKey);
-            const safeDoc = projectCreatedDraftRecord(created, {});
+            const safeDoc = projectCreatedDraftRecord(created, { externalEffects: [] });
             const createdId = typeof safeDoc.id === "string" ? safeDoc.id : null;
             const createdNumber = typeof safeDoc.invoiceNumber === "string"
               ? safeDoc.invoiceNumber
@@ -1600,7 +1600,8 @@ export function registerOpenAI105CandidateTools(server: McpServer, client: IFrih
               paymentState = typeof link.paymentState === "string" ? link.paymentState : null;
               authoritySource = typeof link.authoritySource === "string" ? link.authoritySource : null;
               authorityState = typeof link.authorityState === "string" ? link.authorityState : null;
-              authorizedPortalUrl = validatePortalPayUrl(link.paymentUrl, invoiceId);
+              const validatedPortalUrl = validatePortalPayUrl(link.paymentUrl, undefined, invoiceId);
+              authorizedPortalUrl = validatedPortalUrl.valid ? validatedPortalUrl.url : null;
               if (authorityState === "verified" && amountDue !== null) {
                 curBucket.hasAnyVerified = true;
                 curBucket.verifiedCount++;
