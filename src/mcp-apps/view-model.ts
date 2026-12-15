@@ -296,6 +296,27 @@ export function accumulateCurrencyBuckets(
 
 export function formatMoneyTriState(triState: TriStateAmount, locale: McpAppLocale): string {
   if (triState.kind === "missing") {
+    if (triState.reason === "draft_not_issued") {
+      return trLocale(locale, {
+        es: "No aplica",
+        en: "Not applicable",
+        sv: "Ej tillämpligt",
+        "pt-BR": "Não aplicável",
+        fr: "Non applicable",
+        de: "Nicht zutreffend",
+        it: "Non applicabile",
+        nb: "Ikke aktuelt",
+        da: "Ikke relevant",
+        fi: "Ei sovellu",
+        nl: "Niet van toepassing",
+        tr: "Geçerli değil",
+        pl: "Nie dotyczy",
+        ro: "Nu se aplică",
+        el: "Δεν ισχύει",
+        hu: "Nem alkalmazható",
+        ja: "対象外",
+      });
+    }
     return trLocale(locale, {
       es: "Sin dato",
       en: "Missing",
@@ -317,6 +338,27 @@ export function formatMoneyTriState(triState: TriStateAmount, locale: McpAppLoca
     });
   }
   if (triState.kind === "unavailable") {
+    if (triState.reason === "partial_paid_amount_unknown") {
+      return trLocale(locale, {
+        es: "Saldo parcial sin importe",
+        en: "Partial balance unknown",
+        sv: "Delsaldo okänt",
+        "pt-BR": "Saldo parcial desconhecido",
+        fr: "Solde partiel inconnu",
+        de: "Teilbetrag unbekannt",
+        it: "Saldo parziale sconosciuto",
+        nb: "Delbetaling ukjent",
+        da: "Delbetaling ukendt",
+        fi: "Osamaksu tuntematon",
+        nl: "Deelsaldo onbekend",
+        tr: "Kısmi bakiye bilinmiyor",
+        pl: "Nieznane saldo częściowe",
+        ro: "Sold parțial necunoscut",
+        el: "Άγνωστο μερικό υπόλοιπο",
+        hu: "Részösszeg ismeretlen",
+        ja: "一部入金残高不明",
+      });
+    }
     return trLocale(locale, {
       es: "No disponible",
       en: "Unavailable",
@@ -348,6 +390,7 @@ export function formatCurrencyScalar(amount: number, currency: string, locale: M
       currency: currency || "EUR",
       maximumFractionDigits: 2,
       minimumFractionDigits: 2,
+      useGrouping: "always" as unknown as boolean,
     }).format(amount);
   } catch {
     return `${amount.toFixed(2)} ${currency || "EUR"}`;

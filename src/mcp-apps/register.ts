@@ -218,7 +218,7 @@ export function registerMcpApps(
       inputSchema: z
         .object({
           invoiceId: z.string().trim().min(1).max(128).optional().describe("Inspect a single invoice in detail / Ver detalle de factura"),
-          status: z.enum(["draft", "sent", "paid", "overdue", "cancelled"]).optional().describe("Filter by invoice status / Filtrar por estado"),
+          status: z.enum(["draft", "sent", "partial", "paid", "overdue", "cancelled"]).optional().describe("Filter by invoice status / Filtrar por estado"),
           from: z.string().trim().max(32).optional().describe("Start date YYYY-MM-DD / Fecha inicio"),
           to: z.string().trim().max(32).optional().describe("End date YYYY-MM-DD / Fecha fin"),
           limit: z.number().int().min(1).max(25).optional().describe("Page size (1-25, default 10) / Tamaño de página"),

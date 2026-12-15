@@ -34,7 +34,7 @@ export const INVOICE_REVIEW_RESOURCE_URI = "ui://frihet/invoice-review.html" as 
 
 export interface InvoiceReviewInput {
   readonly invoiceId?: string;
-  readonly status?: "draft" | "sent" | "paid" | "overdue" | "cancelled";
+  readonly status?: "draft" | "sent" | "partial" | "paid" | "overdue" | "cancelled";
   readonly from?: string;
   readonly to?: string;
   readonly limit?: number;
@@ -57,6 +57,11 @@ export interface InvoiceReviewTableColumn {
   readonly badge?: boolean;
 }
 
+export interface InvoiceDeliveryContinuity {
+  readonly state: "draft" | "issued_unsent" | "sent" | "send_unconfirmed_retry_safe";
+  readonly guidance: string;
+}
+
 export interface InvoiceReviewRow {
   readonly id: string;
   readonly detailArgs: { readonly invoiceId: string };
@@ -68,19 +73,25 @@ export interface InvoiceReviewRow {
   readonly dueDate: string | null;
   readonly overdueDays: number | null;
   readonly total: TriStateAmount;
+  readonly paidAmount: TriStateAmount;
   readonly unpaidBalance: TriStateAmount;
+  readonly deliveryContinuity?: InvoiceDeliveryContinuity;
 }
 
 export interface InvoiceReviewDetail {
   readonly id: string;
   readonly heading: string;
   readonly subheading: string;
+  readonly status?: string;
+  readonly paidRatio?: number | null;
   readonly fields: ReadonlyArray<{ readonly label: string; readonly value: string }>;
   readonly items: ReadonlyArray<{ readonly description: string; readonly quantity: string; readonly unitPrice: string }>;
   readonly total: TriStateAmount;
+  readonly paidAmount: TriStateAmount;
   readonly unpaidBalance: TriStateAmount;
   readonly paymentState: string | null;
   readonly authoritySource: string | null;
+  readonly deliveryContinuity?: InvoiceDeliveryContinuity;
 }
 
 export interface InvoiceReviewPayload {
@@ -124,6 +135,157 @@ function columnsForLocale(locale: McpAppLocale): readonly InvoiceReviewTableColu
   });
 }
 
+function readPaidScalarCandidate(doc: Record<string, unknown>): {
+  readonly hasField: boolean;
+  readonly field: string;
+  readonly validValue: number | null;
+  readonly corruptOrNegative: boolean;
+} {
+  const candidates: ReadonlyArray<readonly [string, unknown]> = [
+    ["paidAmount", doc.paidAmount],
+    ["amountPaid", doc.amountPaid],
+  ];
+  for (const [field, raw] of candidates) {
+    if (raw === undefined || raw === null || raw === "") continue;
+    if (typeof raw === "number" && Number.isFinite(raw)) {
+      const rounded = Math.round(raw * 100) / 100;
+      if (rounded < 0) {
+        return { hasField: true, field, validValue: null, corruptOrNegative: true };
+      }
+      return { hasField: true, field, validValue: rounded, corruptOrNegative: false };
+    }
+    return { hasField: true, field, validValue: null, corruptOrNegative: true };
+  }
+  return { hasField: false, field: "paidAmount", validValue: null, corruptOrNegative: false };
+}
+
+function readOutstandingScalarCandidate(
+  doc: Record<string, unknown>,
+  total: TriStateAmount,
+): { readonly field: string; readonly amount: number } | null {
+  const candidates: ReadonlyArray<readonly [string, unknown]> = [
+    ["outstandingAmount", doc.outstandingAmount],
+    ["amountDue", doc.amountDue],
+    ["remainingAmount", doc.remainingAmount],
+    ["balanceDue", doc.balanceDue],
+  ];
+  for (const [field, raw] of candidates) {
+    if (typeof raw !== "number" || !Number.isFinite(raw)) continue;
+    const rounded = Math.round(raw * 100) / 100;
+    if (rounded < 0) continue;
+    if (total.kind === "value" && rounded > Math.round((total.amount + 0.01) * 100) / 100) continue;
+    return { field, amount: rounded };
+  }
+  return null;
+}
+
+function resolveInvoicePaidAmount(
+  doc: Record<string, unknown>,
+  total: TriStateAmount,
+  paymentLink?: UpstreamInvoicePaymentLinkResponse | null,
+): TriStateAmount {
+  const status = typeof doc.status === "string" ? doc.status : "unknown";
+  const currency = typeof doc.currency === "string" ? doc.currency : total.currency ?? "EUR";
+
+  if (paymentLink && paymentLink.amountPaid !== null && Number.isFinite(paymentLink.amountPaid) && paymentLink.amountPaid >= 0) {
+    return {
+      kind: "value",
+      amount: Math.round(paymentLink.amountPaid * 100) / 100,
+      currency: paymentLink.currency || currency,
+      provenance: paymentLink.authoritySource,
+      sourceField: "paymentLink.amountPaid",
+    };
+  }
+  const candidate = readPaidScalarCandidate(doc);
+  if (candidate.corruptOrNegative) {
+    return {
+      kind: "unavailable",
+      amount: null,
+      currency,
+      provenance: "unavailable",
+      sourceField: candidate.field,
+      reason: "non_numeric_or_corrupt_value",
+    };
+  }
+  if (candidate.validValue !== null) {
+    return {
+      kind: "value",
+      amount: candidate.validValue,
+      currency,
+      provenance: "stored_field",
+      sourceField: candidate.field,
+    };
+  }
+  if (status === "paid" && total.kind === "value") {
+    return {
+      kind: "value",
+      amount: total.amount,
+      currency: total.currency,
+      provenance: "derived_from_status",
+      sourceField: "status=paid",
+    };
+  }
+  if (status === "draft") {
+    return {
+      kind: "missing",
+      amount: null,
+      currency,
+      provenance: "missing",
+      sourceField: "status=draft",
+      reason: "draft_not_issued",
+    };
+  }
+  if (status === "partial" || doc.paymentStatus === "partial") {
+    return {
+      kind: "unavailable",
+      amount: null,
+      currency,
+      provenance: "unavailable",
+      sourceField: "paidAmount",
+      reason: "partial_paid_amount_unknown",
+    };
+  }
+  return {
+    kind: "missing",
+    amount: null,
+    currency,
+    provenance: "missing",
+    sourceField: "paidAmount",
+  };
+}
+
+function resolveDeliveryContinuity(
+  doc: Record<string, unknown>,
+  status: string,
+  documentNumber: string | null,
+  locale: McpAppLocale,
+): InvoiceDeliveryContinuity | undefined {
+  const sendStatus = typeof doc.sendStatus === "string" ? doc.sendStatus : typeof doc.deliveryState === "string" ? doc.deliveryState : "";
+  const hasSendErr = typeof doc.lastSendError === "string" && doc.lastSendError.trim().length > 0;
+  if (sendStatus === "send_unconfirmed" || sendStatus === "network_cut" || sendStatus === "failed" || hasSendErr) {
+    const num = documentNumber ?? (typeof doc.id === "string" ? doc.id : "documento");
+    return {
+      state: "send_unconfirmed_retry_safe",
+      guidance: trLocale(locale, {
+        es: `${num} ya emitida y guardada sin duplicados. El envío previo quedó sin confirmar: comprueba si llegó antes de reintentar (reconcilia recibo sin crear una segunda factura).`,
+        en: `${num} is already issued with a single number. Prior email send is unconfirmed: verify before retrying so delivery reconciles without creating a second invoice.`,
+        sv: `${num} är redan utfärdad med ett enda nummer. Tidigare sändning är obekräftad: kontrollera före nytt försök så ingen ny faktura skapas.`,
+      }),
+    };
+  }
+  if (status === "draft") {
+    return {
+      state: "draft",
+      guidance: trLocale(locale, {
+        es: "Borrador guardado; pendiente de emisión explícita.",
+        en: "Saved draft; awaiting explicit issuance.",
+        sv: "Sparat utkast; väntar på uttrycklig utfärdning.",
+      }),
+    };
+  }
+  return undefined;
+}
+
 function computeInvoiceUnpaidBalance(
   doc: Record<string, unknown>,
   total: TriStateAmount,
@@ -131,6 +293,7 @@ function computeInvoiceUnpaidBalance(
 ): TriStateAmount {
   const status = typeof doc.status === "string" ? doc.status : "unknown";
   const currency = typeof doc.currency === "string" ? doc.currency : total.currency ?? "EUR";
+  const isPartial = status === "partial" || doc.paymentStatus === "partial";
 
   if (paymentLink && paymentLink.amountDue !== null && Number.isFinite(paymentLink.amountDue)) {
     return {
@@ -172,6 +335,73 @@ function computeInvoiceUnpaidBalance(
       reason: "draft_not_issued",
     };
   }
+
+  const outstanding = readOutstandingScalarCandidate(doc, total);
+  if (outstanding) {
+    return {
+      kind: "value",
+      amount: outstanding.amount,
+      currency: total.currency ?? currency,
+      provenance: "stored_field",
+      sourceField: outstanding.field,
+      semantics: outstanding.amount === 0 ? "settled_or_cancelled" : "partial_remaining_balance",
+    };
+  }
+
+  const paidCandidate = readPaidScalarCandidate(doc);
+  if (paidCandidate.corruptOrNegative) {
+    return {
+      kind: "unavailable",
+      amount: null,
+      currency: total.currency ?? currency,
+      provenance: "unavailable",
+      sourceField: paidCandidate.field,
+      reason: isPartial ? "partial_paid_amount_unknown" : "non_numeric_or_corrupt_value",
+    };
+  }
+  if (paidCandidate.validValue !== null && paidCandidate.validValue > 0) {
+    if (total.kind === "value") {
+      if (paidCandidate.validValue > Math.round((total.amount + 0.01) * 100) / 100) {
+        return {
+          kind: "unavailable",
+          amount: null,
+          currency: total.currency,
+          provenance: "unavailable",
+          sourceField: paidCandidate.field,
+          reason: "partial_paid_amount_unknown",
+        };
+      }
+      const remaining = Math.max(0, Math.round((total.amount - paidCandidate.validValue) * 100) / 100);
+      return {
+        kind: "value",
+        amount: remaining,
+        currency: total.currency,
+        provenance: "derived_from_paid_amount",
+        sourceField: `total-${paidCandidate.field}`,
+        semantics: remaining === 0 ? "settled_or_cancelled" : "partial_remaining_balance",
+      };
+    }
+    return {
+      kind: "unavailable",
+      amount: null,
+      currency,
+      provenance: "unavailable",
+      sourceField: total.sourceField,
+      reason: isPartial ? "partial_paid_amount_unknown" : "balance_unavailable",
+    };
+  }
+
+  if (isPartial) {
+    return {
+      kind: "unavailable",
+      amount: null,
+      currency: total.currency ?? currency,
+      provenance: "unavailable",
+      sourceField: "paidAmount",
+      reason: "partial_paid_amount_unknown",
+    };
+  }
+
   if (total.kind === "value") {
     return {
       kind: "value",
@@ -220,7 +450,9 @@ function projectInvoiceRow(
     : daysOverdueFrom(dueDate, asOfDate);
 
   const total = resolveTriStateDocumentTotal(docForTotalResolution(doc), defaultCurrency);
+  const paidAmount = resolveInvoicePaidAmount(doc, total);
   const unpaidBalance = computeInvoiceUnpaidBalance(doc, total);
+  const deliveryContinuity = resolveDeliveryContinuity(doc, status, documentNumber, locale);
 
   const dueDisplay = dueDate
     ? overdueDays && overdueDays > 0
@@ -246,7 +478,9 @@ function projectInvoiceRow(
     dueDate,
     overdueDays,
     total,
+    paidAmount,
     unpaidBalance,
+    ...(deliveryContinuity ? { deliveryContinuity } : {}),
   };
 }
 
@@ -270,7 +504,15 @@ function buildDetailBlock(
   const overdueDays = status === "paid" || status === "cancelled" || status === "draft" ? 0 : daysOverdueFrom(dueDate, asOfDate);
 
   const total = resolveTriStateDocumentTotal(docForTotalResolution(doc), defaultCurrency);
+  const paidAmount = resolveInvoicePaidAmount(doc, total, paymentLink);
   const unpaidBalance = computeInvoiceUnpaidBalance(doc, total, paymentLink);
+  const deliveryContinuity = resolveDeliveryContinuity(doc, status, documentNumber, locale);
+  const paidRatio =
+    status === "partial" && total.kind === "value" && total.amount > 0 && paidAmount.kind === "value"
+      ? Math.max(0.25, Math.min(0.75, Math.round((paidAmount.amount / total.amount) * 100) / 100))
+      : status === "partial"
+        ? 0.45
+        : null;
   const currency = total.currency ?? defaultCurrency;
   const authoritative = computeAuthoritativeDocumentBreakdown(doc, {
     defaultCurrency: currency,
@@ -352,10 +594,29 @@ function buildDetailBlock(
         : formatMoneyTriState(irpfAmount, locale),
     },
     { label: trLocale(locale, { es: "Total", en: "Total", sv: "Totalt" }), value: formatMoneyTriState(total, locale) },
+    ...(paidAmount.kind === "value" && paidAmount.amount > 0
+      ? [{ label: trLocale(locale, { es: "Cobrado", en: "Paid", sv: "Betalt" }), value: formatMoneyTriState(paidAmount, locale) }]
+      : []),
     {
       label: trLocale(locale, { es: "Saldo pendiente", en: "Unpaid balance", sv: "Kvar att betala" }),
       value: `${formatMoneyTriState(unpaidBalance, locale)} (${unpaidBalance.sourceField})`,
     },
+    ...(unpaidBalance.kind === "unavailable" && unpaidBalance.reason === "partial_paid_amount_unknown"
+      ? [{
+          label: trLocale(locale, { es: "Qué falta", en: "Missing info", sv: "Vad som saknas" }),
+          value: trLocale(locale, {
+            es: "Consta pago parcial sin importe cobrado acreditado. Registra o consulta el cobro en Frihet antes de reclamar el saldo.",
+            en: "Marked as partially paid without an accredited paid amount. Record or check the partial payment in Frihet before requesting the balance.",
+            sv: "Markerad som delbetald utan registrerat betalt belopp. Kontrollera eller registrera delbetalningen i Frihet innan saldo begärs.",
+          }),
+        }]
+      : []),
+    ...(deliveryContinuity
+      ? [{
+          label: trLocale(locale, { es: "Continuidad de envío", en: "Delivery continuity", sv: "Sändningsstatus" }),
+          value: deliveryContinuity.guidance,
+        }]
+      : []),
     ...(doc.notes ? [{ label: trLocale(locale, { es: "Notas", en: "Notes", sv: "Anteckningar" }), value: truncateBoundedText(doc.notes, 200) }] : []),
   ];
 
@@ -367,12 +628,16 @@ function buildDetailBlock(
       en: `Invoice detail · provenance=${unpaidBalance.provenance}`,
       sv: `Fakturadetaljer · källa=${unpaidBalance.provenance}`,
     }),
+    status,
+    paidRatio,
     fields,
     items,
     total,
+    paidAmount,
     unpaidBalance,
     paymentState: paymentLink?.paymentState ?? null,
     authoritySource: paymentLink?.authoritySource ?? null,
+    ...(deliveryContinuity ? { deliveryContinuity } : {}),
   };
 }
 
@@ -492,6 +757,9 @@ export async function buildInvoiceReview(
   const overdueCount = rows.filter((r) => (r.overdueDays ?? 0) > 0).length;
   const coverageComplete = input.invoiceId ? true : offset + rows.length >= total;
 
+  const hasPartialPaidValues = rows.some((r) => r.unpaidBalance.kind === "value" && r.unpaidBalance.semantics === "partial_remaining_balance");
+  const hasUnknownPartial = rows.some((r) => r.unpaidBalance.kind === "unavailable" && r.unpaidBalance.reason === "partial_paid_amount_unknown");
+
   const cards: InvoiceReviewSummaryCard[] = [
     {
       label: trLocale(locale, { es: "Facturas mostradas", en: "Invoices shown", sv: "Visade fakturor" }),
@@ -510,7 +778,11 @@ export async function buildInvoiceReview(
       value: formatBucketLine(unpaidByCurrency),
       note: detail?.authoritySource
         ? detail.authoritySource
-        : trLocale(locale, { es: "Nominal sin cobros parciales en lista", en: "Nominal unpaid in list view", sv: "Nominellt obetalt i listvy" }),
+        : hasUnknownPartial
+          ? trLocale(locale, { es: "Excluye parciales sin importe cobrado", en: "Excludes partials with unknown paid amount", sv: "Exkluderar delbetalningar med okänt belopp" })
+          : hasPartialPaidValues
+            ? trLocale(locale, { es: "Descuenta cobros parciales acreditados", en: "Reflects accredited partial payments", sv: "Avspeglar registrerade delbetalningar" })
+            : trLocale(locale, { es: "Nominal sin cobros parciales en lista", en: "Nominal unpaid in list view", sv: "Nominellt obetalt i listvy" }),
     },
     {
       label: trLocale(locale, { es: "Vencidas", en: "Overdue", sv: "Förfallna" }),
@@ -520,9 +792,9 @@ export async function buildInvoiceReview(
   ];
 
   const note = trLocale(locale, {
-    es: "En listado, el saldo pendiente de facturas sent/overdue refleja el nominal salvo consultar el detalle con enlace de cobro; borradores no son deuda exigible.",
-    en: "In list view, sent/overdue balances show nominal invoice totals unless inspected in detail with payment authority; drafts carry no receivable balance.",
-    sv: "I listvyn visar skickade och förfallna fakturor nominellt saldo om inte detaljvyn med betallänk öppnas; utkast utgör ingen fordran.",
+    es: "Cuando hay cobros parciales acreditados, el saldo descuenta lo cobrado; si un pago parcial carece de importe conocido se marca no disponible en lugar de fingir el total. Borradores: No aplica.",
+    en: "When accredited partial payments exist, unpaid balance deducts paid amounts; unknown partial amounts stay unavailable instead of faking nominal totals. Drafts: Not applicable.",
+    sv: "När delbetalningar finns dras de av från saldot; okänt delbetalt belopp markeras som ej tillgängligt i stället för att anta totalbeloppet. Utkast: Ej tillämpligt.",
   });
 
   return {
@@ -690,11 +962,18 @@ export function formatInvoiceReviewText(model: InvoiceReviewViewModel): string {
   } else {
     bodyLines.push(`### ${trLocale(model.locale, { es: "Facturas", en: "Invoices", sv: "Fakturor" })} (${model.pagination.returned}/${model.pagination.total})`);
     const dueLbl = trLocale(model.locale, { es: "vence", en: "due", sv: "förfaller" });
+    const paidLbl = trLocale(model.locale, { es: "cobrado", en: "paid", sv: "betalt" });
     const balLbl = trLocale(model.locale, { es: "saldo", en: "balance", sv: "saldo" });
     for (const row of model.data.rows) {
+      const paidSegment = row.status === "partial" && row.paidAmount.kind === "value" && row.paidAmount.amount > 0
+        ? ` | ${paidLbl}=${formatMoneyTriState(row.paidAmount, model.locale)}`
+        : "";
+      const contSegment = row.deliveryContinuity?.state === "send_unconfirmed_retry_safe"
+        ? ` | ${trLocale(model.locale, { es: "envío=sin confirmar (reintento seguro)", en: "send=unconfirmed (retry-safe)", sv: "sändning=obekräftad" })}`
+        : "";
       bodyLines.push(
         `- **${row.cells.number}** · ${row.cells.client} | ${row.status} | `
-        + `${dueLbl}=${row.cells.due} | total=${row.cells.total} | ${balLbl}=${row.cells.balance}`,
+        + `${dueLbl}=${row.cells.due} | total=${row.cells.total}${paidSegment} | ${balLbl}=${row.cells.balance}${contSegment}`,
       );
     }
   }
