@@ -595,6 +595,8 @@ export const OPENAI_103_READ_ONLY_CANDIDATE_TOOLS: ReadonlySet<string> = new Set
 
 export interface ApplyOpenAIProfileOptions {
   candidateVersion?: OpenAIProfileCandidateVersion;
+  /** Opt-in: advertise `_meta["openai/profile"] = true` on `get_business_context` for multi-profile recognition. */
+  enableProfileToolMeta?: boolean;
 }
 
 export const OPENAI_WORKSPACE_WEBHOOK_EVENT_TOOLS: ReadonlySet<string> = new Set([
@@ -1568,6 +1570,9 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
     config._meta = {
       ...(config._meta ?? {}),
       securitySchemes: config.securitySchemes,
+      ...(options?.enableProfileToolMeta === true && name === "get_business_context"
+        ? { "openai/profile": true }
+        : {}),
     };
 
     // 3. Replace descriptions
