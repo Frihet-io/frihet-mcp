@@ -26,6 +26,7 @@ SKILLS = (
     "expenses-and-vendors",
     "clients-crm",
     "monthly-billing-and-codex",
+    "receivables-and-collections",
 )
 
 files = {

@@ -12,7 +12,7 @@ Work in the user's language across all 17 Frihet languages (`es`, `en`, `pt-BR`,
 
 ## Supported tools in this workflow
 
-- **Expenses (read-only):** `list_expenses`, `get_expense`, `review_expenses` (visual interactive MCP App `ui://frihet/expense-review.html` highlighting missing supplier/category metadata, deductibility, and possible duplicates + plain-text equivalent)
+- **Expenses & Multi-Receipt Inbox (read-only):** `prepare_expense_document_inbox` (1–20 receipt pre-flight with canonical `vendorId`, intra-batch & workspace ±3d deduplication, and `period_close_status` check), `list_expenses`, `get_expense`, `review_expenses` (visual interactive MCP App `ui://frihet/expense-review.html` highlighting missing supplier/category metadata, deductibility, and possible duplicates + plain-text equivalent), `period_close_status`
 - **Expenses (write, requires `confirm: true`):** `create_expense`, `update_expense`
 - **Suppliers / Vendors (read-only):** `search_vendors`, `list_vendors`, `get_vendor`
 - **Suppliers / Vendors (write, requires `confirm: true`):** `create_vendor`, `update_vendor`

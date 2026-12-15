@@ -64,7 +64,7 @@ const TOOL_FACTS = {
     "external event delivery, workspace notification, and any referral-credit award cannot be recalled",
   ),
   create_invoice: webhookWrite(
-    "creates a numbered invoice draft supporting optional clientId, createClientIfMissing, irpfRate, and idempotencyKey parameters, advances the workspace numbering counter, consumes monthly invoice usage, and returns a canonical fiscalBreakdown",
+    "creates a numbered invoice draft supporting optional clientId, createClientIfMissing, irpfRate, seriesId, and idempotencyKey parameters, advances the workspace numbering counter, consumes monthly invoice usage, and returns a canonical fiscalBreakdown",
     "send invoice-creation analytics to PostHog's analytics service only with the connected account's separate analytics consent in Frihet, deliver one or more resulting invoice-created or client-created events to active owner-configured endpoints, notify eligible workspace admins or accountants in-app and through Novu, and award referral activation credits to another Frihet account",
     "the numbering-counter advance, analytics and external event delivery, workspace notification, and any referral-credit award cannot be recalled",
   ),
@@ -90,6 +90,11 @@ const TOOL_FACTS = {
       "permanently removes only a clean draft with no delivery, response, attachment, or conversion evidence, refuses a protected draft, or cancels a non-draft quote",
     event: "a quote-updated event when a non-draft quote is cancelled",
   },
+  execute_monthly_billing_batch: webhookWrite(
+    "creates numbered invoice drafts for explicitly selected target-month billing clients after checking fiscal period locks, target-month duplicates, per-item confirmation, and per-item idempotency keys while recovering partial failures cleanly",
+    "advance the workspace numbering counter, consume monthly invoice usage, create draft invoices, deliver resulting invoice-created events to active owner-configured endpoints, and notify eligible workspace admins or accountants",
+    "the numbering-counter advance, monthly usage consumption, created draft records, and any external webhook or notification delivery cannot be recalled",
+  ),
   get_business_context: read("workspace defaults, plan usage, recent activity, and current-month totals"),
   get_business_period_summary: read(
     "issue-date cohort period summaries and month-over-month currency-safe comparisons covering issued billing, drafts, and tri-state expenses",
@@ -103,6 +108,9 @@ const TOOL_FACTS = {
   get_expense: read("one expense record"),
   get_invoice: read(
     "one invoice with its stored line items, dates, lifecycle status, and authoritative v7 fiscalBreakdown including withholdingStatus and netTotal",
+  ),
+  get_invoice_payment_link: read(
+    "only the already-stored client portal payment URL and payment status metadata for one invoice without creating Stripe Checkout sessions or moving funds",
   ),
   get_product: read("one product or service catalogue record"),
   get_quote: read(
@@ -123,6 +131,7 @@ const TOOL_FACTS = {
   ),
   list_products: read("the product and service catalogue"),
   list_quotes: read("the paginated quote list and selected status or date filters"),
+  list_series: read("workspace invoice and quote numbering series metadata including prefixes and active flags"),
   list_vendors: read(
     "the paginated vendor list through a reviewed DTO with no dedicated government-identifier or precise-address fields",
   ),
@@ -131,14 +140,24 @@ const TOOL_FACTS = {
     "deliver the resulting full client-updated event to active owner-configured endpoints for call, meeting, or email entries, while task entries do not update the parent client",
     "an external webhook delivery cannot be recalled",
   ),
+  period_close_status: read("accounting period lock status for a target fiscal month or year without modifying period state"),
+  prepare_expense_document_inbox: read(
+    "one to twenty extracted receipt payloads to match canonical vendors, check existing and intra-batch expense duplicates, verify accounting period locks, and build a staged pre-write review queue",
+  ),
   prepare_monthly_billing_plan: read(
-    "a read-only habitual-client monthly billing plan from recent issued invoices with target-month duplicate checks, fiscalBreakdown, and recommended idempotency keys",
+    "a read-only habitual-client monthly billing plan combining recent invoices, recurring templates, unbilled billable hours, billable expenses, accepted quotes, numbering series, and fiscal period lock status",
+  ),
+  prepare_receivables_collection_review: read(
+    "unpaid and overdue invoices with currency-separated nominal balances, stored client portal payment links when present, partial-payment status, and non-binding follow-up preparation without initiating money transfers",
   ),
   review_expenses: read(
     "an interactive visual expense review surface highlighting missing supplier or category metadata, deductibility, receipt provenance, and possible duplicates",
   ),
   review_invoices: read(
     "an interactive visual invoice review surface with separated currency buckets, due dates, nominal unpaid balance semantics, and authoritative breakdowns",
+  ),
+  review_monthly_billing: read(
+    "an interactive visual Monthly Billing Preparation Center unifying habitual clients, recurring templates, billable hours, billable expenses, and accepted quotes for explicit draft selection",
   ),
   review_today: read(
     "an interactive visual daily operational summary separating drafts, issued documents, nominal unpaid totals, priorities, and declared unknowns",
@@ -151,6 +170,9 @@ const TOOL_FACTS = {
   ),
   search_vendors: read(
     "commercial-name vendor matches across paginated workspace pages with explicit ambiguity, scan coverage, and recent expenses",
+  ),
+  search_workspace_context: read(
+    "cross-workspace commercial records matched by safe workspace search while rejecting tax-ID, IBAN, or payment-card queries",
   ),
   update_client: webhookWrite(
     "updates only the supplied fields on one client",
@@ -346,8 +368,8 @@ async function captureV8Surface() {
 }
 
 function buildSubmission(v8Tools) {
-  if (v8Tools.length !== 44) {
-    throw new Error(`Expected 44 v8 tools; got ${v8Tools.length}`);
+  if (v8Tools.length !== 52) {
+    throw new Error(`Expected 52 v8 tools; got ${v8Tools.length}`);
   }
   const capturedNames = v8Tools.map((t) => t.name).sort();
   const factNames = Object.keys(TOOL_FACTS).sort();
@@ -436,11 +458,19 @@ function buildSubmission(v8Tools) {
       expected_output_url: null,
     },
     {
-      description: "Launch an interactive visual review for today priorities, invoices, or expenses without running writes.",
-      user_prompt: "Open my visual invoice review in Frihet so I can inspect overdue totals and line items.",
+      description: "Launch an interactive visual review for monthly billing, invoices, expenses, or today priorities without running writes.",
+      user_prompt: "Open my visual Monthly Billing Preparation Center for 2026-12 so I can inspect recurring templates, billable hours, billable expenses, and accepted quotes.",
       file_attachment_urls: null,
-      tools_triggered: "review_invoices",
-      expected_output: "Renders the interactive Frihet invoice review MCP App along with a compact plain-text summary, currency-separated totals, nominal unpaid balance semantics, and zero executed writes.",
+      tools_triggered: "review_monthly_billing",
+      expected_output: "Renders the interactive Frihet Monthly Billing Preparation Center MCP App with explicit per-source staging, currency-separated totals, closed-period status, compact plain-text fallback, and zero executed writes.",
+      expected_output_url: null,
+    },
+    {
+      description: "Review overdue receivables and read-only stored client portal payment links without moving money.",
+      user_prompt: "Review unpaid and overdue invoices and check which ones already have a stored client payment link.",
+      file_attachment_urls: null,
+      tools_triggered: "prepare_receivables_collection_review",
+      expected_output: "Returns currency-separated nominal unpaid balances, partial-payment status, already-stored portal payment links only when stored on the invoice, and follow-up drafts without initiating bank or card transfers.",
       expected_output_url: null,
     },
   ];
@@ -479,7 +509,7 @@ function buildSubmission(v8Tools) {
       display_name: "Frihet",
       subtitle: "Invoices, expenses, CRM & ERP",
       description:
-        "Invoices, quotes, expenses, products, and clients in one place. Business without drama.\n\nRun daily operations from ChatGPT and Codex with your connected Frihet workspace — built for businesses and organizations of any size, in any country, in any language. Frihet includes five guided workflows: interactive visual reviews for Today priorities and multi-currency comparisons, numbered invoice and quote drafts with authoritative tax and withholding totals, monthly habitual-client billing plans alongside atomic draft editing, quote conversion, and invoice cloning, dated expenses with pre-write duplicate checks and deductibility tracking, and commercial client and supplier CRM search.\n\nSign in securely with your Frihet account via OAuth (no API key required). Every write creates or updates internal records or drafts only after explicit confirmation, supports idempotent invoice and expense creation, and discloses lasting workspace effects: creating a draft reserves a document number and advances the numbering counter (invoice drafts also count toward monthly invoice usage), and confirmed writes may create or link clients or suppliers, deliver events to webhooks configured by the workspace owner, notify eligible workspace admins or accountants, award referral credits, or record minimized EU-hosted invoice-creation analytics only when analytics consent is enabled separately in Frihet.\n\nScope and limits: this connector works with internal workspace records and stored payment status or dates only. It does not move money, execute bank or card transfers, send final invoice emails, file tax returns, or access banking, payroll, or HR data.",
+        "Invoices, quotes, expenses, products, and clients in one place. Business without drama.\n\nRun complete business cycles from ChatGPT and Codex with your connected Frihet workspace — built for businesses and organizations of any size, in any country, in any language. Frihet includes six guided workflows: interactive visual reviews for Today priorities and multi-currency comparisons, a Monthly Billing Preparation Center combining habitual clients, recurring templates, unbilled billable hours, billable expenses, and accepted quotes alongside atomic draft editing, quote conversion, and batch execution, accounts-receivable tracking with read-only stored payment links, multi-receipt expense inbox checks with canonical vendor matching, and cross-workspace commercial CRM search.\n\nSign in securely with your Frihet account via OAuth (no API key required). Every write creates or updates internal records or drafts only after explicit confirmation, supports idempotent invoice, batch billing, and expense creation, and discloses lasting workspace effects: creating a draft reserves a document number and advances the numbering counter (invoice drafts also count toward monthly invoice usage), and confirmed writes may create or link clients or suppliers, deliver events to webhooks configured by the workspace owner, notify eligible workspace admins or accountants, award referral credits, or record minimized EU-hosted invoice-creation analytics only when analytics consent is enabled separately in Frihet.\n\nScope and limits: this connector works with internal workspace records, stored payment links, and stored payment status or dates only. It does not move money, execute bank or card transfers, create Checkout sessions, send final invoice emails, file tax returns, or access banking or payroll execution.",
       category: "BUSINESS",
     },
     tools,
@@ -543,10 +573,10 @@ function buildPlugin(submission) {
           developerName: "Frihet",
           category: "Business & Operations",
           capabilities: [
+            "Monthly Billing Preparation Center and batch draft execution",
             "Interactive visual reviews for Today, invoices, and expenses",
-            "Monthly habitual-client billing plans and atomic draft lifecycle",
-            "Numbered invoice and quote drafts with exact tax and withholding totals",
-            "Commercial client/vendor CRM search and duplicate-safe expenses",
+            "Receivables tracking with stored payment links and quote conversion",
+            "Multi-receipt expense inbox, duplicate guards, and workspace search",
           ],
           websiteURL: "https://www.frihet.io",
           supportURL: "https://openai-mcp.frihet.io/support",
@@ -573,7 +603,7 @@ function buildPlugin(submission) {
         publication: {
           countries: [],
           release_notes:
-            "Frihet connector for ChatGPT & Codex, package 1.0.5 (v8). Preserves worldwide directory distribution (publication.countries: []) and 17-language localization while expanding from 37 to 44 reviewed tools: adds 3 decoupled 17-locale OpenAI-safe MCP Apps (review_today, review_invoices, review_expenses; excluding banking reconciliation), 4 billing & draft-lifecycle tools (prepare_monthly_billing_plan, atomic CAS update_draft_invoice, convert_quote_to_draft_invoice, clone_invoice_to_draft), pre-write expense duplicate & idempotency guards with canonical vendorId, canonical appUrl deep links, and 5 guided skills. Legal controller and trademark ownership (Frihet is the trade name owned and operated in Spain by VICTOR BERTHELIUS PATO) remain accredited on /privacy, /support, /es/terms, and these reviewer release notes.",
+            "Frihet connector for ChatGPT & Codex, package 1.0.5+ (v8). Preserves worldwide directory distribution (publication.countries: []) and 17-language localization while expanding from 37 to 52 reviewed tools: adds 4 decoupled 17-locale OpenAI-safe MCP Apps 2.0 (review_today, review_invoices, review_expenses, review_monthly_billing; excluding banking reconciliation), full Monthly Billing Preparation Center (prepare_monthly_billing_plan, execute_monthly_billing_batch, list_series, period_close_status, seriesId on create_invoice/clone_invoice_to_draft, double-conversion guarded convert_quote_to_draft_invoice, atomic CAS update_draft_invoice), accounts-receivable collection & read-only stored payment link tools (prepare_receivables_collection_review, get_invoice_payment_link), multi-receipt expense inbox (prepare_expense_document_inbox), safe global search (search_workspace_context), canonical appUrl deep links, and 6 guided skills. Legal controller and trademark ownership (Frihet is the trade name owned and operated in Spain by VICTOR BERTHELIUS PATO) remain accredited on /privacy, /support, /es/terms, and these reviewer release notes.",
           translations: TRANSLATIONS_16,
         },
       },

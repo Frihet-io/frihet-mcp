@@ -13,10 +13,10 @@ Work in the user's language across all 17 Frihet languages (`es`, `en`, `pt-BR`,
 
 ## Supported tools in this workflow
 
-- **Workspace orientation & operational intelligence (read-only):** `get_business_context`, `get_daily_operational_brief`, `get_business_period_summary`, `review_today` (visual interactive MCP App `ui://frihet/today-summary.html` across 17 UI locales + plain-text equivalent)
+- **Workspace orientation & operational intelligence (read-only):** `get_business_context`, `get_daily_operational_brief`, `get_business_period_summary`, `review_today` (visual interactive MCP App `ui://frihet/today-summary.html` across 17 UI locales + plain-text equivalent), `search_workspace_context` (closed cross-workspace entity search refusing tax IDs/IBANs), `period_close_status` (check fiscal year open/closed state)
 - **Product & service catalogue (read-only):** `list_products`, `get_product`
 - **Product & service catalogue (write, requires `confirm: true`):** `create_product`, `update_product`
-- **Cross-workspace read helpers (when a broader overview is requested):** `list_invoices`, `list_quotes`, `list_expenses`, `list_clients`, `list_vendors`, `search_clients`, `search_vendors`, `prepare_monthly_billing_plan`, `review_invoices`, `review_expenses`
+- **Cross-workspace read helpers (when a broader overview is requested):** `list_invoices`, `list_quotes`, `list_expenses`, `list_clients`, `list_vendors`, `search_clients`, `search_vendors`, `prepare_monthly_billing_plan`, `review_monthly_billing`, `review_invoices`, `review_expenses`, `prepare_receivables_collection_review`
 
 ## 1. Capability orientation vs. workspace data inspection
 
@@ -24,12 +24,13 @@ Always distinguish a **generic capability question** from an **authenticated wor
 
 ### A. Generic capability & welcome questions (*"What can Frihet do?"*, *"How do I use this plugin?"*, *"¿Qué puede hacer Frihet?"*)
 - **Do NOT call `get_business_context` or any other MCP tool.** A generic question about plugin capabilities, setup, or limits must never read private workspace records.
-- Answer directly in the user's language by summarizing the five guided workflows and offering ready-to-use prompts:
-  1. **Workspace, Daily Brief & Catalogue (`frihet-workspace`):** *"What deserves my attention today in my business?"* / *"Compare this month with last month."* / *"Show me my active products and services."*
-  2. **Invoices & Quotes (`invoices-and-quotes`):** *"Show me my draft invoices."* / *"Prepare a draft invoice for Acme."*
-  3. **Monthly Billing & Draft Lifecycle (`monthly-billing-and-codex`):** *"Prepare this month's billing plan for my habitual clients."* / *"Clone last month's invoice or convert a quote into a draft."*
-  4. **Expenses & Suppliers (`expenses-and-vendors`):** *"Search vendor Cloud Hosting and show recent expenses."* / *"Record an office supplies expense."*
-  5. **Clients & CRM (`clients-crm`):** *"I have a meeting with Acme; prepare a client briefing."* / *"Log a call with client Acme."*
+- Answer directly in the user's language by summarizing the six guided workflows and offering ready-to-use prompts:
+  1. **Workspace, Daily Brief & Catalogue (`frihet-workspace`):** *"What deserves my attention today in my business?"* / *"Find everything related to Acme across my workspace."*
+  2. **Invoices & Quotes (`invoices-and-quotes`):** *"Show me my draft invoices."* / *"Which invoice numbering series do I have?"*
+  3. **Monthly Billing Preparation Center (`monthly-billing-and-codex`):** *"Prepare everything I need to bill this month."* / *"Review recurring templates, unbilled hours, and accepted quotes."*
+  4. **Receivables & Collections (`receivables-and-collections`):** *"Which overdue invoices have partial payments and verified payment links?"*
+  5. **Expenses, Multi-Receipt Inbox & Suppliers (`expenses-and-vendors`):** *"Check these 4 receipts for duplicates before recording them."*
+  6. **Clients & CRM (`clients-crm`):** *"I have a meeting with Acme; prepare a client briefing."* / *"Log a call with client Acme."*
 - State the operational boundary briefly: read tools run only when you ask to inspect workspace records; write tools require explicit authorization (`confirm: true`) and only create or update internal records and drafts.
 
 ### B. Daily operational priorities (*"What deserves my attention today?"*, *"¿Qué merece mi atención hoy?"*, *"What should I review today and why?"*)
