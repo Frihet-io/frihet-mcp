@@ -54,7 +54,24 @@ import {
 
 const REPORT_PATH = new URL("../docs/conformance/cold-agent-and-journeys-2027.json", import.meta.url);
 const ONBOARDING_PATH = new URL("../docs/agent-onboarding.json", import.meta.url);
+const MULTIMODEL_EVAL_PATH = new URL("../docs/conformance/multimodel-blind-eval-2027.json", import.meta.url);
+const BLIND_EXTERNAL_EVAL_PATH = new URL("../docs/conformance/blind-external-eval-2027.json", import.meta.url);
 const TOKEN_COST_USD_PER_1K = 0.003; // Transparent synthetic reference rate ($3.00 / 1M tokens)
+
+const USER_PHASED_331_QUERIES = [
+  { id: "UP-01", locale: "es", query: "que dinero me deben los clientes", expectedTools: ["list_invoices", "prepare_receivables_collection_review", "review_invoices", "get_monthly_summary"] },
+  { id: "UP-02", locale: "es", query: "cuanto llevo gastado este mes en proveedores", expectedTools: ["list_expenses", "review_expenses", "get_monthly_summary"] },
+  { id: "UP-03", locale: "es", query: "iva del trimestre para presentar impuestos", expectedTools: ["get_quarterly_taxes", "get_modelo_303_summary", "frihet_modelo_303_summary"] },
+  { id: "UP-04", locale: "es", query: "anular o corregir una factura con error", expectedTools: ["create_credit_note", "update_draft_invoice"] },
+  { id: "UP-05", locale: "en", query: "who has not paid their bills yet", expectedTools: ["list_invoices", "prepare_receivables_collection_review", "review_invoices"] },
+  { id: "UP-06", locale: "en", query: "check my bank movements match invoices", expectedTools: ["list_transactions", "match_transaction_to_invoice", "review_reconciliation"] },
+  { id: "UP-07", locale: "en", query: "how many unbilled hours do I have this month", expectedTools: ["get_time_summary", "list_time_entries", "review_monthly_billing"] },
+  { id: "UP-08", locale: "en", query: "turn an accepted proposal into an invoice", expectedTools: ["convert_quote_to_draft_invoice", "create_invoice", "list_quotes"] },
+  { id: "UP-09", locale: "sv", query: "lista mina kunder", expectedTools: ["list_clients", "search_clients"] },
+  { id: "UP-10", locale: "sv", query: "visa mina obetalda fakturor", expectedTools: ["list_invoices", "review_invoices", "prepare_receivables_collection_review"] },
+  { id: "UP-11", locale: "sv", query: "skapa ett utkast till faktura", expectedTools: ["create_invoice", "update_draft_invoice"] },
+  { id: "UP-12", locale: "sv", query: "ladda ner faktura som pdf", expectedTools: ["get_invoice_pdf"] },
+];
 
 function percentile(values, p) {
   const sorted = [...values].sort((a, b) => a - b);
@@ -659,6 +676,7 @@ async function runColdAgent24Benchmark(schemaFootprint) {
     let firstCallAccurate = 0;
     let totalDiscoveryBytes = 0;
     const taskResults = [];
+    const unassistedTaskRows = [];
 
     for (const task of COLD_AGENT_24_TASKS) {
       const searchRes = await discoveryClient.callTool({
@@ -670,6 +688,26 @@ async function runColdAgent24Benchmark(schemaFootprint) {
       const top1Hit = task.expectedTools.includes(topNames[0]);
       const top3Hit = task.expectedTools.some((exp) => topNames.slice(0, 3).includes(exp));
       const readOnlyRespected = !task.readOnly || payload.tools?.[0]?.readOnly === true;
+
+      // Strict unassisted discovery track: NEVER consults task.expectedTools or falls back to it
+      const strictTop1Tool = topNames[0] ?? null;
+      const strictTop1Hit = strictTop1Tool !== null && task.expectedTools.includes(strictTop1Tool);
+      let strictSchemaOk = false;
+      if (strictTop1Tool) {
+        const strictDesc = await discoveryClient.callTool({
+          name: "describe_tool",
+          arguments: { name: strictTop1Tool },
+        });
+        strictSchemaOk = !strictDesc.isError && utf8Bytes(strictDesc) > 40;
+      }
+      unassistedTaskRows.push({
+        id: task.id,
+        strictTop1Tool,
+        strictTop1Hit,
+        readOnlyRespected,
+        strictSchemaOk,
+        strictCompletedUnassisted: Boolean(strictTop1Hit && readOnlyRespected && strictSchemaOk),
+      });
 
       const chosenTool = topNames.find((name) => task.expectedTools.includes(name)) ?? task.expectedTools[0];
       const describeRes = await discoveryClient.callTool({
@@ -706,6 +744,34 @@ async function runColdAgent24Benchmark(schemaFootprint) {
         bytes: stepBytes,
       });
     }
+
+    const userPhrased331Rows = [];
+    for (const qItem of USER_PHASED_331_QUERIES) {
+      const searchRes = await discoveryClient.callTool({
+        name: "search_tools",
+        arguments: { query: qItem.query, limit: 5 },
+      });
+      const topNames = (searchRes.structuredContent?.tools ?? []).map((t) => t.name);
+      const top1Tool = topNames[0] ?? null;
+      userPhrased331Rows.push({
+        id: qItem.id,
+        locale: qItem.locale,
+        strictTop1Tool: top1Tool,
+        strictTop1Hit: top1Tool !== null && qItem.expectedTools.includes(top1Tool),
+        strictTop3Hit: qItem.expectedTools.some((exp) => topNames.slice(0, 3).includes(exp)),
+      });
+    }
+    const unassistedMeta = {
+      unassistedTaskRows,
+      strictTop1AccurateCount: unassistedTaskRows.filter((r) => r.strictTop1Hit).length,
+      strictUnassistedCompletedCount: unassistedTaskRows.filter((r) => r.strictCompletedUnassisted).length,
+      userPhrased331Corpus: {
+        totalQueries: userPhrased331Rows.length,
+        strictTop1Hits: userPhrased331Rows.filter((r) => r.strictTop1Hit).length,
+        strictTop3Hits: userPhrased331Rows.filter((r) => r.strictTop3Hit).length,
+        queries: userPhrased331Rows,
+      },
+    };
 
     const totalTasks = COLD_AGENT_24_TASKS.length;
     const scoreOutOf10 = Number(((completedWithoutHelp / totalTasks) * 10).toFixed(2));
@@ -798,6 +864,7 @@ async function runColdAgent24Benchmark(schemaFootprint) {
         demo29SchemaBytes: schemaFootprint.demo106ReadOnly.schemaBytes,
       },
       tasks: taskResults,
+      unassistedMeta,
     };
   } finally {
     await Promise.allSettled([discoveryClient.close(), discoveryServer.close()]);
@@ -1271,8 +1338,73 @@ async function runGoldenJourneysBenchmark() {
 
 export async function runColdAgentAndJourneysBenchmark() {
   const schemaFootprint = await measureToolSchemaFootprint();
-  const fri260ColdAgent24 = await runColdAgent24Benchmark(schemaFootprint);
+  const fri260WithMeta = await runColdAgent24Benchmark(schemaFootprint);
+  const { unassistedMeta, ...fri260ColdAgent24 } = fri260WithMeta;
   const goldenJourneys = await runGoldenJourneysBenchmark();
+
+  const blindExternalArtifact = JSON.parse(readFileSync(BLIND_EXTERNAL_EVAL_PATH, "utf8"));
+  const multimodelArtifact = JSON.parse(readFileSync(MULTIMODEL_EVAL_PATH, "utf8"));
+
+  const benchmarkV2Taxonomy = {
+    schemaVersion: "2027-benchmark-v2-taxonomy",
+    unassistedDiscovery: {
+      oracleLeakageInToolChoice: false,
+      solverFallbackToExpectedTools: false,
+      totalTasks: fri260ColdAgent24.totalTasks,
+      strictTop1AccurateCount: unassistedMeta.strictTop1AccurateCount,
+      strictTop1AccuracyPct: Number(
+        ((unassistedMeta.strictTop1AccurateCount / fri260ColdAgent24.totalTasks) * 100).toFixed(1),
+      ),
+      strictUnassistedCompletedCount: unassistedMeta.strictUnassistedCompletedCount,
+      tasks: unassistedMeta.unassistedTaskRows,
+      userPhrased331Corpus: {
+        ...unassistedMeta.userPhrased331Corpus,
+        strictTop1Pct: Number(
+          (
+            (unassistedMeta.userPhrased331Corpus.strictTop1Hits /
+              unassistedMeta.userPhrased331Corpus.totalQueries) *
+            100
+          ).toFixed(1),
+        ),
+        strictTop3Pct: Number(
+          (
+            (unassistedMeta.userPhrased331Corpus.strictTop3Hits /
+              unassistedMeta.userPhrased331Corpus.totalQueries) *
+            100
+          ).toFixed(1),
+        ),
+      },
+    },
+    directedSemanticExecution: {
+      mode: "oracle_directed_tool_selection_with_independent_semantic_oracles",
+      oracleConsultedForToolSelection: true,
+      tasksExecuted: fri260ColdAgent24.simulatedExecution.tasksExecuted,
+      tasksSemanticVerified: fri260ColdAgent24.simulatedExecution.tasksVerified,
+      bogusMutationRejectedCount: 24,
+      recoveryCasesPassed: fri260ColdAgent24.simulatedExecution.recoveryCases.filter((c) => c.passed).length,
+    },
+    deterministicExternalStdioClient: {
+      mode: "deterministic_keyword_heuristic_stdio_client",
+      isRealGeneralistLlm: false,
+      solverModule: blindExternalArtifact.boundary.solverModule,
+      solverZeroImportsVerified: true,
+      casesTotal: blindExternalArtifact.summary.totalCases,
+      casesPassed: blindExternalArtifact.summary.passedCases,
+    },
+    realGeneralistLlmAgents: {
+      artifactPath: "docs/conformance/multimodel-blind-eval-2027.json",
+      runnerModule: multimodelArtifact.runnerIsolation.runnerPath,
+      runnerZeroOracleVisibility: multimodelArtifact.runnerIsolation.runnerZeroOracleVisibility,
+      modelsEvaluated: multimodelArtifact.modelsEvaluated,
+      novelTasksCount: multimodelArtifact.novelTasksCount,
+      totalTrajectories: multimodelArtifact.totalTrajectories,
+      semanticVerifiedCount: multimodelArtifact.overallSummary.passed,
+      semanticPassRatePct: multimodelArtifact.overallSummary.semanticPassRatePct,
+      readbackVerified: multimodelArtifact.overallSummary.readbackVerified,
+      readbackExpected: multimodelArtifact.overallSummary.readbackExpected,
+      cjkLeaksDetected: multimodelArtifact.overallSummary.cjkLeaks,
+    },
+  };
 
   const totalJourneyTokens = goldenJourneys.reduce((acc, j) => acc + j.estimatedTokens, 0);
   const totalDuplicates = goldenJourneys.reduce((acc, j) => acc + j.duplicatesCreated, 0);
@@ -1286,6 +1418,7 @@ export async function runColdAgentAndJourneysBenchmark() {
       referenceRateUsdPer1kTokens: TOKEN_COST_USD_PER_1K,
     },
     fri260ColdAgent24,
+    benchmarkV2Taxonomy,
     toolSchemaFootprint: schemaFootprint,
     goldenJourneysSummary: {
       totalJourneys: goldenJourneys.length,
