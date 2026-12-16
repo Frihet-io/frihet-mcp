@@ -26,9 +26,9 @@
     "realTarballPack": {
       "targetVersion": "3.1.0",
       "tarballFilename": "frihet-mcp-server-3.1.0.tgz",
-      "tarballBytes": 625429,
-      "tarballSha256": "6572ce7af9d2624ab5c38056bcb6efdbeafa9963a212b73b20a59a608ff3292a",
-      "contentMerkleSha256": "db6fad8f0eea7089584623cd66b0345c5fcf86b1f2195ba927e5ca2cd7d34ccb",
+      "tarballBytes": 625443,
+      "tarballSha256": "1435fafb2ce39872b6ccfa2f383d0bb2d34d9ae2dcb3bda0fe26a9954155f964",
+      "contentMerkleSha256": "4eb5e34b94e931b73841822464dbc1bfc336e704934addee28fa6bad115ac7fb",
       "reproducibleAcrossTwoCleanPacks": true,
       "entryCount": 206,
       "transitiveRuntimeModulesFromEntrypoint": 84,

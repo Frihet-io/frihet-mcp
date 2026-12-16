@@ -301,12 +301,12 @@
             "errorCount": 0,
             "coldCount": 1,
             "warmCount": 23,
-            "p50Ms": 2.484124999999949,
-            "p95Ms": 109.20775000000003,
-            "coldP95Ms": 109.20775000000003,
-            "warmP95Ms": 91.90883299999996,
-            "totalMs": 667.5506249999994,
-            "maxMs": 111.714833
+            "p50Ms": 0.5094160000001011,
+            "p95Ms": 7.07591699999989,
+            "coldP95Ms": 7.772875000000113,
+            "warmP95Ms": 2.838707999999997,
+            "totalMs": 33.04675100000054,
+            "maxMs": 7.772875000000113
           },
           "domain_fiscal_transform": {
             "count": 0,
@@ -337,12 +337,12 @@
             "errorCount": 0,
             "coldCount": 1,
             "warmCount": 23,
-            "p50Ms": 0.015542000000095868,
-            "p95Ms": 0.08779099999992468,
-            "coldP95Ms": 0.07000000000016371,
-            "warmP95Ms": 0.08779099999992468,
-            "totalMs": 0.7182519999996657,
-            "maxMs": 0.0929999999998472
+            "p50Ms": 0.005374999999958163,
+            "p95Ms": 0.03291699999999764,
+            "coldP95Ms": 0.03291699999999764,
+            "warmP95Ms": 0.027458000000024185,
+            "totalMs": 0.2570450000000619,
+            "maxMs": 0.040124999999989086
           }
         },
         "dominantStage": "upstream_api"
@@ -366,7 +366,7 @@
       "stepsSucceeded": 5,
       "passed": true,
       "payloadBytesTotal": 22231,
-      "coldProcessSessionMs": 3970.997,
+      "coldProcessSessionMs": 419.906,
       "steps": [
         {
           "toolName": "get_business_context",
@@ -914,6 +914,337 @@
       }
     ]
   },
+  "benchmarkV2Taxonomy": {
+    "schemaVersion": "2027-benchmark-v2-taxonomy",
+    "unassistedDiscovery": {
+      "oracleLeakageInToolChoice": false,
+      "solverFallbackToExpectedTools": false,
+      "totalTasks": 24,
+      "strictTop1AccurateCount": 21,
+      "strictTop1AccuracyPct": 87.5,
+      "strictUnassistedCompletedCount": 21,
+      "tasks": [
+        {
+          "id": "CA-01",
+          "strictTop1Tool": "get_business_context",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-02",
+          "strictTop1Tool": "get_monthly_summary",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-03",
+          "strictTop1Tool": "list_invoices",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-04",
+          "strictTop1Tool": "search_invoices",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-05",
+          "strictTop1Tool": "list_invoices",
+          "strictTop1Hit": false,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": false
+        },
+        {
+          "id": "CA-06",
+          "strictTop1Tool": "get_invoice_pdf",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-07",
+          "strictTop1Tool": "get_invoice_payment_link",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-08",
+          "strictTop1Tool": "create_invoice",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-09",
+          "strictTop1Tool": "duplicate_invoice",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-10",
+          "strictTop1Tool": "create_credit_note",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-11",
+          "strictTop1Tool": "get_recurring_invoice",
+          "strictTop1Hit": false,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": false
+        },
+        {
+          "id": "CA-12",
+          "strictTop1Tool": "get_time_summary",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-13",
+          "strictTop1Tool": "list_quotes",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-14",
+          "strictTop1Tool": "create_quote",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-15",
+          "strictTop1Tool": "list_expenses",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-16",
+          "strictTop1Tool": "create_expense",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-17",
+          "strictTop1Tool": "global_search",
+          "strictTop1Hit": false,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": false
+        },
+        {
+          "id": "CA-18",
+          "strictTop1Tool": "create_client",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-19",
+          "strictTop1Tool": "list_vendors",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-20",
+          "strictTop1Tool": "list_products",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-21",
+          "strictTop1Tool": "list_bank_accounts",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-22",
+          "strictTop1Tool": "match_transaction_to_invoice",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-23",
+          "strictTop1Tool": "get_modelo_303_summary",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-24",
+          "strictTop1Tool": "list_webhooks",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        }
+      ],
+      "userPhrased331Corpus": {
+        "totalQueries": 12,
+        "strictTop1Hits": 6,
+        "strictTop3Hits": 10,
+        "queries": [
+          {
+            "id": "UP-01",
+            "locale": "es",
+            "strictTop1Tool": "search_invoices",
+            "strictTop1Hit": false,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-02",
+            "locale": "es",
+            "strictTop1Tool": "list_vendors",
+            "strictTop1Hit": false,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-03",
+            "locale": "es",
+            "strictTop1Tool": "frihet_tax_id_vies_lookup",
+            "strictTop1Hit": false,
+            "strictTop3Hit": false
+          },
+          {
+            "id": "UP-04",
+            "locale": "es",
+            "strictTop1Tool": "delete_invoice",
+            "strictTop1Hit": false,
+            "strictTop3Hit": false
+          },
+          {
+            "id": "UP-05",
+            "locale": "en",
+            "strictTop1Tool": "list_invoices",
+            "strictTop1Hit": true,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-06",
+            "locale": "en",
+            "strictTop1Tool": "get_banking_transaction_suggestions",
+            "strictTop1Hit": false,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-07",
+            "locale": "en",
+            "strictTop1Tool": "get_monthly_summary",
+            "strictTop1Hit": false,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-08",
+            "locale": "en",
+            "strictTop1Tool": "list_quotes",
+            "strictTop1Hit": true,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-09",
+            "locale": "sv",
+            "strictTop1Tool": "list_clients",
+            "strictTop1Hit": true,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-10",
+            "locale": "sv",
+            "strictTop1Tool": "list_invoices",
+            "strictTop1Hit": true,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-11",
+            "locale": "sv",
+            "strictTop1Tool": "create_invoice",
+            "strictTop1Hit": true,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-12",
+            "locale": "sv",
+            "strictTop1Tool": "get_invoice_pdf",
+            "strictTop1Hit": true,
+            "strictTop3Hit": true
+          }
+        ],
+        "strictTop1Pct": 50,
+        "strictTop3Pct": 83.3
+      }
+    },
+    "directedSemanticExecution": {
+      "mode": "oracle_directed_tool_selection_with_independent_semantic_oracles",
+      "oracleConsultedForToolSelection": true,
+      "tasksExecuted": 24,
+      "tasksSemanticVerified": 24,
+      "bogusMutationRejectedCount": 24,
+      "recoveryCasesPassed": 3
+    },
+    "deterministicExternalStdioClient": {
+      "mode": "deterministic_keyword_heuristic_stdio_client",
+      "isRealGeneralistLlm": false,
+      "solverModule": "scripts/blind-solver-agent.mjs",
+      "solverZeroImportsVerified": true,
+      "casesTotal": 10,
+      "casesPassed": 10
+    },
+    "realGeneralistLlmAgents": {
+      "artifactPath": "docs/conformance/multimodel-blind-eval-2027.json",
+      "runnerModule": "scripts/multimodel-generalist-agent-runner.mjs",
+      "runnerZeroOracleVisibility": true,
+      "modelsEvaluated": [
+        "code-fast",
+        "nvidia-nemotron-super",
+        "gemini-lite"
+      ],
+      "novelTasksCount": 12,
+      "totalTrajectories": 36,
+      "semanticVerifiedCount": 32,
+      "semanticPassRatePct": 88.9,
+      "readbackVerified": 6,
+      "readbackExpected": 6,
+      "cjkLeaksDetected": 0
+    }
+  },
   "toolSchemaFootprint": {
     "fullCatalog": {
       "toolCount": 168,
@@ -963,8 +1294,8 @@
       "maxStepBytes": 4514,
       "estimatedTokens": 2714,
       "estimatedCostUsd": 0.008142,
-      "p50Ms": 17.361,
-      "p95Ms": 21.252
+      "p50Ms": 6.27,
+      "p95Ms": 7.485
     },
     {
       "id": "J2",
@@ -978,8 +1309,8 @@
       "maxStepBytes": 1571,
       "estimatedTokens": 775,
       "estimatedCostUsd": 0.002325,
-      "p50Ms": 3.979,
-      "p95Ms": 6.38
+      "p50Ms": 1.947,
+      "p95Ms": 1.997
     },
     {
       "id": "J3",
@@ -993,8 +1324,8 @@
       "maxStepBytes": 1163,
       "estimatedTokens": 802,
       "estimatedCostUsd": 0.002406,
-      "p50Ms": 12.084,
-      "p95Ms": 112.116
+      "p50Ms": 1.894,
+      "p95Ms": 3.48
     },
     {
       "id": "J4",
@@ -1008,8 +1339,8 @@
       "maxStepBytes": 2596,
       "estimatedTokens": 1257,
       "estimatedCostUsd": 0.003771,
-      "p50Ms": 3.832,
-      "p95Ms": 5.764
+      "p50Ms": 3.294,
+      "p95Ms": 3.542
     },
     {
       "id": "J5",
@@ -1023,8 +1354,8 @@
       "maxStepBytes": 3179,
       "estimatedTokens": 1353,
       "estimatedCostUsd": 0.004059,
-      "p50Ms": 4.058,
-      "p95Ms": 5.073
+      "p50Ms": 3.4,
+      "p95Ms": 4.969
     },
     {
       "id": "J6",
@@ -1038,8 +1369,8 @@
       "maxStepBytes": 1020,
       "estimatedTokens": 435,
       "estimatedCostUsd": 0.001305,
-      "p50Ms": 1.267,
-      "p95Ms": 1.459
+      "p50Ms": 1.518,
+      "p95Ms": 1.892
     },
     {
       "id": "J7",
@@ -1053,8 +1384,8 @@
       "maxStepBytes": 2971,
       "estimatedTokens": 849,
       "estimatedCostUsd": 0.002547,
-      "p50Ms": 1.061,
-      "p95Ms": 1.791
+      "p50Ms": 1.489,
+      "p95Ms": 2.314
     },
     {
       "id": "J8",
@@ -1068,8 +1399,8 @@
       "maxStepBytes": 5274,
       "estimatedTokens": 1602,
       "estimatedCostUsd": 0.004806,
-      "p50Ms": 4.045,
-      "p95Ms": 5.828
+      "p50Ms": 3.579,
+      "p95Ms": 4.237
     }
   ]
 }
