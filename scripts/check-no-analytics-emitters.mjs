@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "386f66972b792b40bca3914c50bf2133ec6f968ea4c070e2435e3de847eac92a", // adds wave3-real-tgz-and-authenticated-perf.test.js to `test`. Earlier: 162f6c461a04b46be68fb6fe7988518cf9845a7c43f6de171fb91c6f4a1c3388 (Wave 2).
+  "package.json": "a33a51950b06bce47193ae5d4b00f1408f1d9b5787a3ac59ebc8d995bd9682d3", // adds wave4-lumen-live-host-acceptance-and-multi-process.test.js to `test`. Earlier: 386f66972b792b40bca3914c50bf2133ec6f968ea4c070e2435e3de847eac92a (Wave 3).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({

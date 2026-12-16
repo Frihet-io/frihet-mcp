@@ -1271,10 +1271,8 @@ async function runGoldenJourneysBenchmark() {
 
 export async function runColdAgentAndJourneysBenchmark() {
   const schemaFootprint = await measureToolSchemaFootprint();
-  const [fri260ColdAgent24, goldenJourneys] = await Promise.all([
-    runColdAgent24Benchmark(schemaFootprint),
-    runGoldenJourneysBenchmark(),
-  ]);
+  const fri260ColdAgent24 = await runColdAgent24Benchmark(schemaFootprint);
+  const goldenJourneys = await runGoldenJourneysBenchmark();
 
   const totalJourneyTokens = goldenJourneys.reduce((acc, j) => acc + j.estimatedTokens, 0);
   const totalDuplicates = goldenJourneys.reduce((acc, j) => acc + j.duplicatesCreated, 0);
