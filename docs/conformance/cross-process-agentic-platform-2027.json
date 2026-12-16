@@ -1,0 +1,169 @@
+{
+  "schemaVersion": "2027-cross-process-agentic-platform-v1",
+  "executionTopology": {
+    "processCount": 4,
+    "distinctChildOsPidsVerified": 4,
+    "allChildPidsDistinctFromParent": true,
+    "allChildPidsCleanedUpInFinally": true,
+    "transportBoundary": "localhost_http_sse_and_stdio_jsonrpc_only",
+    "processes": [
+      {
+        "role": "pulse-erp-proc",
+        "normalizedPid": "child_pid_1",
+        "transport": "http://127.0.0.1:<ephemeral>/v1,/events/stream",
+        "inMemoryShortcut": false
+      },
+      {
+        "role": "a2a-agentwork-proc",
+        "normalizedPid": "child_pid_2",
+        "transport": "http://127.0.0.1:<ephemeral>/a2a",
+        "wrappedCompiledModules": [
+          "dist/a2a/a2a-mcp-bridge.js",
+          "dist/events/mcp-events-pulse.js"
+        ]
+      },
+      {
+        "role": "mpp-shadow-402-proc",
+        "normalizedPid": "child_pid_3",
+        "transport": "http://127.0.0.1:<ephemeral>/mpp",
+        "wrappedCompiledModules": [
+          "dist/mpp/mpp-economy-flows.js"
+        ]
+      },
+      {
+        "role": "mcp-stdio-proc",
+        "normalizedPid": "child_pid_4",
+        "transport": "stdio://dist/index.js+scripts/qa-local-fetch-router.mjs",
+        "wrappedCompiledModules": [
+          "dist/index.js"
+        ]
+      }
+    ]
+  },
+  "canonicalFact": {
+    "factKey": "ws_estudio_norte:vendor_bill_due:vb_2027_09",
+    "workspaceId": "ws_estudio_norte",
+    "vendorBillId": "vb_2027_09",
+    "amountEur": 285,
+    "amountMinorUnits": 28500,
+    "currency": "EUR",
+    "normalizedTimestampIso": "2026-12-16T10:00:00.000Z"
+  },
+  "pulseAndA2aContainmentProof": {
+    "a2aPublicLive": false,
+    "agentCardDormant": true,
+    "agentCardSupportedInterfacesCount": 0,
+    "publicOriginProbeHttpStatus": 403,
+    "publicOriginProbeErrorName": "A2ADormantContainmentError",
+    "sseEmitCount": 2,
+    "deliveredEvents": 1,
+    "duplicateEventsSuppressed": 1,
+    "lockScreenRedacted": true,
+    "proposalStateBeforeApproval": "input-required",
+    "unapprovedExecutionHttpStatus": 403,
+    "forgedSignatureHttpStatus": 403,
+    "approvedExecutionState": "completed",
+    "approvedMcpWritesBlocked": false,
+    "dormantBlocksCount": 1,
+    "unauthorizedApprovalBlocksCount": 2
+  },
+  "mppShadow402GatewayProof": {
+    "executionMode": "shadow_only",
+    "settlementAuthority": "adapter_observation_only",
+    "realMoneyMoved": 0,
+    "liveCredentialHttpStatus": 403,
+    "liveCredentialError": "LIVE_CREDENTIAL_REJECTED",
+    "liveCredentialRejections": 1,
+    "overBudgetAmountMinorUnits": 95000,
+    "overBudgetHttpStatus": 402,
+    "overBudgetError": "budget_exceeded",
+    "overBudgetRemainingCapMinorUnits": 40000,
+    "budgetExceedRejections": 1,
+    "validChallengeHttpStatus": 402,
+    "validChallengeRepresentation": "mpp_402_shadow_challenge",
+    "validChallengeFingerprint": "fp_challenge_991c3ec6ce781517",
+    "receiptId": "rcpt_shadow_vb_09",
+    "receiptMode": "shadow_only",
+    "firstSettleClassification": "fresh_attempt",
+    "replaySettleClassification": "idempotent_replay",
+    "settlementCount": 1,
+    "idempotentReplayCount": 1,
+    "spentTodayMinorUnitsAfterSettlement": 38500
+  },
+  "mcpStdioAndErpAccountingProof": {
+    "mcpCreatedExpenseId": "exp_shadow_vb_2027_09_1",
+    "mcpListExpensesTotal": 2,
+    "mcpMatchedInvoiceId": "inv_matched_vb_08",
+    "erpIdempotentReplaysSuppressed": 1,
+    "erpStaleExpectedVersionHttpStatus": 409,
+    "erpStaleExpectedVersionCode": "VERSION_CONFLICT",
+    "erpVersionConflictsRejected": 1,
+    "erpValidExpectedVersionNextVersion": 2,
+    "receiptOnlyRecord": {
+      "recordKind": "expense_receipt",
+      "isFiscalInvoice": false,
+      "vatDeductibleEligible": false,
+      "voucherStage": "receipt_only_non_deductible",
+      "receiptDigest": "8d9117d347392c4dffc1f942f2eeeec20382d3fc3f2027e5bcce2721feefa854"
+    },
+    "matchedFiscalInvoiceRecord": {
+      "recordKind": "matched_invoice",
+      "isFiscalInvoice": true,
+      "vatDeductibleEligible": true,
+      "voucherStage": "matched_fiscal_invoice",
+      "receiptDigest": "37951b4b857eb231a2ec3c47bf26e2a2b225948aed5bae93ed97db1489c047d1"
+    }
+  },
+  "crossProcessReconciliation": {
+    "evidenceDigest": "15a33eee7483d02ed00c16063aca436e2d3266c3a38c11ea4f3ecbb5fe20c3c3",
+    "evidenceDigestParityAcrossMppAndErp": true,
+    "receiptVsFacturaSeparated": true,
+    "zeroDuplicatesVerified": true,
+    "zeroRealMoneyMovedAcrossAll4Pids": true,
+    "workforceSpendRollup": {
+      "workspaceId": "ws_estudio_norte",
+      "totalRecords": 2,
+      "totalsByCurrency": {
+        "EUR": 40600
+      },
+      "byAgent": {
+        "agent_ap_ops_01": {
+          "agentId": "agent_ap_ops_01",
+          "totalMinorUnits": 40600,
+          "totalsByCurrency": {
+            "EUR": 40600
+          },
+          "count": 2,
+          "projects": [
+            "proj_design_2027",
+            "proj_infra_2027"
+          ]
+        }
+      },
+      "byProject": {
+        "proj_infra_2027": {
+          "projectId": "proj_infra_2027",
+          "totalMinorUnits": 28500,
+          "totalsByCurrency": {
+            "EUR": 28500
+          },
+          "count": 1,
+          "receiptOnlyCount": 1,
+          "fiscallyCompleteCount": 0
+        },
+        "proj_design_2027": {
+          "projectId": "proj_design_2027",
+          "totalMinorUnits": 12100,
+          "totalsByCurrency": {
+            "EUR": 12100
+          },
+          "count": 1,
+          "receiptOnlyCount": 0,
+          "fiscallyCompleteCount": 1
+        }
+      },
+      "missingFiscalInvoiceCount": 1,
+      "fiscallyCompleteCount": 1
+    }
+  }
+}
