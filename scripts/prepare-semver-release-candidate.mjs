@@ -182,6 +182,7 @@ function normalizeVolatilePackFields(report, normalizeInstalledChecks = false) {
         ? {
             ...report.candidate.realTarballPack,
             tarballSha256: "normalized_gzip_header_independent",
+            tarballBytes: "normalized_gzip_header_independent",
             ...(normalizeInstalledChecks ? { cleanRoomInstalledChecks: "verified_in_artifact" } : {}),
           }
         : null,
@@ -214,6 +215,8 @@ async function main() {
     assert.equal(savedChecks.openaiV8StdioTools, 52);
     assert.equal(savedChecks.claudeStdioTools, 129);
     assert.equal(savedChecks.installedHttpCompatPassed, true);
+    assert.ok(report.candidate.realTarballPack.tarballBytes > 0, "Real .tgz byte size must be > 0");
+    assert.ok(existing.candidate.realTarballPack.tarballBytes > 0, "Committed .tgz byte size must be > 0");
     assert.deepEqual(
       normalizeVolatilePackFields(report, isCheckWithoutFull),
       normalizeVolatilePackFields(existing, isCheckWithoutFull),
