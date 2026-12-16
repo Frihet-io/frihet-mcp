@@ -7,6 +7,12 @@
  */
 
 import { log } from "./logger.js";
+import {
+  ToolStageSpanRecorder,
+  type LangfuseStageAttributes,
+  type PipelineStage,
+  type RecorderStageSummary,
+} from "./telemetry-spans.js";
 
 // Declared to avoid TS errors in Workers environment where `process` is not typed
 declare const process: { env?: Record<string, string | undefined>; on?: (event: string, handler: () => void) => void; exit?: (code: number) => void } | undefined;
@@ -19,6 +25,59 @@ interface ToolStats {
 
 const toolStats = new Map<string, ToolStats>();
 const startTime = Date.now();
+const runtimeStageRecorder = new ToolStageSpanRecorder({ maxSamples: 500 });
+const seenColdTools = new Set<string>();
+
+/**
+ * Measure a live MCP runtime pipeline stage (`upstream_api`, `domain_fiscal_transform`,
+ * `policy_redaction`, `mcp_wire_serialize`, `auth_session`) using the shared
+ * bounded non-PII `ToolStageSpanRecorder`.
+ */
+export async function measureRuntimeToolStage<T>(
+  stage: PipelineStage,
+  toolName: string,
+  fn: () => T | Promise<T>,
+  surface = "mcp_tool",
+  traceId?: string,
+): Promise<T> {
+  const coldStart = stage === "upstream_api" && !seenColdTools.has(toolName);
+  if (coldStart) seenColdTools.add(toolName);
+  return runtimeStageRecorder.measureStage(stage, { toolName, coldStart, surface, traceId }, fn);
+}
+
+/**
+ * Measure a synchronous runtime block cleanly under a pipeline stage span.
+ */
+export function measureRuntimeStageSync<T>(
+  stage: PipelineStage,
+  toolName: string,
+  fn: () => T,
+  surface = "mcp_tool",
+  traceId?: string,
+): T {
+  const span = runtimeStageRecorder.startSpan(stage, { toolName, coldStart: false, surface, traceId });
+  try {
+    const out = fn();
+    span.end("ok");
+    return out;
+  } catch (err) {
+    span.end("error");
+    throw err;
+  }
+}
+
+export function getRuntimeStageTelemetry(): RecorderStageSummary {
+  return runtimeStageRecorder.getStageStats();
+}
+
+export function getRuntimeLangfuseStageAttributes(traceId: string): LangfuseStageAttributes {
+  return runtimeStageRecorder.toObservabilityMetadata(traceId);
+}
+
+export function resetRuntimeStageTelemetry(): void {
+  runtimeStageRecorder.clear();
+  seenColdTools.clear();
+}
 
 /**
  * Record a completed tool call.
@@ -47,6 +106,7 @@ export function recordToolCall(
 export function getMetrics(): {
   tools: Record<string, { calls: number; errors: number; avgMs: number }>;
   uptime: number;
+  stageTelemetry: RecorderStageSummary;
 } {
   const tools: Record<string, { calls: number; errors: number; avgMs: number }> = {};
 
@@ -61,6 +121,7 @@ export function getMetrics(): {
   return {
     tools,
     uptime: Math.round((Date.now() - startTime) / 1000),
+    stageTelemetry: runtimeStageRecorder.getStageStats(),
   };
 }
 

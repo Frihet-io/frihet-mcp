@@ -8,6 +8,7 @@
 
 import type { IFrihetClient } from "../client-interface.js";
 import type { BankTransactionSuggestions, ReconciliationSuggestion } from "../types.js";
+import { getCachedBusinessContext } from "./cached-context.js";
 import {
   accumulateCurrencyBuckets,
   classifyMcpAppClientError,
@@ -360,7 +361,7 @@ export async function buildReconciliationReview(
   const toolsUsed: string[] = [];
 
   try {
-    const ctx = await client.getBusinessContext();
+    const ctx = await getCachedBusinessContext(client);
     toolsUsed.push("get_business_context");
     const business = (ctx.business ?? {}) as Record<string, unknown>;
     if (typeof business.currency === "string" && business.currency.trim()) workspaceCurrency = business.currency.trim();

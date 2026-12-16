@@ -9,6 +9,8 @@
 import type { IFrihetClient } from "../client-interface.js";
 import { computeAuthoritativeDocumentBreakdown } from "../fiscal-document-breakdown.js";
 import type { UpstreamInvoicePaymentLinkResponse } from "../invoice-payment-link.js";
+import { measureRuntimeStageSync } from "../metrics.js";
+import { getCachedBusinessContext } from "./cached-context.js";
 import {
   accumulateCurrencyBuckets,
   classifyMcpAppClientError,
@@ -193,7 +195,8 @@ function computePartialRatio(
   if (status !== "partial" && doc.paymentStatus !== "partial") return null;
   if (total.kind !== "value" || total.amount <= 0) return null;
   if (paidAmount.kind !== "value" || paidAmount.amount <= 0) return null;
-  return Math.max(0.25, Math.min(0.75, Math.round((paidAmount.amount / total.amount) * 100) / 100));
+  // Exact 1%..99% ratio without 25%/75% clamping so 5% and 95% stay visually faithful.
+  return Math.max(0.01, Math.min(0.99, Math.round((paidAmount.amount / total.amount) * 1000) / 1000));
 }
 
 function resolveInvoicePaidAmount(
@@ -547,7 +550,9 @@ function projectInvoiceRow(
     ? 0
     : daysOverdueFrom(dueDate, asOfDate);
 
-  const total = resolveTriStateDocumentTotal(docForTotalResolution(doc), defaultCurrency);
+  const total = measureRuntimeStageSync("domain_fiscal_transform", "invoice-review:total", () =>
+    resolveTriStateDocumentTotal(docForTotalResolution(doc), defaultCurrency),
+  );
   const paidAmount = resolveInvoicePaidAmount(doc, total, paymentLink);
   const paidRatio = computePartialRatio(doc, status, total, paidAmount);
   const unpaidBalance = computeInvoiceUnpaidBalance(doc, total, paymentLink);
@@ -765,7 +770,7 @@ export async function buildInvoiceReview(
   const toolsUsed: string[] = [];
 
   try {
-    const ctx = await client.getBusinessContext();
+    const ctx = await getCachedBusinessContext(client);
     toolsUsed.push("get_business_context");
     const business = (ctx.business ?? {}) as Record<string, unknown>;
     if (typeof business.currency === "string" && business.currency.trim()) workspaceCurrency = business.currency.trim();
@@ -873,6 +878,8 @@ export async function buildInvoiceReview(
       label: trLocale(locale, { es: "Saldo pendiente", en: "Unpaid balance", sv: "Kvar att betala" }),
       value: formatBucketLine(unpaidByCurrency),
       note: detail?.authoritySource
+        && detail.unpaidBalance.kind === "value"
+        && detail.unpaidBalance.semantics === "canonical_server_balance"
         ? detail.authoritySource
         : hasUnknownPartial
           ? trLocale(locale, { es: "Excluye parciales sin importe cobrado", en: "Excludes partials with unknown paid amount", sv: "Exkluderar delbetalningar med okänt belopp" })

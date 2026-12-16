@@ -14,6 +14,7 @@ import {
   type DailyOperationalBrief,
   type ProvenancedAmount,
 } from "../workflows/daily-operational-brief.js";
+import { getCachedBusinessContext } from "./cached-context.js";
 import {
   classifyMcpAppClientError,
   DEFAULT_STALE_AFTER_SECONDS,
@@ -261,7 +262,7 @@ export async function buildTodaySummary(
   let workspaceZone: string | null = null;
 
   try {
-    const ctx = await client.getBusinessContext();
+    const ctx = await getCachedBusinessContext(client);
     const business = ((ctx.business ?? ctx.company) ?? {}) as Record<string, unknown>;
     if (typeof business.currency === "string" && business.currency.trim()) workspaceCurrency = business.currency.trim();
     if (typeof business.name === "string" && business.name.trim()) workspaceName = truncateBoundedText(business.name, 80);

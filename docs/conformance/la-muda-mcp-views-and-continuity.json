@@ -99,8 +99,8 @@
         "surface": "today-summary",
         "toolName": "review_today",
         "cmoHandoffView": "hoy",
-        "htmlBytes": 47095,
-        "sha256": "59568c215b2bd907ffa897eceea92a9585490bb4a50239122f29d65c3f50541d",
+        "htmlBytes": 47190,
+        "sha256": "50a5ea79005132678b22f8f8aa947fdbb8f49ef6fbd2f280e60786edf25db167",
         "openaiV8Included": true,
         "claudeIncludedInPreview5": false,
         "localStdioOptInIncluded": true
@@ -109,8 +109,8 @@
         "surface": "invoice-review",
         "toolName": "review_invoices",
         "cmoHandoffView": "facturas",
-        "htmlBytes": 47067,
-        "sha256": "b67426cb604f1065b13550a9952d69fef3ebbe27030fe1349f5d65d7ea5a6612",
+        "htmlBytes": 47162,
+        "sha256": "25a5d6d0eba85950418f4fbc6f624f4e7d2f5c75d4aa89844824cab657fc4a5a",
         "openaiV8Included": true,
         "claudeIncludedInPreview5": false,
         "localStdioOptInIncluded": true
@@ -119,8 +119,8 @@
         "surface": "expense-review",
         "toolName": "review_expenses",
         "cmoHandoffView": "gastos",
-        "htmlBytes": 47059,
-        "sha256": "a18c444d0f87414d82a559cc1aff9f3099851327be01742cc8f3b927b538dcfe",
+        "htmlBytes": 47154,
+        "sha256": "34cd9fee124a1001abe3c26a6c9ae541b0d98a0c25e0ecc74ed26f5233429e5f",
         "openaiV8Included": true,
         "claudeIncludedInPreview5": false,
         "localStdioOptInIncluded": true
@@ -129,8 +129,8 @@
         "surface": "reconciliation-review",
         "toolName": "review_reconciliation",
         "cmoHandoffView": "banco",
-        "htmlBytes": 47150,
-        "sha256": "9a0c171348a05fdd344d80ac3cc01383331b6bbfdd3ebfac52b3c065abce3112",
+        "htmlBytes": 47245,
+        "sha256": "23d1d09724bbcfe77ff17d79a5184a5dbb50c922a742ccb13e1758619531e4e3",
         "openaiV8Included": false,
         "claudeIncludedInPreview5": false,
         "localStdioOptInIncluded": true
@@ -139,8 +139,8 @@
         "surface": "monthly-billing-review",
         "toolName": "review_monthly_billing",
         "cmoHandoffView": null,
-        "htmlBytes": 47150,
-        "sha256": "231125f3925c0b7c7291a1519f2fb1e74cadcfcec3d6c951e92e06e9264da507",
+        "htmlBytes": 47245,
+        "sha256": "579f7f89268e42eb38f1cd04eb79a2c1ab9cea6a86274793154127625ffb5583",
         "openaiV8Included": true,
         "claudeIncludedInPreview5": false,
         "localStdioOptInIncluded": true
@@ -171,7 +171,7 @@
         "unpaidAmountDetail": 1238.5,
         "balanceDisplay": "1.238,50 €",
         "semantics": "partial_remaining_balance",
-        "paidRatio": 0.45,
+        "paidRatio": 0.447,
         "textFallbackIncludesPaidAndBalance": true
       },
       "stage4_partial_unknown_fail_closed": {
