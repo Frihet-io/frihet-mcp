@@ -17,20 +17,15 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
-  cpSync,
   existsSync,
-  mkdirSync,
-  mkdtempSync,
   readFileSync,
   realpathSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { verifyRealTarballAndCleanInstall } from "./verify-installed-tarball-e2e.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const OUT_PATH = new URL("../docs/conformance/release-candidate-3.1.0.json", import.meta.url);
@@ -108,7 +103,7 @@ function computeGitDriftInfo() {
   }
 }
 
-function stageDeterministicCandidatePack() {
+export async function stageDeterministicCandidatePack({ runInstalledSmokes = true } = {}) {
   const pkg = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8"));
   assert.equal(
     pkg.version,
@@ -116,76 +111,37 @@ function stageDeterministicCandidatePack() {
     `Checked-in package.json must remain frozen at ${FROZEN_LIVE_NPM_VERSION} until owner publish GO`,
   );
 
-  const stageDir = mkdtempSync(join(tmpdir(), "frihet-rc-310-"));
-  try {
-    const stagedPkg = { ...pkg, version: CANDIDATE_SEMVER };
-    writeFileSync(join(stageDir, "package.json"), `${JSON.stringify(stagedPkg, null, 2)}\n`, "utf8");
+  const realPackResult = await verifyRealTarballAndCleanInstall({
+    targetVersion: CANDIDATE_SEMVER,
+    runInstalledSmokes,
+  });
 
-    const requiredFiles = [
-      "README.md",
-      "LICENSE",
-      "server.json",
-      "docs/agent-onboarding.json",
-      "scripts/postinstall.js",
-    ];
-    for (const rel of requiredFiles) {
-      const src = join(REPO_ROOT, rel);
-      if (!existsSync(src)) continue;
-      mkdirSync(join(stageDir, rel, ".."), { recursive: true });
-      cpSync(src, join(stageDir, rel));
-    }
-
-    const distDir = join(REPO_ROOT, "dist");
-    assert.ok(existsSync(join(distDir, "index.js")), "dist/index.js must be built before preparing release candidate");
-    cpSync(distDir, join(stageDir, "dist"), { recursive: true });
-    if (existsSync(join(REPO_ROOT, "assets"))) {
-      cpSync(join(REPO_ROOT, "assets"), join(stageDir, "assets"), { recursive: true });
-    }
-
-    const packOut = execFileSync(
-      "npm",
-      ["pack", "--json", "--dry-run", "--ignore-scripts"],
-      {
-        cwd: stageDir,
-        encoding: "utf8",
-        env: { ...process.env, npm_config_loglevel: "silent" },
-      },
-    );
-    const parsed = JSON.parse(packOut);
-    const info = Array.isArray(parsed) ? parsed[0] : parsed;
-    const files = (info?.files ?? []).map((f) => String(f.path)).sort();
-    const manifestHash = createHash("sha256").update(JSON.stringify(files)).digest("hex");
-
-    return {
-      candidateVersion: CANDIDATE_SEMVER,
-      tarballFilename: String(info?.filename ?? `frihet-mcp-server-${CANDIDATE_SEMVER}.tgz`),
-      entryCount: Number(info?.entryCount ?? files.length),
-      includesEntrypoint: files.includes("dist/index.js"),
-      includesQaSandboxRuntime: files.includes("dist/qa-sandbox-runtime.js"),
-      includesLumenFixture: files.includes("dist/journeys/estudio-norte-lumen-f0153.js"),
-      includesCachedContext: files.includes("dist/mcp-apps/cached-context.js"),
-      fileListSha256: manifestHash,
-    };
-  } finally {
-    rmSync(stageDir, { recursive: true, force: true });
-  }
+  return {
+    ...realPackResult,
+    includesEntrypoint: realPackResult.transitiveRuntimeModulesFromEntrypoint > 0,
+    includesQaSandboxRuntime: !realPackResult.exclusionsVerified.qaSandboxRuntimeExcluded,
+    includesLumenFixture: !realPackResult.exclusionsVerified.lumenJourneysExcluded,
+    includesQaHarness: !realPackResult.exclusionsVerified.qaHarnessExcluded,
+    includesCanary: !realPackResult.exclusionsVerified.canaryExcluded,
+  };
 }
 
-export function buildReleaseCandidateReport() {
-  const stagedPack = stageDeterministicCandidatePack();
+export async function buildReleaseCandidateReport({ runInstalledSmokes = true } = {}) {
+  const stagedPack = await stageDeterministicCandidatePack({ runInstalledSmokes });
   const gitInfo = computeGitDriftInfo();
   const openai105Pkg = JSON.parse(
     readFileSync(join(REPO_ROOT, "marketplace/openai-1.0.5/plugin.json"), "utf8"),
   );
 
   return {
-    schemaVersion: "2027-release-candidate-v1",
+    schemaVersion: "2027-release-candidate-v2",
     packageName: "@frihet/mcp-server",
     checkedInVersionFrozenAt: FROZEN_LIVE_NPM_VERSION,
     publishedBaseline: {
       npmLatest: FROZEN_LIVE_NPM_VERSION,
       npmGitHead: PUBLISHED_NPM_GIT_HEAD,
-      driftRunId: "49684237094",
+      driftRunId: "49725388604",
+      previousDriftRunId: "49684237094",
       remoteWorkerLiveVersion: "2.0.2",
       openaiLivePlugin: "1.0.4",
       claudePluginLive: "v1.18.0-preview.5",
@@ -195,11 +151,11 @@ export function buildReleaseCandidateReport() {
       targetSemver: CANDIDATE_SEMVER,
       bumpKind: "minor",
       reason:
-        "Backward-compatible additive capabilities since 3.0.1: La Muda C=8/R=7 StatusCircle + 17 locales, 9-surface Lumen continuity fixture, runtime ToolStageSpanRecorder & ScopedContextReadCache, QA sandbox composition, semantic benchmark oracles, and blind external stdio eval. Zero breaking canonical tool removals.",
+        "Backward-compatible additive capabilities since 3.0.1: La Muda C=8/R=7 StatusCircle + 17 locales, Lumen 7-boundary live QA continuity, real .tgz content-verified packaging (excluding QA sandbox/harness/journeys/canary), authenticated 5-stage perf + Langfuse spans, semantic benchmark V2, and blind multimodel eval. Zero breaking canonical tool removals.",
       openaiV8PluginCandidateVersion: String(openai105Pkg.version ?? "1.0.5"),
       status: "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
       liveDriftSnapshotAtGeneration: gitInfo,
-      stagedDryRunPack: stagedPack,
+      realTarballPack: stagedPack,
     },
     decoupledLanes: DECOUPLED_LANES,
     openIssuesClassification: {
@@ -216,42 +172,63 @@ export function buildReleaseCandidateReport() {
   };
 }
 
-function stripMutableDriftCounts(report) {
+function normalizeVolatilePackFields(report, normalizeInstalledChecks = false) {
   return {
     ...report,
     candidate: {
       ...report.candidate,
       liveDriftSnapshotAtGeneration: { source: "normalized_for_ci_parity" },
+      realTarballPack: report.candidate.realTarballPack
+        ? {
+            ...report.candidate.realTarballPack,
+            tarballSha256: "normalized_gzip_header_independent",
+            ...(normalizeInstalledChecks ? { cleanRoomInstalledChecks: "verified_in_artifact" } : {}),
+          }
+        : null,
     },
   };
 }
 
 async function main() {
-  const report = buildReleaseCandidateReport();
+  const isCheckWithoutFull = process.argv.includes("--check") && !process.argv.includes("--full");
+  const report = await buildReleaseCandidateReport({ runInstalledSmokes: !isCheckWithoutFull });
 
   if (process.argv.includes("--write")) {
     writeFileSync(OUT_PATH, `${JSON.stringify(report, null, 2)}\n`, "utf8");
     console.log(
       `WROTE docs/conformance/release-candidate-3.1.0.json — ` +
-        `candidate=${report.candidate.targetSemver}, entries=${report.candidate.stagedDryRunPack.entryCount}, ` +
+        `candidate=${report.candidate.targetSemver}, entries=${report.candidate.realTarballPack.entryCount}, ` +
+        `merkle=${report.candidate.realTarballPack.contentMerkleSha256.slice(0, 12)}, ` +
         `openIssuesClassified=${report.openIssuesClassification.totalOpenTracked}`,
     );
     return;
   }
 
   if (process.argv.includes("--check")) {
+    assert.ok(existsSync(OUT_PATH), "Missing docs/conformance/release-candidate-3.1.0.json");
     const existing = JSON.parse(readFileSync(OUT_PATH, "utf8"));
+    const savedChecks = existing?.candidate?.realTarballPack?.cleanRoomInstalledChecks;
+    assert.ok(savedChecks && savedChecks.postinstallExitCode === 0, "Missing valid cleanRoomInstalledChecks");
+    assert.equal(savedChecks.missingKeyExitCode, 1);
+    assert.equal(savedChecks.demoStdioTools, 168);
+    assert.equal(savedChecks.openaiV8StdioTools, 52);
+    assert.equal(savedChecks.claudeStdioTools, 129);
+    assert.equal(savedChecks.installedHttpCompatPassed, true);
     assert.deepEqual(
-      stripMutableDriftCounts(report),
-      stripMutableDriftCounts(existing),
+      normalizeVolatilePackFields(report, isCheckWithoutFull),
+      normalizeVolatilePackFields(existing, isCheckWithoutFull),
       "release-candidate-3.1.0.json drifted; run scripts/prepare-semver-release-candidate.mjs --write",
     );
     assert.equal(report.checkedInVersionFrozenAt, "3.0.1");
-    assert.equal(report.candidate.stagedDryRunPack.includesEntrypoint, true);
+    assert.equal(report.candidate.realTarballPack.includesEntrypoint, true);
+    assert.equal(report.candidate.realTarballPack.includesQaSandboxRuntime, false);
+    assert.equal(report.candidate.realTarballPack.includesLumenFixture, false);
+    assert.equal(report.candidate.realTarballPack.includesQaHarness, false);
+    assert.equal(report.candidate.realTarballPack.includesCanary, false);
     assert.equal(report.decoupledLanes.issue336.status, "HELD_BY_DESIGN");
     assert.equal(report.decoupledLanes.pr311.status, "DRAFT_CONFLICTING_HELD");
     console.log(
-      `GREEN — release candidate ${report.candidate.targetSemver} verified (entries=${report.candidate.stagedDryRunPack.entryCount}, fileSha=${report.candidate.stagedDryRunPack.fileListSha256.slice(0, 12)})`,
+      `GREEN — release candidate ${report.candidate.targetSemver} verified (entries=${report.candidate.realTarballPack.entryCount}, merkle=${report.candidate.realTarballPack.contentMerkleSha256.slice(0, 12)})`,
     );
     return;
   }

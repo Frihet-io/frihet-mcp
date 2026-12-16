@@ -7,14 +7,58 @@
     "IN_REVIEW",
     "CANDIDATE"
   ],
-  "baselineSnapshotDate": "2026-12-15",
-  "baselineVerifiedAtIso": "2026-12-15T20:30:00Z",
+  "baselineSnapshotDate": "2026-12-16",
+  "baselineVerifiedAtIso": "2026-12-16T16:15:00Z",
   "oauthSlidingRenewalPr311": {
     "pr": "#311",
     "branch": "fix/oauth-sliding-renewal",
     "isDraft": true,
+    "mergeStateStatus": "CONFLICTING",
     "window": "30d idle / 365d cap",
     "gate": "Owner confirmation on privacy/support/consent retention text + ERP oauthApiKey PATCH deploy"
+  },
+  "ecosystemIntegrations": {
+    "fri255LinearAgent": {
+      "issue": "FRI-255",
+      "surface": "Linear Agent",
+      "status": "PRIVATE_CUSTOM_MCP_READ_VERIFIED",
+      "decoupled": true,
+      "detail": "Private Custom MCP read verified; global catalog submission separate."
+    },
+    "fri256Nango": {
+      "issue": "FRI-256",
+      "surface": "Nango",
+      "pilotSlug": "frihet-nango",
+      "status": "SINGLE_API_DISTRIBUTION_PILOT",
+      "decoupled": true,
+      "detail": "Single API distribution pilot (`frihet-nango`); decoupled from first-party OAuth authorities."
+    },
+    "fri265Hermes": {
+      "issue": "FRI-265",
+      "surface": "Hermes Agent",
+      "upstreamPr": "#134790",
+      "upstreamPath": "optional-mcps/",
+      "status": "OPEN_UNMERGED_PENDING_ROUTING",
+      "decoupled": true,
+      "detail": "Hermes PR #134790 (`optional-mcps/`) still open/unmerged after upstream removal; pending owner routing decision."
+    },
+    "pr311OauthSlidingRenewal": {
+      "pr": "#311",
+      "branch": "fix/oauth-sliding-renewal",
+      "isDraft": true,
+      "mergeStateStatus": "CONFLICTING",
+      "status": "CONFLICTING_DRAFT",
+      "decoupled": true,
+      "detail": "Revalidated CONFLICTING draft (`fix/oauth-sliding-renewal`, 30d idle / 365d cap); requires rebase, owner retention-copy confirmation, and ERP oauthApiKey PATCH deploy."
+    },
+    "issue336RemoteFullOauth": {
+      "issue": "#336",
+      "surface": "mcp.frihet.io",
+      "liveVersion": "2.0.2",
+      "status": "HELD_BY_DESIGN",
+      "decoupled": true,
+      "detail": "HELD_BY_DESIGN (`workers/remote-mcp/full-oauth-release-contract.json` status: hold); separate full OAuth authority incomplete and decoupled from `@frihet/mcp-server@3.1.0`."
+    }
   },
   "repoFacts": {
     "packageName": "@frihet/mcp-server",
@@ -149,19 +193,19 @@
       "states": {
         "MAIN": {
           "version": "3.0.1",
-          "detail": "@frihet/mcp-server@3.0.1 (163 canonical operations) plus unreleased post-531526d commits on main."
+          "detail": "@frihet/mcp-server@3.0.1 (163 canonical operations) plus 12 unreleased commits (34 files) since npm 3.0.1 @ 68eb970 (drift run 49725388604 on 0f2f7d2; release-prep 531526d)."
         },
         "LIVE": {
           "version": "3.0.1",
-          "detail": "3.0.1 live on npm & Official MCP Registry (#276; post-531526d commits on main are unreleased)."
+          "detail": "3.0.1 (@ 68eb970) live on npm & Official MCP Registry (#276; drift run 49725388604 @ 0f2f7d2: 12 commits / 34 files unreleased)."
         },
         "IN_REVIEW": {
           "version": null,
           "detail": "None (no external store review queue)."
         },
         "CANDIDATE": {
-          "version": "next-semver-on-main",
-          "detail": "Next semver cut from origin/main via .github/workflows/release-mcp-npm.yml (release_target: npm-only) followed by publish-mcp-registry.yml."
+          "version": "3.1.0",
+          "detail": "Candidate @frihet/mcp-server@3.1.0 via .github/workflows/release-mcp-npm.yml (release_target: npm-only) followed by publish-mcp-registry.yml; cleanly decoupled from #336, #311, #333."
         }
       },
       "promotionPath": {
@@ -170,17 +214,37 @@
           "release_target": "npm-only",
           "dry_run": false
         },
+        "candidatePackage": "@frihet/mcp-server@3.1.0",
+        "decoupledFrom": [
+          "#336",
+          "#311",
+          "#333"
+        ],
         "cascadeWorkflow": ".github/workflows/publish-mcp-registry.yml"
       },
       "rollback": {
-        "summary": "Repoint npm `latest` dist-tag to previous verified release and reconcile registry/git tag.",
+        "summary": "Repoint npm `latest` dist-tag to verified 3.0.1 release and reconcile registry/git tag.",
         "steps": [
-          "Run `npm dist-tag add @frihet/mcp-server@<previous-good-version> latest` (never unpublish).",
+          "Run `npm dist-tag add @frihet/mcp-server@3.0.1 latest` (never unpublish).",
           "Verify `npm view @frihet/mcp-server dist-tags --json` and `node scripts/published-artifact-drift.mjs`.",
-          "Ensure git release tag `v<previous-good-version>` and MCP Registry `isLatest` agree with the active tarball."
+          "Ensure git release tag `v3.0.1` and MCP Registry `isLatest` agree with the active tarball."
         ]
       },
       "driftTracker": "#276",
+      "driftObservation": {
+        "runId": "49725388604",
+        "headSha": "0f2f7d2",
+        "publishedVersion": "3.0.1",
+        "publishedGitHead": "68eb970",
+        "commitsSinceNpm": 12,
+        "filesSinceNpm": 34,
+        "candidatePackage": "@frihet/mcp-server@3.1.0",
+        "decoupledFrom": [
+          "#336",
+          "#311",
+          "#333"
+        ]
+      },
       "repoCheck": {
         "packageAndServerJsonAligned": true,
         "openApiAndReleaseParityCheckedBy": "scripts/published-artifact-drift.mjs"
