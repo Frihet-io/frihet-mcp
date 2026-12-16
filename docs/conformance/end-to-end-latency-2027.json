@@ -1,0 +1,164 @@
+{
+  "schemaVersion": "2027-e2e-latency-v1",
+  "observedColdAndWarmSamples": {
+    "inProcessRuntime": {
+      "coldSampleCount": 1,
+      "warmSampleCount": 15,
+      "coldP50Ms": 225.87,
+      "coldP95Ms": 225.87,
+      "warmP50Ms": 5.1,
+      "warmP95Ms": 224.19,
+      "stageTelemetry": {
+        "totalSamples": 59,
+        "stages": {
+          "auth_session": {
+            "count": 0,
+            "errorCount": 0,
+            "coldCount": 0,
+            "warmCount": 0,
+            "p50Ms": 0,
+            "p95Ms": 0,
+            "coldP95Ms": null,
+            "warmP95Ms": null,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "upstream_api": {
+            "count": 16,
+            "errorCount": 0,
+            "coldCount": 6,
+            "warmCount": 10,
+            "p50Ms": 1.5991250000001855,
+            "p95Ms": 221.79683299999988,
+            "coldP95Ms": 221.79683299999988,
+            "warmP95Ms": 2.5495420000002014,
+            "totalMs": 472.75108500000033,
+            "maxMs": 221.79683299999988
+          },
+          "domain_fiscal_transform": {
+            "count": 27,
+            "errorCount": 0,
+            "coldCount": 0,
+            "warmCount": 27,
+            "p50Ms": 0.006000000000312866,
+            "p95Ms": 0.16241600000012113,
+            "coldP95Ms": null,
+            "warmP95Ms": 0.16241600000012113,
+            "totalMs": 0.650955999999951,
+            "maxMs": 0.20579100000031758
+          },
+          "policy_redaction": {
+            "count": 0,
+            "errorCount": 0,
+            "coldCount": 0,
+            "warmCount": 0,
+            "p50Ms": 0,
+            "p95Ms": 0,
+            "coldP95Ms": null,
+            "warmP95Ms": null,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "mcp_wire_serialize": {
+            "count": 16,
+            "errorCount": 0,
+            "coldCount": 0,
+            "warmCount": 16,
+            "p50Ms": 0.022292000000106782,
+            "p95Ms": 0.15304199999991397,
+            "coldP95Ms": null,
+            "warmP95Ms": 0.15304199999991397,
+            "totalMs": 0.49600199999986216,
+            "maxMs": 0.15304199999991397
+          }
+        },
+        "dominantStage": "upstream_api"
+      },
+      "contextCache": {
+        "hits": 12,
+        "misses": 1,
+        "coalesced": 0,
+        "invalidations": 0,
+        "evictions": 0,
+        "size": 1
+      },
+      "langfuseStageAttributeCount": 10,
+      "budgets": {
+        "inProcessWarmP95MaxMs": 2500,
+        "contextCacheMinHitRate": 0.75,
+        "observedHitRate": 0.923
+      }
+    },
+    "liveEdgeBaselineNonPii": {
+      "measuredAt": "2026-12-16",
+      "surfaces": [
+        {
+          "endpoint": "mcp.frihet.io/health",
+          "httpStatus": 200,
+          "observedTtfbRangeSeconds": [
+            0.91,
+            3.06
+          ]
+        },
+        {
+          "endpoint": "openai-mcp.frihet.io/.well-known/oauth-protected-resource",
+          "httpStatus": 200,
+          "observedTtfbRangeSeconds": [
+            0.78,
+            2.3
+          ]
+        },
+        {
+          "endpoint": "claude-mcp.frihet.io/.well-known/oauth-protected-resource",
+          "httpStatus": 403,
+          "note": "Cloudflare bot challenge on bare curl",
+          "observedTtfbRangeSeconds": [
+            0.42,
+            0.56
+          ]
+        },
+        {
+          "endpoint": "api.frihet.io/v1",
+          "httpStatus": 401,
+          "observedTtfbRangeSeconds": [
+            0.82,
+            1.27
+          ]
+        }
+      ]
+    }
+  },
+  "measuredRootCausesOf12500MsP95": [
+    {
+      "id": "erp-gen1-monolith-cold-start",
+      "tramo": "erp_function",
+      "evidence": "Frihet-ERP/functions/src/publicApi.ts imports full monolithic function tree at Gen1 cold start",
+      "status": "measured_in_erp_source"
+    },
+    {
+      "id": "worker-oauth-do-roundtrips",
+      "tramo": "oauth_worker",
+      "evidence": "Remote MCP Worker checks OAuth Durable Object state & key exchange on uncached requests",
+      "status": "measured_in_worker_architecture"
+    },
+    {
+      "id": "firestore-context-7-queries-limit-500",
+      "tramo": "firestore_read",
+      "evidence": "GET /api/v1/context runs 7 parallel Firestore queries including .limit(500) invoices scan",
+      "status": "measured_in_erp_source"
+    },
+    {
+      "id": "synchronous-log-api-request-before-200",
+      "tramo": "erp_function",
+      "evidence": "await logApiRequest(...) runs synchronously before returning HTTP 200 on /api/v1/context",
+      "status": "measured_in_erp_source"
+    },
+    {
+      "id": "repeat-business-context-calls",
+      "tramo": "upstream_api",
+      "evidence": "MCP App surfaces repeatedly read getBusinessContext(); mitigated in MCP by ScopedContextReadCache",
+      "status": "mitigated_in_mcp_runtime",
+      "cacheHitsObserved": 12
+    }
+  ]
+}

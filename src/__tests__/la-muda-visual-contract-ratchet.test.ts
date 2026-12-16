@@ -172,6 +172,10 @@ describe("La Muda visual contract ratchet (FRI-259 2nd consumer) & currency grou
           { id: "4", cells: { number: "F-3", status: "overdue" } },
           { id: "5", cells: { number: "F-4", status: "paid" } },
           { id: "6", cells: { number: "F-5", status: "cancelled" } },
+          { id: "7", cells: { number: "F-6", status: "partial" }, total: { kind: "value", amount: 1000 }, paidAmount: { kind: "value", amount: 50 } },
+          { id: "8", cells: { number: "F-7", status: "partial" }, total: { kind: "value", amount: 1000 }, paidAmount: { kind: "value", amount: 950 } },
+          { id: "9", cells: { number: "F-8", status: "partial" }, total: { kind: "value", amount: 1000 }, paidAmount: { kind: "value", amount: 500 } },
+          { id: "10", cells: { number: "F-9", status: "partial" }, total: { kind: "value", amount: 1000 } },
         ],
         detail: null,
       },
@@ -180,12 +184,25 @@ describe("La Muda visual contract ratchet (FRI-259 2nd consumer) & currency grou
       fn({ source: parentWin, data: { jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: deliver } } });
     }
     const tableHtml = getEl("table-region").innerHTML;
-    assert.ok(tableHtml.includes('role="img" aria-label="Borrador"') && tableHtml.includes('stroke-dasharray="2.4 2.2"'));
-    assert.ok(tableHtml.includes('role="img" aria-label="Enviada"') && tableHtml.includes("M8 2.5A5.5 5.5 0 0 0 8 13.5Z"));
-    assert.ok(tableHtml.includes('role="img" aria-label="Pago parcial"') && tableHtml.includes("M8 8V2.5A5.5 5.5 0 0 1"));
-    assert.ok(tableHtml.includes('role="img" aria-label="Vencida"') && tableHtml.includes('<circle cx="8" cy="8" r="2.4" fill="currentColor"/>'));
-    assert.ok(tableHtml.includes('role="img" aria-label="Cobrada"') && tableHtml.includes('<circle cx="8" cy="8" r="6" fill="currentColor"/>'));
-    assert.ok(tableHtml.includes('role="img" aria-label="Anulada"') && tableHtml.includes('<line x1="4.2" y1="11.8"'));
+    assert.ok(tableHtml.includes('role="img" aria-label="Borrador"') && tableHtml.includes('stroke-dasharray="2.4 2.2"') && tableHtml.includes('data-shape="dashed"'));
+    assert.ok(tableHtml.includes('role="img" aria-label="Enviada"') && tableHtml.includes("M8 3.4a4.6 4.6 0 0 1 0 9.2z") && tableHtml.includes('data-shape="half"'));
+    assert.ok(tableHtml.includes('role="img" aria-label="Pago parcial"') && tableHtml.includes("M8 1A7 7 0 0 1") && tableHtml.includes('data-shape="part"'));
+    assert.ok(tableHtml.includes('role="img" aria-label="Vencida"') && tableHtml.includes('<circle cx="8" cy="8" r="2.4" fill="currentColor"/>') && tableHtml.includes('data-shape="dot"'));
+    assert.ok(tableHtml.includes('role="img" aria-label="Cobrada"') && tableHtml.includes('<circle cx="8" cy="8" r="7.85" fill="currentColor"/>') && tableHtml.includes('data-shape="full"'));
+    assert.ok(tableHtml.includes('role="img" aria-label="Anulada"') && tableHtml.includes('data-proposal="cancelled-slash"') && tableHtml.includes('<line x1="3.1" y1="12.9"'));
+    // Exact 5%, 44.7%, 50% (distinct from sent D-semicircle), 95%, and unknown partial without fake 45%
+    assert.ok(tableHtml.includes("10.163 1.343"), "Expected 5% outer arc endpoint");
+    assert.ok(tableHtml.includes("10.300 14.612"), "Expected 44.67% outer arc endpoint");
+    assert.ok(tableHtml.includes("M8 1A7 7 0 0 1 8.000 15.000"), "Expected 50% outer arc distinct from sent");
+    assert.ok(tableHtml.includes("5.837 1.343"), "Expected 95% large outer arc endpoint");
+    assert.ok(tableHtml.includes('data-shape="part-unknown"'), "Unknown partial must render broken inner ring, not 45%");
+    assert.ok(Buffer.byteLength(html, "utf8") <= 47_500, "Rendered HTML must remain <= 47,500 bytes");
+    // All 17 locales include all 6 invoice status labels
+    const requiredLocales = ["es", "en", "sv", "pt-BR", "fr", "de", "it", "nb", "da", "fi", "nl", "tr", "pl", "ro", "el", "hu", "ja"];
+    for (const locCode of requiredLocales) {
+      assert.ok(html.includes(locCode === "pt-BR" ? '"pt-BR":{' : `\n${locCode}:{`), `Missing locale ${locCode}`);
+    }
+    assert.ok(html.includes('fc:"Storniert"') && html.includes('fP:"一部入金"'));
   });
 
   test("enforces thousands grouping on 4-digit Spanish EUR amounts (2.238,50 € / 1.000,00 € / 1.238,50 €)", () => {
@@ -346,10 +363,10 @@ describe("Two-sided invoice continuity & partial payment edge cases (Estudio Nor
       const res = await client.callTool({ name: "review_invoices", arguments: { invoiceId: "inv_v8", locale: "es" } });
       const vmRes = res.structuredContent as unknown as InvoiceReviewViewModel;
       assert.equal(vmRes.data.detail?.status, "partial");
-      assert.equal(vmRes.data.detail?.paidRatio, 0.45);
+      assert.equal(vmRes.data.detail?.paidRatio, 0.447);
       assert.equal(vmRes.data.detail?.paidAmount.amount, 1000);
       assert.equal(vmRes.data.detail?.deliveryContinuity?.state, "send_unconfirmed_retry_safe");
-      assert.equal(vmRes.data.rows[0]?.paidRatio, 0.45);
+      assert.equal(vmRes.data.rows[0]?.paidRatio, 0.447);
       assert.equal(vmRes.data.rows[0]?.paidAmount.amount, 1000);
       assert.equal(vmRes.data.rows[0]?.deliveryContinuity?.state, "send_unconfirmed_retry_safe");
     } finally {

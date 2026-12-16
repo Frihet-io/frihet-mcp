@@ -92,7 +92,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
     protocolVersion: MCP_APP_PROTOCOL_VERSION,
   });
 
-  const darkVars = "--frihet-ink:#f2f2f0;--frihet-paper:#161615;--frihet-canvas:#0f0f0f;--frihet-sunk:#1c1c1a;--frihet-hover:#242422;--frihet-hairline:#262624;--frihet-border:#30302d;--frihet-text-2:#a3a39e;--frihet-text-3:#8e8e88;--frihet-danger:#ff6b57;--frihet-danger-text:#ff8370;--frihet-danger-tint:#2b1411;--bg-canvas:var(--frihet-canvas);--bg-surface:var(--frihet-paper);--bg-subtle:var(--frihet-sunk);--bg-hover:var(--frihet-hover);--text-primary:var(--frihet-ink);--text-secondary:var(--frihet-text-2);--text-muted:var(--frihet-text-3);--border-hairline:var(--frihet-hairline);--border-strong:var(--frihet-ink);--badge-ok-bg:var(--frihet-sunk);--badge-ok-fg:var(--frihet-ink);--badge-warn-bg:var(--frihet-sunk);--badge-warn-fg:var(--frihet-text-2);--badge-bad-bg:var(--frihet-danger-tint);--badge-bad-fg:var(--frihet-danger-text);--badge-neutral-bg:var(--frihet-sunk);--badge-neutral-fg:var(--frihet-text-2);--focus-ring:var(--frihet-ink)";
+  const darkVars = "--frihet-ink:#f2f2f0;--frihet-paper:#161615;--frihet-canvas:#0f0f0f;--frihet-sunk:#1c1c1a;--frihet-hover:#242422;--frihet-hairline:#262624;--frihet-border:#30302d;--frihet-text-2:#a3a39e;--frihet-text-3:#8e8e88;--frihet-danger:#ff6b57;--frihet-danger-text:#ff8370;--frihet-danger-tint:#2b1411";
 
   return `<!DOCTYPE html>
 <html lang="${initialLocale}">
@@ -129,7 +129,7 @@ h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-0.01em;text-wrap:bala
 .subtitle{margin:2px 0 0;font-size:12px;color:var(--text-secondary)}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 button{font-family:inherit;font-size:12px;font-weight:500;border:1px solid var(--border-hairline);border-radius:var(--radius-sm);background:transparent;color:var(--text-primary);padding:8px 12px;cursor:pointer;transition:transform 140ms var(--ease-out),background-color 140ms var(--ease-out),border-color 140ms var(--ease-out)}
-@media (hover:hover) and (pointer:fine){button:hover:not(:disabled):not(.primary),.filter-pill:hover:not(:disabled):not([aria-pressed="true"]){background:var(--bg-hover);border-color:var(--border-strong);color:var(--frihet-ink)}button.primary:hover:not(:disabled),.filter-pill[aria-pressed="true"]:hover:not(:disabled){opacity:0.9}}
+@media (hover:hover) and (pointer:fine){button:hover:not(:disabled):not(.primary):not(.filter-pill),.filter-pill:hover:not(:disabled):not([aria-pressed="true"]){background:var(--bg-hover);border-color:var(--border-strong);color:var(--frihet-ink)}button.primary:hover:not(:disabled),.filter-pill[aria-pressed="true"]:hover:not(:disabled){opacity:0.88}}
 button:active:not(:disabled),.filter-pill:active:not(:disabled){transform:scale(0.985)}
 button.primary{background:var(--border-strong);color:var(--bg-surface);border-color:var(--border-strong)}
 button[data-busy="true"],.filter-pill[data-busy="true"]{opacity:0.65;cursor:wait}
@@ -204,28 +204,22 @@ var COPY={
 es:{ld:"Esperando datos autorizados de Frihet…",rf:"Actualizar",at:"Adjuntar al contexto",pv:"Anterior",nx:"Siguiente",cl:"Cerrar detalle",nr:"No hay registros que coincidan con el filtro actual.",ro:"Vista de solo lectura · ninguna acción ejecuta escrituras automáticamente.",dt:"MODO DEMO (fixtures sintéticos)",lt:"API LIVE AUTORIZADA",st:"DATOS DESACTUALIZADOS",ft:"ESTADO FRESCO",ms:"Sin dato",un:"No disponible",cn:"Consulta cancelada por el usuario o el cliente.",ad:"Selección adjuntada al contexto de la conversación (solo lectura).",fb:"Preparar en chat",fs:"Solicitud enviada al chat para revisión antes de confirmar.",re:"No se pudo completar la petición al servidor MCP.",fa:"Todas",fd:"Borrador",fn:"Enviada",fP:"Pago parcial",fo:"Vencida",fp:"Cobrada",fc:"Anulada",fD:"Posibles duplicados",fR:"Sin justificante",sr:"Seleccionar fila",sa:"Seleccionar página",oa:"Abrir en Frihet",ol:"El cliente no permite abrir enlaces externos. URL segura: ",sp:"Buscar…",sP:"Recibiendo entrada…",sI:"Entrada lista",sc:"seleccionadas",cs:"Limpiar selección",rs:"Restablecer filtros",fT:"Sin resultados con los filtros actuales",fB:"Prueba a limpiar la búsqueda o restablecer los filtros activos.",wT:"No hay registros en este espacio de trabajo",wB:"Cuando existan datos autorizados aparecerán aquí en modo de solo lectura."},
 en:{ld:"Waiting for authorized Frihet data…",rf:"Refresh",at:"Attach to context",pv:"Previous",nx:"Next",cl:"Close detail",nr:"No records match the current filter.",ro:"Read-only review surface · rendering and navigation perform zero writes.",dt:"DEMO MODE (synthetic fixtures)",lt:"AUTHORIZED LIVE API",st:"STALE SNAPSHOT",ft:"FRESH STATE",ms:"Missing",un:"Unavailable",cn:"Tool call cancelled by client or operator.",ad:"Selection attached to conversation context (read-only).",fb:"Prepare in chat",fs:"Follow-up prompt sent to chat for explicit confirmation.",re:"Unable to complete the MCP server request.",fa:"All",fd:"Draft",fn:"Sent",fP:"Partial",fo:"Overdue",fp:"Paid",fc:"Cancelled",fD:"Possible duplicates",fR:"Without receipt",sr:"Select row",sa:"Select page",oa:"Open in Frihet",ol:"Host declined opening external link. Safe URL: ",sp:"Search…",sP:"Streaming input…",sI:"Input ready",sc:"selected",cs:"Clear selection",rs:"Reset filters",fT:"No results match the current filters",fB:"Try clearing the search or resetting the active filters.",wT:"No records in this workspace yet",wB:"Authorized records will appear here in read-only mode once available."},
 sv:{ld:"Väntar på auktoriserad data från Frihet…",rf:"Uppdatera",at:"Bifoga till kontext",pv:"Föregående",nx:"Nästa",cl:"Stäng detalj",nr:"Inga poster matchar aktuellt filter.",ro:"Skrivskyddad vy · visning och navigering utför inga ändringar.",dt:"DEMOLÄGE (syntetiska data)",lt:"AUKTORISERAT LIVE-API",st:"INAKTUELL ÖGONBLICKSBILD",ft:"AKTUELL STATUS",ms:"Saknas",un:"Ej tillgänglig",cn:"Verktygsanrop avbrutet av användare eller klient.",ad:"Urval bifogat i konversationskontexten (skrivskyddat).",fb:"Förbered i chatt",fs:"Uppföljningsfråga skickad till chatten för bekräftelse.",re:"Det gick inte att slutföra anropet till MCP-servern.",fa:"Alla",fd:"Utkast",fn:"Skickad",fP:"Delbetald",fo:"Förfallen",fp:"Betald",fc:"Makulerad",fD:"Möjliga dubbletter",fR:"Utan kvitto",sr:"Välj rad",sa:"Välj sida",oa:"Öppna i Frihet",ol:"Klienten nekade extern länk. Säker URL: ",sp:"Sök…",sP:"Strömmar indata…",sI:"Indata klar",sc:"valda",cs:"Rensa urval",rs:"Återställ filter",fT:"Inga resultat matchar aktuella filter",fB:"Försök rensa sökningen eller återställa aktiva filter.",wT:"Inga poster i arbetsytan ännu",wB:"Auktoriserade poster visas här i skrivskyddat läge när de finns."},
-"pt-BR":{rf:"Atualizar",at:"Anexar ao contexto",fb:"Preparar no chat",pv:"Anterior",nx:"Próxima",ms:"Ausente",un:"Indisponível"},
-fr:{rf:"Actualiser",at:"Joindre au contexte",fb:"Préparer dans le chat",pv:"Précédent",nx:"Suivant",ms:"Manquant",un:"Indisponible"},
-de:{rf:"Aktualisieren",at:"Zum Kontext hinzufügen",fb:"Im Chat vorbereiten",pv:"Zurück",nx:"Weiter",ms:"Fehlend",un:"Nicht verfügbar"},
-it:{rf:"Aggiorna",at:"Allega al contesto",fb:"Prepara in chat",pv:"Precedente",nx:"Successivo",ms:"Mancante",un:"Non disponibile"},
-nb:{rf:"Oppdater",at:"Legg ved kontekst",fb:"Forbered i chat",pv:"Forrige",nx:"Neste",ms:"Mangler",un:"Utilgjengelig"},
-da:{rf:"Opdater",at:"Vedhæft til kontekst",fb:"Forbered i chat",pv:"Forrige",nx:"Næste",ms:"Mangler",un:"Ikke tilgængelig"},
-fi:{rf:"Päivitä",at:"Liitä kontekstiin",fb:"Valmistele chatissa",pv:"Edellinen",nx:"Seuraava",ms:"Puuttuu",un:"Ei saatavilla"},
-nl:{rf:"Vernieuwen",at:"Aan context toevoegen",fb:"In chat voorbereiden",pv:"Vorige",nx:"Volgende",ms:"Ontbreekt",un:"Niet beschikbaar"},
-tr:{rf:"Yenile",at:"Bağlama ekle",fb:"Sohbette hazırla",pv:"Önceki",nx:"Sonraki",ms:"Eksik",un:"Kullanılamıyor"},
-pl:{rf:"Odśwież",at:"Dołącz do kontekstu",fb:"Przygotuj na czacie",pv:"Poprzednia",nx:"Następna",ms:"Brak",un:"Niedostępne"},
-ro:{rf:"Actualizează",at:"Atașează la context",fb:"Pregătește în chat",pv:"Înapoi",nx:"Înainte",ms:"Lipsă",un:"Indisponibil"},
-el:{rf:"Ανανέωση",at:"Προσθήκη στο πλαίσιο",fb:"Προετοιμασία στη συνομιλία",pv:"Προηγούμενη",nx:"Επόμενη",ms:"Λείπει",un:"Μη διαθέσιμο"},
-hu:{rf:"Frissítés",at:"Csatolás kontextushoz",fb:"Előkészítés chaten",pv:"Előző",nx:"Következő",ms:"Hiányzik",un:"Nem elérhető"},
-ja:{rf:"更新",at:"コンテキストに添付",fb:"チャットで準備",pv:"前へ",nx:"次へ",ms:"未入力",un:"利用不可"}
+"pt-BR":{rf:"Atualizar",at:"Anexar ao contexto",fb:"Preparar no chat",pv:"Anterior",nx:"Próxima",ms:"Ausente",un:"Indisponível",fd:"Rascunho",fn:"Enviada",fP:"Parcial",fo:"Vencida",fp:"Paga",fc:"Anulada"},
+fr:{rf:"Actualiser",at:"Joindre au contexte",fb:"Préparer dans le chat",pv:"Précédent",nx:"Suivant",ms:"Manquant",un:"Indisponible",fd:"Brouillon",fn:"Envoyée",fP:"Partiel",fo:"En retard",fp:"Payée",fc:"Annulée"},
+de:{rf:"Aktualisieren",at:"Zum Kontext hinzufügen",fb:"Im Chat vorbereiten",pv:"Zurück",nx:"Weiter",ms:"Fehlend",un:"Nicht verfügbar",fd:"Entwurf",fn:"Gesendet",fP:"Teilbezahlt",fo:"Überfällig",fp:"Bezahlt",fc:"Storniert"},
+it:{rf:"Aggiorna",at:"Allega al contesto",fb:"Prepara in chat",pv:"Precedente",nx:"Successivo",ms:"Mancante",un:"Non disponibile",fd:"Bozza",fn:"Inviata",fP:"Parziale",fo:"Scaduta",fp:"Pagata",fc:"Annullata"},
+nb:{rf:"Oppdater",at:"Legg ved kontekst",fb:"Forbered i chat",pv:"Forrige",nx:"Neste",ms:"Mangler",un:"Utilgjengelig",fd:"Utkast",fn:"Sendt",fP:"Delbetalt",fo:"Forfalt",fp:"Betalt",fc:"Annullert"},
+da:{rf:"Opdater",at:"Vedhæft til kontekst",fb:"Forbered i chat",pv:"Forrige",nx:"Næste",ms:"Mangler",un:"Ikke tilgængelig",fd:"Kladde",fn:"Sendt",fP:"Delvist",fo:"Forfalden",fp:"Betalt",fc:"Annulleret"},
+fi:{rf:"Päivitä",at:"Liitä kontekstiin",fb:"Valmistele chatissa",pv:"Edellinen",nx:"Seuraava",ms:"Puuttuu",un:"Ei saatavilla",fd:"Luonnos",fn:"Lähetetty",fP:"Osittain",fo:"Erääntynyt",fp:"Maksettu",fc:"Peruutettu"},
+nl:{rf:"Vernieuwen",at:"Aan context toevoegen",fb:"In chat voorbereiden",pv:"Vorige",nx:"Volgende",ms:"Ontbreekt",un:"Niet beschikbaar",fd:"Concept",fn:"Verzonden",fP:"Deels",fo:"Vervallen",fp:"Betaald",fc:"Geannuleerd"},
+tr:{rf:"Yenile",at:"Bağlama ekle",fb:"Sohbette hazırla",pv:"Önceki",nx:"Sonraki",ms:"Eksik",un:"Kullanılamıyor",fd:"Taslak",fn:"Gönderildi",fP:"Kısmi",fo:"Gecikmiş",fp:"Ödendi",fc:"\\u0130ptal"},
+pl:{rf:"Odśwież",at:"Dołącz do kontekstu",fb:"Przygotuj na czacie",pv:"Poprzednia",nx:"Następna",ms:"Brak",un:"Niedostępne",fd:"Szkic",fn:"Wysłana",fP:"Częściowo",fo:"Zaległa",fp:"Opłacona",fc:"Anulowana"},
+ro:{rf:"Actualizează",at:"Atașează la context",fb:"Pregătește în chat",pv:"Înapoi",nx:"Înainte",ms:"Lipsă",un:"Indisponibil",fd:"Ciornă",fn:"Trimisă",fP:"Parțial",fo:"Restantă",fp:"Plătită",fc:"Anulată"},
+el:{rf:"Ανανέωση",at:"Προσθήκη στο πλαίσιο",fb:"Προετοιμασία στη συνομιλία",pv:"Προηγούμενη",nx:"Επόμενη",ms:"Λείπει",un:"Μη διαθέσιμο",fd:"Πρόχειρο",fn:"Απεσταλμένο",fP:"Μερική",fo:"Ληξιπρόθεσμο",fp:"Εξοφλημένο",fc:"Ακυρωμένο"},
+hu:{rf:"Frissítés",at:"Csatolás kontextushoz",fb:"Előkészítés chaten",pv:"Előző",nx:"Következő",ms:"Hiányzik",un:"Nem elérhető",fd:"Piszkozat",fn:"Elküldve",fP:"Részben",fo:"Lejárt",fp:"Fizetve",fc:"Sztornózva"},
+ja:{rf:"更新",at:"コンテキストに添付",fb:"チャットで準備",pv:"前へ",nx:"次へ",ms:"未入力",un:"利用不可",fd:"下書き",fn:"送信済み",fP:"一部入金",fo:"期限切れ",fp:"入金済み",fc:"取消済み"}
 };
-function G(id){return document.getElementById(id);}
-function T(k){return(COPY[loc]&&COPY[loc][k])||(loc==="es"?COPY.es[k]:COPY.en[k])||COPY.es[k]||k;}
-function escapeText(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}
-var E=escapeText;
-function on(el,ev,fn){if(el&&typeof el.addEventListener==="function")el.addEventListener(ev,fn);}
-function sa(el,k,v){if(el&&typeof el.setAttribute==="function")el.setAttribute(k,v);}
-function ra(el,k){if(el&&typeof el.removeAttribute==="function")el.removeAttribute(k);}
+function G(id){return document.getElementById(id);}function T(k){return(COPY[loc]&&COPY[loc][k])||(loc==="es"?COPY.es[k]:COPY.en[k])||COPY.es[k]||k;}function escapeText(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}var E=escapeText;function on(el,ev,fn){if(el&&typeof el.addEventListener==="function")el.addEventListener(ev,fn);}function sa(el,k,v){if(el&&typeof el.setAttribute==="function")el.setAttribute(k,v);}function ra(el,k){if(el&&typeof el.removeAttribute==="function")el.removeAttribute(k);}
 function sb(el,busy){
   var b=G("status-banner"),m=document.querySelector("main");
   if(busy){sa(el,"aria-busy","true");sa(el,"data-busy","true");sa(b,"aria-busy","true");sa(b,"data-busy","true");sa(m,"aria-busy","true");}
@@ -307,25 +301,17 @@ function stLbl(st){
   return String(st==null?"":st);
 }
 function sCirc(st,sz,ratio){
-  var s=String(st||"").toLowerCase(),w=sz||14,body="";
-  if(s==="draft"||s==="borrador"||s==="utkast"){
-    body='<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2.2"/>';
-  }else if(s==="partial"||s==="pago parcial"||s==="delbetald"){
-    var r=typeof ratio==="number"&&isFinite(ratio)?Math.max(0.25,Math.min(0.75,ratio)):0.45;
-    var ang=r*2*Math.PI,px=(8+5.5*Math.sin(ang)).toFixed(2),py=(8-5.5*Math.cos(ang)).toFixed(2),lg=r>0.5?1:0;
-    body='<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 8V2.5A5.5 5.5 0 '+lg+' 1 '+px+' '+py+'Z" fill="currentColor"/>';
-  }else if(["sent","enviada","enviadas","skickad","skickade","pending","medium","media","medel"].indexOf(s)!==-1){
-    body='<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2.5A5.5 5.5 0 0 0 8 13.5Z" fill="currentColor"/>';
-  }else if(["overdue","vencida","vencidas","förfallen","förfallna","expired","denied","error","high","alta","hög","blocked_period"].indexOf(s)!==-1||s.indexOf("dup")!==-1){
-    body='<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.4" fill="currentColor"/>';
-  }else if(["paid","cobrada","cobradas","betald","betalda","matched","reconciled","fresh","deductible","ready","ready_to_draft","consistent","yes","sí","ja","original"].indexOf(s)!==-1){
-    body='<circle cx="8" cy="8" r="6" fill="currentColor"/>';
-  }else if(s==="cancelled"||s==="canceled"||s==="anulada"||s==="makulerad"||s==="closed"){
-    body='<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="4.2" y1="11.8" x2="11.8" y2="4.2" stroke="currentColor" stroke-width="1.5"/>';
-  }else{
-    body='<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/>';
-  }
-  return '<svg class="scirc" viewBox="0 0 16 16" width="'+w+'" height="'+w+'" aria-hidden="true">'+body+'</svg>';
+var s=String(st||"").toLowerCase(),w=sz||14,body="",shp="unknown",prop="",c0='<circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" stroke-width="1.';
+if(s==="draft"||s==="borrador"||s==="utkast"){shp="dashed";body=c0+'5" stroke-dasharray="2.4 2.2"/>';}
+else if(s==="partial"||s==="pago parcial"||s==="delbetald"){
+if(typeof ratio==="number"&&isFinite(ratio)&&ratio>0&&ratio < 1){shp="part";var r=Math.max(0.05,Math.min(0.95,ratio)),ang=r*2*Math.PI,px=(8+7*Math.sin(ang)).toFixed(3),py=(8-7*Math.cos(ang)).toFixed(3),lg=r>0.5?1:0;body=c0+'6" opacity="0.25"/><path d="M8 1A7 7 0 '+lg+' 1 '+px+' '+py+'" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>';}
+else{shp="part-unknown";body=c0+'5" opacity="0.28"/><circle cx="8" cy="8" r="4.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.2 2.2"/>';}
+}else if(["sent","enviada","enviadas","skickad","skickade","pending","medium","media","medel"].indexOf(s)!==-1){shp="half";body=c0+'5"/><path d="M8 3.4a4.6 4.6 0 0 1 0 9.2z" fill="currentColor"/>';}
+else if(["overdue","vencida","vencidas","förfallen","förfallna","expired","denied","error","high","alta","hög","blocked_period"].indexOf(s)!==-1||s.indexOf("dup")!==-1){shp="dot";body=c0+'6"/><circle cx="8" cy="8" r="2.4" fill="currentColor"/>';}
+else if(["paid","cobrada","cobradas","betald","betalda","matched","reconciled","fresh","deductible","ready","ready_to_draft","consistent","yes","sí","ja","original"].indexOf(s)!==-1){shp="full";body='<circle cx="8" cy="8" r="7.85" fill="currentColor"/>';}
+else if(s==="cancelled"||s==="canceled"||s==="anulada"||s==="makulerad"||s==="closed"){shp="slash";prop=' data-proposal="cancelled-slash"';body=c0+'5"/><line x1="3.1" y1="12.9" x2="12.9" y2="3.1" stroke="currentColor" stroke-width="1.5"/>';}
+else{body=c0+'5"/>';}
+return '<svg class="scirc" viewBox="0 0 16 16" width="'+w+'" height="'+w+'" data-shape="'+shp+'"'+prop+' aria-hidden="true">'+body+'</svg>';
 }
 function rBdg(raw,ratio,sz){
   var lbl=stLbl(raw),cls=bCls(raw)+" st";
@@ -364,91 +350,91 @@ function rLbl(r){
   return[cTxt(c.number)||cTxt(c.source)||id,cTxt(c.client)||cTxt(c.vendor)||cTxt(c.title)||cTxt(c.description),cTxt(c.status)||cTxt(c.priority)||cTxt(c.readiness),cTxt(c.total)||cTxt(c.amount)].filter(Boolean).join(" · ");
 }
 function fRows(rows){
-  if(!Array.isArray(rows))return[];
-  var out=rows;
-  if(CFG.surface==="today-summary"&&clF)out=out.filter(function(r){return r&&r.category===clF;});
-  else if(CFG.surface==="monthly-billing-review"&&clF)out=out.filter(function(r){return r&&r.sourceKind===clF;});
-  else if(CFG.surface==="expense-review"&&clF==="duplicates")out=out.filter(function(r){return Boolean(r&&r.duplicateCandidateOf);});
-  else if(CFG.surface==="expense-review"&&clF==="no_receipt")out=out.filter(function(r){return r&&r.receiptProvenance==="not_recorded";});
-  var q=String(srQ||"").trim().toLowerCase();
-  if(q){
-    out=out.filter(function(r){
-      if(!r)return false;
-      if(typeof r.id==="string"&&r.id.toLowerCase().indexOf(q)!==-1)return true;
-      var c=r.cells||{},ks=Object.keys(c);
-      for(var k=0;k < ks.length;k++)if(cTxt(c[ks[k]]).toLowerCase().indexOf(q)!==-1)return true;
-      return false;
-    });
-  }
-  return out;
+if(!Array.isArray(rows))return[];
+var out=rows;
+if(CFG.surface==="today-summary"&&clF)out=out.filter(function(r){return r&&r.category===clF;});
+else if(CFG.surface==="monthly-billing-review"&&clF)out=out.filter(function(r){return r&&r.sourceKind===clF;});
+else if(CFG.surface==="expense-review"&&clF==="duplicates")out=out.filter(function(r){return Boolean(r&&r.duplicateCandidateOf);});
+else if(CFG.surface==="expense-review"&&clF==="no_receipt")out=out.filter(function(r){return r&&r.receiptProvenance==="not_recorded";});
+var q=String(srQ||"").trim().toLowerCase();
+if(q){
+out=out.filter(function(r){
+if(!r)return false;
+if(typeof r.id==="string"&&r.id.toLowerCase().indexOf(q)!==-1)return true;
+var c=r.cells||{},ks=Object.keys(c);
+for(var k=0;k < ks.length;k++)if(cTxt(c[ks[k]]).toLowerCase().indexOf(q)!==-1)return true;
+return false;
+});
+}
+return out;
 }
 function rCards(cards){
-  var box=G("summary-cards");
-  if(!Array.isArray(cards)||cards.length===0){box.innerHTML="";return;}
-  box.innerHTML=cards.map(function(c){return '<div class="metric-card"><div class="metric-label">'+E(c.label)+'</div><div class="metric-value">'+E(c.value)+'</div>'+(c.note?'<div class="metric-note">'+E(c.note)+'</div>':'')+'</div>';}).join("");
+var box=G("summary-cards");
+if(!Array.isArray(cards)||cards.length===0){box.innerHTML="";return;}
+box.innerHTML=cards.map(function(c){return '<div class="metric-card"><div class="metric-label">'+E(c.label)+'</div><div class="metric-value">'+E(c.value)+'</div>'+(c.note?'<div class="metric-note">'+E(c.note)+'</div>':'')+'</div>';}).join("");
 }
 function rFocus(){if(lastTr&&lastTr.isConnected!==false&&typeof lastTr.focus==="function")lastTr.focus();}
 function cDet(restore){
-  var p=G("detail-region"),open=p&&!p.hidden;
-  selI=-1;rDet(null);uBtns();
-  if(open&&restore)rFocus();
-  nSz();
+var p=G("detail-region"),open=p&&!p.hidden;
+selI=-1;rDet(null);uBtns();
+if(open&&restore)rFocus();
+nSz();
 }
 function rDet(detail){
-  var p=G("detail-region");
-  if(!detail){p.hidden=true;p.innerHTML="";return;}
-  p.hidden=false;
-  var rHtml=Array.isArray(detail.fields)?detail.fields.map(function(f){return '<div><div class="detail-kv-label">'+E(f.label)+'</div><div class="detail-kv-value">'+E(f.value)+'</div></div>';}).join(""):"";
-  var iHtml="";
-  if(Array.isArray(detail.items)&&detail.items.length>0){
-    var cols=Array.isArray(detail.itemColumns)&&detail.itemColumns.length>0?detail.itemColumns:[
-      {key:"description",label:loc==="es"?"Concepto":loc==="sv"?"Beskrivning":"Description"},
-      {key:"quantity",label:loc==="es"?"Cant.":loc==="sv"?"Antal":"Qty",numeric:true},
-      {key:"unitPrice",label:loc==="es"?"Precio":loc==="sv"?"Á-pris":"Unit price",numeric:true}
-    ];
-    var hd=cols.map(function(c){return '<th scope="col"'+(c.numeric?' class="num"':'')+'>'+E(c.label)+'</th>';}).join("");
-    var bd=detail.items.map(function(it){
-      return '<tr>'+cols.map(function(c){
-        var v=it&&typeof it==="object"?it[c.key]:"",cls=c.numeric?' class="num"':'',inn=c.badge?'<span class="'+bCls(v)+'">'+E(v)+'</span>':E(v);
-        return '<td'+cls+' data-label="'+E(c.label)+'">'+inn+'</td>';
-      }).join("")+'</tr>';
-    }).join("");
-    iHtml='<table><thead><tr>'+hd+'</tr></thead><tbody>'+bd+'</tbody></table>';
-  }
-  var stCirc=detail.status?rBdg(detail.status,detail.paidRatio,16):"";
-  p.innerHTML='<div class="detail-header"><div><div class="detail-title-row">'+stCirc+'<h2 style="margin:0;font-size:15px;">'+E(detail.heading)+'</h2></div>'+(detail.subheading?'<p class="subtitle">'+E(detail.subheading)+'</p>':'')+'</div><button type="button" id="btn-close-detail">'+E(T("cl"))+'</button></div><div class="detail-grid">'+rHtml+'</div>'+iHtml;
-  on(G("btn-close-detail"),"click",function(){cDet(true);});
+var p=G("detail-region");
+if(!detail){p.hidden=true;p.innerHTML="";return;}
+p.hidden=false;
+var rHtml=Array.isArray(detail.fields)?detail.fields.map(function(f){return '<div><div class="detail-kv-label">'+E(f.label)+'</div><div class="detail-kv-value">'+E(f.value)+'</div></div>';}).join(""):"";
+var iHtml="";
+if(Array.isArray(detail.items)&&detail.items.length>0){
+var cols=Array.isArray(detail.itemColumns)&&detail.itemColumns.length>0?detail.itemColumns:[
+{key:"description",label:loc==="es"?"Concepto":loc==="sv"?"Beskrivning":"Description"},
+{key:"quantity",label:loc==="es"?"Cant.":loc==="sv"?"Antal":"Qty",numeric:true},
+{key:"unitPrice",label:loc==="es"?"Precio":loc==="sv"?"Á-pris":"Unit price",numeric:true}
+];
+var hd=cols.map(function(c){return '<th scope="col"'+(c.numeric?' class="num"':'')+'>'+E(c.label)+'</th>';}).join("");
+var bd=detail.items.map(function(it){
+return '<tr>'+cols.map(function(c){
+var v=it&&typeof it==="object"?it[c.key]:"",cls=c.numeric?' class="num"':'',inn=c.badge?'<span class="'+bCls(v)+'">'+E(v)+'</span>':E(v);
+return '<td'+cls+' data-label="'+E(c.label)+'">'+inn+'</td>';
+}).join("")+'</tr>';
+}).join("");
+iHtml='<table><thead><tr>'+hd+'</tr></thead><tbody>'+bd+'</tbody></table>';
+}
+var stCirc=detail.status?rBdg(detail.status,detail.paidRatio,16):"";
+p.innerHTML='<div class="detail-header"><div><div class="detail-title-row">'+stCirc+'<h2 style="margin:0;font-size:15px;">'+E(detail.heading)+'</h2></div>'+(detail.subheading?'<p class="subtitle">'+E(detail.subheading)+'</p>':'')+'</div><button type="button" id="btn-close-detail">'+E(T("cl"))+'</button></div><div class="detail-grid">'+rHtml+'</div>'+iHtml;
+on(G("btn-close-detail"),"click",function(){cDet(true);});
 }
 function rFlt(){
-  var bar=G("filter-bar");if(!bar)return;
-  if(CFG.surface==="invoice-review"){
-    bar.hidden=false;
-    var lbl={"":T("fa"),draft:T("fd"),sent:T("fn"),partial:T("fP"),overdue:T("fo"),paid:T("fp"),cancelled:T("fc")};
-    bar.innerHTML=INV_ST.map(function(st){return '<button type="button" class="filter-pill" data-status="'+E(st)+'" aria-pressed="'+(stF===st?"true":"false")+'">'+E(lbl[st]||st)+'</button>';}).join("");
-    var bs=bar.querySelectorAll(".filter-pill");
-    for(var i=0;i < bs.length;i++)(function(b){on(b,"click",function(){
-      var nxt=b.getAttribute("data-status")||"";stF=nxt;selI=-1;rFlt();uBtns();perWS();
-      if(brOk)cTool(vArgs(true,{status:nxt,offset:0}),b);
-    });})(bs[i]);
-    return;
-  }
-  if(CFG.surface==="today-summary"||CFG.surface==="expense-review"||CFG.surface==="monthly-billing-review"){
-    var rows=(curM&&curM.data&&curM.data.rows)||[],pills=[{key:"",label:T("fa")}];
-    if(CFG.surface==="today-summary"){
-      var sC=Object.create(null);
-      for(var c=0;c < rows.length;c++){var cat=rows[c]&&rows[c].category;if(typeof cat==="string"&&cat&&!sC[cat]){sC[cat]=true;pills.push({key:cat,label:cat.replace(/_/g," ")});}}
-    }else if(CFG.surface==="monthly-billing-review"){
-      var sS=Object.create(null);
-      for(var s=0;s < rows.length;s++){var sk=rows[s]&&rows[s].sourceKind;if(typeof sk==="string"&&sk&&!sS[sk]){sS[sk]=true;pills.push({key:sk,label:(rows[s].cells&&rows[s].cells.source)||sk.replace(/_/g," ")});}}
-    }else{pills.push({key:"duplicates",label:T("fD")},{key:"no_receipt",label:T("fR")});}
-    if(pills.length<=1){bar.hidden=true;bar.innerHTML="";return;}
-    bar.hidden=false;
-    bar.innerHTML=pills.map(function(sp){return '<button type="button" class="filter-pill" data-client-filter="'+E(sp.key)+'" aria-pressed="'+(clF===sp.key?"true":"false")+'">'+E(sp.label)+'</button>';}).join("");
-    var lbs=bar.querySelectorAll(".filter-pill");
-    for(var j=0;j < lbs.length;j++)(function(b){on(b,"click",function(){clF=b.getAttribute("data-client-filter")||"";selI=-1;perWS();if(curM)rVM(curM);});})(lbs[j]);
-    return;
-  }
-  bar.hidden=true;bar.innerHTML="";
+var bar=G("filter-bar");if(!bar)return;
+if(CFG.surface==="invoice-review"){
+bar.hidden=false;
+var lbl={"":T("fa"),draft:T("fd"),sent:T("fn"),partial:T("fP"),overdue:T("fo"),paid:T("fp"),cancelled:T("fc")};
+bar.innerHTML=INV_ST.map(function(st){return '<button type="button" class="filter-pill" data-status="'+E(st)+'" aria-pressed="'+(stF===st?"true":"false")+'">'+E(lbl[st]||st)+'</button>';}).join("");
+var bs=bar.querySelectorAll(".filter-pill");
+for(var i=0;i < bs.length;i++)(function(b){on(b,"click",function(){
+var nxt=b.getAttribute("data-status")||"";stF=nxt;selI=-1;rFlt();uBtns();perWS();
+if(brOk)cTool(vArgs(true,{status:nxt,offset:0}),b);
+});})(bs[i]);
+return;
+}
+if(CFG.surface==="today-summary"||CFG.surface==="expense-review"||CFG.surface==="monthly-billing-review"){
+var rows=(curM&&curM.data&&curM.data.rows)||[],pills=[{key:"",label:T("fa")}];
+if(CFG.surface==="today-summary"){
+var sC=Object.create(null);
+for(var c=0;c < rows.length;c++){var cat=rows[c]&&rows[c].category;if(typeof cat==="string"&&cat&&!sC[cat]){sC[cat]=true;pills.push({key:cat,label:cat.replace(/_/g," ")});}}
+}else if(CFG.surface==="monthly-billing-review"){
+var sS=Object.create(null);
+for(var s=0;s < rows.length;s++){var sk=rows[s]&&rows[s].sourceKind;if(typeof sk==="string"&&sk&&!sS[sk]){sS[sk]=true;pills.push({key:sk,label:(rows[s].cells&&rows[s].cells.source)||sk.replace(/_/g," ")});}}
+}else{pills.push({key:"duplicates",label:T("fD")},{key:"no_receipt",label:T("fR")});}
+if(pills.length<=1){bar.hidden=true;bar.innerHTML="";return;}
+bar.hidden=false;
+bar.innerHTML=pills.map(function(sp){return '<button type="button" class="filter-pill" data-client-filter="'+E(sp.key)+'" aria-pressed="'+(clF===sp.key?"true":"false")+'">'+E(sp.label)+'</button>';}).join("");
+var lbs=bar.querySelectorAll(".filter-pill");
+for(var j=0;j < lbs.length;j++)(function(b){on(b,"click",function(){clF=b.getAttribute("data-client-filter")||"";selI=-1;perWS();if(curM)rVM(curM);});})(lbs[j]);
+return;
+}
+bar.hidden=true;bar.innerHTML="";
 }
 function rUrl(){
   if(!curM||!curM.data)return "";
@@ -531,7 +517,7 @@ function rVM(model){
       var rId=r&&typeof r.id==="string"?r.id:"";
       if(rId&&chkR[rId])chkR[rId]=rLbl(r);
       var cc='<td class="row-check-col"><input type="checkbox" class="row-check" data-check-index="'+idx+'"'+(rId&&chkR[rId]?" checked":"")+' aria-label="'+E(T("sr"))+' '+E(rId||String(idx+1))+'" /></td>';
-      var prRatio=(r&&typeof r.paidRatio==="number")?r.paidRatio:((r&&r.total&&r.total.kind==="value"&&r.total.amount>0&&r.paidAmount&&r.paidAmount.kind==="value")?(r.paidAmount.amount/r.total.amount):null);
+      var prRatio=(r&&typeof r.paidRatio==="number"&&isFinite(r.paidRatio))?r.paidRatio:((r&&r.total&&r.total.kind==="value"&&r.total.amount>0&&r.paidAmount&&r.paidAmount.kind==="value"&&r.paidAmount.amount>0&&r.paidAmount.amount < r.total.amount)?(r.paidAmount.amount/r.total.amount):null);
       var cs=cols.map(function(c){
         var cell=r.cells&&r.cells[c.key],txt=cell&&typeof cell==="object"&&"display" in cell?cell.display:cell,cls=c.numeric?' class="num"':'',inn=c.badge?rBdg(txt,prRatio,14):E(txt);
         return '<td'+cls+' data-label="'+E(c.label)+'">'+inn+'</td>';
@@ -556,36 +542,36 @@ function rVM(model){
     on(chkAll,"click",function(ev){ev.stopPropagation();});
     on(chkAll,"change",function(){
       for(var k=0;k < rows.length;k++){var r=rows[k],id=r&&typeof r.id==="string"?r.id:"";if(id){if(chkAll.checked)chkR[id]=rLbl(r);else delete chkR[id];}}
-      for(var m=0;m < boxes.length;m++)boxes[m].checked=chkAll.checked;
-      syncAll();uBtns();perWS();
-    });
-    for(var ci=0;ci < boxes.length;ci++)(function(bx){
-      on(bx,"click",function(ev){ev.stopPropagation();});
-      on(bx,"keydown",function(ev){if(ev&&typeof ev.stopPropagation==="function")ev.stopPropagation();});
-      on(bx,"change",function(){togBox(bx,Number(bx.getAttribute("data-check-index")),Boolean(bx.checked));});
-    })(boxes[ci]);
-    var trs=reg.querySelectorAll("tbody tr");
-    for(var i=0;i < trs.length;i++)(function(tr,idx){
-      if(lastId&&rows[idx]&&rows[idx].id===lastId)lastTr=tr;
-      on(tr,"focus",function(){lastTr=tr;lastId=(rows[idx]&&rows[idx].id)||"";});
-      on(tr,"click",function(){sRow(idx,true);});
-      on(tr,"keydown",function(ev){
-        if(ev.target&&(ev.target.tagName==="INPUT"||(ev.target.classList&&ev.target.classList.contains("row-check"))))return;
-        if(ev.key==="ArrowDown"&&idx+1 < trs.length){ev.preventDefault();trs[idx+1].focus();sRow(idx+1,false);}
-        else if(ev.key==="ArrowUp"&&idx>0){ev.preventDefault();trs[idx-1].focus();sRow(idx-1,false);}
-        else if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();sRow(idx,true);}
-        else if(ev.key==="x"||ev.key==="X"){ev.preventDefault();if(typeof ev.stopPropagation==="function")ev.stopPropagation();togBox(boxes[idx],idx);}
-        else if(ev.key==="Escape"){if(typeof ev.stopPropagation==="function")ev.stopPropagation();cDet(true);}
-      });
-    })(trs[i],i);
-  }
-  rDet(data.detail?data.detail:null);
-  var ft=G("provenance-footer");
-  if(model.provenance){
-    var pv=model.provenance;
-    ft.innerHTML='<span>'+E(pv.source==="demo_fixture"?T("dt"):T("lt"))+' · '+E((pv.tools||[]).join(", "))+'</span><span>'+E((pv.freshness==="stale"?T("st"):T("ft"))+" · "+pv.fetchedAt)+'</span>';
-  }
-  uBtns();nSz();
+for(var m=0;m < boxes.length;m++)boxes[m].checked=chkAll.checked;
+syncAll();uBtns();perWS();
+});
+for(var ci=0;ci < boxes.length;ci++)(function(bx){
+on(bx,"click",function(ev){ev.stopPropagation();});
+on(bx,"keydown",function(ev){if(ev&&typeof ev.stopPropagation==="function")ev.stopPropagation();});
+on(bx,"change",function(){togBox(bx,Number(bx.getAttribute("data-check-index")),Boolean(bx.checked));});
+})(boxes[ci]);
+var trs=reg.querySelectorAll("tbody tr");
+for(var i=0;i < trs.length;i++)(function(tr,idx){
+if(lastId&&rows[idx]&&rows[idx].id===lastId)lastTr=tr;
+on(tr,"focus",function(){lastTr=tr;lastId=(rows[idx]&&rows[idx].id)||"";});
+on(tr,"click",function(){sRow(idx,true);});
+on(tr,"keydown",function(ev){
+if(ev.target&&(ev.target.tagName==="INPUT"||(ev.target.classList&&ev.target.classList.contains("row-check"))))return;
+if(ev.key==="ArrowDown"&&idx+1 < trs.length){ev.preventDefault();trs[idx+1].focus();sRow(idx+1,false);}
+else if(ev.key==="ArrowUp"&&idx>0){ev.preventDefault();trs[idx-1].focus();sRow(idx-1,false);}
+else if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();sRow(idx,true);}
+else if(ev.key==="x"||ev.key==="X"){ev.preventDefault();if(typeof ev.stopPropagation==="function")ev.stopPropagation();togBox(boxes[idx],idx);}
+else if(ev.key==="Escape"){if(typeof ev.stopPropagation==="function")ev.stopPropagation();cDet(true);}
+});
+})(trs[i],i);
+}
+rDet(data.detail?data.detail:null);
+var ft=G("provenance-footer");
+if(model.provenance){
+var pv=model.provenance;
+ft.innerHTML='<span>'+E(pv.source==="demo_fixture"?T("dt"):T("lt"))+' · '+E((pv.tools||[]).join(", "))+'</span><span>'+E((pv.freshness==="stale"?T("st"):T("ft"))+" · "+pv.fetchedAt)+'</span>';
+}
+uBtns();nSz();
 }
 function isEd(el){if(!el||!el.tagName)return false;var tg=String(el.tagName).toUpperCase();return tg==="INPUT"||tg==="TEXTAREA"||tg==="SELECT"||Boolean(el.isContentEditable);}
 on(window,"keydown",function(ev){
