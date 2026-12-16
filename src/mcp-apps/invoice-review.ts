@@ -550,7 +550,7 @@ function projectInvoiceRow(
     ? 0
     : daysOverdueFrom(dueDate, asOfDate);
 
-  const total = measureRuntimeStageSync("domain_fiscal_transform", "invoice-review:total", () =>
+  const total = measureRuntimeStageSync("domain_fiscal_transform", "invoice_review_total", () =>
     resolveTriStateDocumentTotal(docForTotalResolution(doc), defaultCurrency),
   );
   const paidAmount = resolveInvoicePaidAmount(doc, total, paymentLink);

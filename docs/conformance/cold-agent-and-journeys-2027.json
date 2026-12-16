@@ -93,9 +93,180 @@
     "simulatedExecution": {
       "tasksExecuted": 24,
       "tasksVerified": 24,
+      "semanticOracleCount": 24,
+      "semanticVerificationResults": [
+        {
+          "taskId": "CA-01",
+          "invokedTool": "get_business_context",
+          "wireBytes": 3004,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-02",
+          "invokedTool": "review_today",
+          "wireBytes": 6203,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-03",
+          "invokedTool": "list_invoices",
+          "wireBytes": 18867,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-04",
+          "invokedTool": "search_invoices",
+          "wireBytes": 3871,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-05",
+          "invokedTool": "get_invoice",
+          "wireBytes": 1285,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-06",
+          "invokedTool": "get_invoice_pdf",
+          "wireBytes": 374,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-07",
+          "invokedTool": "get_invoice_payment_link",
+          "wireBytes": 1248,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-08",
+          "invokedTool": "create_invoice",
+          "wireBytes": 1287,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-09",
+          "invokedTool": "duplicate_invoice",
+          "wireBytes": 1541,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-10",
+          "invokedTool": "create_credit_note",
+          "wireBytes": 908,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-11",
+          "invokedTool": "list_recurring_invoices",
+          "wireBytes": 4129,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-12",
+          "invokedTool": "list_time_entries",
+          "wireBytes": 3087,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-13",
+          "invokedTool": "list_quotes",
+          "wireBytes": 5412,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-14",
+          "invokedTool": "create_quote",
+          "wireBytes": 891,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-15",
+          "invokedTool": "list_expenses",
+          "wireBytes": 9662,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-16",
+          "invokedTool": "create_expense",
+          "wireBytes": 877,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-17",
+          "invokedTool": "list_clients",
+          "wireBytes": 5998,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-18",
+          "invokedTool": "create_client",
+          "wireBytes": 728,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-19",
+          "invokedTool": "list_vendors",
+          "wireBytes": 2247,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-20",
+          "invokedTool": "list_products",
+          "wireBytes": 6305,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-21",
+          "invokedTool": "list_bank_accounts",
+          "wireBytes": 1207,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-22",
+          "invokedTool": "review_reconciliation",
+          "wireBytes": 2971,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-23",
+          "invokedTool": "get_modelo_303_summary",
+          "wireBytes": 476,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-24",
+          "invokedTool": "list_webhooks",
+          "wireBytes": 39,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        }
+      ],
       "allVerified": true,
-      "executionPayloadBytes": 81719,
-      "executionTokens": 20430,
+      "executionPayloadBytes": 82617,
+      "executionTokens": 20655,
       "recoveryCases": [
         {
           "id": "403_scope_step_up",
@@ -130,12 +301,12 @@
             "errorCount": 0,
             "coldCount": 1,
             "warmCount": 23,
-            "p50Ms": 15.563250000002881,
-            "p95Ms": 1150.6645409999983,
-            "coldP95Ms": 588.5300830000015,
-            "warmP95Ms": 1150.6645409999983,
-            "totalMs": 6961.38962400001,
-            "maxMs": 1581.5063330000048
+            "p50Ms": 2.484124999999949,
+            "p95Ms": 109.20775000000003,
+            "coldP95Ms": 109.20775000000003,
+            "warmP95Ms": 91.90883299999996,
+            "totalMs": 667.5506249999994,
+            "maxMs": 111.714833
           },
           "domain_fiscal_transform": {
             "count": 0,
@@ -166,12 +337,12 @@
             "errorCount": 0,
             "coldCount": 1,
             "warmCount": 23,
-            "p50Ms": 0.05945900000006077,
-            "p95Ms": 0.21462500000052387,
-            "coldP95Ms": 0.06258299999899464,
-            "warmP95Ms": 0.21462500000052387,
-            "totalMs": 154.50762500001292,
-            "maxMs": 152.88604099999793
+            "p50Ms": 0.015542000000095868,
+            "p95Ms": 0.08779099999992468,
+            "coldP95Ms": 0.07000000000016371,
+            "warmP95Ms": 0.08779099999992468,
+            "totalMs": 0.7182519999996657,
+            "maxMs": 0.0929999999998472
           }
         },
         "dominantStage": "upstream_api"
@@ -195,7 +366,7 @@
       "stepsSucceeded": 5,
       "passed": true,
       "payloadBytesTotal": 22231,
-      "coldProcessSessionMs": 42867.379,
+      "coldProcessSessionMs": 3970.997,
       "steps": [
         {
           "toolName": "get_business_context",
@@ -224,12 +395,39 @@
         }
       ]
     },
+    "verificationLayers": {
+      "discovery": {
+        "passed": 24,
+        "total": 24,
+        "top1Accurate": 21
+      },
+      "profileAvailability": {
+        "fullProfileAvailable": 24,
+        "claudeProfileAvailable": 22,
+        "openaiV8Available": 14,
+        "openaiV8OutOfScope": 10
+      },
+      "execution": {
+        "tasksExecuted": 24
+      },
+      "semanticOutcomeVerification": {
+        "tasksSemanticVerified": 24,
+        "total": 24,
+        "recoveryCasesPassed": 3,
+        "oracleCriteria": "Independent semantic predicates + stateful write/readback & idempotency checks (never wireBytes > 10)"
+      },
+      "hostVerificationBoundary": {
+        "hostMode": "in_memory_and_local_stdio_protocol_only",
+        "liveExternalHostClaimed": false,
+        "externalStdioStepsSucceeded": 5
+      }
+    },
     "costAndContext": {
       "discoveryBytesTotal": 217296,
       "discoveryTokens": 54324,
-      "executionBytesTotal": 81719,
-      "executionTokens": 20430,
-      "estimatedCombinedCostUsd": 0.224262,
+      "executionBytesTotal": 82617,
+      "executionTokens": 20655,
+      "estimatedCombinedCostUsd": 0.224937,
       "v8SchemaBytes": 263101,
       "demo29SchemaBytes": 183813
     },
@@ -765,8 +963,8 @@
       "maxStepBytes": 4514,
       "estimatedTokens": 2714,
       "estimatedCostUsd": 0.008142,
-      "p50Ms": 171.174,
-      "p95Ms": 213.297
+      "p50Ms": 17.361,
+      "p95Ms": 21.252
     },
     {
       "id": "J2",
@@ -780,8 +978,8 @@
       "maxStepBytes": 1571,
       "estimatedTokens": 775,
       "estimatedCostUsd": 0.002325,
-      "p50Ms": 30.955,
-      "p95Ms": 52.002
+      "p50Ms": 3.979,
+      "p95Ms": 6.38
     },
     {
       "id": "J3",
@@ -795,8 +993,8 @@
       "maxStepBytes": 1163,
       "estimatedTokens": 802,
       "estimatedCostUsd": 0.002406,
-      "p50Ms": 447.823,
-      "p95Ms": 1424.165
+      "p50Ms": 12.084,
+      "p95Ms": 112.116
     },
     {
       "id": "J4",
@@ -810,8 +1008,8 @@
       "maxStepBytes": 2596,
       "estimatedTokens": 1257,
       "estimatedCostUsd": 0.003771,
-      "p50Ms": 12.313,
-      "p95Ms": 16.466
+      "p50Ms": 3.832,
+      "p95Ms": 5.764
     },
     {
       "id": "J5",
@@ -825,8 +1023,8 @@
       "maxStepBytes": 3179,
       "estimatedTokens": 1353,
       "estimatedCostUsd": 0.004059,
-      "p50Ms": 33.072,
-      "p95Ms": 42.784
+      "p50Ms": 4.058,
+      "p95Ms": 5.073
     },
     {
       "id": "J6",
@@ -840,8 +1038,8 @@
       "maxStepBytes": 1020,
       "estimatedTokens": 435,
       "estimatedCostUsd": 0.001305,
-      "p50Ms": 6.492,
-      "p95Ms": 16.303
+      "p50Ms": 1.267,
+      "p95Ms": 1.459
     },
     {
       "id": "J7",
@@ -855,8 +1053,8 @@
       "maxStepBytes": 2971,
       "estimatedTokens": 849,
       "estimatedCostUsd": 0.002547,
-      "p50Ms": 4.855,
-      "p95Ms": 6.744
+      "p50Ms": 1.061,
+      "p95Ms": 1.791
     },
     {
       "id": "J8",
@@ -870,8 +1068,8 @@
       "maxStepBytes": 5274,
       "estimatedTokens": 1602,
       "estimatedCostUsd": 0.004806,
-      "p50Ms": 6.574,
-      "p95Ms": 13.206
+      "p50Ms": 4.045,
+      "p95Ms": 5.828
     }
   ]
 }
