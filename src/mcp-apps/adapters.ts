@@ -38,6 +38,9 @@ function compactRowsForBoundedHost(data: unknown): unknown {
       cells: r.cells,
       status: r.status,
       ...(r.overdueDays !== undefined && r.overdueDays !== 0 ? { overdueDays: r.overdueDays } : {}),
+      ...(typeof r.paidRatio === "number" ? { paidRatio: r.paidRatio } : {}),
+      ...(r.paidAmount && (r.paidAmount as { kind?: string }).kind === "value" ? { paidAmount: r.paidAmount } : {}),
+      ...(r.deliveryContinuity ? { deliveryContinuity: r.deliveryContinuity } : {}),
     };
   });
   return { ...obj, rows: compactRows };

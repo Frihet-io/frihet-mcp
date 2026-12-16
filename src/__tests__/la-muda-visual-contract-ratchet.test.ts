@@ -13,10 +13,15 @@ import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { describe, test } from "node:test";
 import vm from "node:vm";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { IFrihetClient } from "../client-interface.js";
 import { renderMcpAppHtml } from "../mcp-apps/html-shell.js";
-import { buildInvoiceReview, formatInvoiceReviewText } from "../mcp-apps/invoice-review.js";
+import { buildInvoiceReview, formatInvoiceReviewText, type InvoiceReviewViewModel } from "../mcp-apps/invoice-review.js";
+import { MCP_APP_EXTENSION_ID, MCP_APP_MIME_TYPE } from "../mcp-apps/negotiation.js";
 import { formatCurrencyScalar } from "../mcp-apps/view-model.js";
+import { registerMcpSurface, remoteMcpSurfaceComposition } from "../server-composition.js";
 
 function contrastRatioHex(hexA: string, hexB: string): number {
   const lum = (hex: string): number => {
@@ -262,5 +267,93 @@ describe("Two-sided invoice continuity & partial payment edge cases (Estudio Nor
       [path.join(repoRoot, "scripts/verify-la-muda-agents-and-invoice-continuity.mjs"), "--check"],
       { cwd: repoRoot, encoding: "utf8" },
     );
+  });
+
+  test("PR #377 adversarial invariants: v8 outputSchema preservation, paymentLink authorityState, contradiction fail-closed & deliveryContinuity", async () => {
+    // 1. Unknown authorityState on paymentLink NEVER overrides partial fail-closed guard
+    const unverifiedPl = await buildInvoiceReview({
+      getBusinessContext: async () => ({ business: { currency: "EUR" } }),
+      getInvoice: async () => ({ id: "inv_u", documentNumber: "F-1", clientName: "C", status: "partial", total: 2238.5, currency: "EUR" }),
+      getInvoicePaymentLink: async () => ({
+        invoiceId: "inv_u",
+        invoiceNumber: "F-1",
+        status: "partial",
+        currency: "EUR",
+        totalAmount: 2238.5,
+        amountPaid: 0,
+        amountDue: 2238.5,
+        payable: true,
+        unavailableReason: null,
+        paymentState: "ready",
+        authoritySource: "legacy_projection",
+        authorityState: "unknown",
+        tokenPolicy: { version: "v1", expires: false, revalidatesOnOpenAndPay: true },
+        observedAt: "2026-12-16T09:00:00.000Z",
+        paymentUrl: null,
+      }),
+    } as unknown as IFrihetClient, { invoiceId: "inv_u", locale: "es" });
+    assert.equal(unverifiedPl.data.detail?.unpaidBalance.kind, "unavailable");
+    assert.equal(unverifiedPl.data.detail?.paidAmount.kind, "unavailable");
+
+    // 2. Detail mode keeps rows[0], cards[2], and detail synced under verified paymentLink
+    const verifiedDetail = await buildInvoiceReview(
+      makeInvoiceClient({ id: "inv_sync", documentNumber: "F-2", clientName: "C", status: "sent", total: 1210, paidAmount: 400, currency: "EUR" }, true),
+      { invoiceId: "inv_sync", locale: "en" },
+    );
+    assert.equal(verifiedDetail.data.detail?.unpaidBalance.amount, 810);
+    assert.equal(verifiedDetail.data.rows[0]?.unpaidBalance.amount, 810);
+    assert.equal(verifiedDetail.data.cards[2]?.value, "€810.00");
+
+    // 3. Contradictory outstandingAmount/paidAmount and partial+outstanding===total fail closed
+    for (const badDoc of [
+      { id: "c1", status: "partial", clientName: "C", total: 2238.5, paidAmount: 1000, outstandingAmount: 2238.5 },
+      { id: "c2", status: "partial", clientName: "C", total: 2238.5, paidAmount: -50, outstandingAmount: 2000 },
+      { id: "c3", status: "partial", clientName: "C", total: 2238.5, outstandingAmount: 2238.5 },
+    ]) {
+      const m = await buildInvoiceReview(makeInvoiceClient(badDoc), { locale: "es" });
+      assert.equal(m.data.rows[0]?.unpaidBalance.kind, "unavailable", `${badDoc.id} should fail closed`);
+    }
+
+    // 4. Benign lastSendError or draft never claim send_unconfirmed_retry_safe; empty sendStatus falls through to deliveryState
+    const benignSent = await buildInvoiceReview(makeInvoiceClient({ id: "d1", clientName: "C", status: "sent", sendStatus: "sent", lastSendError: "none", total: 100 }), { locale: "es" });
+    assert.equal(benignSent.data.rows[0]?.deliveryContinuity, undefined);
+    const emptyShadow = await buildInvoiceReview(makeInvoiceClient({ id: "d3", clientName: "C", status: "sent", sendStatus: "", deliveryState: "network_cut", total: 100 }), { locale: "es" });
+    assert.equal(emptyShadow.data.rows[0]?.deliveryContinuity?.state, "send_unconfirmed_retry_safe");
+
+    // 5. OpenAI v8 end-to-end preserves detail.status, detail.paidRatio, detail.paidAmount, deliveryContinuity
+    const server = new McpServer({ name: "v8-check", version: "1.0.0" });
+    registerMcpSurface(
+      server,
+      makeInvoiceClient({
+        id: "inv_v8",
+        documentNumber: "F-2026-0153",
+        clientName: "Cafetería Lumen S.L.",
+        status: "partial",
+        paidAmount: 1000,
+        sendStatus: "send_unconfirmed",
+        total: 2238.5,
+        currency: "EUR",
+      }),
+      remoteMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV8: true }),
+    );
+    const client = new Client(
+      { name: "chatgpt-web", version: "1.0.0" },
+      { capabilities: { extensions: { [MCP_APP_EXTENSION_ID]: { mimeTypes: [MCP_APP_MIME_TYPE] } } } as never },
+    );
+    const [ct, st] = InMemoryTransport.createLinkedPair();
+    await Promise.all([server.connect(st), client.connect(ct)]);
+    try {
+      const res = await client.callTool({ name: "review_invoices", arguments: { invoiceId: "inv_v8", locale: "es" } });
+      const vmRes = res.structuredContent as unknown as InvoiceReviewViewModel;
+      assert.equal(vmRes.data.detail?.status, "partial");
+      assert.equal(vmRes.data.detail?.paidRatio, 0.45);
+      assert.equal(vmRes.data.detail?.paidAmount.amount, 1000);
+      assert.equal(vmRes.data.detail?.deliveryContinuity?.state, "send_unconfirmed_retry_safe");
+      assert.equal(vmRes.data.rows[0]?.paidRatio, 0.45);
+      assert.equal(vmRes.data.rows[0]?.paidAmount.amount, 1000);
+      assert.equal(vmRes.data.rows[0]?.deliveryContinuity?.state, "send_unconfirmed_retry_safe");
+    } finally {
+      await Promise.allSettled([client.close(), server.close()]);
+    }
   });
 });

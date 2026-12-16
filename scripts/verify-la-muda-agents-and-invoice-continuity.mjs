@@ -137,8 +137,8 @@ async function run() {
   }
 
   // 3. Reconcile exact profile compositions & verification levels (zero false claims)
-  const openaiV7Live = remoteMcpSurfaceComposition(true, true, false, false, false, { openaiCandidateV7: true });
-  const openaiV8Candidate = remoteMcpSurfaceComposition(true, true, false, false, false, { openaiCandidateV8: true });
+  const openaiV7Live = remoteMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV7: true });
+  const openaiV8Candidate = remoteMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV8: true });
   const claudePreview5 = remoteMcpSurfaceComposition(false, true, true, false, false);
   const localDevOptIn = localMcpSurfaceComposition(false, false, false, false, false, { mcpAppsMode: true });
   assert.equal(Boolean(openaiV7Live.mcpAppsMode), false);

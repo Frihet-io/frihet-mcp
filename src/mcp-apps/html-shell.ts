@@ -129,7 +129,7 @@ h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-0.01em;text-wrap:bala
 .subtitle{margin:2px 0 0;font-size:12px;color:var(--text-secondary)}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 button{font-family:inherit;font-size:12px;font-weight:500;border:1px solid var(--border-hairline);border-radius:var(--radius-sm);background:transparent;color:var(--text-primary);padding:8px 12px;cursor:pointer;transition:transform 140ms var(--ease-out),background-color 140ms var(--ease-out),border-color 140ms var(--ease-out)}
-@media (hover:hover) and (pointer:fine){button:hover:not(:disabled),.filter-pill:hover:not(:disabled){background:var(--bg-hover);border-color:var(--border-strong)}}
+@media (hover:hover) and (pointer:fine){button:hover:not(:disabled):not(.primary),.filter-pill:hover:not(:disabled):not([aria-pressed="true"]){background:var(--bg-hover);border-color:var(--border-strong);color:var(--frihet-ink)}button.primary:hover:not(:disabled),.filter-pill[aria-pressed="true"]:hover:not(:disabled){opacity:0.9}}
 button:active:not(:disabled),.filter-pill:active:not(:disabled){transform:scale(0.985)}
 button.primary{background:var(--border-strong);color:var(--bg-surface);border-color:var(--border-strong)}
 button[data-busy="true"],.filter-pill[data-busy="true"]{opacity:0.65;cursor:wait}
@@ -199,7 +199,7 @@ tbody td{padding:8px 12px;vertical-align:top;font-size:13px}
 "use strict";
 var CFG=${embeddedConfig};
 var loc=CFG.initialLocale,curM=null,selI=-1,chkR=Object.create(null),stF="",clF="",srQ="",rpcN=1,pendingRequests=Object.create(null),brOk=false,lastTr=null,lastId="";
-var D_KEYS=["invoiceId","transactionId","expenseId","itemId"],INV_ST=["","draft","sent","partial","overdue","paid"];
+var D_KEYS=["invoiceId","transactionId","expenseId","itemId"],INV_ST=["","draft","sent","partial","overdue","paid","cancelled"];
 var COPY={
 es:{ld:"Esperando datos autorizados de Frihet…",rf:"Actualizar",at:"Adjuntar al contexto",pv:"Anterior",nx:"Siguiente",cl:"Cerrar detalle",nr:"No hay registros que coincidan con el filtro actual.",ro:"Vista de solo lectura · ninguna acción ejecuta escrituras automáticamente.",dt:"MODO DEMO (fixtures sintéticos)",lt:"API LIVE AUTORIZADA",st:"DATOS DESACTUALIZADOS",ft:"ESTADO FRESCO",ms:"Sin dato",un:"No disponible",cn:"Consulta cancelada por el usuario o el cliente.",ad:"Selección adjuntada al contexto de la conversación (solo lectura).",fb:"Preparar en chat",fs:"Solicitud enviada al chat para revisión antes de confirmar.",re:"No se pudo completar la petición al servidor MCP.",fa:"Todas",fd:"Borrador",fn:"Enviada",fP:"Pago parcial",fo:"Vencida",fp:"Cobrada",fc:"Anulada",fD:"Posibles duplicados",fR:"Sin justificante",sr:"Seleccionar fila",sa:"Seleccionar página",oa:"Abrir en Frihet",ol:"El cliente no permite abrir enlaces externos. URL segura: ",sp:"Buscar…",sP:"Recibiendo entrada…",sI:"Entrada lista",sc:"seleccionadas",cs:"Limpiar selección",rs:"Restablecer filtros",fT:"Sin resultados con los filtros actuales",fB:"Prueba a limpiar la búsqueda o restablecer los filtros activos.",wT:"No hay registros en este espacio de trabajo",wB:"Cuando existan datos autorizados aparecerán aquí en modo de solo lectura."},
 en:{ld:"Waiting for authorized Frihet data…",rf:"Refresh",at:"Attach to context",pv:"Previous",nx:"Next",cl:"Close detail",nr:"No records match the current filter.",ro:"Read-only review surface · rendering and navigation perform zero writes.",dt:"DEMO MODE (synthetic fixtures)",lt:"AUTHORIZED LIVE API",st:"STALE SNAPSHOT",ft:"FRESH STATE",ms:"Missing",un:"Unavailable",cn:"Tool call cancelled by client or operator.",ad:"Selection attached to conversation context (read-only).",fb:"Prepare in chat",fs:"Follow-up prompt sent to chat for explicit confirmation.",re:"Unable to complete the MCP server request.",fa:"All",fd:"Draft",fn:"Sent",fP:"Partial",fo:"Overdue",fp:"Paid",fc:"Cancelled",fD:"Possible duplicates",fR:"Without receipt",sr:"Select row",sa:"Select page",oa:"Open in Frihet",ol:"Host declined opening external link. Safe URL: ",sp:"Search…",sP:"Streaming input…",sI:"Input ready",sc:"selected",cs:"Clear selection",rs:"Reset filters",fT:"No results match the current filters",fB:"Try clearing the search or resetting the active filters.",wT:"No records in this workspace yet",wB:"Authorized records will appear here in read-only mode once available."},
@@ -423,7 +423,7 @@ function rFlt(){
   var bar=G("filter-bar");if(!bar)return;
   if(CFG.surface==="invoice-review"){
     bar.hidden=false;
-    var lbl={"":T("fa"),draft:T("fd"),sent:T("fn"),partial:T("fP"),overdue:T("fo"),paid:T("fp")};
+    var lbl={"":T("fa"),draft:T("fd"),sent:T("fn"),partial:T("fP"),overdue:T("fo"),paid:T("fp"),cancelled:T("fc")};
     bar.innerHTML=INV_ST.map(function(st){return '<button type="button" class="filter-pill" data-status="'+E(st)+'" aria-pressed="'+(stF===st?"true":"false")+'">'+E(lbl[st]||st)+'</button>';}).join("");
     var bs=bar.querySelectorAll(".filter-pill");
     for(var i=0;i < bs.length;i++)(function(b){on(b,"click",function(){
@@ -531,7 +531,7 @@ function rVM(model){
       var rId=r&&typeof r.id==="string"?r.id:"";
       if(rId&&chkR[rId])chkR[rId]=rLbl(r);
       var cc='<td class="row-check-col"><input type="checkbox" class="row-check" data-check-index="'+idx+'"'+(rId&&chkR[rId]?" checked":"")+' aria-label="'+E(T("sr"))+' '+E(rId||String(idx+1))+'" /></td>';
-      var prRatio=(r&&r.total&&r.total.kind==="value"&&r.total.amount>0&&r.paidAmount&&r.paidAmount.kind==="value")?(r.paidAmount.amount/r.total.amount):null;
+      var prRatio=(r&&typeof r.paidRatio==="number")?r.paidRatio:((r&&r.total&&r.total.kind==="value"&&r.total.amount>0&&r.paidAmount&&r.paidAmount.kind==="value")?(r.paidAmount.amount/r.total.amount):null);
       var cs=cols.map(function(c){
         var cell=r.cells&&r.cells[c.key],txt=cell&&typeof cell==="object"&&"display" in cell?cell.display:cell,cls=c.numeric?' class="num"':'',inn=c.badge?rBdg(txt,prRatio,14):E(txt);
         return '<td'+cls+' data-label="'+E(c.label)+'">'+inn+'</td>';
