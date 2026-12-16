@@ -22,7 +22,7 @@
 
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -48,14 +48,23 @@ export const TRACK_IDS = Object.freeze([
  * without mutating the deterministic committed baseline.
  */
 export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
-  snapshotDate: "2026-12-15",
-  verifiedAtIso: "2026-12-15T20:30:00Z",
+  snapshotDate: "2026-12-16",
+  verifiedAtIso: "2026-12-16T16:15:00Z",
   npmAndRegistry: Object.freeze({
     packageName: "@frihet/mcp-server",
     registryName: "io.frihet/erp",
     liveVersion: "3.0.1",
+    liveGitHead: "68eb970",
     driftTrackerIssue: "#276",
     releasePrepCommit: "531526d",
+    driftRunId: "49725388604",
+    driftHeadSha: "0f2f7d2",
+    driftCommitsSinceNpm: 12,
+    driftFilesSinceNpm: 34,
+    candidateVersion: "3.1.0",
+    candidatePackage: "@frihet/mcp-server@3.1.0",
+    rollbackVersion: "3.0.1",
+    decoupledFrom: Object.freeze(["#336", "#311", "#333"]),
   }),
   remoteFullWorker: Object.freeze({
     host: "mcp.frihet.io",
@@ -92,8 +101,52 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
     pr: "#311",
     branch: "fix/oauth-sliding-renewal",
     isDraft: true,
+    mergeStateStatus: "CONFLICTING",
     window: "30d idle / 365d cap",
     gate: "Owner confirmation on privacy/support/consent retention text + ERP oauthApiKey PATCH deploy",
+  }),
+  ecosystemIntegrations: Object.freeze({
+    fri255LinearAgent: Object.freeze({
+      issue: "FRI-255",
+      surface: "Linear Agent",
+      status: "PRIVATE_CUSTOM_MCP_READ_VERIFIED",
+      decoupled: true,
+      detail: "Private Custom MCP read verified; global catalog submission separate.",
+    }),
+    fri256Nango: Object.freeze({
+      issue: "FRI-256",
+      surface: "Nango",
+      pilotSlug: "frihet-nango",
+      status: "SINGLE_API_DISTRIBUTION_PILOT",
+      decoupled: true,
+      detail: "Single API distribution pilot (`frihet-nango`); decoupled from first-party OAuth authorities.",
+    }),
+    fri265Hermes: Object.freeze({
+      issue: "FRI-265",
+      surface: "Hermes Agent",
+      upstreamPr: "#134790",
+      upstreamPath: "optional-mcps/",
+      status: "OPEN_UNMERGED_PENDING_ROUTING",
+      decoupled: true,
+      detail: "Hermes PR #134790 (`optional-mcps/`) still open/unmerged after upstream removal; pending owner routing decision.",
+    }),
+    pr311OauthSlidingRenewal: Object.freeze({
+      pr: "#311",
+      branch: "fix/oauth-sliding-renewal",
+      isDraft: true,
+      mergeStateStatus: "CONFLICTING",
+      status: "CONFLICTING_DRAFT",
+      decoupled: true,
+      detail: "Revalidated CONFLICTING draft (`fix/oauth-sliding-renewal`, 30d idle / 365d cap); requires rebase, owner retention-copy confirmation, and ERP oauthApiKey PATCH deploy.",
+    }),
+    issue336RemoteFullOauth: Object.freeze({
+      issue: "#336",
+      surface: "mcp.frihet.io",
+      liveVersion: "2.0.2",
+      status: "HELD_BY_DESIGN",
+      decoupled: true,
+      detail: "HELD_BY_DESIGN (`workers/remote-mcp/full-oauth-release-contract.json` status: hold); separate full OAuth authority incomplete and decoupled from `@frihet/mcp-server@3.1.0`.",
+    }),
   }),
   frihetSdk: Object.freeze({
     repo: "Frihet-io/frihet-sdk",
@@ -409,6 +462,29 @@ export function assertBaselineSnapshotConsistency(
       }
     }
   }
+
+  const npmSnap = snapshot?.npmAndRegistry;
+  if (
+    typeof npmSnap?.driftRunId !== "string" ||
+    npmSnap.driftRunId.trim().length === 0 ||
+    typeof npmSnap?.driftHeadSha !== "string" ||
+    npmSnap.driftHeadSha.trim().length === 0 ||
+    !Number.isInteger(npmSnap?.driftCommitsSinceNpm) ||
+    !Number.isInteger(npmSnap?.driftFilesSinceNpm)
+  ) {
+    throw new Error("Invalid or missing snapshot.npmAndRegistry drift telemetry fields.");
+  }
+
+  const eco = snapshot?.ecosystemIntegrations;
+  if (
+    !eco?.fri255LinearAgent?.issue ||
+    !eco?.fri256Nango?.issue ||
+    !eco?.fri265Hermes?.issue ||
+    eco?.pr311OauthSlidingRenewal?.mergeStateStatus !== "CONFLICTING" ||
+    eco?.issue336RemoteFullOauth?.status !== "HELD_BY_DESIGN"
+  ) {
+    throw new Error("Invalid or incomplete snapshot.ecosystemIntegrations baseline.");
+  }
 }
 
 /**
@@ -430,35 +506,47 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT) {
       states: {
         MAIN: {
           version: facts.packageVersion,
-          detail: `${facts.packageName}@${facts.packageVersion} (${facts.canonicalToolCount} canonical operations) plus unreleased post-${snap.npmAndRegistry.releasePrepCommit} commits on main.`,
+          detail: `${facts.packageName}@${facts.packageVersion} (${facts.canonicalToolCount} canonical operations) plus ${snap.npmAndRegistry.driftCommitsSinceNpm} unreleased commits (${snap.npmAndRegistry.driftFilesSinceNpm} files) since npm ${snap.npmAndRegistry.liveVersion} @ ${snap.npmAndRegistry.liveGitHead} (drift run ${snap.npmAndRegistry.driftRunId} on ${snap.npmAndRegistry.driftHeadSha}; release-prep ${snap.npmAndRegistry.releasePrepCommit}).`,
         },
         LIVE: {
           version: snap.npmAndRegistry.liveVersion,
-          detail: `${snap.npmAndRegistry.liveVersion} live on npm & Official MCP Registry (${snap.npmAndRegistry.driftTrackerIssue}; post-${snap.npmAndRegistry.releasePrepCommit} commits on main are unreleased).`,
+          detail: `${snap.npmAndRegistry.liveVersion} (@ ${snap.npmAndRegistry.liveGitHead}) live on npm & Official MCP Registry (${snap.npmAndRegistry.driftTrackerIssue}; drift run ${snap.npmAndRegistry.driftRunId} @ ${snap.npmAndRegistry.driftHeadSha}: ${snap.npmAndRegistry.driftCommitsSinceNpm} commits / ${snap.npmAndRegistry.driftFilesSinceNpm} files unreleased).`,
         },
         IN_REVIEW: {
           version: null,
           detail: "None (no external store review queue).",
         },
         CANDIDATE: {
-          version: "next-semver-on-main",
-          detail: "Next semver cut from origin/main via .github/workflows/release-mcp-npm.yml (release_target: npm-only) followed by publish-mcp-registry.yml.",
+          version: snap.npmAndRegistry.candidateVersion,
+          detail: `Candidate ${snap.npmAndRegistry.candidatePackage} via .github/workflows/release-mcp-npm.yml (release_target: npm-only) followed by publish-mcp-registry.yml; cleanly decoupled from ${snap.npmAndRegistry.decoupledFrom.join(", ")}.`,
         },
       },
       promotionPath: {
         workflow: ".github/workflows/release-mcp-npm.yml",
         inputs: { release_target: "npm-only", dry_run: false },
+        candidatePackage: snap.npmAndRegistry.candidatePackage,
+        decoupledFrom: [...snap.npmAndRegistry.decoupledFrom],
         cascadeWorkflow: ".github/workflows/publish-mcp-registry.yml",
       },
       rollback: {
-        summary: "Repoint npm `latest` dist-tag to previous verified release and reconcile registry/git tag.",
+        summary: `Repoint npm \`latest\` dist-tag to verified ${snap.npmAndRegistry.rollbackVersion} release and reconcile registry/git tag.`,
         steps: [
-          "Run `npm dist-tag add @frihet/mcp-server@<previous-good-version> latest` (never unpublish).",
+          `Run \`npm dist-tag add @frihet/mcp-server@${snap.npmAndRegistry.rollbackVersion} latest\` (never unpublish).`,
           "Verify `npm view @frihet/mcp-server dist-tags --json` and `node scripts/published-artifact-drift.mjs`.",
-          "Ensure git release tag `v<previous-good-version>` and MCP Registry `isLatest` agree with the active tarball.",
+          `Ensure git release tag \`v${snap.npmAndRegistry.rollbackVersion}\` and MCP Registry \`isLatest\` agree with the active tarball.`,
         ],
       },
       driftTracker: snap.npmAndRegistry.driftTrackerIssue,
+      driftObservation: {
+        runId: snap.npmAndRegistry.driftRunId,
+        headSha: snap.npmAndRegistry.driftHeadSha,
+        publishedVersion: snap.npmAndRegistry.liveVersion,
+        publishedGitHead: snap.npmAndRegistry.liveGitHead,
+        commitsSinceNpm: snap.npmAndRegistry.driftCommitsSinceNpm,
+        filesSinceNpm: snap.npmAndRegistry.driftFilesSinceNpm,
+        candidatePackage: snap.npmAndRegistry.candidatePackage,
+        decoupledFrom: [...snap.npmAndRegistry.decoupledFrom],
+      },
       repoCheck: {
         packageAndServerJsonAligned:
           facts.packageVersion === facts.serverJsonVersion &&
@@ -733,6 +821,7 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT) {
     baselineSnapshotDate: snap.snapshotDate,
     baselineVerifiedAtIso: snap.verifiedAtIso,
     oauthSlidingRenewalPr311: snap.oauthSlidingRenewalPr311,
+    ecosystemIntegrations: snap.ecosystemIntegrations,
     repoFacts: facts,
     tracks,
     releaseGates: [...REQUIRED_RELEASE_GATES],
@@ -785,10 +874,32 @@ export function renderReleaseTrainMarkdown(matrix) {
 
   if (matrix.oauthSlidingRenewalPr311) {
     const pr = matrix.oauthSlidingRenewalPr311;
+    const npmTrack = matrix.tracks.find((t) => t.id === "npm_and_mcp_registry");
+    const drift = npmTrack?.driftObservation;
+    lines.push("## Cross-Cutting Trackers", "");
+    if (drift) {
+      lines.push(
+        `- **Published Artifact Drift (#276 / #261)**: run \`${drift.runId}\` on \`${drift.headSha}\` observed \`${drift.commitsSinceNpm}\` commits / \`${drift.filesSinceNpm}\` files unreleased since npm \`${drift.publishedVersion}\` @ \`${drift.publishedGitHead}\`; candidate \`${drift.candidatePackage}\` (\`npm-only\` dispatch, \`npm dist-tag add @frihet/mcp-server@3.0.1 latest\` rollback) is decoupled from ${drift.decoupledFrom.join(", ")}.`,
+      );
+    }
     lines.push(
-      "## Cross-Cutting Trackers",
+      `- **OAuth Sliding Renewal (${pr.pr})**: branch \`${pr.branch}\` (${pr.isDraft ? "Draft PR" : "Open PR"}, \`${pr.mergeStateStatus ?? "UNKNOWN"}\`, window \`${pr.window}\`) — gate: ${pr.gate}.`,
       "",
-      `- **OAuth Sliding Renewal (${pr.pr})**: branch \`${pr.branch}\` (${pr.isDraft ? "Draft PR" : "Open PR"}, window \`${pr.window}\`) — gate: ${pr.gate}.`,
+    );
+  }
+
+  if (matrix.ecosystemIntegrations) {
+    const eco = matrix.ecosystemIntegrations;
+    lines.push(
+      "## Ecosystem Integrations & Decoupled Boundaries",
+      "",
+      "| Tracker | Surface | Status | Decoupled Boundary |",
+      "|---|---|---|---|",
+      `| \`${eco.fri255LinearAgent.issue}\` | ${eco.fri255LinearAgent.surface} | \`${eco.fri255LinearAgent.status}\` | ${eco.fri255LinearAgent.detail} |`,
+      `| \`${eco.fri256Nango.issue}\` | ${eco.fri256Nango.surface} (\`${eco.fri256Nango.pilotSlug}\`) | \`${eco.fri256Nango.status}\` | ${eco.fri256Nango.detail} |`,
+      `| \`${eco.fri265Hermes.issue}\` | ${eco.fri265Hermes.surface} (${eco.fri265Hermes.upstreamPr}) | \`${eco.fri265Hermes.status}\` | ${eco.fri265Hermes.detail} |`,
+      `| \`${eco.pr311OauthSlidingRenewal.pr}\` | \`${eco.pr311OauthSlidingRenewal.branch}\` | \`${eco.pr311OauthSlidingRenewal.status}\` | ${eco.pr311OauthSlidingRenewal.detail} |`,
+      `| \`${eco.issue336RemoteFullOauth.issue}\` | \`${eco.issue336RemoteFullOauth.surface}\` (\`${eco.issue336RemoteFullOauth.liveVersion}\`) | \`${eco.issue336RemoteFullOauth.status}\` | ${eco.issue336RemoteFullOauth.detail} |`,
       "",
     );
   }
@@ -872,6 +983,22 @@ export function validateMatrix(matrix) {
   const p106 = matrix.tracks?.find((t) => t.id === "platform_106_decoupled");
   if (!p106?.repoCheck?.decoupledFromPublicPromotion || !p106?.repoCheck?.quoteAtomicCasGated) {
     errors.push("PLATFORM_106_NOT_DECOUPLED_OR_GATED");
+  }
+
+  const npmTrack = matrix.tracks?.find((t) => t.id === "npm_and_mcp_registry");
+  if (!npmTrack?.driftObservation?.runId || !npmTrack?.driftObservation?.headSha) {
+    errors.push("MISSING_NPM_DRIFT_OBSERVATION");
+  }
+
+  const eco = matrix.ecosystemIntegrations;
+  if (
+    !eco?.fri255LinearAgent?.issue ||
+    !eco?.fri256Nango?.issue ||
+    !eco?.fri265Hermes?.issue ||
+    eco?.pr311OauthSlidingRenewal?.mergeStateStatus !== "CONFLICTING" ||
+    eco?.issue336RemoteFullOauth?.status !== "HELD_BY_DESIGN"
+  ) {
+    errors.push("INVALID_ECOSYSTEM_INTEGRATIONS");
   }
 
   return errors;
@@ -985,7 +1112,7 @@ export async function runCli(argv = process.argv.slice(2), rootDir = DEFAULT_ROO
   return ok ? 0 : 1;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
+if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
   runCli().then(
     (code) => process.exit(code),
     (error) => {

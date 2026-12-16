@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "162f6c461a04b46be68fb6fe7988518cf9845a7c43f6de171fb91c6f4a1c3388", // adds wave2-benchmark-truth-blind-eval-and-release-310.test.js to `test`. Earlier: b9449aba6318adc6b6cc9db58d243cd64b393612c6d0f222761f1f51572ff15a (Wave 1).
+  "package.json": "386f66972b792b40bca3914c50bf2133ec6f968ea4c070e2435e3de847eac92a", // adds wave3-real-tgz-and-authenticated-perf.test.js to `test`. Earlier: 162f6c461a04b46be68fb6fe7988518cf9845a7c43f6de171fb91c6f4a1c3388 (Wave 2).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -72,6 +72,10 @@ export const APPROVED_PACKAGE_RUNTIME_METADATA = Object.freeze({
       "dist",
       "!dist/__tests__",
       "!dist/**/*.map",
+      "!dist/qa-sandbox-runtime.*",
+      "!dist/qa-harness/**",
+      "!dist/journeys/**",
+      "!dist/canary/**",
       "scripts/postinstall.js",
       "assets/banner.svg",
       "assets/banner-light.svg",

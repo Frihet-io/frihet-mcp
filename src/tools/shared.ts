@@ -12,7 +12,7 @@ import type { ToolAnnotations, Annotations } from "@modelcontextprotocol/sdk/typ
 import { z } from "zod/v4";
 import type { PaginatedResponse } from "../types.js";
 import { log, logToolCall } from "../logger.js";
-import { measureRuntimeStageSync, measureRuntimeToolStage, recordToolCall } from "../metrics.js";
+import { measureRuntimeAuthStage, measureRuntimeStageSync, measureRuntimeToolStage, recordToolCall } from "../metrics.js";
 import { sanitizeServerRemediation } from "../redaction.js";
 import { isLocalInputValidationError } from "../client.js";
 import { classifyToolRecovery } from "../recovery-ladder.js";
@@ -1700,6 +1700,7 @@ export async function withToolLogging(
 ): Promise<ToolResult> {
   const startTime = Date.now();
   try {
+    await measureRuntimeAuthStage(toolName);
     const result = await measureRuntimeToolStage("upstream_api", toolName, fn);
     measureRuntimeStageSync("mcp_wire_serialize", toolName, () => {
       const raw: unknown = result.structuredContent ?? result.content;

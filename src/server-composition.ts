@@ -26,6 +26,7 @@ import {
 import { registerOpenAI103CandidateTools } from "./openai-103/openai-expansion-103.js";
 import { registerOpenAI105CandidateTools } from "./openai-105/openai-expansion-105.js";
 import { registerAllPrompts } from "./prompts/register-all.js";
+import { measureRuntimeStageSync } from "./metrics.js";
 import { redactPolicyOutput } from "./redaction.js";
 import { registerAllResources } from "./resources/register-all.js";
 import { registerMcpApps } from "./mcp-apps/register.js";
@@ -112,8 +113,10 @@ export function remoteMcpSurfaceComposition(
 function installOutputPolicyBoundary(server: McpServer): void {
   const registerTool = server.registerTool.bind(server);
   server.registerTool = ((name: string, config: unknown, handler: (...args: unknown[]) => unknown) =>
-    registerTool(name, config as Parameters<typeof registerTool>[1], (async (...args: unknown[]) =>
-      redactPolicyOutput(await handler(...args))) as Parameters<typeof registerTool>[2])) as typeof server.registerTool;
+    registerTool(name, config as Parameters<typeof registerTool>[1], (async (...args: unknown[]) => {
+      const rawResult = await handler(...args);
+      return measureRuntimeStageSync("policy_redaction", name, () => redactPolicyOutput(rawResult));
+    }) as Parameters<typeof registerTool>[2])) as typeof server.registerTool;
 
   const registerResource = server.registerResource.bind(server) as (...args: unknown[]) => unknown;
   server.registerResource = ((...args: unknown[]) => {

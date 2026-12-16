@@ -27,6 +27,41 @@ const toolStats = new Map<string, ToolStats>();
 const startTime = Date.now();
 const runtimeStageRecorder = new ToolStageSpanRecorder({ maxSamples: 500 });
 const seenColdTools = new Set<string>();
+const seenColdAuthTools = new Set<string>();
+
+/**
+ * Optional non-PII session check hook used by local benchmarks to measure
+ * authentic `auth_session` latency without adding network sinks to `src/`.
+ */
+let runtimeAuthSessionHook: ((toolName: string, coldStart: boolean) => Promise<void> | void) | undefined;
+
+export function setRuntimeAuthSessionHook(
+  hook?: (toolName: string, coldStart: boolean) => Promise<void> | void,
+): void {
+  runtimeAuthSessionHook = hook;
+}
+
+/**
+ * Measure the `auth_session` pipeline stage with accurate per-tool coldStart
+ * tracking while remaining a microsecond no-op when no hook is registered.
+ */
+export async function measureRuntimeAuthStage(
+  toolName: string,
+  surface = "mcp_tool",
+  traceId?: string,
+): Promise<void> {
+  const coldStart = !seenColdAuthTools.has(toolName);
+  if (coldStart) seenColdAuthTools.add(toolName);
+  await runtimeStageRecorder.measureStage(
+    "auth_session",
+    { toolName, coldStart, surface, traceId },
+    async () => {
+      if (runtimeAuthSessionHook) {
+        await runtimeAuthSessionHook(toolName, coldStart);
+      }
+    },
+  );
+}
 
 /**
  * Measure a live MCP runtime pipeline stage (`upstream_api`, `domain_fiscal_transform`,
@@ -77,6 +112,7 @@ export function getRuntimeLangfuseStageAttributes(traceId: string): LangfuseStag
 export function resetRuntimeStageTelemetry(): void {
   runtimeStageRecorder.clear();
   seenColdTools.clear();
+  seenColdAuthTools.clear();
 }
 
 /**

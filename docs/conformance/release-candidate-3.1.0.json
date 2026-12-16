@@ -1,11 +1,12 @@
 {
-  "schemaVersion": "2027-release-candidate-v1",
+  "schemaVersion": "2027-release-candidate-v2",
   "packageName": "@frihet/mcp-server",
   "checkedInVersionFrozenAt": "3.0.1",
   "publishedBaseline": {
     "npmLatest": "3.0.1",
     "npmGitHead": "68eb970",
-    "driftRunId": "49684237094",
+    "driftRunId": "49725388604",
+    "previousDriftRunId": "49684237094",
     "remoteWorkerLiveVersion": "2.0.2",
     "openaiLivePlugin": "1.0.4",
     "claudePluginLive": "v1.18.0-preview.5",
@@ -14,23 +15,51 @@
   "candidate": {
     "targetSemver": "3.1.0",
     "bumpKind": "minor",
-    "reason": "Backward-compatible additive capabilities since 3.0.1: La Muda C=8/R=7 StatusCircle + 17 locales, 9-surface Lumen continuity fixture, runtime ToolStageSpanRecorder & ScopedContextReadCache, QA sandbox composition, semantic benchmark oracles, and blind external stdio eval. Zero breaking canonical tool removals.",
+    "reason": "Backward-compatible additive capabilities since 3.0.1: La Muda C=8/R=7 StatusCircle + 17 locales, Lumen 7-boundary live QA continuity, real .tgz content-verified packaging (excluding QA sandbox/harness/journeys/canary), authenticated 5-stage perf + Langfuse spans, semantic benchmark V2, and blind multimodel eval. Zero breaking canonical tool removals.",
     "openaiV8PluginCandidateVersion": "1.0.5",
     "status": "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
     "liveDriftSnapshotAtGeneration": {
       "source": "git_history_verified",
-      "commitsSincePublishedNpm": 11,
-      "filesChangedSincePublishedNpm": 104
+      "commitsSincePublishedNpm": 12,
+      "filesChangedSincePublishedNpm": 110
     },
-    "stagedDryRunPack": {
-      "candidateVersion": "3.1.0",
+    "realTarballPack": {
+      "targetVersion": "3.1.0",
       "tarballFilename": "frihet-mcp-server-3.1.0.tgz",
-      "entryCount": 214,
+      "tarballBytes": 625406,
+      "tarballSha256": "c3ef8cddf260b2f595db1320e2e57363349970b6f951fe70af05ceacfc1554cc",
+      "contentMerkleSha256": "70add59ecf28d8974ea0bb494de8179d8948691b3b370d239fc16c81afd2ce2e",
+      "reproducibleAcrossTwoCleanPacks": true,
+      "entryCount": 206,
+      "transitiveRuntimeModulesFromEntrypoint": 84,
+      "missingTransitiveImports": 0,
+      "exclusionsVerified": {
+        "qaSandboxRuntimeExcluded": true,
+        "lumenJourneysExcluded": true,
+        "qaHarnessExcluded": true,
+        "canaryExcluded": true,
+        "testsExcluded": true,
+        "sourceMapsExcluded": true
+      },
+      "cleanRoomInstalledChecks": {
+        "postinstallExitCode": 0,
+        "missingKeyExitCode": 1,
+        "demoStdioTools": 168,
+        "openaiV8StdioTools": 52,
+        "openaiV8McpAppTools": [
+          "review_expenses",
+          "review_invoices",
+          "review_monthly_billing",
+          "review_today"
+        ],
+        "claudeStdioTools": 129,
+        "installedHttpCompatPassed": true
+      },
       "includesEntrypoint": true,
-      "includesQaSandboxRuntime": true,
-      "includesLumenFixture": true,
-      "includesCachedContext": true,
-      "fileListSha256": "504c2e8d69b1b4d2639dd119ffaea8412c7214ee37505f2cdddd824689023256"
+      "includesQaSandboxRuntime": false,
+      "includesLumenFixture": false,
+      "includesQaHarness": false,
+      "includesCanary": false
     }
   },
   "decoupledLanes": {
