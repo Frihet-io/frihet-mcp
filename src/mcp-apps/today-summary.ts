@@ -365,7 +365,7 @@ export async function buildTodaySummary(
     },
     {
       label: trLocale(locale, { es: "Emitidas pendientes (nominal)", en: "Unpaid issued (nominal)", sv: "Obetalda utfärdade (nominellt)" }),
-      value: formatProvenancedAmount(sep.issuedActivity.unpaidNominalTotal),
+      value: formatPriorityAmount(sep.issuedActivity.unpaidNominalTotal, locale),
       note: trLocale(locale, {
         es: `${sep.issuedActivity.overdueNominalInvoicesCount} vencida(s) · sin cobros parciales`,
         en: `${sep.issuedActivity.overdueNominalInvoicesCount} overdue · partial payments unknown`,
@@ -379,11 +379,11 @@ export async function buildTodaySummary(
         : locale === "en"
           ? `${sep.draftActivity.invoiceDraftsCount} inv. · ${sep.draftActivity.quoteDraftsCount} quo.`
           : `${sep.draftActivity.invoiceDraftsCount} fact. · ${sep.draftActivity.quoteDraftsCount} pres.`,
-      note: formatProvenancedAmount(sep.draftActivity.invoiceDraftsTotal),
+      note: formatPriorityAmount(sep.draftActivity.invoiceDraftsTotal, locale),
     },
     {
       label: trLocale(locale, { es: "Gastos e incógnitas", en: "Expenses & unknowns", sv: "Utgifter och okända" }),
-      value: formatProvenancedAmount(sep.recordedExpenses.expensesTotal),
+      value: formatPriorityAmount(sep.recordedExpenses.expensesTotal, locale),
       note: trLocale(locale, {
         es: `${knownUnknowns.length} incógnita(s) · ${sep.recordedExpenses.pendingReviewCount} gasto(s) por revisar`,
         en: `${knownUnknowns.length} unknown(s) · ${sep.recordedExpenses.pendingReviewCount} expense(s) to review`,

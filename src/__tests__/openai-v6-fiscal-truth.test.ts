@@ -277,10 +277,10 @@ describe("OpenAI v6 authoritative net payable & withholding truth (#4541, #321)"
       { invoiceId: "inv_canarias_irpf", locale: "es" },
     );
     const fields = view.data.detail?.fields ?? [];
-    assert.ok(fields.some((f) => f.label === "Base" && f.value.includes("2000")));
+    assert.ok(fields.some((f) => f.label === "Base" && f.value.includes("2.000")));
     assert.ok(fields.some((f) => f.label === "IVA / IGIC" && f.value.includes("140")));
     assert.ok(fields.some((f) => f.label === "IRPF" && f.value.includes("-140") && f.value.includes("(7%)")));
-    assert.ok(fields.some((f) => f.label === "Total" && f.value.includes("2000")));
+    assert.ok(fields.some((f) => f.label === "Total" && f.value.includes("2.000")));
 
     // Parity check when upstream supplies withholdingRate instead of irpfRate
     const aliasView = await buildInvoiceReview(
@@ -301,7 +301,7 @@ describe("OpenAI v6 authoritative net payable & withholding truth (#4541, #321)"
     );
     const aliasFields = aliasView.data.detail?.fields ?? [];
     assert.ok(aliasFields.some((f) => f.label === "IRPF" && f.value.includes("-140") && f.value.includes("(7%)")));
-    assert.ok(aliasFields.some((f) => f.label === "Total" && f.value.includes("2000")));
+    assert.ok(aliasFields.some((f) => f.label === "Total" && f.value.includes("2.000")));
 
     const origin = await computeOpenAiGeneratedWidgetOrigin("https://openai-mcp.frihet.io/mcp");
     assert.match(origin, /^https:\/\/mcp-endpoint-[0-9a-f]{32}\.web-sandbox\.oaiusercontent\.com$/u);

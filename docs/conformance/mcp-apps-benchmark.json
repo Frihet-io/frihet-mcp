@@ -3,32 +3,32 @@
   "tokenEstimationMethod": "utf8_bytes_divided_by_4_ceil",
   "resources": {
     "ui://frihet/today-summary.html": {
-      "bytes": 41938,
-      "sha256": "084714040eae0304c2b7c1be33e4de6688cecc50f2327b228797bf80abf35ec2",
+      "bytes": 47095,
+      "sha256": "59568c215b2bd907ffa897eceea92a9585490bb4a50239122f29d65c3f50541d",
       "widgetOriginCompatible": true,
       "issues": []
     },
     "ui://frihet/monthly-billing-review.html": {
-      "bytes": 41993,
-      "sha256": "e791c085de73d42006c4c0b4c61f6febd105d29d0391ecd17ed0f34ccb325cb1",
+      "bytes": 47150,
+      "sha256": "231125f3925c0b7c7291a1519f2fb1e74cadcfcec3d6c951e92e06e9264da507",
       "widgetOriginCompatible": true,
       "issues": []
     },
     "ui://frihet/invoice-review.html": {
-      "bytes": 41910,
-      "sha256": "922efe6597d1949bcd8f2c7328d1f90b79fbceba13352ffe111494c06e412c1c",
+      "bytes": 47067,
+      "sha256": "b67426cb604f1065b13550a9952d69fef3ebbe27030fe1349f5d65d7ea5a6612",
       "widgetOriginCompatible": true,
       "issues": []
     },
     "ui://frihet/reconciliation-review.html": {
-      "bytes": 41993,
-      "sha256": "9f5dbbf8460d7f02ff854975288b8b3235bd6b69db29e5c981eafad14cbbca32",
+      "bytes": 47150,
+      "sha256": "9a0c171348a05fdd344d80ac3cc01383331b6bbfdd3ebfac52b3c065abce3112",
       "widgetOriginCompatible": true,
       "issues": []
     },
     "ui://frihet/expense-review.html": {
-      "bytes": 41902,
-      "sha256": "909eefb4e0fcec55ce0d8af9cb47ab2571fba93f976d0cca8e0af2d93dc17356",
+      "bytes": 47059,
+      "sha256": "a18c444d0f87414d82a559cc1aff9f3099851327be01742cc8f3b927b538dcfe",
       "widgetOriginCompatible": true,
       "issues": []
     }
@@ -47,50 +47,50 @@
   },
   "demoSimulation": {
     "review_today": {
-      "uiColdInMemoryMs": 75.353,
-      "cliColdInMemoryMs": 21.348,
-      "warmP50Ms": 12.503,
-      "warmP95Ms": 36.948,
-      "uiTextBytes": 1387,
-      "uiStructuredBytes": 3763,
-      "estimatedTokensBytesOver4": 1288,
-      "cliTextBytes": 1387
+      "uiColdInMemoryMs": 224.423,
+      "cliColdInMemoryMs": 5.364,
+      "warmP50Ms": 4.169,
+      "warmP95Ms": 18.673,
+      "uiTextBytes": 1394,
+      "uiStructuredBytes": 3770,
+      "estimatedTokensBytesOver4": 1291,
+      "cliTextBytes": 1394
     },
     "review_monthly_billing": {
-      "uiColdInMemoryMs": 3.868,
-      "cliColdInMemoryMs": 12.558,
-      "warmP50Ms": 1.109,
-      "warmP95Ms": 18.519,
+      "uiColdInMemoryMs": 15.814,
+      "cliColdInMemoryMs": 5.687,
+      "warmP50Ms": 2.203,
+      "warmP95Ms": 6.524,
       "uiTextBytes": 893,
       "uiStructuredBytes": 1980,
       "estimatedTokensBytesOver4": 719,
       "cliTextBytes": 893
     },
     "review_invoices": {
-      "uiColdInMemoryMs": 41.031,
-      "cliColdInMemoryMs": 8.393,
-      "warmP50Ms": 5.224,
-      "warmP95Ms": 18.796,
-      "uiTextBytes": 1643,
-      "uiStructuredBytes": 7376,
-      "estimatedTokensBytesOver4": 2255,
-      "cliTextBytes": 1643
+      "uiColdInMemoryMs": 13.43,
+      "cliColdInMemoryMs": 13.705,
+      "warmP50Ms": 7.507,
+      "warmP95Ms": 53.806,
+      "uiTextBytes": 1690,
+      "uiStructuredBytes": 8897,
+      "estimatedTokensBytesOver4": 2647,
+      "cliTextBytes": 1690
     },
     "review_reconciliation": {
-      "uiColdInMemoryMs": 8.569,
-      "cliColdInMemoryMs": 4.048,
-      "warmP50Ms": 1.467,
-      "warmP95Ms": 16.692,
-      "uiTextBytes": 1081,
-      "uiStructuredBytes": 3545,
-      "estimatedTokensBytesOver4": 1157,
-      "cliTextBytes": 1081
+      "uiColdInMemoryMs": 6.247,
+      "cliColdInMemoryMs": 8.027,
+      "warmP50Ms": 2.347,
+      "warmP95Ms": 8.503,
+      "uiTextBytes": 1083,
+      "uiStructuredBytes": 3547,
+      "estimatedTokensBytesOver4": 1158,
+      "cliTextBytes": 1083
     },
     "review_expenses": {
-      "uiColdInMemoryMs": 3.421,
-      "cliColdInMemoryMs": 20.41,
-      "warmP50Ms": 3.399,
-      "warmP95Ms": 65.66,
+      "uiColdInMemoryMs": 13.599,
+      "cliColdInMemoryMs": 5.108,
+      "warmP50Ms": 2.76,
+      "warmP95Ms": 53.614,
       "uiTextBytes": 1485,
       "uiStructuredBytes": 5655,
       "estimatedTokensBytesOver4": 1785,
@@ -99,7 +99,7 @@
   },
   "comparison10Invoices": {
     "raw_list_invoices_10": {
-      "callMs": 3.497,
+      "callMs": 6.437,
       "textChars": 5825,
       "textBytes": 5825,
       "structuredChars": 4591,
@@ -108,31 +108,31 @@
       "estimatedTokensBytesOver4": 2604
     },
     "antigravity-host": {
-      "callMs": 2.296,
-      "textChars": 1654,
-      "textBytes": 1735,
-      "structuredChars": 7878,
-      "structuredBytes": 7948,
-      "totalBytes": 9683,
-      "estimatedTokensBytesOver4": 2421
+      "callMs": 13.527,
+      "textChars": 1706,
+      "textBytes": 1787,
+      "structuredChars": 9274,
+      "structuredBytes": 9344,
+      "totalBytes": 11131,
+      "estimatedTokensBytesOver4": 2783
     },
     "chatgpt-bounded": {
-      "callMs": 9.479,
-      "textChars": 1654,
-      "textBytes": 1735,
-      "structuredChars": 3526,
-      "structuredBytes": 3596,
-      "totalBytes": 5331,
-      "estimatedTokensBytesOver4": 1333
+      "callMs": 3.243,
+      "textChars": 1706,
+      "textBytes": 1787,
+      "structuredChars": 4074,
+      "structuredBytes": 4144,
+      "totalBytes": 5931,
+      "estimatedTokensBytesOver4": 1483
     },
     "text-only": {
-      "callMs": 5.564,
-      "textChars": 1654,
-      "textBytes": 1735,
-      "structuredChars": 7871,
-      "structuredBytes": 7941,
-      "totalBytes": 9676,
-      "estimatedTokensBytesOver4": 2419
+      "callMs": 10.498,
+      "textChars": 1706,
+      "textBytes": 1787,
+      "structuredChars": 9267,
+      "structuredBytes": 9337,
+      "totalBytes": 11124,
+      "estimatedTokensBytesOver4": 2781
     },
     "historicalClaudeList10Chars": 13248,
     "mutationsExecuted": 0

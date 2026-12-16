@@ -1,0 +1,186 @@
+{
+  "artifactVersion": "la-muda-2026-12-16",
+  "brandInvariants": {
+    "publicProductName": "Frihet",
+    "internalCodenameExclusionEnforced": true,
+    "waitlistFeaturesExcludedFromPublicMcp": [
+      "Cofundador"
+    ]
+  },
+  "secondConsumerVisualContract": {
+    "consumerName": "frihet-mcp/src/mcp-apps/html-shell.ts",
+    "tokenParityWithErpContract": true,
+    "contrastChecksWcagAA": {
+      "lightInkOnPaper": 17.93,
+      "lightText2OnPaper": 5.43,
+      "lightText2OnCanvas": 5.02,
+      "lightText3OnPaper": 4.7,
+      "lightDangerTextOnPaper": 6.39,
+      "darkInkOnPaper": 16.15,
+      "darkText2OnPaper": 7.15,
+      "darkText3OnCanvas": 5.82,
+      "darkDangerTextOnPaper": 7.53
+    },
+    "statusCircleInlineSvg": true,
+    "zeroEmojis": true,
+    "zeroGradients": true,
+    "zeroColorOnlyBadges": true,
+    "numberGroupingAlways": true
+  },
+  "viewsReconciliation4to5": {
+    "summary": "Entrega 2 designed 4 agent UI shells (hoy, facturas, gastos, banco). frihet-mcp implements 5 SEP-1865 views (+ monthly-billing-review). OpenAI 1.0.5+ candidate intentionally publishes 4 views (excluding banking reconciliation by OpenAI policy); full local/dev stdio exposes all 5 when FRIHET_MCP_APPS=true.",
+    "profiles": {
+      "openai_1_0_4_v7_live": {
+        "packageVersion": "1.0.4",
+        "toolsCount": 37,
+        "mcpAppsUiEnabled": false,
+        "viewsExposed": [],
+        "verification": {
+          "level1_public_listing": "published_in_openai_directory",
+          "level2_clean_connection": "verified_live_3_installs",
+          "level3_real_task_completion": "verified_via_test_runner",
+          "level4_host_embedded_ui": "not_applicable_0_ui_tools_in_1_0_4"
+        }
+      },
+      "openai_1_0_5_v8_candidate": {
+        "packageVersion": "1.0.5+",
+        "toolsCount": 52,
+        "mcpAppsUiEnabled": true,
+        "viewsExposed": [
+          "today-summary",
+          "invoice-review",
+          "expense-review",
+          "monthly-billing-review"
+        ],
+        "viewsExcludedByPolicy": [
+          "reconciliation-review"
+        ],
+        "verification": {
+          "level1_public_listing": "candidate_not_yet_submitted",
+          "level2_clean_connection": "verified_in_local_candidate_gates",
+          "level3_real_task_completion": "verified_8_flagship_journeys_in_memory_plus_qa",
+          "level4_host_embedded_ui": "verified_in_memory_protocol_and_dom_pending_live_host_session"
+        }
+      },
+      "claude_preview_5_and_connector": {
+        "packageVersion": "v1.18.0-preview.5 / claude-mcp.frihet.io",
+        "toolsCount": 132,
+        "mcpAppsUiEnabled": false,
+        "viewsExposed": [],
+        "textFallbackReady": true,
+        "verification": {
+          "level1_public_listing": "published_in_anthropic_directory",
+          "level2_clean_connection": "verified_claude_code_oauth_pkce",
+          "level3_real_task_completion": "verified_reads_pending_cowork_web_mobile",
+          "level4_host_embedded_ui": "not_enabled_on_reviewed_claude_profile"
+        }
+      },
+      "local_stdio_opt_in": {
+        "packageVersion": "@frihet/mcp-server@3.0.1+",
+        "envFlag": "FRIHET_MCP_APPS=true",
+        "mcpAppsUiEnabled": true,
+        "viewsExposed": [
+          "today-summary",
+          "invoice-review",
+          "expense-review",
+          "reconciliation-review",
+          "monthly-billing-review"
+        ],
+        "verification": {
+          "level1_public_listing": "npm_and_mcp_registry",
+          "level2_clean_connection": "verified_stdio_and_remote",
+          "level3_real_task_completion": "verified_all_5_review_tools",
+          "level4_host_embedded_ui": "verified_in_memory_protocol_and_dom_pending_live_host_session"
+        }
+      }
+    },
+    "views": [
+      {
+        "surface": "today-summary",
+        "toolName": "review_today",
+        "cmoHandoffView": "hoy",
+        "htmlBytes": 47095,
+        "sha256": "59568c215b2bd907ffa897eceea92a9585490bb4a50239122f29d65c3f50541d",
+        "openaiV8Included": true,
+        "claudeIncludedInPreview5": false,
+        "localStdioOptInIncluded": true
+      },
+      {
+        "surface": "invoice-review",
+        "toolName": "review_invoices",
+        "cmoHandoffView": "facturas",
+        "htmlBytes": 47067,
+        "sha256": "b67426cb604f1065b13550a9952d69fef3ebbe27030fe1349f5d65d7ea5a6612",
+        "openaiV8Included": true,
+        "claudeIncludedInPreview5": false,
+        "localStdioOptInIncluded": true
+      },
+      {
+        "surface": "expense-review",
+        "toolName": "review_expenses",
+        "cmoHandoffView": "gastos",
+        "htmlBytes": 47059,
+        "sha256": "a18c444d0f87414d82a559cc1aff9f3099851327be01742cc8f3b927b538dcfe",
+        "openaiV8Included": true,
+        "claudeIncludedInPreview5": false,
+        "localStdioOptInIncluded": true
+      },
+      {
+        "surface": "reconciliation-review",
+        "toolName": "review_reconciliation",
+        "cmoHandoffView": "banco",
+        "htmlBytes": 47150,
+        "sha256": "9a0c171348a05fdd344d80ac3cc01383331b6bbfdd3ebfac52b3c065abce3112",
+        "openaiV8Included": false,
+        "claudeIncludedInPreview5": false,
+        "localStdioOptInIncluded": true
+      },
+      {
+        "surface": "monthly-billing-review",
+        "toolName": "review_monthly_billing",
+        "cmoHandoffView": null,
+        "htmlBytes": 47150,
+        "sha256": "231125f3925c0b7c7291a1519f2fb1e74cadcfcec3d6c951e92e06e9264da507",
+        "openaiV8Included": true,
+        "claudeIncludedInPreview5": false,
+        "localStdioOptInIncluded": true
+      }
+    ]
+  },
+  "twoSidedInvoiceContinuityProof": {
+    "fixtureId": "estudio-norte-cafeteria-lumen-F-2026-0153",
+    "syntheticShowcaseNotice": "Synthetic business fixture matching Frihet ERP PDF/email E2E dimensions (Estudio Norte S.L. -> Cafetería Lumen S.L., F-2026-0153).",
+    "currencyFormattingSampleEs": "2.238,50 €",
+    "stages": {
+      "stage1_draft_no_aplica": {
+        "status": "draft",
+        "totalDisplay": "2.238,50 €",
+        "unpaidKind": "missing",
+        "balanceDisplay": "No aplica"
+      },
+      "stage2_network_cut_retry_safe": {
+        "documentNumber": "F-2026-0153",
+        "unpaidAmount": 2238.5,
+        "deliveryContinuityState": "send_unconfirmed_retry_safe"
+      },
+      "stage3_partial_payment_list_and_detail": {
+        "documentNumber": "F-2026-0153",
+        "totalDisplay": "2.238,50 €",
+        "paidAmount": 1000,
+        "unpaidAmountList": 1238.5,
+        "unpaidAmountDetail": 1238.5,
+        "balanceDisplay": "1.238,50 €",
+        "semantics": "partial_remaining_balance",
+        "paidRatio": 0.45,
+        "textFallbackIncludesPaidAndBalance": true
+      },
+      "stage4_partial_unknown_fail_closed": {
+        "status": "partial",
+        "unpaidKind": "unavailable",
+        "unpaidReason": "partial_paid_amount_unknown",
+        "balanceDisplay": "Saldo parcial sin importe",
+        "neverFakesNominalTotal": true
+      }
+    }
+  }
+}

@@ -92,7 +92,7 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
     protocolVersion: MCP_APP_PROTOCOL_VERSION,
   });
 
-  const darkVars = "--bg-canvas:#0d0d0e;--bg-surface:#161618;--bg-subtle:#1f1f23;--bg-hover:#27272c;--text-primary:#f4f4f5;--text-secondary:#a1a1aa;--border-hairline:#2e2e34;--border-strong:#f4f4f5;--badge-ok-bg:#052e23;--badge-ok-fg:#6ee7b7;--badge-warn-bg:#422006;--badge-warn-fg:#fcd34d;--badge-bad-bg:#450a0a;--badge-bad-fg:#fca5a5;--badge-neutral-bg:#27272a;--badge-neutral-fg:#d4d4d8;--focus-ring:#fafafa";
+  const darkVars = "--frihet-ink:#f2f2f0;--frihet-paper:#161615;--frihet-canvas:#0f0f0f;--frihet-sunk:#1c1c1a;--frihet-hover:#242422;--frihet-hairline:#262624;--frihet-border:#30302d;--frihet-text-2:#a3a39e;--frihet-text-3:#8e8e88;--frihet-danger:#ff6b57;--frihet-danger-text:#ff8370;--frihet-danger-tint:#2b1411;--bg-canvas:var(--frihet-canvas);--bg-surface:var(--frihet-paper);--bg-subtle:var(--frihet-sunk);--bg-hover:var(--frihet-hover);--text-primary:var(--frihet-ink);--text-secondary:var(--frihet-text-2);--text-muted:var(--frihet-text-3);--border-hairline:var(--frihet-hairline);--border-strong:var(--frihet-ink);--badge-ok-bg:var(--frihet-sunk);--badge-ok-fg:var(--frihet-ink);--badge-warn-bg:var(--frihet-sunk);--badge-warn-fg:var(--frihet-text-2);--badge-bad-bg:var(--frihet-danger-tint);--badge-bad-fg:var(--frihet-danger-text);--badge-neutral-bg:var(--frihet-sunk);--badge-neutral-fg:var(--frihet-text-2);--focus-ring:var(--frihet-ink)";
 
   return `<!DOCTYPE html>
 <html lang="${initialLocale}">
@@ -104,14 +104,24 @@ export function renderMcpAppHtml(config: McpAppHtmlConfig): string {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>${pageTitle}</title>
 <style>
-:root{color-scheme:light dark;--bg-canvas:#fafafa;--bg-surface:#fff;--bg-subtle:#f4f4f5;--bg-hover:#f0f0f2;--text-primary:#111;--text-secondary:#52525b;--border-hairline:#e4e4e7;--border-strong:#171717;--badge-ok-bg:#ecfdf5;--badge-ok-fg:#065f46;--badge-warn-bg:#fffbeb;--badge-warn-fg:#92400e;--badge-bad-bg:#fef2f2;--badge-bad-fg:#991b1b;--badge-neutral-bg:#f4f4f5;--badge-neutral-fg:#3f3f46;--focus-ring:#171717;--font-sans:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;--radius-md:8px;--radius-sm:6px;--ease-out:cubic-bezier(0.23,1,0.32,1)}
+:root{color-scheme:light dark;--frihet-ink:#171717;--frihet-paper:#ffffff;--frihet-canvas:#f6f6f4;--frihet-sunk:#f3f3f0;--frihet-hover:#e9e9e5;--frihet-hairline:#ecece8;--frihet-border:#e6e6e1;--frihet-text-2:#6a6a66;--frihet-text-3:#74746f;--frihet-danger:#c8321f;--frihet-danger-text:#b42a18;--frihet-danger-tint:#fdf2f0;--bg-canvas:var(--frihet-canvas);--bg-surface:var(--frihet-paper);--bg-subtle:var(--frihet-sunk);--bg-hover:var(--frihet-hover);--text-primary:var(--frihet-ink);--text-secondary:var(--frihet-text-2);--text-muted:var(--frihet-text-3);--border-hairline:var(--frihet-hairline);--border-strong:var(--frihet-ink);--badge-ok-bg:var(--frihet-sunk);--badge-ok-fg:var(--frihet-ink);--badge-warn-bg:var(--frihet-sunk);--badge-warn-fg:var(--frihet-text-2);--badge-bad-bg:var(--frihet-danger-tint);--badge-bad-fg:var(--frihet-danger-text);--badge-neutral-bg:var(--frihet-sunk);--badge-neutral-fg:var(--frihet-text-2);--focus-ring:var(--frihet-ink);--font-sans:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Helvetica,Arial,sans-serif;--font-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;--radius-sm:4px;--radius-md:8px;--radius-lg:12px;--ease-frihet:cubic-bezier(0.22,1,0.36,1);--ease-out:cubic-bezier(0.23,1,0.32,1)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){${darkVars}}}
 html[data-theme="dark"]{${darkVars}}
 *,*::before,*::after{box-sizing:border-box}
 html,body{overflow-x:clip}
 body{margin:0;padding:16px;background:var(--bg-canvas);color:var(--text-primary);font-family:var(--font-sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
 .app-shell{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
-.app-header,.metric-card,.status-banner,.table-wrapper,.detail-panel{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-hairline);border-radius:var(--radius-md)}
+.app-header,.metric-card,.status-banner,.table-wrapper{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-hairline);border-radius:var(--radius-md)}
+.detail-panel{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-strong);border-radius:var(--radius-lg)}
+.detail-title-row{display:flex;align-items:center;gap:8px}
+.scirc{flex-shrink:0;vertical-align:middle}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:var(--radius-sm);font-size:11px;font-weight:600;white-space:nowrap;background:var(--badge-neutral-bg);color:var(--badge-neutral-fg);border:1px solid var(--border-hairline)}
+.badge.ok{background:var(--badge-ok-bg);color:var(--badge-ok-fg)}
+.badge.warn{background:var(--badge-warn-bg);color:var(--badge-warn-fg)}
+.badge.bad{background:var(--badge-bad-bg);color:var(--badge-bad-fg);border-color:currentColor}
+.empty-state{padding:28px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+.empty-title{margin:0;font-size:14px;font-weight:600;color:var(--text-primary)}
+.detail-panel{padding:12px 16px}
 .app-header{padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .brand-row{display:flex;align-items:center;gap:12px;min-width:0}
 .brand-mark{width:28px;height:28px;border-radius:50%;background:var(--border-strong);color:var(--bg-surface);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0}
@@ -119,7 +129,7 @@ h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-0.01em;text-wrap:bala
 .subtitle{margin:2px 0 0;font-size:12px;color:var(--text-secondary)}
 .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 button{font-family:inherit;font-size:12px;font-weight:500;border:1px solid var(--border-hairline);border-radius:var(--radius-sm);background:transparent;color:var(--text-primary);padding:8px 12px;cursor:pointer;transition:transform 140ms var(--ease-out),background-color 140ms var(--ease-out),border-color 140ms var(--ease-out)}
-@media (hover:hover) and (pointer:fine){button:hover:not(:disabled),.filter-pill:hover:not(:disabled){background:var(--bg-hover);border-color:var(--border-strong)}}
+@media (hover:hover) and (pointer:fine){button:hover:not(:disabled):not(.primary),.filter-pill:hover:not(:disabled):not([aria-pressed="true"]){background:var(--bg-hover);border-color:var(--border-strong);color:var(--frihet-ink)}button.primary:hover:not(:disabled),.filter-pill[aria-pressed="true"]:hover:not(:disabled){opacity:0.9}}
 button:active:not(:disabled),.filter-pill:active:not(:disabled){transform:scale(0.985)}
 button.primary{background:var(--border-strong);color:var(--bg-surface);border-color:var(--border-strong)}
 button[data-busy="true"],.filter-pill[data-busy="true"]{opacity:0.65;cursor:wait}
@@ -147,14 +157,7 @@ tbody tr{border-bottom:1px solid var(--border-hairline);cursor:pointer}
 tbody tr:last-child{border-bottom:none}
 tbody tr:hover,tbody tr[aria-selected="true"]{background:var(--bg-hover)}
 tbody td{padding:8px 12px;vertical-align:top;font-size:13px}
-.num{text-align:right;font-family:var(--font-mono);white-space:nowrap}
-.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;background:var(--badge-neutral-bg);color:var(--badge-neutral-fg)}
-.badge.ok{background:var(--badge-ok-bg);color:var(--badge-ok-fg)}
-.badge.warn{background:var(--badge-warn-bg);color:var(--badge-warn-fg)}
-.badge.bad{background:var(--badge-bad-bg);color:var(--badge-bad-fg)}
-.empty-state{padding:28px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
-.empty-title{margin:0;font-size:14px;font-weight:600;color:var(--text-primary)}
-.detail-panel{border-color:var(--border-strong);padding:12px 16px}
+.num{text-align:right;font-family:var(--font-sans);font-variant-numeric:tabular-nums;white-space:nowrap}
 .detail-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
 .detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 12px;margin-bottom:12px}
 .detail-kv-label{font-size:11px;color:var(--text-secondary)}
@@ -196,11 +199,11 @@ tbody td{padding:8px 12px;vertical-align:top;font-size:13px}
 "use strict";
 var CFG=${embeddedConfig};
 var loc=CFG.initialLocale,curM=null,selI=-1,chkR=Object.create(null),stF="",clF="",srQ="",rpcN=1,pendingRequests=Object.create(null),brOk=false,lastTr=null,lastId="";
-var D_KEYS=["invoiceId","transactionId","expenseId","itemId"],INV_ST=["","draft","sent","overdue","paid"];
+var D_KEYS=["invoiceId","transactionId","expenseId","itemId"],INV_ST=["","draft","sent","partial","overdue","paid","cancelled"];
 var COPY={
-es:{ld:"Esperando datos autorizados de Frihet…",rf:"Actualizar",at:"Adjuntar al contexto",pv:"Anterior",nx:"Siguiente",cl:"Cerrar detalle",nr:"No hay registros que coincidan con el filtro actual.",ro:"Vista de solo lectura · ninguna acción ejecuta escrituras automáticamente.",dt:"MODO DEMO (fixtures sintéticos)",lt:"API LIVE AUTORIZADA",st:"DATOS DESACTUALIZADOS",ft:"ESTADO FRESCO",ms:"Sin dato",un:"No disponible",cn:"Consulta cancelada por el usuario o el cliente.",ad:"Selección adjuntada al contexto de la conversación (solo lectura).",fb:"Preparar en chat",fs:"Solicitud enviada al chat para revisión antes de confirmar.",re:"No se pudo completar la petición al servidor MCP.",fa:"Todas",fd:"Borrador",fn:"Enviadas",fo:"Vencidas",fp:"Cobradas",fD:"Posibles duplicados",fR:"Sin justificante",sr:"Seleccionar fila",sa:"Seleccionar página",oa:"Abrir en Frihet",ol:"El cliente no permite abrir enlaces externos. URL segura: ",sp:"Buscar…",sP:"Recibiendo entrada…",sI:"Entrada lista",sc:"seleccionadas",cs:"Limpiar selección",rs:"Restablecer filtros",fT:"Sin resultados con los filtros actuales",fB:"Prueba a limpiar la búsqueda o restablecer los filtros activos.",wT:"No hay registros en este espacio de trabajo",wB:"Cuando existan datos autorizados aparecerán aquí en modo de solo lectura."},
-en:{ld:"Waiting for authorized Frihet data…",rf:"Refresh",at:"Attach to context",pv:"Previous",nx:"Next",cl:"Close detail",nr:"No records match the current filter.",ro:"Read-only review surface · rendering and navigation perform zero writes.",dt:"DEMO MODE (synthetic fixtures)",lt:"AUTHORIZED LIVE API",st:"STALE SNAPSHOT",ft:"FRESH STATE",ms:"Missing",un:"Unavailable",cn:"Tool call cancelled by client or operator.",ad:"Selection attached to conversation context (read-only).",fb:"Prepare in chat",fs:"Follow-up prompt sent to chat for explicit confirmation.",re:"Unable to complete the MCP server request.",fa:"All",fd:"Draft",fn:"Sent",fo:"Overdue",fp:"Paid",fD:"Possible duplicates",fR:"Without receipt",sr:"Select row",sa:"Select page",oa:"Open in Frihet",ol:"Host declined opening external link. Safe URL: ",sp:"Search…",sP:"Streaming input…",sI:"Input ready",sc:"selected",cs:"Clear selection",rs:"Reset filters",fT:"No results match the current filters",fB:"Try clearing the search or resetting the active filters.",wT:"No records in this workspace yet",wB:"Authorized records will appear here in read-only mode once available."},
-sv:{ld:"Väntar på auktoriserad data från Frihet…",rf:"Uppdatera",at:"Bifoga till kontext",pv:"Föregående",nx:"Nästa",cl:"Stäng detalj",nr:"Inga poster matchar aktuellt filter.",ro:"Skrivskyddad vy · visning och navigering utför inga ändringar.",dt:"DEMOLÄGE (syntetiska data)",lt:"AUKTORISERAT LIVE-API",st:"INAKTUELL ÖGONBLICKSBILD",ft:"AKTUELL STATUS",ms:"Saknas",un:"Ej tillgänglig",cn:"Verktygsanrop avbrutet av användare eller klient.",ad:"Urval bifogat i konversationskontexten (skrivskyddat).",fb:"Förbered i chatt",fs:"Uppföljningsfråga skickad till chatten för bekräftelse.",re:"Det gick inte att slutföra anropet till MCP-servern.",fa:"Alla",fd:"Utkast",fn:"Skickade",fo:"Förfallna",fp:"Betalda",fD:"Möjliga dubbletter",fR:"Utan kvitto",sr:"Välj rad",sa:"Välj sida",oa:"Öppna i Frihet",ol:"Klienten nekade extern länk. Säker URL: ",sp:"Sök…",sP:"Strömmar indata…",sI:"Indata klar",sc:"valda",cs:"Rensa urval",rs:"Återställ filter",fT:"Inga resultat matchar aktuella filter",fB:"Försök rensa sökningen eller återställa aktiva filter.",wT:"Inga poster i arbetsytan ännu",wB:"Auktoriserade poster visas här i skrivskyddat läge när de finns."},
+es:{ld:"Esperando datos autorizados de Frihet…",rf:"Actualizar",at:"Adjuntar al contexto",pv:"Anterior",nx:"Siguiente",cl:"Cerrar detalle",nr:"No hay registros que coincidan con el filtro actual.",ro:"Vista de solo lectura · ninguna acción ejecuta escrituras automáticamente.",dt:"MODO DEMO (fixtures sintéticos)",lt:"API LIVE AUTORIZADA",st:"DATOS DESACTUALIZADOS",ft:"ESTADO FRESCO",ms:"Sin dato",un:"No disponible",cn:"Consulta cancelada por el usuario o el cliente.",ad:"Selección adjuntada al contexto de la conversación (solo lectura).",fb:"Preparar en chat",fs:"Solicitud enviada al chat para revisión antes de confirmar.",re:"No se pudo completar la petición al servidor MCP.",fa:"Todas",fd:"Borrador",fn:"Enviada",fP:"Pago parcial",fo:"Vencida",fp:"Cobrada",fc:"Anulada",fD:"Posibles duplicados",fR:"Sin justificante",sr:"Seleccionar fila",sa:"Seleccionar página",oa:"Abrir en Frihet",ol:"El cliente no permite abrir enlaces externos. URL segura: ",sp:"Buscar…",sP:"Recibiendo entrada…",sI:"Entrada lista",sc:"seleccionadas",cs:"Limpiar selección",rs:"Restablecer filtros",fT:"Sin resultados con los filtros actuales",fB:"Prueba a limpiar la búsqueda o restablecer los filtros activos.",wT:"No hay registros en este espacio de trabajo",wB:"Cuando existan datos autorizados aparecerán aquí en modo de solo lectura."},
+en:{ld:"Waiting for authorized Frihet data…",rf:"Refresh",at:"Attach to context",pv:"Previous",nx:"Next",cl:"Close detail",nr:"No records match the current filter.",ro:"Read-only review surface · rendering and navigation perform zero writes.",dt:"DEMO MODE (synthetic fixtures)",lt:"AUTHORIZED LIVE API",st:"STALE SNAPSHOT",ft:"FRESH STATE",ms:"Missing",un:"Unavailable",cn:"Tool call cancelled by client or operator.",ad:"Selection attached to conversation context (read-only).",fb:"Prepare in chat",fs:"Follow-up prompt sent to chat for explicit confirmation.",re:"Unable to complete the MCP server request.",fa:"All",fd:"Draft",fn:"Sent",fP:"Partial",fo:"Overdue",fp:"Paid",fc:"Cancelled",fD:"Possible duplicates",fR:"Without receipt",sr:"Select row",sa:"Select page",oa:"Open in Frihet",ol:"Host declined opening external link. Safe URL: ",sp:"Search…",sP:"Streaming input…",sI:"Input ready",sc:"selected",cs:"Clear selection",rs:"Reset filters",fT:"No results match the current filters",fB:"Try clearing the search or resetting the active filters.",wT:"No records in this workspace yet",wB:"Authorized records will appear here in read-only mode once available."},
+sv:{ld:"Väntar på auktoriserad data från Frihet…",rf:"Uppdatera",at:"Bifoga till kontext",pv:"Föregående",nx:"Nästa",cl:"Stäng detalj",nr:"Inga poster matchar aktuellt filter.",ro:"Skrivskyddad vy · visning och navigering utför inga ändringar.",dt:"DEMOLÄGE (syntetiska data)",lt:"AUKTORISERAT LIVE-API",st:"INAKTUELL ÖGONBLICKSBILD",ft:"AKTUELL STATUS",ms:"Saknas",un:"Ej tillgänglig",cn:"Verktygsanrop avbrutet av användare eller klient.",ad:"Urval bifogat i konversationskontexten (skrivskyddat).",fb:"Förbered i chatt",fs:"Uppföljningsfråga skickad till chatten för bekräftelse.",re:"Det gick inte att slutföra anropet till MCP-servern.",fa:"Alla",fd:"Utkast",fn:"Skickad",fP:"Delbetald",fo:"Förfallen",fp:"Betald",fc:"Makulerad",fD:"Möjliga dubbletter",fR:"Utan kvitto",sr:"Välj rad",sa:"Välj sida",oa:"Öppna i Frihet",ol:"Klienten nekade extern länk. Säker URL: ",sp:"Sök…",sP:"Strömmar indata…",sI:"Indata klar",sc:"valda",cs:"Rensa urval",rs:"Återställ filter",fT:"Inga resultat matchar aktuella filter",fB:"Försök rensa sökningen eller återställa aktiva filter.",wT:"Inga poster i arbetsytan ännu",wB:"Auktoriserade poster visas här i skrivskyddat läge när de finns."},
 "pt-BR":{rf:"Atualizar",at:"Anexar ao contexto",fb:"Preparar no chat",pv:"Anterior",nx:"Próxima",ms:"Ausente",un:"Indisponível"},
 fr:{rf:"Actualiser",at:"Joindre au contexte",fb:"Préparer dans le chat",pv:"Précédent",nx:"Suivant",ms:"Manquant",un:"Indisponible"},
 de:{rf:"Aktualisieren",at:"Zum Kontext hinzufügen",fb:"Im Chat vorbereiten",pv:"Zurück",nx:"Weiter",ms:"Fehlend",un:"Nicht verfügbar"},
@@ -290,8 +293,43 @@ function bCls(st){
   var s=String(st||"").toLowerCase();
   if(["paid","matched","reconciled","fresh","deductible","yes","sí","ja","low","baja","låg","original","ready","ready_to_draft","consistent","open"].indexOf(s)!==-1)return "badge ok";
   if(["overdue","expired","denied","error","high","alta","hög","blocked_period","closed"].indexOf(s)!==-1||s.indexOf("dup")!==-1)return "badge bad";
-  if(["sent","pending","stale","unmatched","medium","media","medel","ocr","none","sin adjunto","saknas","already_billed","requires_user_choice","requires_user_rate","varies_requires_user_choice"].indexOf(s)!==-1)return "badge warn";
+  if(["partial","sent","pending","stale","unmatched","medium","media","medel","ocr","none","sin adjunto","saknas","already_billed","requires_user_choice","requires_user_rate","varies_requires_user_choice"].indexOf(s)!==-1)return "badge warn";
   return "badge";
+}
+function stLbl(st){
+  var s=String(st||"").toLowerCase();
+  if(s==="draft")return T("fd");
+  if(s==="sent")return T("fn");
+  if(s==="partial")return T("fP");
+  if(s==="overdue")return T("fo");
+  if(s==="paid")return T("fp");
+  if(s==="cancelled"||s==="canceled")return T("fc");
+  return String(st==null?"":st);
+}
+function sCirc(st,sz,ratio){
+  var s=String(st||"").toLowerCase(),w=sz||14,body="";
+  if(s==="draft"||s==="borrador"||s==="utkast"){
+    body='<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.4 2.2"/>';
+  }else if(s==="partial"||s==="pago parcial"||s==="delbetald"){
+    var r=typeof ratio==="number"&&isFinite(ratio)?Math.max(0.25,Math.min(0.75,ratio)):0.45;
+    var ang=r*2*Math.PI,px=(8+5.5*Math.sin(ang)).toFixed(2),py=(8-5.5*Math.cos(ang)).toFixed(2),lg=r>0.5?1:0;
+    body='<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 8V2.5A5.5 5.5 0 '+lg+' 1 '+px+' '+py+'Z" fill="currentColor"/>';
+  }else if(["sent","enviada","enviadas","skickad","skickade","pending","medium","media","medel"].indexOf(s)!==-1){
+    body='<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2.5A5.5 5.5 0 0 0 8 13.5Z" fill="currentColor"/>';
+  }else if(["overdue","vencida","vencidas","förfallen","förfallna","expired","denied","error","high","alta","hög","blocked_period"].indexOf(s)!==-1||s.indexOf("dup")!==-1){
+    body='<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="8" cy="8" r="2.4" fill="currentColor"/>';
+  }else if(["paid","cobrada","cobradas","betald","betalda","matched","reconciled","fresh","deductible","ready","ready_to_draft","consistent","yes","sí","ja","original"].indexOf(s)!==-1){
+    body='<circle cx="8" cy="8" r="6" fill="currentColor"/>';
+  }else if(s==="cancelled"||s==="canceled"||s==="anulada"||s==="makulerad"||s==="closed"){
+    body='<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/><line x1="4.2" y1="11.8" x2="11.8" y2="4.2" stroke="currentColor" stroke-width="1.5"/>';
+  }else{
+    body='<circle cx="8" cy="8" r="5.5" fill="none" stroke="currentColor" stroke-width="1.5"/>';
+  }
+  return '<svg class="scirc" viewBox="0 0 16 16" width="'+w+'" height="'+w+'" aria-hidden="true">'+body+'</svg>';
+}
+function rBdg(raw,ratio,sz){
+  var lbl=stLbl(raw),cls=bCls(raw)+" st";
+  return '<span class="'+cls+'" role="img" aria-label="'+E(lbl)+'" data-status-raw="'+E(String(raw||""))+'">'+sCirc(raw,sz||14,ratio)+'<span>'+E(lbl)+'</span></span>';
 }
 function okLoc(l){return Boolean(l&&(CFG.supportedLocales?CFG.supportedLocales.indexOf(l)!==-1:(l==="es"||l==="en"||l==="sv")));}
 function okUrl(u){if(typeof u!=="string")return "";var i=u.indexOf("//app.frihet.io/");return(i===0||(i===6&&u.slice(0,6)==="https:"))?u:"";}
@@ -377,14 +415,15 @@ function rDet(detail){
     }).join("");
     iHtml='<table><thead><tr>'+hd+'</tr></thead><tbody>'+bd+'</tbody></table>';
   }
-  p.innerHTML='<div class="detail-header"><div><h2 style="margin:0;font-size:15px;">'+E(detail.heading)+'</h2>'+(detail.subheading?'<p class="subtitle">'+E(detail.subheading)+'</p>':'')+'</div><button type="button" id="btn-close-detail">'+E(T("cl"))+'</button></div><div class="detail-grid">'+rHtml+'</div>'+iHtml;
+  var stCirc=detail.status?rBdg(detail.status,detail.paidRatio,16):"";
+  p.innerHTML='<div class="detail-header"><div><div class="detail-title-row">'+stCirc+'<h2 style="margin:0;font-size:15px;">'+E(detail.heading)+'</h2></div>'+(detail.subheading?'<p class="subtitle">'+E(detail.subheading)+'</p>':'')+'</div><button type="button" id="btn-close-detail">'+E(T("cl"))+'</button></div><div class="detail-grid">'+rHtml+'</div>'+iHtml;
   on(G("btn-close-detail"),"click",function(){cDet(true);});
 }
 function rFlt(){
   var bar=G("filter-bar");if(!bar)return;
   if(CFG.surface==="invoice-review"){
     bar.hidden=false;
-    var lbl={"":T("fa"),draft:T("fd"),sent:T("fn"),overdue:T("fo"),paid:T("fp")};
+    var lbl={"":T("fa"),draft:T("fd"),sent:T("fn"),partial:T("fP"),overdue:T("fo"),paid:T("fp"),cancelled:T("fc")};
     bar.innerHTML=INV_ST.map(function(st){return '<button type="button" class="filter-pill" data-status="'+E(st)+'" aria-pressed="'+(stF===st?"true":"false")+'">'+E(lbl[st]||st)+'</button>';}).join("");
     var bs=bar.querySelectorAll(".filter-pill");
     for(var i=0;i < bs.length;i++)(function(b){on(b,"click",function(){
@@ -426,7 +465,7 @@ function uBtns(){
   var cnt=cIds().length;
   if(chip){chip.hidden=cnt===0;chip.textContent=cnt>0?cnt+" "+T("sc"):"";}
   if(bClr){bClr.hidden=cnt===0;bClr.textContent=T("cs");}
-  if(bOpen){bOpen.textContent="\u2197 "+T("oa");bOpen.disabled=!(brOk&&Boolean(rUrl()));}
+  if(bOpen){bOpen.textContent=T("oa");bOpen.disabled=!(brOk&&Boolean(rUrl()));}
   if(bFol)bFol.textContent=cnt>0?T("fb")+" ("+cnt+")":T("fb");
   bAtt.textContent=cnt>0?T("at")+" ("+cnt+")":T("at");
   bPrev.textContent=T("pv");bNext.textContent=T("nx");
@@ -492,8 +531,9 @@ function rVM(model){
       var rId=r&&typeof r.id==="string"?r.id:"";
       if(rId&&chkR[rId])chkR[rId]=rLbl(r);
       var cc='<td class="row-check-col"><input type="checkbox" class="row-check" data-check-index="'+idx+'"'+(rId&&chkR[rId]?" checked":"")+' aria-label="'+E(T("sr"))+' '+E(rId||String(idx+1))+'" /></td>';
+      var prRatio=(r&&typeof r.paidRatio==="number")?r.paidRatio:((r&&r.total&&r.total.kind==="value"&&r.total.amount>0&&r.paidAmount&&r.paidAmount.kind==="value")?(r.paidAmount.amount/r.total.amount):null);
       var cs=cols.map(function(c){
-        var cell=r.cells&&r.cells[c.key],txt=cell&&typeof cell==="object"&&"display" in cell?cell.display:cell,cls=c.numeric?' class="num"':'',inn=c.badge?'<span class="'+bCls(txt)+'">'+E(txt)+'</span>':E(txt);
+        var cell=r.cells&&r.cells[c.key],txt=cell&&typeof cell==="object"&&"display" in cell?cell.display:cell,cls=c.numeric?' class="num"':'',inn=c.badge?rBdg(txt,prRatio,14):E(txt);
         return '<td'+cls+' data-label="'+E(c.label)+'">'+inn+'</td>';
       }).join("");
       return '<tr tabindex="0" data-index="'+idx+'" aria-selected="'+(idx===selI?"true":"false")+'">'+cc+cs+'</tr>';
