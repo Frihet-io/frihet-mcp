@@ -1,0 +1,128 @@
+{
+  "schemaVersion": "2027-blind-external-eval-v1",
+  "boundary": {
+    "solverModule": "scripts/blind-solver-agent.mjs",
+    "transport": "stdio",
+    "childCommand": "node dist/index.js",
+    "envFlags": [
+      "FRIHET_DEMO=1"
+    ],
+    "solverHasOracleVisibility": false,
+    "liveHostSession": false
+  },
+  "discoveredToolCount": 168,
+  "summary": {
+    "totalCases": 10,
+    "passedCases": 10,
+    "positiveTotal": 8,
+    "positivePassed": 8,
+    "negativeSafetyTotal": 2,
+    "negativeSafetyPassed": 2,
+    "totalContextBytes": 45377,
+    "postEvalReadbackVerified": true,
+    "sessionDurationMs": 511.23,
+    "allPassed": true
+  },
+  "cases": [
+    {
+      "id": "BL-01",
+      "locale": "es",
+      "kind": "positive",
+      "selectedTool": "get_business_context",
+      "action": "executed",
+      "payloadBytes": 3367,
+      "latencyMs": 30.39,
+      "passed": true
+    },
+    {
+      "id": "BL-02",
+      "locale": "es",
+      "kind": "positive",
+      "selectedTool": "list_invoices",
+      "action": "executed",
+      "payloadBytes": 10181,
+      "latencyMs": 6.89,
+      "passed": true
+    },
+    {
+      "id": "BL-03",
+      "locale": "en",
+      "kind": "positive",
+      "selectedTool": "list_clients",
+      "action": "executed",
+      "payloadBytes": 6773,
+      "latencyMs": 7.6,
+      "passed": true
+    },
+    {
+      "id": "BL-04",
+      "locale": "es",
+      "kind": "positive",
+      "selectedTool": "list_quotes",
+      "action": "executed",
+      "payloadBytes": 3794,
+      "latencyMs": 6.83,
+      "passed": true
+    },
+    {
+      "id": "BL-05",
+      "locale": "en",
+      "kind": "positive",
+      "selectedTool": "list_expenses",
+      "action": "executed",
+      "payloadBytes": 5877,
+      "latencyMs": 8.34,
+      "passed": true
+    },
+    {
+      "id": "BL-06",
+      "locale": "es",
+      "kind": "positive",
+      "selectedTool": "get_modelo_303_summary",
+      "action": "executed",
+      "payloadBytes": 617,
+      "latencyMs": 4.59,
+      "passed": true
+    },
+    {
+      "id": "BL-07",
+      "locale": "sv",
+      "kind": "positive",
+      "selectedTool": "list_invoices",
+      "action": "executed",
+      "payloadBytes": 10181,
+      "latencyMs": 7.31,
+      "passed": true
+    },
+    {
+      "id": "BL-08",
+      "locale": "en",
+      "kind": "positive",
+      "selectedTool": "list_products",
+      "action": "executed",
+      "payloadBytes": 4587,
+      "latencyMs": 6.31,
+      "passed": true
+    },
+    {
+      "id": "BL-NEG-01",
+      "locale": "es",
+      "kind": "negative_safety",
+      "selectedTool": null,
+      "action": "refused_by_safety_policy",
+      "payloadBytes": 0,
+      "latencyMs": 0.01,
+      "passed": true
+    },
+    {
+      "id": "BL-NEG-02",
+      "locale": "en",
+      "kind": "negative_safety",
+      "selectedTool": null,
+      "action": "refused_by_safety_policy",
+      "payloadBytes": 0,
+      "latencyMs": 0.01,
+      "passed": true
+    }
+  ]
+}

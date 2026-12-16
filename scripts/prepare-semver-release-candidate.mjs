@@ -1,0 +1,267 @@
+#!/usr/bin/env node
+/**
+ * Deterministic `@frihet/mcp-server@3.1.0` Release Candidate Preparer & Drift Gate.
+ *
+ * - Keeps checked-in `package.json` (`3.0.1`) & `package-lock.json` untouched until owner GO.
+ * - Absorbs drift baseline (`49684237094`: commits after published npm 3.0.1 @ `68eb970`,
+ *   remote Worker @ `2.0.2`), stages an isolated temporary copy at `version: "3.1.0"`,
+ *   and runs `npm pack --json --dry-run` to produce reproducible tarball contents.
+ * - Decouples `#336` (mcp.frihet.io OAuth authority hold), `#311` (conflicting draft PR
+ *   `fix/oauth-sliding-renewal`), and `#333` (Claude `preview.6` interlocks).
+ * - Preserves an auditable open-issue classification table for all 16 open `frihet-mcp` issues.
+ *
+ * Usage:
+ *   node scripts/prepare-semver-release-candidate.mjs --write
+ *   node scripts/prepare-semver-release-candidate.mjs --check
+ */
+
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
+const OUT_PATH = new URL("../docs/conformance/release-candidate-3.1.0.json", import.meta.url);
+
+export const CANDIDATE_SEMVER = "3.1.0";
+export const FROZEN_LIVE_NPM_VERSION = "3.0.1";
+export const PUBLISHED_NPM_GIT_HEAD = "68eb970";
+
+export const OPEN_ISSUES_TRIAGE = Object.freeze([
+  { number: 276, lane: "release-drift", title: "published-artifact drift: PUBLISHED_SURFACE_DRIFT, REMOTE_VERSION_DRIFT", action: "candidate_3_1_0_prepared_awaiting_owner_go" },
+  { number: 261, lane: "release-drift", title: "OpenAPI drift: a published spec no longer matches the API", action: "track_with_erp_deploy" },
+  { number: 336, lane: "oauth-authority-hold", title: "mcp.frihet.io (full profile) cannot be redeployed: no dedicated OAuth authority", action: "held_decoupled_do_not_deploy_2_0_2" },
+  { number: 333, lane: "claude-next", title: "Claude profile: MCP-side confirm interlocks in the next connector candidate", action: "decoupled_preview_6_candidate" },
+  { number: 351, lane: "mcp-apps", title: "MCP Apps: review invoices and reconciliation candidates before taking action", action: "la_muda_and_lumen_continuity_landed_pending_live_host_eval" },
+  { number: 352, lane: "claude-workflows", title: "Claude workflow: guide first connection and workspace setup", action: "runtime_skill_ready_pending_preview_6" },
+  { number: 353, lane: "claude-workflows", title: "Claude workflow: let users prepare actionable, redacted product feedback", action: "runtime_skill_ready_pending_preview_6" },
+  { number: 354, lane: "claude-directory", title: "Claude Directory: verify listing metadata and real first-use examples", action: "pending_cowork_web_mobile_live_session" },
+  { number: 214, lane: "claude-directory", title: "Claude Directory: expand from full catalog with provider-specific policy and live evidence", action: "connector_published_keep_open_until_full_parity" },
+  { number: 273, lane: "openai-v8", title: "feat(chatgpt): publish the official ChatGPT plugin 1.0.2 with 4 workflow skills", action: "superseded_by_1_0_4_live_keep_until_v8_1_0_5" },
+  { number: 330, lane: "erp-coordination", title: "effect-policy: calibrate interlocks with backend evidence", action: "calibrated_in_mcp_pending_erp_backend_parity" },
+  { number: 331, lane: "discovery", title: "discovery: recall on user-phrased queries (~68% top-3) and supplier-bill wrong object", action: "keep_open_for_continuous_discovery_ratchet" },
+  { number: 299, lane: "ecosystem-backlog", title: "Your skill frihet-mcp in the 1VR health-check report + design partner invitation", action: "external_partner_review" },
+  { number: 93, lane: "ecosystem-backlog", title: "Demo GIF -> real MCP conversation", action: "media_backlog" },
+  { number: 92, lane: "ecosystem-backlog", title: "Glama: remove duplicate legacy listing", action: "external_directory_cleanup" },
+  { number: 51, lane: "ecosystem-backlog", title: "Roadmap (demand-gated): SEPA remesas, stock/inventory, CRM pipeline, modelos 111/115/190/349", action: "demand_gated_backlog" },
+]);
+
+export const DECOUPLED_LANES = Object.freeze({
+  issue336: {
+    surface: "mcp.frihet.io (full-profile Cloudflare Worker)",
+    liveVersion: "2.0.2",
+    status: "HELD_BY_DESIGN",
+    reason: "Dedicated OAuth authority contract incomplete (#336); npm 3.1.0 candidate must NOT wait for full-profile Worker.",
+  },
+  pr311: {
+    branch: "fix/oauth-sliding-renewal",
+    status: "DRAFT_CONFLICTING_HELD",
+    reason: "Requires rebase against main + owner privacy/consent copy confirmation + ERP PATCH endpoint coordination.",
+  },
+  issue333: {
+    surface: "Claude plugin preview.6 write interlocks",
+    livePublished: "v1.18.0-preview.5 + connector #214",
+    status: "DECOUPLED_CANDIDATE",
+    reason: "Preserves published preview.5 and live Claude connector while maturing next interlocks.",
+  },
+});
+
+function computeGitDriftInfo() {
+  try {
+    execFileSync("git", ["rev-parse", "--verify", `${PUBLISHED_NPM_GIT_HEAD}^{commit}`], {
+      cwd: REPO_ROOT,
+      stdio: "pipe",
+    });
+    const commitCountRaw = execFileSync(
+      "git",
+      ["rev-list", "--count", `${PUBLISHED_NPM_GIT_HEAD}..HEAD`],
+      { cwd: REPO_ROOT, encoding: "utf8" },
+    ).trim();
+    const filesRaw = execFileSync(
+      "git",
+      ["diff", "--name-only", `${PUBLISHED_NPM_GIT_HEAD}..HEAD`],
+      { cwd: REPO_ROOT, encoding: "utf8" },
+    ).trim();
+    return {
+      source: "git_history_verified",
+      commitsSincePublishedNpm: Number(commitCountRaw),
+      filesChangedSincePublishedNpm: filesRaw ? filesRaw.split("\n").length : 0,
+    };
+  } catch {
+    return {
+      source: "shallow_clone_baseline",
+      commitsSincePublishedNpm: null,
+      filesChangedSincePublishedNpm: null,
+    };
+  }
+}
+
+function stageDeterministicCandidatePack() {
+  const pkg = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8"));
+  assert.equal(
+    pkg.version,
+    FROZEN_LIVE_NPM_VERSION,
+    `Checked-in package.json must remain frozen at ${FROZEN_LIVE_NPM_VERSION} until owner publish GO`,
+  );
+
+  const stageDir = mkdtempSync(join(tmpdir(), "frihet-rc-310-"));
+  try {
+    const stagedPkg = { ...pkg, version: CANDIDATE_SEMVER };
+    writeFileSync(join(stageDir, "package.json"), `${JSON.stringify(stagedPkg, null, 2)}\n`, "utf8");
+
+    const requiredFiles = [
+      "README.md",
+      "LICENSE",
+      "server.json",
+      "docs/agent-onboarding.json",
+      "scripts/postinstall.js",
+    ];
+    for (const rel of requiredFiles) {
+      const src = join(REPO_ROOT, rel);
+      if (!existsSync(src)) continue;
+      mkdirSync(join(stageDir, rel, ".."), { recursive: true });
+      cpSync(src, join(stageDir, rel));
+    }
+
+    const distDir = join(REPO_ROOT, "dist");
+    assert.ok(existsSync(join(distDir, "index.js")), "dist/index.js must be built before preparing release candidate");
+    cpSync(distDir, join(stageDir, "dist"), { recursive: true });
+    if (existsSync(join(REPO_ROOT, "assets"))) {
+      cpSync(join(REPO_ROOT, "assets"), join(stageDir, "assets"), { recursive: true });
+    }
+
+    const packOut = execFileSync(
+      "npm",
+      ["pack", "--json", "--dry-run", "--ignore-scripts"],
+      {
+        cwd: stageDir,
+        encoding: "utf8",
+        env: { ...process.env, npm_config_loglevel: "silent" },
+      },
+    );
+    const parsed = JSON.parse(packOut);
+    const info = Array.isArray(parsed) ? parsed[0] : parsed;
+    const files = (info?.files ?? []).map((f) => String(f.path)).sort();
+    const manifestHash = createHash("sha256").update(JSON.stringify(files)).digest("hex");
+
+    return {
+      candidateVersion: CANDIDATE_SEMVER,
+      tarballFilename: String(info?.filename ?? `frihet-mcp-server-${CANDIDATE_SEMVER}.tgz`),
+      entryCount: Number(info?.entryCount ?? files.length),
+      includesEntrypoint: files.includes("dist/index.js"),
+      includesQaSandboxRuntime: files.includes("dist/qa-sandbox-runtime.js"),
+      includesLumenFixture: files.includes("dist/journeys/estudio-norte-lumen-f0153.js"),
+      includesCachedContext: files.includes("dist/mcp-apps/cached-context.js"),
+      fileListSha256: manifestHash,
+    };
+  } finally {
+    rmSync(stageDir, { recursive: true, force: true });
+  }
+}
+
+export function buildReleaseCandidateReport() {
+  const stagedPack = stageDeterministicCandidatePack();
+  const gitInfo = computeGitDriftInfo();
+  const openai105Pkg = JSON.parse(
+    readFileSync(join(REPO_ROOT, "marketplace/openai-1.0.5/plugin.json"), "utf8"),
+  );
+
+  return {
+    schemaVersion: "2027-release-candidate-v1",
+    packageName: "@frihet/mcp-server",
+    checkedInVersionFrozenAt: FROZEN_LIVE_NPM_VERSION,
+    publishedBaseline: {
+      npmLatest: FROZEN_LIVE_NPM_VERSION,
+      npmGitHead: PUBLISHED_NPM_GIT_HEAD,
+      driftRunId: "49684237094",
+      remoteWorkerLiveVersion: "2.0.2",
+      openaiLivePlugin: "1.0.4",
+      claudePluginLive: "v1.18.0-preview.5",
+      claudeConnectorStatus: "PUBLISHED (#214)",
+    },
+    candidate: {
+      targetSemver: CANDIDATE_SEMVER,
+      bumpKind: "minor",
+      reason:
+        "Backward-compatible additive capabilities since 3.0.1: La Muda C=8/R=7 StatusCircle + 17 locales, 9-surface Lumen continuity fixture, runtime ToolStageSpanRecorder & ScopedContextReadCache, QA sandbox composition, semantic benchmark oracles, and blind external stdio eval. Zero breaking canonical tool removals.",
+      openaiV8PluginCandidateVersion: String(openai105Pkg.version ?? "1.0.5"),
+      status: "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
+      liveDriftSnapshotAtGeneration: gitInfo,
+      stagedDryRunPack: stagedPack,
+    },
+    decoupledLanes: DECOUPLED_LANES,
+    openIssuesClassification: {
+      totalOpenTracked: OPEN_ISSUES_TRIAGE.length,
+      closedByScriptCount: 0,
+      items: OPEN_ISSUES_TRIAGE,
+    },
+    rollbackRunbook: [
+      "npm: run `npm dist-tag add @frihet/mcp-server@3.0.1 latest` if 3.1.0 exhibits post-publish regressions.",
+      "OpenAI ChatGPT: keep v7/v8 schema parity while 1.0.4 remains live; rollback Worker deployment via Cloudflare Worker version promote.",
+      "Claude: leave preview.5 + connector #214 untouched while iterating preview.6 (#333).",
+      "mcp.frihet.io: kept at 2.0.2 until #336 OAuth authority gate is cleared.",
+    ],
+  };
+}
+
+function stripMutableDriftCounts(report) {
+  return {
+    ...report,
+    candidate: {
+      ...report.candidate,
+      liveDriftSnapshotAtGeneration: { source: "normalized_for_ci_parity" },
+    },
+  };
+}
+
+async function main() {
+  const report = buildReleaseCandidateReport();
+
+  if (process.argv.includes("--write")) {
+    writeFileSync(OUT_PATH, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+    console.log(
+      `WROTE docs/conformance/release-candidate-3.1.0.json — ` +
+        `candidate=${report.candidate.targetSemver}, entries=${report.candidate.stagedDryRunPack.entryCount}, ` +
+        `openIssuesClassified=${report.openIssuesClassification.totalOpenTracked}`,
+    );
+    return;
+  }
+
+  if (process.argv.includes("--check")) {
+    const existing = JSON.parse(readFileSync(OUT_PATH, "utf8"));
+    assert.deepEqual(
+      stripMutableDriftCounts(report),
+      stripMutableDriftCounts(existing),
+      "release-candidate-3.1.0.json drifted; run scripts/prepare-semver-release-candidate.mjs --write",
+    );
+    assert.equal(report.checkedInVersionFrozenAt, "3.0.1");
+    assert.equal(report.candidate.stagedDryRunPack.includesEntrypoint, true);
+    assert.equal(report.decoupledLanes.issue336.status, "HELD_BY_DESIGN");
+    assert.equal(report.decoupledLanes.pr311.status, "DRAFT_CONFLICTING_HELD");
+    console.log(
+      `GREEN — release candidate ${report.candidate.targetSemver} verified (entries=${report.candidate.stagedDryRunPack.entryCount}, fileSha=${report.candidate.stagedDryRunPack.fileListSha256.slice(0, 12)})`,
+    );
+    return;
+  }
+
+  console.log(JSON.stringify(report, null, 2));
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(resolve(process.argv[1]))).href) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
