@@ -47,8 +47,9 @@ export interface ReconciliationCandidateView {
   readonly documentId: string;
   readonly documentType: "invoice" | "expense";
   readonly documentLabel: string;
-  readonly score: number;
-  readonly confidence: number;
+  /** null = the API sent no usable value (unknown); 0 is a real zero. */
+  readonly score: number | null;
+  readonly confidence: number | null;
   readonly suggested: boolean;
   readonly amountDiff: number | null;
   readonly dateDiff: number | null;
@@ -150,8 +151,8 @@ function candidateColumnsForLocale(locale: McpAppLocale) {
   });
 }
 
-function formatConfidencePercent(value: number | null): string {
-  if (value === null || !Number.isFinite(value)) return "-";
+function formatConfidencePercent(value: number | null, unknown = "-"): string {
+  if (value === null || !Number.isFinite(value)) return unknown;
   const pct = value <= 1 ? value * 100 : value;
   return `${Math.round(pct)}%`;
 }
@@ -243,13 +244,13 @@ function mapSuggestion(
 
   const amountDiff = finiteNumberOrNull(s.amountDiff);
   const dateDiff = finiteNumberOrNull(s.dateDiff);
-  const confidence = finiteNumberOrNull(s.confidence) ?? 0;
+  const confidence = finiteNumberOrNull(s.confidence);
 
   return {
     documentId: s.documentId,
     documentType: s.documentType,
     documentLabel,
-    score: finiteNumberOrNull(s.score) ?? 0,
+    score: finiteNumberOrNull(s.score),
     confidence,
     suggested: s.suggested === true,
     amountDiff,
@@ -309,7 +310,7 @@ function buildDetailBlock(
 
   const items = candidates.map((c) => ({
     document: `${c.documentLabel}${c.suggested ? " ★" : ""}`,
-    confidence: `${formatConfidencePercent(c.confidence)} (${c.score})`,
+    confidence: `${formatConfidencePercent(c.confidence, missingText)} (${c.score ?? missingText})`,
     amountDiff: c.amountDiff !== null ? formatCurrencyScalar(c.amountDiff, currency, locale) : missingText,
     dateDiff: c.dateDiff !== null ? `${c.dateDiff}d` : missingText,
     evidence: c.breakdownSummary || c.reasons.join("; ") || "-",
@@ -848,7 +849,7 @@ export function formatReconciliationReviewText(model: ReconciliationReviewViewMo
     if (d.candidates.length > 0) {
       bodyLines.push(`**${trLocale(model.locale, { es: "Candidatos alternativos (sin selección automática)", en: "Candidate alternatives (zero auto-selection)", sv: "Alternativa förslag (inget automatiskt val)" })}:**`);
       for (const c of d.candidates) {
-        bodyLines.push(`- ${c.documentLabel} | conf=${formatConfidencePercent(c.confidence)} | diff=${c.amountDiff ?? "?"} | ${c.reasons.join(", ")}`);
+        bodyLines.push(`- ${c.documentLabel} | conf=${formatConfidencePercent(c.confidence, trLocale(model.locale, { es: "Sin dato", en: "Missing", sv: "Saknas" }))} | diff=${c.amountDiff ?? "?"} | ${c.reasons.join(", ")}`);
       }
     } else {
       bodyLines.push(trLocale(model.locale, {

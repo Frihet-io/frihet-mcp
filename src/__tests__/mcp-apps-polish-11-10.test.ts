@@ -3,7 +3,7 @@
  * - Strict HTML byte budget (<= 47,500 bytes across all 5 surfaces)
  * - Motion & tactile feedback (`--ease-out`, `:active scale(0.985)`, zero `transition: all`, zero row transition, `prefers-reduced-motion`)
  * - Coarse pointer >= 44px & <= 640px responsive rules
- * - Persistent selection across filters/search/page/`widgetState` (`checkedLabels`, `statusFilter`, `clientFilter`, `#selection-chip`, `#btn-clear-selection`)
+ * - Selection pruned to visible rows (#351 stale-selection), `widgetState` (`checkedLabels`, `statusFilter`, `clientFilter`, `#selection-chip`, `#btn-clear-selection`)
  * - Actionable filtered-empty (`#btn-reset-filters`) vs calm workspace-empty states
  * - In-flight `aria-busy="true"` + `data-busy="true"` with `finally` cleanup
  * - Keyboard shortcuts (`/`, `x`, `Escape` focus restoration on connected `<tr>`)
@@ -336,12 +336,16 @@ describe("MCP Apps 11/10 Polish — Size, Motion, Ergonomics, State, Keyboard & 
 
     dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: model } });
 
-    // Check first visible row as well -> selection count becomes 2
+    // #351: the hydrated id is not in the delivered model, so it is stale and must be dropped on arrival
+    assert.equal(dom.getEl("selection-chip").hidden, true);
+    assert.equal((savedStates.at(-1) as { privateContent?: { checkedIds?: string[] } }).privateContent?.checkedIds?.length, 0);
+
+    // Check first visible row -> selection count becomes 1
     const boxes = dom.getEl("table-region").querySelectorAll("input.row-check[data-check-index]");
     assert.ok(boxes.length >= 1);
     boxes[0]!.checked = true;
     boxes[0]!.dispatch("change");
-    assert.ok(dom.getEl("selection-chip").textContent.includes("2"));
+    assert.ok(dom.getEl("selection-chip").textContent.includes("1"));
 
     // Click another status filter pill ("sent") -> MUST NOT wipe checked rows!
     const sentPill = dom.getEl("filter-bar").querySelectorAll(".filter-pill").find((p) => p.getAttribute("data-status") === "sent")!;
@@ -353,9 +357,9 @@ describe("MCP Apps 11/10 Polish — Size, Motion, Ergonomics, State, Keyboard & 
     assert.equal(dom.getEl("status-banner").getAttribute("aria-busy"), "true");
     assert.equal(dom.getEl("status-banner").getAttribute("data-busy"), "true");
 
-    // Selection still preserved at 2 while filter changed!
-    assert.ok(dom.getEl("selection-chip").textContent.includes("2"));
-    assert.match(dom.getEl("btn-attach").textContent, /\(2\)$/u);
+    // Selection still preserved (1) while the filter request is in flight; it is pruned only when the new model lands
+    assert.ok(dom.getEl("selection-chip").textContent.includes("1"));
+    assert.match(dom.getEl("btn-attach").textContent, /\(1\)$/u);
 
     const lastSaved = savedStates.at(-1) as {
       privateContent?: {
@@ -366,8 +370,8 @@ describe("MCP Apps 11/10 Polish — Size, Motion, Ergonomics, State, Keyboard & 
       };
     };
     assert.equal(lastSaved.privateContent?.statusFilter, "sent");
-    assert.equal(lastSaved.privateContent?.checkedIds?.length, 2);
-    assert.equal(lastSaved.privateContent?.checkedLabels?.inv_persisted, "F-900 · Persisted Client");
+    assert.equal(lastSaved.privateContent?.checkedIds?.length, 1);
+    assert.equal(lastSaved.privateContent?.checkedLabels?.inv_persisted, undefined);
 
     // Resolve tools/call with error -> finally still clears busy flags cleanly
     const sentCall = dom.posted.filter((m) => m.method === "tools/call").at(-1)!;
@@ -386,6 +390,89 @@ describe("MCP Apps 11/10 Polish — Size, Motion, Ergonomics, State, Keyboard & 
     const afterClear = savedStates.at(-1) as { privateContent?: { statusFilter?: string; checkedIds?: string[] } };
     assert.equal(afterClear.privateContent?.statusFilter, "sent");
     assert.equal(afterClear.privateContent?.checkedIds?.length, 0);
+  });
+
+  async function readyInvoiceDom() {
+    const dom = mountPolishDom(renderMcpAppHtml(SURFACES[2]!));
+    const initRpc = dom.posted.find((m) => m.method === "ui/initialize")!;
+    dom.dispatchWinMsg({ jsonrpc: "2.0", id: initRpc.id, result: {} });
+    await new Promise((r) => setTimeout(r, 10));
+    const model = await buildInvoiceReview(new DemoFrihetClient(), { locale: "en" });
+    dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: model } });
+    return { dom, model };
+  }
+
+  test("#351 stale selection: a checked row missing after refresh or search is dropped before attach/follow-up send anything", async () => {
+    const { dom, model } = await readyInvoiceDom();
+    const rows = model.data.rows;
+    assert.ok(rows.length >= 2, "demo fixture needs >= 2 rows");
+    const check = (i: number) => {
+      const boxes = dom.getEl("table-region").querySelectorAll("input.row-check[data-check-index]");
+      boxes[i]!.checked = true;
+      boxes[i]!.dispatch("change");
+    };
+    const sent = () => dom.posted.filter((m) => m.method === "ui/update-model-context" || m.method === "ui/message");
+    check(0);
+    assert.ok(dom.getEl("selection-chip").textContent.includes("1"));
+
+    // Refresh: new model without the checked row
+    const refreshed = { ...model, data: { ...model.data, rows: rows.slice(1) } };
+    dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: refreshed } });
+    assert.equal(dom.getEl("selection-chip").hidden, true, "stale checked row must be pruned on refresh");
+    dom.getEl("btn-attach").dispatch("click");
+    dom.getEl("btn-followup").dispatch("click");
+    assert.deepEqual(sent(), [], "nothing about the vanished row may be sent");
+
+    // Search hides a checked row: model restored, check row 0, then filter it out client-side
+    dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: { ...model } } });
+    check(0);
+    assert.ok(dom.getEl("selection-chip").textContent.includes("1"));
+    dom.getEl("search-input").value = "zzz-no-such-row";
+    dom.getEl("search-input").dispatch("input");
+    assert.equal(dom.getEl("selection-chip").hidden, true, "filtered-out checked row must be pruned");
+    dom.getEl("btn-attach").dispatch("click");
+    assert.deepEqual(sent(), []);
+
+    // Control: a still-visible selection IS sent, so the assertions above are not vacuous
+    dom.getEl("search-input").value = "";
+    dom.getEl("search-input").dispatch("input");
+    check(0);
+    dom.getEl("btn-attach").dispatch("click");
+    const ctx = sent();
+    assert.equal(ctx.length, 1);
+    assert.ok(JSON.stringify(ctx[0]).includes("Selected 1 record(s)"));
+  });
+
+  test("#351 cancellation: a tools/call response arriving after tool-cancelled is discarded, a live one is applied", async () => {
+    const { dom, model } = await readyInvoiceDom();
+    const title = () => dom.getEl("surface-title").textContent;
+    const calls = () => dom.posted.filter((m) => m.method === "tools/call");
+
+    // Control: un-cancelled refresh response is applied
+    dom.getEl("btn-refresh").dispatch("click");
+    dom.dispatchWinMsg({ jsonrpc: "2.0", id: calls().at(-1)!.id, result: { structuredContent: { ...model, title: "LIVE RESPONSE" } } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(title(), "LIVE RESPONSE");
+
+    // Cancelled refresh: late response must not replace the view, busy flags still cleared
+    dom.getEl("btn-refresh").dispatch("click");
+    const pendingId = calls().at(-1)!.id;
+    dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-cancelled", params: {} });
+    dom.dispatchWinMsg({ jsonrpc: "2.0", id: pendingId, result: { structuredContent: { ...model, title: "LATE RESPONSE" } } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(title(), "LIVE RESPONSE");
+    assert.equal(dom.getEl("btn-refresh").getAttribute("aria-busy"), null);
+    assert.equal(dom.getEl("status-banner").getAttribute("data-kind"), "warn");
+
+    // A superseded in-flight call (older than the newest) is also dropped
+    dom.getEl("btn-refresh").dispatch("click");
+    const olderId = calls().at(-1)!.id;
+    dom.getEl("btn-refresh").dispatch("click");
+    const newerId = calls().at(-1)!.id;
+    dom.dispatchWinMsg({ jsonrpc: "2.0", id: newerId, result: { structuredContent: { ...model, title: "NEWER" } } });
+    dom.dispatchWinMsg({ jsonrpc: "2.0", id: olderId, result: { structuredContent: { ...model, title: "OLDER" } } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(title(), "NEWER");
   });
 
   test("renders actionable filtered-empty (#btn-reset-filters) vs calm workspace-empty state", async () => {

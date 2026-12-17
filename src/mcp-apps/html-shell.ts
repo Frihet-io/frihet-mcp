@@ -112,7 +112,7 @@ html,body{overflow-x:clip}
 body{margin:0;padding:16px;background:var(--bg-canvas);color:var(--text-primary);font-family:var(--font-sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
 .app-shell{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 .app-header,.metric-card,.status-banner,.table-wrapper{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-hairline);border-radius:var(--radius-md)}
-.detail-panel{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-strong);border-radius:var(--radius-lg)}
+.detail-panel{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-strong);border-radius:var(--radius-lg);padding:12px 16px}
 .detail-title-row{display:flex;align-items:center;gap:8px}
 .scirc{flex-shrink:0;vertical-align:middle}
 .badge{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:var(--radius-sm);font-size:11px;font-weight:600;white-space:nowrap;background:var(--badge-neutral-bg);color:var(--badge-neutral-fg);border:1px solid var(--border-hairline)}
@@ -121,7 +121,6 @@ body{margin:0;padding:16px;background:var(--bg-canvas);color:var(--text-primary)
 .badge.bad{background:var(--badge-bad-bg);color:var(--badge-bad-fg);border-color:currentColor}
 .empty-state{padding:28px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
 .empty-title{margin:0;font-size:14px;font-weight:600;color:var(--text-primary)}
-.detail-panel{padding:12px 16px}
 .app-header{padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .brand-row{display:flex;align-items:center;gap:12px;min-width:0}
 .brand-mark{width:28px;height:28px;border-radius:50%;background:var(--border-strong);color:var(--bg-surface);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0}
@@ -198,7 +197,7 @@ tbody td{padding:8px 12px;vertical-align:top;font-size:13px}
 (function(){
 "use strict";
 var CFG=${embeddedConfig};
-var loc=CFG.initialLocale,curM=null,selI=-1,chkR=Object.create(null),stF="",clF="",srQ="",rpcN=1,pendingRequests=Object.create(null),brOk=false,lastTr=null,lastId="";
+var loc=CFG.initialLocale,curM=null,selI=-1,chkR=Object.create(null),stF="",clF="",srQ="",rpcN=1,pendingRequests=Object.create(null),brOk=false,lastTr=null,lastId="",gen=0,selId;
 var D_KEYS=["invoiceId","transactionId","expenseId","itemId"],INV_ST=["","draft","sent","partial","overdue","paid","cancelled"];
 var COPY={
 es:{ld:"Esperando datos autorizados de Frihet…",rf:"Actualizar",at:"Adjuntar al contexto",pv:"Anterior",nx:"Siguiente",cl:"Cerrar detalle",nr:"No hay registros que coincidan con el filtro actual.",ro:"Vista de solo lectura · ninguna acción ejecuta escrituras automáticamente.",dt:"MODO DEMO (fixtures sintéticos)",lt:"API LIVE AUTORIZADA",st:"DATOS DESACTUALIZADOS",ft:"ESTADO FRESCO",ms:"Sin dato",un:"No disponible",cn:"Consulta cancelada por el usuario o el cliente.",ad:"Selección adjuntada al contexto de la conversación (solo lectura).",fb:"Preparar en chat",fs:"Solicitud enviada al chat para revisión antes de confirmar.",re:"No se pudo completar la petición al servidor MCP.",fa:"Todas",fd:"Borrador",fn:"Enviada",fP:"Pago parcial",fo:"Vencida",fp:"Cobrada",fc:"Anulada",fD:"Posibles duplicados",fR:"Sin justificante",sr:"Seleccionar fila",sa:"Seleccionar página",oa:"Abrir en Frihet",ol:"El cliente no permite abrir enlaces externos. URL segura: ",sp:"Buscar…",sP:"Recibiendo entrada…",sI:"Entrada lista",sc:"seleccionadas",cs:"Limpiar selección",rs:"Restablecer filtros",fT:"Sin resultados con los filtros actuales",fB:"Prueba a limpiar la búsqueda o restablecer los filtros activos.",wT:"No hay registros en este espacio de trabajo",wB:"Cuando existan datos autorizados aparecerán aquí en modo de solo lectura."},
@@ -265,9 +264,10 @@ function vArgs(strip,extra){
   return bArgs(a,strip);
 }
 function cTool(args,el){
-  sb(el,true);
-  return rpc("tools/call",{name:CFG.toolName,arguments:args}).then(onRes).catch(function(){rErr();}).finally(function(){sb(el,false);});
+  var g=++gen;sb(el,true);
+  return rpc("tools/call",{name:CFG.toolName,arguments:args}).then(function(r){if(g===gen)onRes(r);}).catch(function(){g===gen&&rErr();}).finally(function(){sb(el,false);});
 }
+function pr(R){var v=R.map(function(r){return r&&r.id;});Object.keys(chkR).forEach(function(k){if(v.indexOf(k)<0)delete chkR[k];});if(v[selI]!==selId)selI=-1;perWS();}
 function hCtx(ctx){
   if(!ctx||typeof ctx!=="object")return;
   if(ctx.theme==="dark"||ctx.theme==="light")sa(document.documentElement,"data-theme",ctx.theme);
@@ -467,7 +467,7 @@ function uBtns(){
 }
 function sRow(idx,remote){
   var rows=fRows((curM&&curM.data&&curM.data.rows)||[]);if(idx < 0||idx>=rows.length)return;
-  selI=idx;
+  selI=idx;selId=rows[idx].id;
   var trs=document.querySelectorAll("#table-region tbody tr");
   for(var i=0;i < trs.length;i++)sa(trs[i],"aria-selected",i===idx?"true":"false");
   if(trs[idx]){lastTr=trs[idx];lastId=rows[idx].id||"";}
@@ -502,6 +502,7 @@ function rVM(model){
   var data=model.data||{};
   rCards(Array.isArray(data.cards)?data.cards:[]);
   var cols=Array.isArray(data.columns)?data.columns:[],rows=fRows(Array.isArray(data.rows)?data.rows:[]),reg=G("table-region");
+  pr(rows);
   if(rows.length===0){
     if(model.error)reg.innerHTML="";
     else if(stF||clF||String(srQ||"").trim()){
@@ -668,7 +669,7 @@ on(window,"message",function(event){
     return;
   }
   if(msg.method==="ui/notifications/tool-result"){onRes(msg.params);return;}
-  if(msg.method==="ui/notifications/tool-cancelled"){sn("warn",T("cn"));return;}
+  if(msg.method==="ui/notifications/tool-cancelled"){gen++;sn("warn",T("cn"));return;}
 });
 hydWS();
 G("status-banner").textContent=T("ld");

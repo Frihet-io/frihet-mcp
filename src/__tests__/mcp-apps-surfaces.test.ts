@@ -198,6 +198,88 @@ describe("MCP Apps all 5 surfaces registration & isolation (#351)", () => {
   });
 });
 
+describe("reconciliation-review safety (#351): missing is not zero, no auto-selection", () => {
+  type Sug = Record<string, unknown>;
+  const detailFor = async (suggestions: Sug[], mode: "detail" | "list" = "detail") => {
+    const writes: string[] = [];
+    const api = makeReadOnlyGuardClient(
+      {
+        getBusinessContext: async () => ({ business: { name: "Acme Iberia SL", currency: "EUR", fiscalZone: "PENINSULA" } }),
+        listTransactions: async () => ({
+          data: [{ id: "tx_1", date: "2026-11-10", description: "Transferencia", amount: 100, currency: "EUR", status: "unmatched" }],
+          total: 1,
+          limit: 10,
+          offset: 0,
+        }),
+        getBankingTransactionSuggestions: async (txId: string) =>
+          ({ transactionId: txId, limit: 10, suggestions }) as unknown as Awaited<ReturnType<IFrihetClient["getBankingTransactionSuggestions"]>>,
+      },
+      writes,
+    );
+    const model = await buildReconciliationReview(api, { ...(mode === "detail" ? { transactionId: "tx_1" } : {}), locale: "en" });
+    assert.deepEqual(writes, []);
+    return model;
+  };
+  const sug = (id: string, extra: Sug): Sug => ({
+    documentId: id, documentType: "invoice", suggested: false, amountDiff: 0, dateDiff: 0, reasons: ["r"], breakdown: [], ...extra,
+  });
+
+  test("empty suggestions: nothing is selected and the text says so", async () => {
+    const model = await detailFor([]);
+    assert.equal(model.data.autoSelected, null);
+    assert.equal(model.data.detail?.autoSelected, null);
+    assert.equal(model.data.detail?.candidates.length, 0);
+    assert.ok(formatReconciliationReviewText(model).includes("No candidate matches suggested"));
+  });
+
+  test("tie between the top two candidates: nothing is selected, both stay listed", async () => {
+    const model = await detailFor([
+      sug("inv_a", { score: 90, confidence: 0.9, suggested: true }),
+      sug("inv_b", { score: 90, confidence: 0.9, suggested: true }),
+    ]);
+    assert.equal(model.data.autoSelected, null);
+    assert.equal(model.data.detail?.autoSelected, null);
+    assert.equal(model.data.detail?.candidates.length, 2);
+    assert.equal(model.data.mutationsExecuted, 0);
+  });
+
+  test("single low-confidence candidate: nothing is selected (the code has no threshold; autoSelected is a constant null, so no cutoff is asserted)", async () => {
+    const model = await detailFor([sug("inv_low", { score: 3, confidence: 0.03 })]);
+    assert.equal(model.data.autoSelected, null);
+    assert.equal(model.data.detail?.autoSelected, null);
+    assert.equal(model.data.detail?.candidates.length, 1);
+  });
+
+  test("missing confidence/score renders as unknown, a real 0 renders as 0%", async () => {
+    const model = await detailFor([
+      sug("inv_missing", {}),
+      sug("inv_nan", { score: "n/a", confidence: Number.NaN }),
+      sug("inv_zero", { score: 0, confidence: 0 }),
+    ]);
+    const [missing, nan, zero] = model.data.detail!.candidates;
+    assert.equal(missing!.confidence, null);
+    assert.equal(missing!.score, null);
+    assert.equal(nan!.confidence, null);
+    assert.equal(zero!.confidence, 0);
+    assert.equal(zero!.score, 0);
+    const [iMissing, iNan, iZero] = model.data.detail!.items;
+    assert.equal(iMissing!.confidence, "Missing (Missing)");
+    assert.equal(iNan!.confidence, "Missing (Missing)");
+    assert.equal(iZero!.confidence, "0% (0)");
+    const text = formatReconciliationReviewText(model);
+    assert.ok(text.includes("inv_missing | conf=Missing"));
+    assert.ok(text.includes("inv_zero | conf=0%"));
+    assert.ok(!/inv_missing \| conf=0%/u.test(text));
+  });
+
+  test("list view: top candidate with real 0 shows 0%, with missing confidence shows no percentage", async () => {
+    const zero = await detailFor([sug("inv_zero", { score: 0, confidence: 0 })], "list");
+    assert.equal(zero.data.rows[0]!.cells.candidates, "1 (0%)");
+    const missing = await detailFor([sug("inv_missing", {})], "list");
+    assert.equal(missing.data.rows[0]!.cells.candidates, "1");
+  });
+});
+
 describe("reconciliation-review surface (#351 Slice 2)", () => {
   test("surfaces candidate matches and diffs with zero automatic selection and zero writes", async () => {
     const writes: string[] = [];
