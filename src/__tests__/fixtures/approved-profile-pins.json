@@ -1,0 +1,368 @@
+{
+  "schema": "frihet.approved-profile-pins/v1",
+  "note": "sha256 of the exact JSON-RPC result bytes served by each approved profile (tools/list, plus list_tool_groups and search_tools(limit 5)+describe_tool(top hit) for 5 fixed queries where the profile exposes them). Never edit by hand and never re-snapshot to turn a red test green: regenerate only with `node scripts/measure-context-economy.mjs --write-profile-pins` when an approved-surface change is intended and approved.",
+  "profiles": {
+    "openai_reviewed": {
+      "toolCount": 33,
+      "toolsList": {
+        "bytes": 82123,
+        "sha256": "076a9e8e74f29654230ffd9ecc1eff4014097a17145086bac98620db48b697a6"
+      }
+    },
+    "openai_v7": {
+      "toolCount": 37,
+      "toolsList": {
+        "bytes": 180047,
+        "sha256": "61aed2de565a54806bf1511f95243889e47120675e08a7a599aba8f8b590dfe9"
+      }
+    },
+    "openai_v8": {
+      "toolCount": 52,
+      "toolsList": {
+        "bytes": 267895,
+        "sha256": "58481639fa2aa89973a123d4425d1d1e9aa558566766cc64eac0f62d6ac9bce6"
+      }
+    },
+    "claude_full": {
+      "toolCount": 129,
+      "toolsList": {
+        "bytes": 309925,
+        "sha256": "80a083260636d5b115b896af1858f876fcde7eb793e25432fb30e4f3598faf4e"
+      }
+    },
+    "claude_grouped_local": {
+      "toolCount": 132,
+      "toolsList": {
+        "bytes": 292469,
+        "sha256": "3a4956ced04d501d75f698c1aa34f485bff4d81d9f78b67e0e07e2e5575b5bd3"
+      },
+      "meta": {
+        "list_tool_groups": {
+          "bytes": 4016,
+          "sha256": "5cbf1428b1969867dd461ae1b4deaad865084042fa28d64e60a6f2586b288376"
+        },
+        "queries": [
+          {
+            "id": "T1",
+            "query": "facturas pendientes de cobro",
+            "topHit": "list_invoices",
+            "search_tools": {
+              "bytes": 6468,
+              "sha256": "bb7c11ec92ce8df94e36c608294f2a982aaa605d6688beb3890369716c560c25"
+            },
+            "describe_tool": {
+              "bytes": 1950,
+              "sha256": "999dec77b1cb699c63b2a39bfc51b236bfee6e24261f0fd79007d6762fac5c4d"
+            }
+          },
+          {
+            "id": "T2",
+            "query": "crea un cliente nuevo",
+            "topHit": "create_client",
+            "search_tools": {
+              "bytes": 5546,
+              "sha256": "ecf8001a2c066666dd3d90f74d8a67277cf22ac07ad65a2453c8889d97a5d84f"
+            },
+            "describe_tool": {
+              "bytes": 1894,
+              "sha256": "f40da969a594e893e64c7f6b164bbf3c16b13fe1b9b53e2b340f73753906147f"
+            }
+          },
+          {
+            "id": "T3",
+            "query": "borrador del modelo 303 IVA",
+            "topHit": "get_modelo_303_summary",
+            "search_tools": {
+              "bytes": 6442,
+              "sha256": "c515953b344b9bdff681cc1eed8e6d8d86ef2e592cba0d915ba7606a95e7b63b"
+            },
+            "describe_tool": {
+              "bytes": 1676,
+              "sha256": "304fa86b5f42ce094c7a284bdc008b380faf20eaa4655dd7d9ff92e67bc0eba8"
+            }
+          },
+          {
+            "id": "T4",
+            "query": "list my recent expenses",
+            "topHit": "list_expenses",
+            "search_tools": {
+              "bytes": 5730,
+              "sha256": "a8f7b7a1604c8f0f5902e04669c7586ee2e84297dafbd39f549c057673d56091"
+            },
+            "describe_tool": {
+              "bytes": 1670,
+              "sha256": "7d2a4ecef8f778882d271823fb5be7a726d69e2501a38b8cc967afb3faa37b90"
+            }
+          },
+          {
+            "id": "T5",
+            "query": "concilia el banco con facturas",
+            "topHit": "match_transaction_to_invoice",
+            "search_tools": {
+              "bytes": 5988,
+              "sha256": "009eb949ba0551103c027271be38ff347ec6df41d8ad3fd33bf5b5f32e57b8a0"
+            },
+            "describe_tool": {
+              "bytes": 2226,
+              "sha256": "b6e5be7c63265d0e690dd3d01e59b34360f18410da8c90d997c722d10610417d"
+            }
+          }
+        ]
+      }
+    },
+    "claude_grouped_remote": {
+      "toolCount": 132,
+      "toolsList": {
+        "bytes": 292469,
+        "sha256": "3a4956ced04d501d75f698c1aa34f485bff4d81d9f78b67e0e07e2e5575b5bd3"
+      },
+      "meta": {
+        "list_tool_groups": {
+          "bytes": 4016,
+          "sha256": "5cbf1428b1969867dd461ae1b4deaad865084042fa28d64e60a6f2586b288376"
+        },
+        "queries": [
+          {
+            "id": "T1",
+            "query": "facturas pendientes de cobro",
+            "topHit": "list_invoices",
+            "search_tools": {
+              "bytes": 6468,
+              "sha256": "bb7c11ec92ce8df94e36c608294f2a982aaa605d6688beb3890369716c560c25"
+            },
+            "describe_tool": {
+              "bytes": 1950,
+              "sha256": "999dec77b1cb699c63b2a39bfc51b236bfee6e24261f0fd79007d6762fac5c4d"
+            }
+          },
+          {
+            "id": "T2",
+            "query": "crea un cliente nuevo",
+            "topHit": "create_client",
+            "search_tools": {
+              "bytes": 5546,
+              "sha256": "ecf8001a2c066666dd3d90f74d8a67277cf22ac07ad65a2453c8889d97a5d84f"
+            },
+            "describe_tool": {
+              "bytes": 1894,
+              "sha256": "f40da969a594e893e64c7f6b164bbf3c16b13fe1b9b53e2b340f73753906147f"
+            }
+          },
+          {
+            "id": "T3",
+            "query": "borrador del modelo 303 IVA",
+            "topHit": "get_modelo_303_summary",
+            "search_tools": {
+              "bytes": 6442,
+              "sha256": "c515953b344b9bdff681cc1eed8e6d8d86ef2e592cba0d915ba7606a95e7b63b"
+            },
+            "describe_tool": {
+              "bytes": 1676,
+              "sha256": "304fa86b5f42ce094c7a284bdc008b380faf20eaa4655dd7d9ff92e67bc0eba8"
+            }
+          },
+          {
+            "id": "T4",
+            "query": "list my recent expenses",
+            "topHit": "list_expenses",
+            "search_tools": {
+              "bytes": 5730,
+              "sha256": "a8f7b7a1604c8f0f5902e04669c7586ee2e84297dafbd39f549c057673d56091"
+            },
+            "describe_tool": {
+              "bytes": 1670,
+              "sha256": "7d2a4ecef8f778882d271823fb5be7a726d69e2501a38b8cc967afb3faa37b90"
+            }
+          },
+          {
+            "id": "T5",
+            "query": "concilia el banco con facturas",
+            "topHit": "match_transaction_to_invoice",
+            "search_tools": {
+              "bytes": 5988,
+              "sha256": "009eb949ba0551103c027271be38ff347ec6df41d8ad3fd33bf5b5f32e57b8a0"
+            },
+            "describe_tool": {
+              "bytes": 2226,
+              "sha256": "b6e5be7c63265d0e690dd3d01e59b34360f18410da8c90d997c722d10610417d"
+            }
+          }
+        ]
+      }
+    },
+    "google_full": {
+      "toolCount": 18,
+      "toolsList": {
+        "bytes": 46192,
+        "sha256": "fc05531ff5b02368c30c9aaae3ac0f977fb3af55b61662a123daf52ac360899c"
+      }
+    },
+    "google_grouped": {
+      "toolCount": 21,
+      "toolsList": {
+        "bytes": 45067,
+        "sha256": "ed4ca86c7585399f224b8b5fdff0566dcef4be9e4aa97d26c16b253ede0dba8a"
+      },
+      "meta": {
+        "list_tool_groups": {
+          "bytes": 1968,
+          "sha256": "4a85b49d92b2f303351ed67db002839afc15a503d1b209772ef568584bb5b75f"
+        },
+        "queries": [
+          {
+            "id": "T1",
+            "query": "facturas pendientes de cobro",
+            "topHit": "list_invoices",
+            "search_tools": {
+              "bytes": 4352,
+              "sha256": "6c33bee84971cbeb832b383136692a59c19e498422c2cfa5df13c226c54b1844"
+            },
+            "describe_tool": {
+              "bytes": 1440,
+              "sha256": "3267362a73284fbfba6570733470e1abcac174763b0abd05b0fc37605c3145b4"
+            }
+          },
+          {
+            "id": "T2",
+            "query": "crea un cliente nuevo",
+            "topHit": "create_client",
+            "search_tools": {
+              "bytes": 4480,
+              "sha256": "5a7cb1f40e71e31a127203c7e6b8f6ad2cde1cddb403f63bd3b2b69b77e7f406"
+            },
+            "describe_tool": {
+              "bytes": 1318,
+              "sha256": "1bbb06400ced04ee4a4d6831cb981a2ee281db5a85b890c596400868524a19ea"
+            }
+          },
+          {
+            "id": "T3",
+            "query": "borrador del modelo 303 IVA",
+            "topHit": "get_quarterly_taxes",
+            "search_tools": {
+              "bytes": 4970,
+              "sha256": "9ae7043661265230b50ad4f5cb52222312309865395ed2c7d3831d94a332aa35"
+            },
+            "describe_tool": {
+              "bytes": 1440,
+              "sha256": "eb6c7c83760370d88e52bc991e1dccae0ce2899bce576a2da0b5551938cd5c0b"
+            }
+          },
+          {
+            "id": "T4",
+            "query": "list my recent expenses",
+            "topHit": "list_expenses",
+            "search_tools": {
+              "bytes": 4012,
+              "sha256": "a32259d0a519ed769fe76c106c27e3fc1d04ed4dd903cbe984916ec663d3092d"
+            },
+            "describe_tool": {
+              "bytes": 1160,
+              "sha256": "1fceb8c3a7980c8158a478184a8ada6a16ce22de0d5a757b388d341a3fa5cec8"
+            }
+          },
+          {
+            "id": "T5",
+            "query": "concilia el banco con facturas",
+            "topHit": "list_invoices",
+            "search_tools": {
+              "bytes": 4348,
+              "sha256": "8e0553da44cb3f64a6439dfdaa71a8bfb7f76b75e26abfb30a6fd5640dee8be5"
+            },
+            "describe_tool": {
+              "bytes": 1440,
+              "sha256": "3267362a73284fbfba6570733470e1abcac174763b0abd05b0fc37605c3145b4"
+            }
+          }
+        ]
+      }
+    },
+    "muse_full": {
+      "toolCount": 18,
+      "toolsList": {
+        "bytes": 46168,
+        "sha256": "0e4435e331bc1e711251c6362e400b3046d76b1b24c801c07d95400355d5f00a"
+      }
+    },
+    "muse_grouped": {
+      "toolCount": 21,
+      "toolsList": {
+        "bytes": 45067,
+        "sha256": "ed4ca86c7585399f224b8b5fdff0566dcef4be9e4aa97d26c16b253ede0dba8a"
+      },
+      "meta": {
+        "list_tool_groups": {
+          "bytes": 1968,
+          "sha256": "4a85b49d92b2f303351ed67db002839afc15a503d1b209772ef568584bb5b75f"
+        },
+        "queries": [
+          {
+            "id": "T1",
+            "query": "facturas pendientes de cobro",
+            "topHit": "list_invoices",
+            "search_tools": {
+              "bytes": 4352,
+              "sha256": "6c33bee84971cbeb832b383136692a59c19e498422c2cfa5df13c226c54b1844"
+            },
+            "describe_tool": {
+              "bytes": 1440,
+              "sha256": "3267362a73284fbfba6570733470e1abcac174763b0abd05b0fc37605c3145b4"
+            }
+          },
+          {
+            "id": "T2",
+            "query": "crea un cliente nuevo",
+            "topHit": "create_client",
+            "search_tools": {
+              "bytes": 4480,
+              "sha256": "5a7cb1f40e71e31a127203c7e6b8f6ad2cde1cddb403f63bd3b2b69b77e7f406"
+            },
+            "describe_tool": {
+              "bytes": 1318,
+              "sha256": "1bbb06400ced04ee4a4d6831cb981a2ee281db5a85b890c596400868524a19ea"
+            }
+          },
+          {
+            "id": "T3",
+            "query": "borrador del modelo 303 IVA",
+            "topHit": "get_quarterly_taxes",
+            "search_tools": {
+              "bytes": 4970,
+              "sha256": "9ae7043661265230b50ad4f5cb52222312309865395ed2c7d3831d94a332aa35"
+            },
+            "describe_tool": {
+              "bytes": 1440,
+              "sha256": "eb6c7c83760370d88e52bc991e1dccae0ce2899bce576a2da0b5551938cd5c0b"
+            }
+          },
+          {
+            "id": "T4",
+            "query": "list my recent expenses",
+            "topHit": "list_expenses",
+            "search_tools": {
+              "bytes": 4012,
+              "sha256": "a32259d0a519ed769fe76c106c27e3fc1d04ed4dd903cbe984916ec663d3092d"
+            },
+            "describe_tool": {
+              "bytes": 1160,
+              "sha256": "1fceb8c3a7980c8158a478184a8ada6a16ce22de0d5a757b388d341a3fa5cec8"
+            }
+          },
+          {
+            "id": "T5",
+            "query": "concilia el banco con facturas",
+            "topHit": "list_invoices",
+            "search_tools": {
+              "bytes": 4348,
+              "sha256": "8e0553da44cb3f64a6439dfdaa71a8bfb7f76b75e26abfb30a6fd5640dee8be5"
+            },
+            "describe_tool": {
+              "bytes": 1440,
+              "sha256": "3267362a73284fbfba6570733470e1abcac174763b0abd05b0fc37605c3145b4"
+            }
+          }
+        ]
+      }
+    }
+  }
+}
