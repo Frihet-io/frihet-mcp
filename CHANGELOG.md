@@ -4,6 +4,10 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **Context economy on the general surfaces.** `tools/list` on the full stdio surface and the grouped `mcp.frihet.io` surface no longer carries constraint-free schema constructs: root `$schema` draft-07 markers, `±Number.MAX_SAFE_INTEGER` bounds (which also collided with card-number DLP detectors), `additionalProperties: {}` and the default `execution: {taskSupport: "forbidden"}`. Discovery meta-tools (`list_tool_groups`, `search_tools`, `describe_tool`) mirror `structuredContent` as compact JSON text. Grouped `tools/list` 354,805 → 321,908 B; full 398,956 → 366,596 B; mean search+describe task 9,640 → 7,975 B. Reviewed OpenAI and Claude descriptors are unchanged. Measured by `scripts/measure-context-economy.mjs` (`docs/conformance/context-economy-2027.json`), ratcheted by `context-economy.test`.
+
 ## [3.0.1] — 2026-12-14
 
 ### Fixed

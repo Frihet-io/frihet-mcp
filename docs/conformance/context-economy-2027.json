@@ -1,0 +1,1033 @@
+{
+  "schema": "frihet.context-economy/v1",
+  "method": {
+    "bytes": "UTF-8 bytes of compact JSON (JSON.stringify) of the MCP result object as returned to the client",
+    "tokens": "estimated as ceil(bytes/4); tokenizer-agnostic approximation, real counts vary ±25%",
+    "transport": "in-memory MCP client/server (no network, no ERP API calls)",
+    "typicalTask": "search_tools(query, limit 5) + describe_tool(top hit) result bytes"
+  },
+  "surfaces": [
+    {
+      "id": "full_local",
+      "label": "Full local npm stdio (FRIHET_TOOL_MODE unset = full)",
+      "host": "npm @frihet/mcp-server default",
+      "toolCount": 168,
+      "toolsListBytes": 366596,
+      "toolsListTokensEst": 91649,
+      "bytesByField": {
+        "description": 75365,
+        "inputSchema": 95579,
+        "outputSchema": 125358,
+        "annotationsAndMeta": 48183,
+        "other": 10172
+      },
+      "top15": [
+        {
+          "name": "permissions_matrix",
+          "bytes": 14366,
+          "description": 284,
+          "inputSchema": 33,
+          "outputSchema": 13640
+        },
+        {
+          "name": "create_invoice",
+          "bytes": 7838,
+          "description": 2019,
+          "inputSchema": 4643,
+          "outputSchema": 716
+        },
+        {
+          "name": "permissions_me",
+          "bytes": 6301,
+          "description": 348,
+          "inputSchema": 33,
+          "outputSchema": 5523
+        },
+        {
+          "name": "create_quote",
+          "bytes": 6089,
+          "description": 1284,
+          "inputSchema": 3636,
+          "outputSchema": 747
+        },
+        {
+          "name": "update_invoice",
+          "bytes": 5153,
+          "description": 501,
+          "inputSchema": 3476,
+          "outputSchema": 716
+        },
+        {
+          "name": "update_quote",
+          "bytes": 4664,
+          "description": 485,
+          "inputSchema": 3010,
+          "outputSchema": 747
+        },
+        {
+          "name": "einvoice_export",
+          "bytes": 4134,
+          "description": 1407,
+          "inputSchema": 1716,
+          "outputSchema": 606
+        },
+        {
+          "name": "send_einvoice",
+          "bytes": 3857,
+          "description": 1848,
+          "inputSchema": 1196,
+          "outputSchema": 389
+        },
+        {
+          "name": "get_business_context",
+          "bytes": 3608,
+          "description": 468,
+          "inputSchema": 33,
+          "outputSchema": 2694
+        },
+        {
+          "name": "frihet_modelo_130_summary",
+          "bytes": 3532,
+          "description": 362,
+          "inputSchema": 215,
+          "outputSchema": 2506
+        },
+        {
+          "name": "get_modelo_130_summary",
+          "bytes": 3529,
+          "description": 362,
+          "inputSchema": 215,
+          "outputSchema": 2506
+        },
+        {
+          "name": "frihet_modelo_347_summary",
+          "bytes": 3452,
+          "description": 349,
+          "inputSchema": 137,
+          "outputSchema": 2506
+        },
+        {
+          "name": "get_modelo_347_summary",
+          "bytes": 3449,
+          "description": 349,
+          "inputSchema": 137,
+          "outputSchema": 2506
+        },
+        {
+          "name": "frihet_modelo_180_summary",
+          "bytes": 3448,
+          "description": 363,
+          "inputSchema": 137,
+          "outputSchema": 2506
+        },
+        {
+          "name": "get_modelo_180_summary",
+          "bytes": 3445,
+          "description": 363,
+          "inputSchema": 137,
+          "outputSchema": 2506
+        }
+      ],
+      "initializeInstructionsBytes": 3154,
+      "progressiveDiscovery": false,
+      "coldStartBytes": 369750,
+      "coldStartTokensEst": 92438
+    },
+    {
+      "id": "remote_grouped",
+      "label": "Remote grouped discovery remoteMcpSurfaceComposition(false,true,false)",
+      "host": "mcp.frihet.io default Worker ([vars] FRIHET_TOOL_MODE=grouped)",
+      "toolCount": 171,
+      "toolsListBytes": 321908,
+      "toolsListTokensEst": 80477,
+      "bytesByField": {
+        "description": 28209,
+        "inputSchema": 96397,
+        "outputSchema": 125847,
+        "annotationsAndMeta": 48983,
+        "other": 10320
+      },
+      "top15": [
+        {
+          "name": "permissions_matrix",
+          "bytes": 14250,
+          "description": 168,
+          "inputSchema": 33,
+          "outputSchema": 13640
+        },
+        {
+          "name": "permissions_me",
+          "bytes": 6196,
+          "description": 243,
+          "inputSchema": 33,
+          "outputSchema": 5523
+        },
+        {
+          "name": "create_invoice",
+          "bytes": 5929,
+          "description": 110,
+          "inputSchema": 4643,
+          "outputSchema": 716
+        },
+        {
+          "name": "create_quote",
+          "bytes": 4933,
+          "description": 128,
+          "inputSchema": 3636,
+          "outputSchema": 747
+        },
+        {
+          "name": "update_invoice",
+          "bytes": 4790,
+          "description": 138,
+          "inputSchema": 3476,
+          "outputSchema": 716
+        },
+        {
+          "name": "update_quote",
+          "bytes": 4313,
+          "description": 134,
+          "inputSchema": 3010,
+          "outputSchema": 747
+        },
+        {
+          "name": "get_business_context",
+          "bytes": 3360,
+          "description": 220,
+          "inputSchema": 33,
+          "outputSchema": 2694
+        },
+        {
+          "name": "frihet_modelo_180_summary",
+          "bytes": 3340,
+          "description": 255,
+          "inputSchema": 137,
+          "outputSchema": 2506
+        },
+        {
+          "name": "get_modelo_180_summary",
+          "bytes": 3337,
+          "description": 255,
+          "inputSchema": 137,
+          "outputSchema": 2506
+        },
+        {
+          "name": "frihet_modelo_303_summary",
+          "bytes": 3329,
+          "description": 168,
+          "inputSchema": 215,
+          "outputSchema": 2506
+        },
+        {
+          "name": "frihet_modelo_130_summary",
+          "bytes": 3327,
+          "description": 157,
+          "inputSchema": 215,
+          "outputSchema": 2506
+        },
+        {
+          "name": "get_modelo_303_summary",
+          "bytes": 3326,
+          "description": 168,
+          "inputSchema": 215,
+          "outputSchema": 2506
+        },
+        {
+          "name": "get_modelo_130_summary",
+          "bytes": 3324,
+          "description": 157,
+          "inputSchema": 215,
+          "outputSchema": 2506
+        },
+        {
+          "name": "frihet_modelo_347_summary",
+          "bytes": 3298,
+          "description": 195,
+          "inputSchema": 137,
+          "outputSchema": 2506
+        },
+        {
+          "name": "get_modelo_347_summary",
+          "bytes": 3295,
+          "description": 195,
+          "inputSchema": 137,
+          "outputSchema": 2506
+        }
+      ],
+      "initializeInstructionsBytes": 0,
+      "progressiveDiscovery": true,
+      "discovery": {
+        "listToolGroupsBytes": 4128,
+        "meanSearchDefaultLimitBytes": 25966,
+        "tasks": [
+          {
+            "id": "T1",
+            "query": "facturas pendientes de cobro",
+            "topHit": "list_invoices",
+            "searchBytes": {
+              "total": 6690,
+              "content": 3523,
+              "structuredContent": 3134
+            },
+            "describeBytes": {
+              "total": 1806,
+              "content": 933,
+              "structuredContent": 840
+            },
+            "taskBytes": 8496,
+            "searchDefaultLimitBytes": 29042
+          },
+          {
+            "id": "T2",
+            "query": "crea un cliente nuevo",
+            "topHit": "create_client",
+            "searchBytes": {
+              "total": 5550,
+              "content": 2924,
+              "structuredContent": 2593
+            },
+            "describeBytes": {
+              "total": 1750,
+              "content": 902,
+              "structuredContent": 815
+            },
+            "taskBytes": 7300,
+            "searchDefaultLimitBytes": 28804
+          },
+          {
+            "id": "T3",
+            "query": "borrador del modelo 303 IVA",
+            "topHit": "get_modelo_303_summary",
+            "searchBytes": {
+              "total": 6808,
+              "content": 3571,
+              "structuredContent": 3204
+            },
+            "describeBytes": {
+              "total": 1532,
+              "content": 788,
+              "structuredContent": 711
+            },
+            "taskBytes": 8340,
+            "searchDefaultLimitBytes": 17634
+          },
+          {
+            "id": "T4",
+            "query": "list my recent expenses",
+            "topHit": "list_expenses",
+            "searchBytes": {
+              "total": 5754,
+              "content": 3032,
+              "structuredContent": 2689
+            },
+            "describeBytes": {
+              "total": 1526,
+              "content": 792,
+              "structuredContent": 701
+            },
+            "taskBytes": 7280,
+            "searchDefaultLimitBytes": 25078
+          },
+          {
+            "id": "T5",
+            "query": "concilia el banco con facturas",
+            "topHit": "match_transaction_to_invoice",
+            "searchBytes": {
+              "total": 6376,
+              "content": 3344,
+              "structuredContent": 2999
+            },
+            "describeBytes": {
+              "total": 2082,
+              "content": 1067,
+              "structuredContent": 982
+            },
+            "taskBytes": 8458,
+            "searchDefaultLimitBytes": 29270
+          }
+        ],
+        "meanTaskBytes": 7975,
+        "meanTaskTokensEst": 1994
+      },
+      "coldStartBytes": 321908,
+      "coldStartTokensEst": 80477
+    },
+    {
+      "id": "claude_grouped_remote",
+      "label": "Claude Worker remoteMcpSurfaceComposition(false,true,true)",
+      "host": "Claude connector Worker (wrangler.claude.toml FRIHET_TOOL_MODE=grouped)",
+      "toolCount": 132,
+      "toolsListBytes": 292469,
+      "toolsListTokensEst": 73118,
+      "bytesByField": {
+        "description": 35954,
+        "inputSchema": 78865,
+        "outputSchema": 113440,
+        "annotationsAndMeta": 41842,
+        "other": 12985
+      },
+      "top15": [
+        {
+          "name": "permissions_matrix",
+          "bytes": 14575,
+          "description": 294,
+          "inputSchema": 85,
+          "outputSchema": 13718
+        },
+        {
+          "name": "permissions_me",
+          "bytes": 6517,
+          "description": 369,
+          "inputSchema": 85,
+          "outputSchema": 5601
+        },
+        {
+          "name": "create_invoice",
+          "bytes": 5816,
+          "description": 203,
+          "inputSchema": 4294,
+          "outputSchema": 794
+        },
+        {
+          "name": "update_invoice",
+          "bytes": 4677,
+          "description": 231,
+          "inputSchema": 3127,
+          "outputSchema": 794
+        },
+        {
+          "name": "create_quote",
+          "bytes": 4605,
+          "description": 221,
+          "inputSchema": 3074,
+          "outputSchema": 825
+        },
+        {
+          "name": "update_quote",
+          "bytes": 4220,
+          "description": 227,
+          "inputSchema": 2683,
+          "outputSchema": 825
+        },
+        {
+          "name": "get_business_context",
+          "bytes": 3895,
+          "description": 346,
+          "inputSchema": 85,
+          "outputSchema": 2980
+        },
+        {
+          "name": "frihet_modelo_130_summary",
+          "bytes": 3837,
+          "description": 283,
+          "inputSchema": 267,
+          "outputSchema": 2740
+        },
+        {
+          "name": "get_modelo_130_summary",
+          "bytes": 3834,
+          "description": 283,
+          "inputSchema": 267,
+          "outputSchema": 2740
+        },
+        {
+          "name": "frihet_modelo_303_summary",
+          "bytes": 3830,
+          "description": 294,
+          "inputSchema": 267,
+          "outputSchema": 2740
+        },
+        {
+          "name": "get_modelo_303_summary",
+          "bytes": 3827,
+          "description": 294,
+          "inputSchema": 267,
+          "outputSchema": 2740
+        },
+        {
+          "name": "frihet_modelo_347_summary",
+          "bytes": 3819,
+          "description": 321,
+          "inputSchema": 189,
+          "outputSchema": 2740
+        },
+        {
+          "name": "get_modelo_347_summary",
+          "bytes": 3816,
+          "description": 321,
+          "inputSchema": 189,
+          "outputSchema": 2740
+        },
+        {
+          "name": "frihet_modelo_390_summary",
+          "bytes": 3774,
+          "description": 310,
+          "inputSchema": 189,
+          "outputSchema": 2740
+        },
+        {
+          "name": "get_modelo_390_summary",
+          "bytes": 3771,
+          "description": 310,
+          "inputSchema": 189,
+          "outputSchema": 2740
+        }
+      ],
+      "initializeInstructionsBytes": 2473,
+      "progressiveDiscovery": true,
+      "discovery": {
+        "listToolGroupsBytes": 4016,
+        "meanSearchDefaultLimitBytes": 23834,
+        "tasks": [
+          {
+            "id": "T1",
+            "query": "facturas pendientes de cobro",
+            "topHit": "list_invoices",
+            "searchBytes": {
+              "total": 6468,
+              "content": 3411,
+              "structuredContent": 3024
+            },
+            "describeBytes": {
+              "total": 1950,
+              "content": 1005,
+              "structuredContent": 912
+            },
+            "taskBytes": 8418,
+            "searchDefaultLimitBytes": 28914
+          },
+          {
+            "id": "T2",
+            "query": "crea un cliente nuevo",
+            "topHit": "create_client",
+            "searchBytes": {
+              "total": 5546,
+              "content": 2922,
+              "structuredContent": 2591
+            },
+            "describeBytes": {
+              "total": 1894,
+              "content": 974,
+              "structuredContent": 887
+            },
+            "taskBytes": 7440,
+            "searchDefaultLimitBytes": 28886
+          },
+          {
+            "id": "T3",
+            "query": "borrador del modelo 303 IVA",
+            "topHit": "get_modelo_303_summary",
+            "searchBytes": {
+              "total": 6786,
+              "content": 3559,
+              "structuredContent": 3194
+            },
+            "describeBytes": {
+              "total": 1676,
+              "content": 860,
+              "structuredContent": 783
+            },
+            "taskBytes": 8462,
+            "searchDefaultLimitBytes": 12754
+          },
+          {
+            "id": "T4",
+            "query": "list my recent expenses",
+            "topHit": "list_expenses",
+            "searchBytes": {
+              "total": 5730,
+              "content": 3020,
+              "structuredContent": 2677
+            },
+            "describeBytes": {
+              "total": 1670,
+              "content": 864,
+              "structuredContent": 773
+            },
+            "taskBytes": 7400,
+            "searchDefaultLimitBytes": 19768
+          },
+          {
+            "id": "T5",
+            "query": "concilia el banco con facturas",
+            "topHit": "match_transaction_to_invoice",
+            "searchBytes": {
+              "total": 5988,
+              "content": 3156,
+              "structuredContent": 2799
+            },
+            "describeBytes": {
+              "total": 2226,
+              "content": 1139,
+              "structuredContent": 1054
+            },
+            "taskBytes": 8214,
+            "searchDefaultLimitBytes": 28850
+          }
+        ],
+        "meanTaskBytes": 7987,
+        "meanTaskTokensEst": 1997
+      },
+      "coldStartBytes": 294942,
+      "coldStartTokensEst": 73736
+    },
+    {
+      "id": "claude_full_local",
+      "label": "Claude profile full mode localMcpSurfaceComposition(false,false,true)",
+      "host": "npm FRIHET_CLAUDE_MODE=1 (benchmark claudeSet)",
+      "toolCount": 129,
+      "toolsListBytes": 309925,
+      "toolsListTokensEst": 77482,
+      "bytesByField": {
+        "description": 56488,
+        "inputSchema": 77865,
+        "outputSchema": 112717,
+        "annotationsAndMeta": 40968,
+        "other": 12717
+      },
+      "top15": [
+        {
+          "name": "permissions_matrix",
+          "bytes": 14637,
+          "description": 356,
+          "inputSchema": 85,
+          "outputSchema": 13718
+        },
+        {
+          "name": "create_invoice",
+          "bytes": 7440,
+          "description": 1827,
+          "inputSchema": 4294,
+          "outputSchema": 794
+        },
+        {
+          "name": "permissions_me",
+          "bytes": 6568,
+          "description": 420,
+          "inputSchema": 85,
+          "outputSchema": 5601
+        },
+        {
+          "name": "create_quote",
+          "bytes": 4873,
+          "description": 489,
+          "inputSchema": 3074,
+          "outputSchema": 825
+        },
+        {
+          "name": "update_invoice",
+          "bytes": 4755,
+          "description": 309,
+          "inputSchema": 3127,
+          "outputSchema": 794
+        },
+        {
+          "name": "update_quote",
+          "bytes": 4308,
+          "description": 315,
+          "inputSchema": 2683,
+          "outputSchema": 825
+        },
+        {
+          "name": "get_business_context",
+          "bytes": 4089,
+          "description": 540,
+          "inputSchema": 85,
+          "outputSchema": 2980
+        },
+        {
+          "name": "frihet_modelo_130_summary",
+          "bytes": 3988,
+          "description": 434,
+          "inputSchema": 267,
+          "outputSchema": 2740
+        },
+        {
+          "name": "get_modelo_130_summary",
+          "bytes": 3985,
+          "description": 434,
+          "inputSchema": 267,
+          "outputSchema": 2740
+        },
+        {
+          "name": "frihet_modelo_347_summary",
+          "bytes": 3919,
+          "description": 421,
+          "inputSchema": 189,
+          "outputSchema": 2740
+        },
+        {
+          "name": "get_modelo_347_summary",
+          "bytes": 3916,
+          "description": 421,
+          "inputSchema": 189,
+          "outputSchema": 2740
+        },
+        {
+          "name": "frihet_modelo_303_summary",
+          "bytes": 3875,
+          "description": 339,
+          "inputSchema": 267,
+          "outputSchema": 2740
+        },
+        {
+          "name": "get_modelo_303_summary",
+          "bytes": 3872,
+          "description": 339,
+          "inputSchema": 267,
+          "outputSchema": 2740
+        },
+        {
+          "name": "frihet_modelo_390_summary",
+          "bytes": 3843,
+          "description": 379,
+          "inputSchema": 189,
+          "outputSchema": 2740
+        },
+        {
+          "name": "get_modelo_390_summary",
+          "bytes": 3840,
+          "description": 379,
+          "inputSchema": 189,
+          "outputSchema": 2740
+        }
+      ],
+      "initializeInstructionsBytes": 2473,
+      "progressiveDiscovery": false,
+      "coldStartBytes": 312398,
+      "coldStartTokensEst": 78100
+    },
+    {
+      "id": "openai_v8",
+      "label": "OpenAI candidate v8 localMcpSurfaceComposition(true,…,{openaiCandidateV8})",
+      "host": "OpenAI v8 candidate (frozen reviewed descriptors)",
+      "toolCount": 52,
+      "toolsListBytes": 263111,
+      "toolsListTokensEst": 65778,
+      "bytesByField": {
+        "description": 28750,
+        "inputSchema": 55275,
+        "outputSchema": 160372,
+        "annotationsAndMeta": 9810,
+        "other": 5201
+      },
+      "top15": [
+        {
+          "name": "get_business_period_summary",
+          "bytes": 41616,
+          "description": 1243,
+          "inputSchema": 478,
+          "outputSchema": 39527
+        },
+        {
+          "name": "get_daily_operational_brief",
+          "bytes": 32017,
+          "description": 604,
+          "inputSchema": 451,
+          "outputSchema": 30594
+        },
+        {
+          "name": "review_invoices",
+          "bytes": 11421,
+          "description": 439,
+          "inputSchema": 1019,
+          "outputSchema": 9521
+        },
+        {
+          "name": "create_invoice",
+          "bytes": 9365,
+          "description": 1317,
+          "inputSchema": 4844,
+          "outputSchema": 2862
+        },
+        {
+          "name": "review_monthly_billing",
+          "bytes": 8291,
+          "description": 545,
+          "inputSchema": 992,
+          "outputSchema": 6290
+        },
+        {
+          "name": "prepare_monthly_billing_plan",
+          "bytes": 8193,
+          "description": 639,
+          "inputSchema": 581,
+          "outputSchema": 6591
+        },
+        {
+          "name": "search_clients",
+          "bytes": 8064,
+          "description": 823,
+          "inputSchema": 1458,
+          "outputSchema": 5433
+        },
+        {
+          "name": "review_expenses",
+          "bytes": 7938,
+          "description": 415,
+          "inputSchema": 1092,
+          "outputSchema": 5989
+        },
+        {
+          "name": "search_vendors",
+          "bytes": 7511,
+          "description": 816,
+          "inputSchema": 1290,
+          "outputSchema": 5055
+        },
+        {
+          "name": "execute_monthly_billing_batch",
+          "bytes": 7395,
+          "description": 755,
+          "inputSchema": 3047,
+          "outputSchema": 3208
+        },
+        {
+          "name": "update_draft_invoice",
+          "bytes": 6952,
+          "description": 655,
+          "inputSchema": 3015,
+          "outputSchema": 2916
+        },
+        {
+          "name": "review_today",
+          "bytes": 6496,
+          "description": 420,
+          "inputSchema": 697,
+          "outputSchema": 4924
+        },
+        {
+          "name": "create_quote",
+          "bytes": 5865,
+          "description": 546,
+          "inputSchema": 3935,
+          "outputSchema": 1046
+        },
+        {
+          "name": "convert_quote_to_draft_invoice",
+          "bytes": 5363,
+          "description": 638,
+          "inputSchema": 1436,
+          "outputSchema": 2916
+        },
+        {
+          "name": "clone_invoice_to_draft",
+          "bytes": 5336,
+          "description": 616,
+          "inputSchema": 1438,
+          "outputSchema": 2916
+        }
+      ],
+      "initializeInstructionsBytes": 3154,
+      "progressiveDiscovery": false,
+      "coldStartBytes": 266265,
+      "coldStartTokensEst": 66567
+    },
+    {
+      "id": "openai_v7",
+      "label": "OpenAI candidate v7 localMcpSurfaceComposition(true,…,{openaiCandidateV7})",
+      "host": "OpenAI v7 candidate (frozen reviewed descriptors)",
+      "toolCount": 37,
+      "toolsListBytes": 176643,
+      "toolsListTokensEst": 44161,
+      "bytesByField": {
+        "description": 20882,
+        "inputSchema": 37649,
+        "outputSchema": 105313,
+        "annotationsAndMeta": 6741,
+        "other": 3420
+      },
+      "top15": [
+        {
+          "name": "get_business_period_summary",
+          "bytes": 41616,
+          "description": 1243,
+          "inputSchema": 478,
+          "outputSchema": 39527
+        },
+        {
+          "name": "get_daily_operational_brief",
+          "bytes": 32017,
+          "description": 604,
+          "inputSchema": 451,
+          "outputSchema": 30594
+        },
+        {
+          "name": "create_invoice",
+          "bytes": 9084,
+          "description": 1332,
+          "inputSchema": 4666,
+          "outputSchema": 2744
+        },
+        {
+          "name": "search_clients",
+          "bytes": 8064,
+          "description": 823,
+          "inputSchema": 1458,
+          "outputSchema": 5433
+        },
+        {
+          "name": "search_vendors",
+          "bytes": 7511,
+          "description": 816,
+          "inputSchema": 1290,
+          "outputSchema": 5055
+        },
+        {
+          "name": "create_quote",
+          "bytes": 5747,
+          "description": 546,
+          "inputSchema": 3935,
+          "outputSchema": 928
+        },
+        {
+          "name": "search_invoices",
+          "bytes": 5065,
+          "description": 1219,
+          "inputSchema": 1111,
+          "outputSchema": 2391
+        },
+        {
+          "name": "list_invoices",
+          "bytes": 4947,
+          "description": 1225,
+          "inputSchema": 991,
+          "outputSchema": 2391
+        },
+        {
+          "name": "create_expense",
+          "bytes": 4311,
+          "description": 1145,
+          "inputSchema": 2341,
+          "outputSchema": 483
+        },
+        {
+          "name": "get_invoice",
+          "bytes": 3691,
+          "description": 585,
+          "inputSchema": 200,
+          "outputSchema": 2570
+        },
+        {
+          "name": "get_business_context",
+          "bytes": 3500,
+          "description": 431,
+          "inputSchema": 114,
+          "outputSchema": 2601
+        },
+        {
+          "name": "update_expense",
+          "bytes": 3211,
+          "description": 650,
+          "inputSchema": 1730,
+          "outputSchema": 489
+        },
+        {
+          "name": "log_client_activity",
+          "bytes": 3071,
+          "description": 748,
+          "inputSchema": 1626,
+          "outputSchema": 345
+        },
+        {
+          "name": "create_product",
+          "bytes": 2635,
+          "description": 574,
+          "inputSchema": 1352,
+          "outputSchema": 367
+        },
+        {
+          "name": "create_client_contact",
+          "bytes": 2627,
+          "description": 387,
+          "inputSchema": 1588,
+          "outputSchema": 294
+        }
+      ],
+      "initializeInstructionsBytes": 3154,
+      "progressiveDiscovery": false,
+      "coldStartBytes": 179797,
+      "coldStartTokensEst": 44950
+    }
+  ],
+  "baseline": {
+    "commit": "f7538bb",
+    "note": "measured on the base commit before the context-economy change",
+    "surfaces": {
+      "full_local": {
+        "toolCount": 168,
+        "toolsListBytes": 398956,
+        "initializeInstructionsBytes": 3154
+      },
+      "remote_grouped": {
+        "toolCount": 171,
+        "toolsListBytes": 354805,
+        "initializeInstructionsBytes": 0,
+        "meanTaskBytes": 9640,
+        "meanSearchDefaultLimitBytes": 32357,
+        "listToolGroupsBytes": 4696
+      },
+      "claude_grouped_remote": {
+        "toolCount": 132,
+        "toolsListBytes": 292469,
+        "initializeInstructionsBytes": 2473,
+        "meanTaskBytes": 9660,
+        "meanSearchDefaultLimitBytes": 29788,
+        "listToolGroupsBytes": 4570
+      },
+      "claude_full_local": {
+        "toolCount": 129,
+        "toolsListBytes": 309925,
+        "initializeInstructionsBytes": 2473
+      },
+      "openai_v8": {
+        "toolCount": 52,
+        "toolsListBytes": 263111,
+        "initializeInstructionsBytes": 3154
+      },
+      "openai_v7": {
+        "toolCount": 37,
+        "toolsListBytes": 176643,
+        "initializeInstructionsBytes": 3154
+      }
+    }
+  },
+  "current": {
+    "full_local": {
+      "toolCount": 168,
+      "toolsListBytes": 366596,
+      "initializeInstructionsBytes": 3154
+    },
+    "remote_grouped": {
+      "toolCount": 171,
+      "toolsListBytes": 321908,
+      "initializeInstructionsBytes": 0,
+      "meanTaskBytes": 7975,
+      "meanSearchDefaultLimitBytes": 25966,
+      "listToolGroupsBytes": 4128
+    },
+    "claude_grouped_remote": {
+      "toolCount": 132,
+      "toolsListBytes": 292469,
+      "initializeInstructionsBytes": 2473,
+      "meanTaskBytes": 7987,
+      "meanSearchDefaultLimitBytes": 23834,
+      "listToolGroupsBytes": 4016
+    },
+    "claude_full_local": {
+      "toolCount": 129,
+      "toolsListBytes": 309925,
+      "initializeInstructionsBytes": 2473
+    },
+    "openai_v8": {
+      "toolCount": 52,
+      "toolsListBytes": 263111,
+      "initializeInstructionsBytes": 3154
+    },
+    "openai_v7": {
+      "toolCount": 37,
+      "toolsListBytes": 176643,
+      "initializeInstructionsBytes": 3154
+    }
+  }
+}
