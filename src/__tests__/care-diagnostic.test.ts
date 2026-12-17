@@ -167,6 +167,10 @@ const MATRIX: MatrixRow[] = [
   { name: "C2 negative paid basis", kind: "imported_invoice_history", invoice: imported({ status: "sent", amountPaid: -5, outstandingAmount: undefined }), expect: ["verified", "import_balance_inconsistent", "unknown", "keep_record_do_not_reimport", "frihet_support"], reads: 1 },
   { name: "C2 consistent partial", kind: "imported_invoice_history", invoice: imported({ status: "partial", amountPaid: 21, outstandingAmount: 100 }), expect: ["unknown", "no_import_finding", "unknown", "general_help", "frihet_support"], reads: 1 },
   { name: "C2 total missing → not evaluable", kind: "imported_invoice_history", invoice: imported({ total: undefined }), expect: ["unknown", "not_evaluable", "unknown", "keep_record_do_not_reimport", "frihet_support"], reads: 1 },
+  { name: "C2 imported credit note (negative total) is not a receivable", kind: "imported_invoice_history", invoice: imported({ total: -121, amountPaid: undefined, outstandingAmount: undefined }), expect: ["unknown", "no_import_finding", "unknown", "general_help", "frihet_support"], reads: 1 },
+  { name: "C2 substitution correction (tipo S) is not a receivable", kind: "imported_invoice_history", invoice: imported({ rectificativa: { tipo: "S" }, amountPaid: undefined, outstandingAmount: undefined }), expect: ["unknown", "no_import_finding", "unknown", "general_help", "frihet_support"], reads: 1 },
+  { name: "C2 payment authority V1 record → not evaluable", kind: "imported_invoice_history", invoice: imported({ paymentAuthorityVersion: 1, amountPaid: undefined }), expect: ["unknown", "not_evaluable", "unknown", "keep_record_do_not_reimport", "frihet_support"], reads: 1 },
+  { name: "C2 deposit settlements → not evaluable", kind: "imported_invoice_history", invoice: imported({ depositSettlements: [{ amount: 21 }], amountPaid: 100 }), expect: ["unknown", "not_evaluable", "unknown", "keep_record_do_not_reimport", "frihet_support"], reads: 1 },
   { name: "C2 not an imported record", kind: "imported_invoice_history", invoice: issuedOriginal(), expect: ["unknown", "no_import_finding", "unknown", "general_help", "frihet_support"], reads: 1 },
 ];
 

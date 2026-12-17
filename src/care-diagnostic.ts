@@ -407,18 +407,27 @@ const cents = (value: number): number => Math.round(value * 100);
 
 /**
  * Status/balance consistency, a subset of ERP `invoiceReceivable` (receivableOpenAmount.ts).
- * ponytail: gross = the stored `total`; the ERP recomputes it from the lines. A stored total
- * that disagrees with its lines is out of scope here (contract doc, "Excluded").
+ * Mirrors R1, R2, R4, R6–R14 (R-numbers as in that file).
+ * ponytail: gross = the stored `total`; the ERP recomputes it from the lines, and R3 (POS till)
+ * and R5 (line-level input checks) are not mirrored. Out of scope here (contract doc, "Excluded").
  * Returns true (inconsistent), false (consistent) or null (cannot tell).
  */
 function balanceInconsistent(invoice: Row): boolean | null {
   const status = invoice.status as string;
-  if (status === "draft" || status === "cancelled") return false;
+  if (status === "draft" || status === "cancelled") return false; // R1: not a receivable
+  if (record(invoice.rectificativa).tipo === "S") return false; // R2: substitution formal zero
+  if (invoice.paymentAuthorityVersion !== undefined && invoice.paymentAuthorityVersion !== null) return null; // R4
   if (!finite(invoice.total)) return null;
-  const basis: unknown = invoice.amountPaid ?? invoice.prepayment ?? 0;
-  if (!finite(basis) || basis < 0) return true; // invalid_paid_basis
   const gross = cents(invoice.total);
+  if (gross < 0) return false; // R6: negative total (credit) is not a receivable
+  const basis: unknown = invoice.amountPaid ?? invoice.prepayment ?? 0;
+  if (!finite(basis) || basis < 0) return true; // R7 invalid_paid_basis
   const paid = cents(basis);
+  if (finite(invoice.amountPaid) && finite(invoice.prepayment) && cents(invoice.amountPaid) < cents(invoice.prepayment) - TOLERANCE_CENTS) {
+    return null; // R8 paid_basis_below_prepayment
+  }
+  const deposits = invoice.depositSettlements;
+  if (deposits !== undefined && deposits !== null && !(Array.isArray(deposits) && deposits.length === 0)) return null; // R9
   if (paid > gross + TOLERANCE_CENTS) return true; // overpaid
   if (status === "paid" && paid < gross - TOLERANCE_CENTS) return true; // paid_by_status_amount_unrecorded
   if ((status === "sent" || status === "overdue") && finite(invoice.amountPaid) && paid > 0 && paid >= gross - TOLERANCE_CENTS) {

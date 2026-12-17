@@ -86,7 +86,10 @@ Evaluation order: eligibility → nature proof → series → (activation, unobs
 - `apps/erp/lib/accounting/receivableOpenAmount.ts` `invoiceReceivable`: status set and the
   balance rules `invalid_paid_basis`, `overpaid`, `paid_by_status_amount_unrecorded`,
   `reopened_with_full_paid_basis`, `partial_without_paid_amount`, `cacheDisagrees`, with
-  the 1-cent tolerance of `legacyPaymentSettlement.ts`.
+  the 1-cent tolerance of `legacyPaymentSettlement.ts`. Records the ERP does not treat as
+  receivables (draft, cancelled, substitution `S`, negative total) are never "inconsistent";
+  records it cannot classify (Payment Authority V1, deposits, amount paid below prepayment)
+  are `not_evaluable`.
 
 Evaluation order: source identity → source system → status → balance.
 Safe retry: every verified import finding answers "leave the record as it is, do not import
@@ -115,6 +118,10 @@ Pinned in `src/__tests__/care-diagnostic.test.ts`: the case rows by `MATRIX`; th
 | 2 | sent but fully paid | verified | `import_balance_inconsistent` | unknown | `keep_record_do_not_reimport` | `frihet_support` | 1 |
 | 2 | outstanding cache disagrees | verified | `import_balance_inconsistent` | unknown | `keep_record_do_not_reimport` | `frihet_support` | 1 |
 | 2 | negative paid basis | verified | `import_balance_inconsistent` | unknown | `keep_record_do_not_reimport` | `frihet_support` | 1 |
+| 2 | imported credit note (negative `total`) | unknown | `no_import_finding` | unknown | `general_help` | `frihet_support` | 1 |
+| 2 | substitution correction (`rectificativa.tipo: S`) | unknown | `no_import_finding` | unknown | `general_help` | `frihet_support` | 1 |
+| 2 | Payment Authority V1 record | unknown | `not_evaluable` | unknown | `keep_record_do_not_reimport` | `frihet_support` | 1 |
+| 2 | deposit settlements present | unknown | `not_evaluable` | unknown | `keep_record_do_not_reimport` | `frihet_support` | 1 |
 | 2 | consistent partial payment | unknown | `no_import_finding` | unknown | `general_help` | `frihet_support` | 1 |
 | 2 | `total` missing | unknown | `not_evaluable` | unknown | `keep_record_do_not_reimport` | `frihet_support` | 1 |
 | 2 | not an imported record | unknown | `no_import_finding` | unknown | `general_help` | `frihet_support` | 1 |
@@ -141,7 +148,8 @@ Pinned in `src/__tests__/care-diagnostic.test.ts`: the case rows by `MATRIX`; th
   contract does not read; if they are the cause, the answer is `unknown`.
 - **Recomputing the gross from invoice lines.** Case 2 compares against the stored `total`;
   the ERP's `invoiceReceivable` recomputes it with the invoice engine. A stored total that
-  disagrees with its lines is out of scope.
+  disagrees with its lines is out of scope, and so are the ERP's POS-till (R3) and line-level
+  input (R5) rules.
 - **Batch-level import diagnosis** (`historicalImportBatches` is Admin-only) and scanning
   other records: one case = one document.
 - **Distinguishing "route not deployed" from "document not found" on 404.** Both stop with
