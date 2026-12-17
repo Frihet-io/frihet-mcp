@@ -105,6 +105,20 @@ export interface ParsedQuery {
   regimes: string[];
   /** Regime families the query belongs to: canary, ceuta, sii, corporate, other. */
   regimeKeys: string[];
+  /**
+   * The query asks to correct, rectify or void something (a credit-note intent) and names no explicit
+   * deletion verb. Deleting tools then never rank in the top 3 (#331 UP-04): rectifying is not removing.
+   */
+  correction?: boolean;
+  /**
+   * Voiding an invoice ("anula la factura", "void invoice") with no correction or deletion word. Both legal
+   * paths are offered: the reversible credit-note draft first, the cancellation of the named object second.
+   */
+  voiding?: boolean;
+  /** The HEAD verb is destructive/regulatory (kind "act"): it may only unlock a tool about the query's object. */
+  headDestructive?: boolean;
+  /** Tool-name tokens a tool must carry for the HEAD verb's primary bonus ("rectificar" boosts create_credit_note, not create_invoice). */
+  boundTokens?: string[];
   /** The query text exceeded ID_WINDOW characters: ids after this offset were not read. */
   idsCutAt: number | undefined;
 }
@@ -193,6 +207,10 @@ export interface VerbFamily {
   keep?: boolean;
   /** false: the words are nouns/adjectives. They weigh results but never name a HEAD verb. */
   verb?: false;
+  /** The primary verb bonus goes only to tools that carry one of `tokens` (a credit note is created; an invoice is not). */
+  tokenBound?: true;
+  /** A correction intent: deleting tools never lead the result unless an explicit deletion verb is present. */
+  corrects?: true;
 }
 
 const VERB_FAMILIES: readonly VerbFamily[] = [
@@ -216,9 +234,9 @@ const VERB_FAMILIES: readonly VerbFamily[] = [
   { kind: "write", keep: true, words: ["email", "mail", "epost"], primary: ["send"] },
   { kind: "write", words: ["mark", "marcar", "marca", "markera"], primary: ["mark"] },
   { kind: "write", words: ["pay", "pagar", "paga", "cobrar", "cobra", "charge", "collect", "settle", "betala"], primary: ["mark"], tokens: ["paid", "payment"] },
-  // rectificar/abonar a invoice = credit note (its documented path)
-  { kind: "write", words: ["rectificar", "rectifica", "abonar", "abona", "credit", "kreditera"], primary: ["create"], tokens: ["credit"], covers: ["note"] },
-  { kind: "write", verb: false, words: ["rectificativa", "rectificativo", "kreditfaktura"], primary: ["create"], tokens: ["credit"], covers: ["note"] },
+  // rectificar/abonar a invoice = credit note (its documented path); a draft can still be edited (secondary).
+  { kind: "write", words: ["rectificar", "rectifica", "rectify", "abonar", "abona", "credit", "kreditera"], primary: ["create"], secondary: ["update"], tokens: ["credit"], covers: ["note"], tokenBound: true, corrects: true },
+  { kind: "write", verb: false, words: ["rectificativa", "rectificativo", "rectificativas", "corrective", "kreditfaktura", "kreditfakturan", "kreditnota", "kreditnotan"], primary: ["create"], secondary: ["update"], tokens: ["credit"], covers: ["note"], tokenBound: true, corrects: true },
   { kind: "write", words: ["conciliar", "concilia", "reconcile", "match", "casar", "casa", "matcha"], primary: ["match"], tokens: ["transaction"], covers: ["invoice", "transaction"] },
   { kind: "write", words: ["categorizar", "categoriza", "categorize", "clasificar", "clasifica", "classify", "kategorisera"], primary: ["categorize"] },
   { kind: "write", words: ["pausar", "pausa", "pause", "stop", "parar", "detener", "detiene", "frenar", "frena", "suspender", "suspende", "halt", "stoppa"], primary: ["pause"] },
@@ -262,6 +280,14 @@ export const EMPTY_LEXICON: UserLexicon = { synonyms: {}, phrases: [], families:
 
 const KNOWN_TOOL_VERBS = new Set(VERB_FAMILIES.flatMap((f) => [...f.primary, ...(f.secondary ?? [])]));
 const FAMILY_WORDS = new Set(VERB_FAMILIES.flatMap((f) => f.words));
+/** The explicit deletion verbs ("borrar", "delete", "ta bort" -> delete). "anular"/"cancel" are not among them. */
+const DELETE_WORDS: ReadonlySet<string> = new Set(VERB_FAMILIES.find((f) => f.words.includes("delete"))?.words ?? []);
+/** Voiding verbs ("anular", "cancel", "void"): on an issued invoice they have two legal paths. */
+const VOID_WORDS: ReadonlySet<string> = new Set(VERB_FAMILIES.find((f) => f.words.includes("anular"))?.words ?? []);
+/** Tool-name verbs that remove or void a record. */
+const REMOVING_VERBS = new Set(["delete", "remove", "cancel", "void"]);
+/** What the user typed asks to correct or rectify (not merely to void): read from the query before any rewrite. */
+const CORRECTION_EVIDENCE = /\b(?:rectific\w*|correg\w*|corrig\w*|correct\w*|fix|fixes|fixing|amend\w*|arregl\w*|ratta|rattelse|korriger\w*|abon[ao]r?|credit|kreditera|kreditfaktura\w*|kreditnota\w*|error\w*|erroneo\w*|erronea\w*|equivoc\w*|equivoq\w*|incorrect\w*|wrong|mistakes?|fel|felaktig\w*|refund\w*|reembols\w*|devolver|devuelve)\b/;
 /** Phrases whose meaning is not their words: normalised to one verb before parsing. */
 const PHRASES: ReadonlyArray<[RegExp, string]> = [
   [/\b(?:dar?|dame|dale|danos)\b de alta\b/g, "crear"],
@@ -272,6 +298,9 @@ const PHRASES: ReadonlyArray<[RegExp, string]> = [
   [/\bset up\b/g, "create"],
   [/\bgive (?:the )?money back\b/g, "refund"],
   [/\bkick(?:ed)? out\b/g, "kick"],
+  // Idioms for removing something (a removal must be asked for before a removing tool is offered first).
+  [/\b(?:get|got|getting) rid of\b/g, "remove"],
+  [/\bdeshaz(?:te|me|nos)? de\b/g, "eliminar"],
   [/\bpunch (in|out)\b/g, "clock $1"],
   [/\bdias? libres?\b/g, "ausencia"],
   [/\btime off\b/g, "leave"],
@@ -315,9 +344,13 @@ const LEXICON: Readonly<Record<string, readonly string[]>> = table<readonly stri
   // Swedish (sv) domain nouns
   fakturor: ["invoice"], offert: ["quote"], offerter: ["quote"], utgift: ["expense"], utgifter: ["expense"], kvitto: ["expense"], kvitton: ["expense"],
   kund: ["client"], kunder: ["client"], leverantor: ["vendor"], leverantorer: ["vendor"], produkt: ["product"], produkter: ["product"], tjanst: ["product"], tjanster: ["product"],
-  bankkonto: ["bank"], bankkonton: ["bank"], transaktion: ["transaction"], transaktioner: ["transaction"], moms: ["tax"], skatt: ["tax"], skatter: ["tax"],
+  bankkonto: ["bank"], bankkonton: ["bank"], transaktion: ["transaction"], transaktioner: ["transaction"], moms: ["tax", "iva", "vat"], skatt: ["tax"], skatter: ["tax"],
   aterkommande: ["recurring"], tid: ["time"], timmar: ["time"], medlem: ["member"], medlemmar: ["member"], anteckning: ["note"], anteckningar: ["note"], kontakt: ["contact"], kontakter: ["contact"],
   manad: ["monthly"], kvartal: ["quarterly"], sammanfattning: ["summary"], bokforing: ["accounting"], kassaflode: ["summary"],
+  // Definite/compound forms (sv) and the tax quarter (es/en/sv), #331.
+  betald: ["paid"], betalda: ["paid"], fakturan: ["invoice"], fakturorna: ["invoice"], fakturautkast: ["invoice", "draft"], fakturautkastet: ["invoice", "draft"], kunden: ["client"], kunderna: ["client"],
+  kvartalet: ["quarterly"], momsen: ["tax", "iva", "vat"], momsdeklaration: ["tax", "quarterly"],
+  trimestre: ["quarterly"], quarter: ["quarterly"], borrador: ["draft"], utkast: ["draft"],
 });
 
 /**
@@ -366,6 +399,8 @@ export const USER_LEXICON: UserLexicon = {
     anything: ["global"], related: ["global"], relacionado: ["global"], relacionados: ["global"], cualquier: ["global"],
     // Tax authority = the fiscal status of an invoice.
     hacienda: ["verifactu"],
+    // An intra-EU VAT number is checked against VIES.
+    intracomunitario: ["vies"], intracomunitaria: ["vies"], intracommunity: ["vies"],
     encaja: ["suggestion"], encajan: ["suggestion"], candidato: ["suggestion"], candidates: ["suggestion"],
   }),
   phrases: [
@@ -406,12 +441,13 @@ export const USER_LEXICON: UserLexicon = {
     [/\b(?:companies|people|businesses|who) (?:i|we) (?:buy|purchase|order) (?:\w+ )?from\b/g, "suppliers"],
     [/\b(?:a quien|a quienes|donde) (?:le |les )?(?:compro|compramos|pido)\b/g, "proveedores"],
     // Drafting a document is creating it ("prepare" alone is reading a tax summary).
-    [/\b(?:prepar(?:a|ame|ar|e)|draft|draw up|put together|write up|redacta|redactame|redactar|elabora|elaborar|monta|montame|arma|armame)\b(?=(?: \w+){0,3} (?:invoice|factura|quote|estimate|proposal|presupuesto|propuesta|oferta|credit note|abono)\b)/g, "crear", true],
+    [/\b(?:prepar(?:a|ame|ar|e)|(?<!\b(?:cancel|void|anular|anula|cancelar|cancela)\b(?: (?:the|this|that|my|a|an|el|la|este|mi|un|una))? )draft|draw up|put together|write up|redacta|redactame|redactar|elabora|elaborar|monta|montame|arma|armame)\b(?=(?: \w+){0,3} (?:invoice|factura|quote|estimate|proposal|presupuesto|propuesta|oferta|credit note|abono)\b)/g, "crear", true],
     [/\b(please|pls|you|we|i|just|then|will|should|must|can|could|would|us) invoice\b(?! \d)/g, "$1 bill", true],
     // Late payers and what is still to collect.
     [/\b(?:late|slow|behind|delayed) (?:in |on |with )?(?:paying|payments?)\b|\bpaying (?:me )?late\b/g, "owed overdue"],
     [/\b(?:por|pendientes? de|falta por|faltan? por|queda por) (?:cobrar|cobro)\b/g, "owed"],
     [/\b(?:ya |me )?(?:han|ha) (?:abonado|ingresado|transferido)\b/g, "marcar pagada", true],
+    [/\b(?:har|hade) (?:betalat|betalt)\b/g, "markera betald", true],
     [/\b(?:paid|settled) (?:me|us)\b/g, "mark paid", true],
     [/\b(?:settled|paid|cleared) (?:their|his|her|its|the|my) invoices?\b/g, "mark invoice paid", true],
     [/\b(?:facturas?|cuotas?) mensuales?\b/g, "factura recurrente"],
@@ -432,8 +468,8 @@ export const USER_LEXICON: UserLexicon = {
     // "sube el precio" raises a price; "sube este ticket" uploads.
     [/\b(?:sube|subir|subele|upload)\b (?:el |los |la |las )?(?:precios?|tarifas?)\b/g, "actualizar precio", true],
     // Paying tax is reading what you owe, not paying an invoice.
-    [/\b(?:pago|pagar|paga|pagas|pagamos|pay|owe|debo|deber)\b(?= (?:\w+ ){0,4}(?:iva|irpf|vat|impuestos?|taxes|tax)\b)/g, "total"],
-    [/(?<=\b(?:iva|irpf|vat|impuestos?|taxes|tax)\b(?: \w+){0,3} )\b(?:pago|pagar|paga|pagas|pagamos|pay|owe|debo|deber)\b/g, "total"],
+    [/\b(?:pago|pagar|paga|pagas|pagamos|pay|owe|debo|deber|betala|betalar)\b(?= (?:\w+ ){0,4}(?:iva|irpf|vat|impuestos?|taxes|tax|moms|momsen|skatt|skatter)\b)/g, "total"],
+    [/(?<=\b(?:iva|irpf|vat|impuestos?|taxes|tax|moms|momsen|skatt|skatter)\b(?: \w+){0,3} )\b(?:pago|pagar|paga|pagas|pagamos|pay|owe|debo|deber|betala|betalar)\b/g, "total"],
     [/\b(?:owe|debo|deber) (?:on|de|en|del|por) (?:the |el |mi )?(?:modelo )?(\d{3})\b(?!\s*(?:\u20ac|\$|euros?|eur|usd|dollars?))/g, "total $1"],
     // Recurring billing in plain words.
     [/\b(?:cada mes|todos los meses|every month|each month|monthly (?:billing|invoices?)|mensualmente)\b/g, "recurring invoice"],
@@ -451,12 +487,29 @@ export const USER_LEXICON: UserLexicon = {
     [/\bse (?:(?:mina|alla|dina|vara|senaste|obetalda|forfallna|min|din|en|ett) ){0,2}(fakturor|faktura|offerter|offert|utgifter|utgift|kunder|leverantorer|produkter|bankkonton|konton|transaktioner|kvitton)\b/g, "visa $1"],
     [/\b(skapa|hamta|duplicera|skicka|markera|granska|visa|radera|uppdatera|andra|bokfor|registrera|betala|kreditera) (?:(?:ett|en|utkast|till|befintlig|min|din|denna|ny) ){0,3}faktura\b/g, "$1 invoice"],
     [/\b(?:ett|en|min|din|vara|befintlig|betald|forfallen|obetald|ny) faktura\b/g, "invoice"],
+    // A bare "faktura" stays out of LEXICON (a Czech "Faktura smazat" is a pinned zero-hit); these two modifiers
+    // name the Swedish invoice: "kundens faktura" (possessor + object) and "felaktig faktura" (an error report).
+    [/\b(felaktig|felaktigt|kundens) faktura\b/g, "$1 invoice"],
     [/\bfaktura (?:efter id|via epost|som betald)\b/g, "invoice"],
     [/\bleverantorsfaktur(?:a|or)\b/g, "expense"],
     [/\bstam(?:ma)? av (?:banken|kontot|transaktioner(?:na)?)\b/g, "match transaction invoice", true],
     [/\bstam(?:ma)? av\b/g, "match", true],
     [/\bta bort\b/g, "delete", true],
     [/\bvarje manad\b/g, "recurring invoice"],
+    // #331 UP-04. Correcting, voiding or cancelling an ISSUED invoice is a credit note (factura rectificativa):
+    // the tax record is rectified, never erased. A draft is still edited or deleted, and a recurring invoice
+    // is paused, so those objects keep their own verbs. Runs after the sv rules ("en faktura" -> "invoice").
+    [/\b(?:corregir|corrige|corrigeme|corrigela|correct|fix|amend|arreglar|arregla|arreglala|rectify|ratta|korrigera)\b(?=(?: [\w-]+){0,4} (?:facturas?|invoices?|faktura|fakturan|fakturor|fakturorna)\b)(?!(?: [\w-]+){0,7} (?:borrador(?:es)?|drafts?|utkast|fakturautkast|recurrentes?|recurring|aterkommande|periodicas?|mensual(?:es)?|monthly))/g, "rectificar", true],
+    // Voiding/cancelling leads with the reversible credit-note DRAFT; the cancel path (delete_invoice cancels a
+    // sent invoice) stays among the first answers through the kept "anular".
+    [/\b(?:anular|anula|anulame|anulala|anularla|cancel|cancelar|cancela|cancelala|void|reverse|undo|makulera|annullera)\b(?=(?: [\w-]+){0,4} (?:facturas?|invoices?|faktura|fakturan|fakturor|fakturorna)\b)(?!(?: [\w,;:.-]+){0,7} (?:borrador(?:es)?|drafts?|utkast|fakturautkast|recurrentes?|recurring|aterkommande|periodicas?|mensual(?:es)?|monthly))/g, "rectificar anular", true],
+    // A mistake on an invoice points at the credit note too, also in a question ("tiene un error, ¿cómo la arreglo?").
+    // Relevance only: the noun never unlocks an action, so a question still reads first.
+    [/^(?=.*\b(?:facturas?|invoices?|faktura|fakturan|fakturor)\b)(?=.*\b(?:error|errores|mal|erroneas?|erroneos?|equivoque|equivocamos|equivocad[oa]s?|incorrect[oa]s?|incorrect|wrong|mistakes?|fel|felaktig[at]?)\b)(.*)$/, "$1 rectificativa"],
+    [/^(?=.*\b(?:facturas?|invoices?|faktura|fakturan)\b)(.*\b(?:refund|reembolsar|reembolsa|devolver|devuelve)\b.*)$/, "$1 rectificativa"],
+    // Charging a late fee applies it; it is not collecting a payment.
+    [/\b(?:cobrar|cobra|charge|aplicar|aplica|apply|anadir|anade|add|poner|pon)\b(?=(?: \w+){0,2} (?:recargos?|late fees?|intereses? de demora)\b)/g, "aplicar", true],
+    [/\b(?:eu|intra community|intracommunity) vat (?:number|id|no)\b/g, "vies taxid"],
   ],
   families: [
     // "how much / cuanto ...": an aggregate to read, never an action.
@@ -758,6 +811,11 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
   const mode: ParsedQuery["mode"] = headFamily === undefined || !unlockHead ? (headFamily?.kind === "read" ? "read" : "other") : headFamily.kind === "read" ? "read" : "act";
   const defaultRead = hit.length === 0 && !hasIds;
 
+  // ponytail: English "X's Y" plus a closed list of Swedish genitives; other genitives read X as the object.
+  const possessors = new Set([
+    ...[...folded.matchAll(/\b(?!(?:it|he|she|that|what|there|here|who|how|where|let|this)\b)([a-z0-9]+)['\u2019]s [a-z]/g)].map((m) => m[1]!),
+    ...(folded.match(/\b(?:kundens|leverantorens)\b/g) ?? []),
+  ]);
   const nouns = new Set<string>();
   const terms: string[] = [];
   let firstObject: string[] = [];
@@ -771,7 +829,8 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
     const translated = [...lookup(LEXICON, s, t, es, bare), ...lookup(lexicon.synonyms, s, t, es, bare)];
     for (const en of translated) { nouns.add(singular(en)); if (!terms.includes(en)) terms.push(en); }
     // The object is the first noun of the clause that holds the command ("..., change that expense" acts on the expense).
-    if (firstObject.length === 0 && (headClause === undefined || headClause.has(t))) firstObject = [s, ...translated.map(singular)];
+    // A possessor is not the object: "the client's invoice" and "kundens faktura" act on the invoice.
+    if (firstObject.length === 0 && !possessors.has(t) && (headClause === undefined || headClause.has(t))) firstObject = [s, ...translated.map(singular)];
   }
 
   if (personObject && terms.length === searchTerms.length) {
@@ -801,6 +860,10 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
     plural: searchTerms.some((t) => singular(t) !== t && t.length > 4),
     regimes: regimeWords,
     regimeKeys: [...new Set(regimeWords.map((w) => REGIMES[w]!.key))].sort(),
+    correction: hit.some((f) => f.corrects) && !normalised.some((w) => DELETE_WORDS.has(w)) && CORRECTION_EVIDENCE.test(folded),
+    voiding: hit.some((f) => f.corrects) && normalised.some((w) => VOID_WORDS.has(w)) && !normalised.some((w) => DELETE_WORDS.has(w)) && !CORRECTION_EVIDENCE.test(folded),
+    headDestructive: unlockHead && headFamily!.kind === "act",
+    boundTokens: unlockHead && headFamily!.tokenBound ? [...(headFamily!.tokens ?? [])] : [],
     idsCutAt,
   };
 }
@@ -867,7 +930,9 @@ export function searchIndex<T extends DiscoverableTool>(
     const strong = query.ids.filter((id) => item.strongIds.has(id)).length;
     const weak = query.ids.filter((id) => !item.strongIds.has(id) && item.weakIds.has(id)).length;
     const lexical = lexicalScore(item, query.terms);
-    if (strong + weak > 0) { matched.push({ item, score: lexical + strong * 6 + weak * 3 }); continue; }
+    // An id typed after a model word ("modelo 303 del trimestre") names that model's tool over topical neighbours.
+    const marked = query.markedIds.filter((id) => item.strongIds.has(id)).length;
+    if (strong + weak > 0) { matched.push({ item, score: lexical + strong * 6 + weak * 3 + marked * 4 }); continue; }
     // A model tool for ANOTHER id is never a result, whatever else it matches.
     if (idSet.size > 0 && item.strongIds.size > 0) continue;
     if (query.terms.length === 0) {
@@ -884,7 +949,9 @@ export function searchIndex<T extends DiscoverableTool>(
     // Fit: the verb the tool performs and the nouns its name is about.
     let fit = 0;
     if (item.verb !== undefined) {
-      if (query.primary.includes(item.verb)) fit += VERB_BONUS;
+      const bound = query.boundTokens ?? [];
+      const carriesBound = bound.length === 0 || item.nameTokens.some((t) => bound.includes(t));
+      if (query.primary.includes(item.verb) && carriesBound) fit += VERB_BONUS;
       else if (query.secondary.includes(item.verb)) fit += VERB_BONUS / 2;
     }
     // Singular too: the implied token "invoice" must reach list_invoices, not only get_invoice.
@@ -916,12 +983,40 @@ export function searchIndex<T extends DiscoverableTool>(
   // tool's WHOLE object ("delete client" does not unlock delete_client_contact). Or name it exactly.
   const covered = new Set([...nouns, ...query.words, ...query.words.map((w) => w.replace(/s$/, "")), ...query.nameTokens, ...query.covers]);
   const coversObject = (item: IndexedTool<T>) => !query.hasObject || item.subject.every((t) => covered.has(t));
+  // A destructive HEAD acts on the object it names: "cancela la factura del cliente" is never delete_client.
+  // Only when that object is a domain noun some tool is about ("echa a Marta del equipo" names a person).
+  const objectIsDomain = query.object.some((o) => scope.some((it) => it.subject.includes(o)));
+  const aboutObject = (item: IndexedTool<T>) =>
+    !query.headDestructive || !objectIsDomain || item.subject.some((s) => query.object.includes(s));
   const unlocked = (item: IndexedTool<T>) =>
     query.terms.includes(item.name) ||
     (((item.verb !== undefined && query.headPrimary.includes(item.verb)) ||
-      item.nameTokens.some((t) => query.headTokens.includes(t))) && coversObject(item));
+      item.nameTokens.some((t) => query.headTokens.includes(t))) && coversObject(item) && aboutObject(item));
   const safe = (item: IndexedTool<T>) => item.tool.readOnly || unlocked(item);
   let kept = visible;
+  const removing = (item: IndexedTool<T>) => item.verb !== undefined && REMOVING_VERBS.has(item.verb);
+  // Rectifying is not removing (#331 UP-04): for a correction intent the removing tools go behind every other
+  // match. Only a correction is reordered; other queries keep the score order (an implicit deletion such as
+  // "fire Ana from the team" must still reach remove_team_member).
+  if (query.correction && !query.diagnostic && query.terms.length > 0) {
+    const others = kept.filter(({ item }) => !removing(item));
+    const removers = kept.filter(({ item }) => removing(item));
+    if (removers.length > 0) kept = [...others, ...removers];
+  }
+  // A removing HEAD removes the object it names: a removing tool about another noun (the possessor,
+  // "delete_client" for "delete the client's invoice") goes right behind the last removing tool about the object.
+  // ponytail: the object is the first noun (possessor skipped), so "borra la factura y el cliente" demotes
+  // delete_client behind the invoice tools; upgrade to one object per clause if that ever matters.
+  if (query.headDestructive && objectIsDomain && !query.diagnostic) {
+    const last = kept.filter((e) => removing(e.item) && aboutObject(e.item)).pop();
+    // Only the tools ranked above that last one move; the ones already behind it keep their place.
+    const off = last === undefined ? [] : kept.slice(0, kept.indexOf(last)).filter((e) => removing(e.item) && !aboutObject(e.item));
+    if (last !== undefined && off.length > 0) {
+      const rest = kept.filter((e) => !off.includes(e));
+      const at = rest.indexOf(last) + 1;
+      kept = [...rest.slice(0, at), ...off, ...rest.slice(at)];
+    }
+  }
   // (Diagnostic listings of undeployed tools are not executable, so there is nothing to protect.)
   if (!query.diagnostic && query.terms.length > 0 && kept.length > 0 && !safe(kept[0]!.item)) {
     const firstRead = kept.findIndex(({ item }) => item.tool.readOnly);
@@ -935,6 +1030,15 @@ export function searchIndex<T extends DiscoverableTool>(
   }
 
   const withheldMutating = visible.length - kept.length;
+  if (query.voiding && !query.diagnostic && kept.length > 2) {
+    // The cancellation of the voided object: the first noun when it is one (\"cancela la factura del cliente\"
+    // is the invoice, never the client), else any noun the query names (\"anula la última factura\").
+    const removerAbout = (inSet: (s: string) => boolean) => kept.findIndex(({ item }, i) => i > 0 && item.verb !== undefined
+      && REMOVING_VERBS.has(item.verb) && item.subject.length > 0 && item.subject.every(inSet));
+    const byObject = removerAbout((s) => query.object.includes(s));
+    const cancelAt = byObject >= 0 ? byObject : removerAbout((s) => nouns.has(s));
+    if (cancelAt > 1) kept = [kept[0]!, kept[cancelAt]!, ...kept.slice(1, cancelAt), ...kept.slice(cancelAt + 1)];
+  }
   const actedOn = kept.some(({ item }) => !item.tool.readOnly && unlocked(item));
   const unmetAction = query.mode === "act" && !actedOn
     ? kept.filter(({ item }) => !item.tool.readOnly && item.verb !== undefined && query.headPrimary.includes(item.verb)).slice(0, 3).map(({ item }) => item.tool.name)

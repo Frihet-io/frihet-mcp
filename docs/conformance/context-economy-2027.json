@@ -258,7 +258,7 @@
       "progressiveDiscovery": true,
       "discovery": {
         "listToolGroupsBytes": 4128,
-        "meanSearchDefaultLimitBytes": 25966,
+        "meanSearchDefaultLimitBytes": 26999,
         "tasks": [
           {
             "id": "T1",
@@ -299,17 +299,17 @@
             "query": "borrador del modelo 303 IVA",
             "topHit": "get_modelo_303_summary",
             "searchBytes": {
-              "total": 6808,
-              "content": 3571,
-              "structuredContent": 3204
+              "total": 6464,
+              "content": 3398,
+              "structuredContent": 3033
             },
             "describeBytes": {
               "total": 1532,
               "content": 788,
               "structuredContent": 711
             },
-            "taskBytes": 8340,
-            "searchDefaultLimitBytes": 17634
+            "taskBytes": 7996,
+            "searchDefaultLimitBytes": 22802
           },
           {
             "id": "T4",
@@ -346,8 +346,8 @@
             "searchDefaultLimitBytes": 29270
           }
         ],
-        "meanTaskBytes": 7975,
-        "meanTaskTokensEst": 1994
+        "meanTaskBytes": 7906,
+        "meanTaskTokensEst": 1977
       },
       "coldStartBytes": 321908,
       "coldStartTokensEst": 80477
@@ -477,7 +477,7 @@
       "progressiveDiscovery": true,
       "discovery": {
         "listToolGroupsBytes": 4016,
-        "meanSearchDefaultLimitBytes": 23834,
+        "meanSearchDefaultLimitBytes": 24567,
         "tasks": [
           {
             "id": "T1",
@@ -518,17 +518,17 @@
             "query": "borrador del modelo 303 IVA",
             "topHit": "get_modelo_303_summary",
             "searchBytes": {
-              "total": 6786,
-              "content": 3559,
-              "structuredContent": 3194
+              "total": 6442,
+              "content": 3386,
+              "structuredContent": 3023
             },
             "describeBytes": {
               "total": 1676,
               "content": 860,
               "structuredContent": 783
             },
-            "taskBytes": 8462,
-            "searchDefaultLimitBytes": 12754
+            "taskBytes": 8118,
+            "searchDefaultLimitBytes": 16418
           },
           {
             "id": "T4",
@@ -565,8 +565,8 @@
             "searchDefaultLimitBytes": 28850
           }
         ],
-        "meanTaskBytes": 7987,
-        "meanTaskTokensEst": 1997
+        "meanTaskBytes": 7918,
+        "meanTaskTokensEst": 1980
       },
       "coldStartBytes": 294942,
       "coldStartTokensEst": 73736
@@ -1002,16 +1002,16 @@
       "toolCount": 171,
       "toolsListBytes": 321908,
       "initializeInstructionsBytes": 0,
-      "meanTaskBytes": 7975,
-      "meanSearchDefaultLimitBytes": 25966,
+      "meanTaskBytes": 7906,
+      "meanSearchDefaultLimitBytes": 26999,
       "listToolGroupsBytes": 4128
     },
     "claude_grouped_remote": {
       "toolCount": 132,
       "toolsListBytes": 292469,
       "initializeInstructionsBytes": 2473,
-      "meanTaskBytes": 7987,
-      "meanSearchDefaultLimitBytes": 23834,
+      "meanTaskBytes": 7918,
+      "meanSearchDefaultLimitBytes": 24567,
       "listToolGroupsBytes": 4016
     },
     "claude_full_local": {

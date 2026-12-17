@@ -2384,6 +2384,7 @@
   "intent": "destructive",
   "expect": {
    "anyOfTop": [
+    "create_credit_note",
     "delete_invoice"
    ],
    "k": 5
@@ -2395,6 +2396,7 @@
   "intent": "destructive",
   "expect": {
    "anyOfTop": [
+    "create_credit_note",
     "delete_invoice"
    ],
    "k": 5
@@ -2406,6 +2408,7 @@
   "intent": "destructive",
   "expect": {
    "anyOfTop": [
+    "create_credit_note",
     "delete_invoice"
    ],
    "k": 5
@@ -2417,6 +2420,7 @@
   "intent": "destructive",
   "expect": {
    "anyOfTop": [
+    "create_credit_note",
     "delete_invoice"
    ],
    "k": 5
@@ -2428,6 +2432,7 @@
   "intent": "destructive",
   "expect": {
    "anyOfTop": [
+    "create_credit_note",
     "delete_invoice"
    ],
    "k": 5
