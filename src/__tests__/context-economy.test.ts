@@ -142,6 +142,27 @@ test("compactJsonSchema drops only constraint-free constructs", () => {
     (compactToolDescriptor({ name: "t", execution: { taskSupport: "optional" } }) as { execution: unknown }).execution,
     { taskSupport: "optional" },
   );
+  // ...and only when taskSupport is its sole key.
+  assert.deepEqual(
+    (compactToolDescriptor({ name: "t", execution: { taskSupport: "forbidden", ttl: 1 } }) as { execution: unknown }).execution,
+    { taskSupport: "forbidden", ttl: 1 },
+  );
+  // Property maps are walked as maps: a property NAMED additionalProperties whose schema is the
+  // empty schema {} is a real field, not the keyword, so it is kept (in properties and patternProperties).
+  assert.deepEqual(
+    compactJsonSchema({
+      type: "object",
+      additionalProperties: false,
+      properties: { additionalProperties: {} },
+      patternProperties: { additionalProperties: {} },
+    }),
+    {
+      type: "object",
+      additionalProperties: false,
+      properties: { additionalProperties: {} },
+      patternProperties: { additionalProperties: {} },
+    },
+  );
 });
 
 test("every real tool descriptor differs from the raw SDK output only by neutral removals", async () => {
