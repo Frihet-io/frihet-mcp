@@ -563,9 +563,11 @@ const META_ANNOTATIONS: ToolAnnotations = {
   openWorldHint: false,
 };
 
+// The text block mirrors structuredContent for hosts that only read text.
+// Compact JSON: indentation is pure overhead the agent pays twice per call.
 function textResult(payload: unknown) {
   return {
-    content: [{ type: "text" as const, text: JSON.stringify(payload, null, 2) }],
+    content: [{ type: "text" as const, text: JSON.stringify(payload) }],
     structuredContent: payload as Record<string, unknown>,
   };
 }
@@ -957,8 +959,6 @@ function registerMetaTools(
                   suggestions,
                   next: "Call search_tools(query) to find the right name.",
                 },
-                null,
-                2,
               ),
             },
           ],
