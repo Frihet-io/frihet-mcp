@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f", // adds discovery-correction-intent-331.test.js to `test` (#331 UP-04). Earlier: 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
+  "package.json": "16ed648d839d0b2c63bdf59a4e97d6cf47e34a30aaef392f9d8906abc4476a4d", // wires sync-openapi-pinned.test.mjs into `test` (#261). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f, adds discovery-correction-intent-331.test.js to `test` (#331 UP-04). Earlier: 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -353,7 +353,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/postinstall.js": "02947d11d324048f69bc92d253d7c41f947aa338d1d6315b1579492689d462e3",
   "scripts/published-artifact-drift.mjs": "ea980ede86aafa9c6b866c11d5921ea91e24934f0d1a0c760480f9c50b38b80b", // adds a read-only GET of https://mcp.frihet.io/health (first-party origin) and --json-out; no telemetry
   "scripts/published-drift-issue.mjs": "ba5b24ab84b5853faf313892c8e328e361133d2495cb147504888ce60756a9cf", // CI-only reporter: GitHub REST issues API with the workflow token; not shipped, no telemetry
-  "scripts/sync-openapi.mjs": "311927e49e3ab5c514c418f29cc298bdec79f6b8705c47bdc7de34c6cee4943d",
+  "scripts/sync-openapi.mjs": "6793a0bd797d62cc68936e0eafdc627d4a956168ea88c0e58dd52806734fbbb3",
   "scripts/test-openai-full-compose.mjs": "24b6c922553fedcb6fe9836b768d88b1e10a93d6a6877ebbf2a67551be6b2b79", // directory-readiness: also compares the path-inserted metadata to the snapshot
   "scripts/validate-openai-submission-schema.mjs": "a3fa908a5ea83d6468f2d77345e464f1832845f45677df2627d2eebb423c548a",
   "tsconfig.json": "fee86899bb77179611ed16b73572159d567e76a4717522e567900dbb17ac0804",

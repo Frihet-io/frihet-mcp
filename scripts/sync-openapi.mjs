@@ -27,14 +27,42 @@
  *   node scripts/sync-openapi.mjs --check    # gate: exit 1 on drift
  *   node scripts/sync-openapi.mjs --live     # also diff what the hosts SERVE
  *
+ * ── Pinned mode (#261) ─────────────────────────────────────────────────────
+ * `api.frihet.io` can lag the ERP `main` the spec is authored on. To check
+ * parity against the spec of the ERP build that is (or will be) DEPLOYED, pin
+ * the canonical to an exact Frihet-ERP commit instead of the live origin:
+ *
+ *   node scripts/sync-openapi.mjs --erp-sha <sha>                 # regenerate from that SHA
+ *   node scripts/sync-openapi.mjs --check --erp-sha <sha> --expect-sha256 <hex>
+ *   node scripts/sync-openapi.mjs --check --live --erp-sha <sha>  # also: does api.frihet.io serve it?
+ *   (--out <file> redirects the regenerated copy, e.g. for a dry run.)
+ *
+ * The pinned spec is `functions/src/openapi.json` at <sha>, read with
+ * `git -C ${FRIHET_ERP_REPO:-~/Documents/Frihet-ERP} show <sha>:…` (read-only,
+ * no fetch) and, if that fails, `gh api repos/berthelius/Frihet-ERP/contents/…`.
+ * `--expect-sha256` hashes the RAW bytes of that file (before any re-format).
+ * Without `--erp-sha` nothing below changes: the canonical is the live origin
+ * and exit codes stay 0/1/2.
+ *
+ * Pinned-mode exit codes (first match wins when several apply):
+ *   3 pinned spec unreadable (git+gh failed, not JSON, not an OpenAPI document)
+ *   4 --expect-sha256 does not match the pinned bytes
+ *   5 committed Worker copy (workers/remote-mcp/public/openapi.json) drifted
+ *   6 live api.frihet.io (/openapi.json or /v1/openapi.json) drifted from the pin
+ *   1 any other failure (other hosts, retired host, credit-note guard)   2 origin unavailable
+ *  64 usage error
+ *
  * `--check` and `--live` need network. Wire them into an audit/cron tier, NOT
  * into the PR-blocking tier — a required check that depends on a live host
  * turns someone else's outage into a merge block.
  */
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -115,9 +143,103 @@ const LIVE_HOSTS = [
   { url: "https://app.frihet.io/openapi.json", owner: "Frihet-ERP (apps/erp/public, needs a frontend deploy)", kind: "full" },
 ];
 
-const args = new Set(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const args = new Set(argv);
 const CHECK = args.has("--check");
 const LIVE = args.has("--live");
+
+/** Distinct codes for the pinned mode; 0/1/2 (ok / fail / origin unavailable) keep their historical meaning. */
+const EXIT = {
+  PIN_UNREADABLE: 3,
+  SHA256_MISMATCH: 4,
+  COMMITTED_DRIFT: 5,
+  LIVE_DRIFT: 6,
+  USAGE: 64,
+};
+
+// An unrecognised argument must stop the run. Ignoring it is how a typo like
+// `--erp_sha X` or `--expect-sha-256 Y` would silently fall back to the unpinned
+// canonical, or skip the hash assertion, and report green; and `--help` would
+// regenerate (overwrite) the committed Worker copy.
+const BOOLEAN_FLAGS = new Set(["--check", "--live"]);
+const VALUE_FLAGS = new Set(["--erp-sha", "--expect-sha256", "--out"]);
+for (let i = 0; i < argv.length; i++) {
+  const name = argv[i].split("=")[0];
+  if (BOOLEAN_FLAGS.has(argv[i])) continue;
+  if (VALUE_FLAGS.has(name)) {
+    if (!argv[i].includes("=")) i++; // its value; presence is validated by optionValue()
+    continue;
+  }
+  usageError(
+    `unknown argument ${JSON.stringify(argv[i])} (known: ${[...BOOLEAN_FLAGS, ...VALUE_FLAGS].join(", ")})`,
+  );
+}
+
+/** `--name value` or `--name=value`. A flag with no value is a usage error, never a silent no-op. */
+function optionValue(name) {
+  const hits = [];
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === name) {
+      const v = argv[i + 1];
+      if (v === undefined || v.startsWith("--")) usageError(`${name} needs a value`);
+      hits.push(v);
+    } else if (argv[i].startsWith(`${name}=`)) {
+      hits.push(argv[i].slice(name.length + 1));
+    }
+  }
+  if (hits.length > 1) usageError(`${name} given more than once`);
+  return hits[0];
+}
+
+function usageError(msg) {
+  console.error(`USAGE: ${msg}`);
+  process.exit(EXIT.USAGE);
+}
+
+const ERP_SHA = optionValue("--erp-sha");
+const EXPECT_SHA256 = optionValue("--expect-sha256");
+const OUT = optionValue("--out");
+if (ERP_SHA !== undefined && !/^[0-9a-f]{7,40}$/i.test(ERP_SHA)) {
+  usageError(`--erp-sha must be a 7-40 hex-digit commit SHA, got ${JSON.stringify(ERP_SHA)}`);
+}
+if (EXPECT_SHA256 !== undefined && !/^[0-9a-f]{64}$/i.test(EXPECT_SHA256)) {
+  usageError("--expect-sha256 must be 64 hex digits");
+}
+if (EXPECT_SHA256 !== undefined && ERP_SHA === undefined) {
+  // A sha256 with nothing pinned would be compared to nothing and look green.
+  usageError("--expect-sha256 requires --erp-sha");
+}
+if (OUT !== undefined && CHECK) usageError("--out only applies when regenerating (without --check)");
+
+const ERP_SPEC_PATH = "functions/src/openapi.json";
+
+/**
+ * Bytes of functions/src/openapi.json at an exact Frihet-ERP commit.
+ * 1) read-only local `git show` (no fetch/checkout); 2) `gh api` raw fallback.
+ * Both failures are reported together so the operator sees why each missed.
+ */
+function readPinnedBytes(sha) {
+  const repo = process.env.FRIHET_ERP_REPO || join(homedir(), "Documents/Frihet-ERP");
+  const errors = [];
+  try {
+    return execFileSync("git", ["-C", repo, "show", `${sha}:${ERP_SPEC_PATH}`], {
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  } catch (err) {
+    errors.push(`git -C ${repo} show: ${String(err.stderr || err.message).trim().split("\n")[0]}`);
+  }
+  try {
+    return execFileSync(
+      "gh",
+      ["api", `repos/berthelius/Frihet-ERP/contents/${ERP_SPEC_PATH}?ref=${sha}`, "-H", "Accept: application/vnd.github.raw"],
+      { maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] },
+    );
+  } catch (err) {
+    errors.push(`gh api: ${String(err.stderr || err.message).trim().split("\n")[0]}`);
+  }
+  throw new Error(errors.join(" | "));
+}
 
 async function fetchSpec(url) {
   const { res, body } = await fetchWithRetry(`${url}?cb=${Date.now()}`, {
@@ -191,24 +313,52 @@ function creditNoteContract(spec) {
   };
 }
 
+const PINNED = ERP_SHA !== undefined;
 const fail = [];
+/** Pinned-mode exit codes raised by a failure; empty in unpinned mode (exit stays 1). */
+const failCodes = new Set();
+const flag = (code) => {
+  if (PINNED) failCodes.add(code);
+};
 const outages = [];
 const note = (m) => console.log(m);
 
 let canonical;
-try {
-  canonical = await fetchSpec(CANONICAL_URL);
-} catch (err) {
-  if (err instanceof OriginUnavailableError) {
-    console.error(`\nORIGIN_UNAVAILABLE: canonical spec unreachable after retries — ${err.message}`);
-    process.exit(2);
+let canonicalLabel = CANONICAL_URL;
+let pinnedSha256;
+if (ERP_SHA !== undefined) {
+  canonicalLabel = `Frihet-ERP@${ERP_SHA}:${ERP_SPEC_PATH}`;
+  let bytes;
+  try {
+    bytes = readPinnedBytes(ERP_SHA);
+    pinnedSha256 = createHash("sha256").update(bytes).digest("hex");
+    canonical = assertIsSpec(JSON.parse(bytes.toString("utf8")), canonicalLabel);
+  } catch (err) {
+    console.error(`\nPIN_UNREADABLE: ${canonicalLabel} — ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(EXIT.PIN_UNREADABLE);
   }
-  throw err;
+  if (EXPECT_SHA256 !== undefined && pinnedSha256 !== EXPECT_SHA256.toLowerCase()) {
+    console.error(
+      `\nSHA256_MISMATCH: ${canonicalLabel} hashes to ${pinnedSha256}, expected ${EXPECT_SHA256.toLowerCase()}`,
+    );
+    process.exit(EXIT.SHA256_MISMATCH);
+  }
+} else {
+  try {
+    canonical = await fetchSpec(CANONICAL_URL);
+  } catch (err) {
+    if (err instanceof OriginUnavailableError) {
+      console.error(`\nORIGIN_UNAVAILABLE: canonical spec unreachable after retries — ${err.message}`);
+      process.exit(2);
+    }
+    throw err;
+  }
 }
 const canonicalBytes = `${JSON.stringify(canonical, null, 2)}\n`;
 const cn = creditNoteContract(canonical);
 
-note(`canonical  ${CANONICAL_URL}`);
+note(`canonical  ${canonicalLabel}`);
+if (pinnedSha256) note(`           sha256 ${pinnedSha256}`);
 note(`           ${Object.keys(canonical.paths ?? {}).length} paths`);
 if (cn) {
   note(`           credit-note responses: ${cn.responses}`);
@@ -245,6 +395,7 @@ if (!cn) {
 if (CHECK) {
   if (!existsSync(FULL_ASSET)) {
     fail.push(`${relative(root, FULL_ASSET)} is missing`);
+    flag(EXIT.COMMITTED_DRIFT);
   } else {
     const committed = JSON.parse(readFileSync(FULL_ASSET, "utf8"));
     if (fingerprint(committed) !== fingerprint(canonical)) {
@@ -252,22 +403,35 @@ if (CHECK) {
       fail.push(
         `${relative(root, FULL_ASSET)} has drifted from canonical` +
           (c ? ` (credit-note responses ${c.responses} vs ${cn.responses})` : "") +
-          " — regenerate with `node scripts/sync-openapi.mjs`",
+          (PINNED
+            ? ` — regenerate with \`node scripts/sync-openapi.mjs --erp-sha ${ERP_SHA}\``
+            : " — regenerate with `node scripts/sync-openapi.mjs`"),
       );
+      flag(EXIT.COMMITTED_DRIFT);
     } else {
       note(`ok         ${relative(root, FULL_ASSET)} matches canonical`);
     }
   }
 } else {
-  writeFileSync(FULL_ASSET, canonicalBytes);
-  note(`wrote      ${relative(root, FULL_ASSET)}`);
+  const target = OUT === undefined ? FULL_ASSET : resolve(process.cwd(), OUT);
+  writeFileSync(target, canonicalBytes);
+  note(`wrote      ${OUT === undefined ? relative(root, FULL_ASSET) : OUT}`);
 }
 
 // ── what the hosts actually SERVE ───────────────────────────────────────────
 // A committed file that matches proves nothing about a host that was never
 // redeployed — that is exactly how app.frihet.io ended up a deploy behind.
 if (LIVE) {
-  for (const host of LIVE_HOSTS) {
+  // Pinned: api.frihet.io is the surface the deploy changes, so its /v1 alias is
+  // compared too and a mismatch has its own exit code (LIVE_DRIFT).
+  const hosts = PINNED
+    ? [
+        ...LIVE_HOSTS,
+        { url: "https://api.frihet.io/v1/openapi.json", owner: "frihet-mcp (workers/api-proxy)", kind: "full" },
+      ]
+    : LIVE_HOSTS;
+  for (const host of hosts) {
+    const isApiHost = PINNED && new URL(host.url).hostname === "api.frihet.io";
     let served;
     try {
       served = await fetchSpec(host.url);
@@ -276,6 +440,7 @@ if (LIVE) {
         outages.push(`${host.url}: ${err.message} — owner: ${host.owner}`);
       } else {
         fail.push(`${host.url}: ${err.message}`);
+        if (isApiHost) flag(EXIT.LIVE_DRIFT);
       }
       continue;
     }
@@ -301,6 +466,7 @@ if (LIVE) {
           `full canonical (${Object.keys(canonical.paths ?? {}).length} paths) — a committed fix still ` +
           `needs the owning surface to deploy — owner: ${host.owner}`,
       );
+      if (isApiHost) flag(EXIT.LIVE_DRIFT);
     } else {
       note(`ok         ${host.url} matches the full canonical`);
     }
@@ -330,7 +496,8 @@ if (fail.length) {
     console.error(`\nAlso unreachable (${outages.length}, not counted as drift):`);
     for (const o of outages) console.error(`  - ${o}`);
   }
-  process.exit(1);
+  // Unpinned: always 1. Pinned: the lowest specific code (5 before 6), else 1.
+  process.exit(failCodes.size ? Math.min(...failCodes) : 1);
 }
 if (outages.length) {
   console.error(`\nORIGIN_UNAVAILABLE (${outages.length}):`);
