@@ -1,0 +1,99 @@
+{
+  "artifactVersion": "lumen-live-qa-2027-v1",
+  "fixtureId": "estudio-norte-cafeteria-lumen-F-2026-0153",
+  "syntheticOnly": true,
+  "boundariesExecuted": 7,
+  "momentsVerified": [
+    "t0_draft",
+    "t1_issued_retry",
+    "t2_partial_1000",
+    "t3_cas_409_and_401_refresh",
+    "t4_paid_full",
+    "t5_unknown_partial_fail_closed"
+  ],
+  "boundary1_pdfBinary": {
+    "headerPrefix": "%PDF-1.4",
+    "trailerSuffix": "%%EOF",
+    "byteLength": 871,
+    "pdfBytesSha256": "bc4fc534e3e4dbf19d89e97867e27fceadfa2ef1a1240043a366fae583eb9054",
+    "immutableAcrossIssuedPartialPaid": true
+  },
+  "boundary2_restServer": {
+    "authHeader": "X-API-Key",
+    "draftPdfBlockedStatus": 409,
+    "casStaleExpectedVersionStatus": 409,
+    "revokedKeyStatus": 401,
+    "refreshedKeyResumedStatus": 200,
+    "finalVersion": 3,
+    "finalStatus": "paid",
+    "finalOutstandingAmount": 0
+  },
+  "boundary3_sdkContract": {
+    "installedSdkPathChecked": "../frihet-sdk/packages/sdk/dist/index.js",
+    "supportedModes": [
+      "real_installed_sdk",
+      "contract_fallback_offline"
+    ],
+    "t0Status": "draft",
+    "t1Status": "sent",
+    "t1PdfShaMatchesCanonical": true,
+    "t2Status": "partial",
+    "t2PaidAmount": 1000,
+    "t2OutstandingAmount": 1238.5,
+    "t3Auth401Caught": true,
+    "t4Status": "paid",
+    "t4OutstandingAmount": 0
+  },
+  "boundary4_qaMimeMailbox": {
+    "format": "RFC5322_multipart_mixed",
+    "simulatedTimeoutsBeforeRetry": 1,
+    "emailsDeliveredCount": 1,
+    "invoiceCount": 1,
+    "duplicateInvoicesCount": 0,
+    "idempotentReplayReturnedFlag": true,
+    "decodedAttachmentSha256MatchesCanonical": true
+  },
+  "boundary5_portalHtmlDom": {
+    "route": "/portal/pay/F-2026-0153",
+    "t1TotalDisplayed": "2.238,50",
+    "t2RemainingDisplayed": "1.238,50",
+    "t2StatusCircleShape": "part",
+    "t2PaidPercentLabel": "44.7%",
+    "t4RemainingDisplayed": "0,00",
+    "t4StatusCircleShape": "full",
+    "t4CtaDisabled": true,
+    "t5UnknownPartialCtaDisabled": true,
+    "t5UnknownPartialMessage": "Saldo parcial sin importe"
+  },
+  "boundary6_mcpOutOfProcessChild": {
+    "entrypoint": "dist/index.js",
+    "fetchRouter": "scripts/qa-local-fetch-router.mjs",
+    "originRouted": "https://qa-sandbox.frihet.io/v1",
+    "businessName": "Estudio Norte S.L.",
+    "t0DraftPayable": false,
+    "t0DraftUnavailableReason": "invoice_draft",
+    "t1PdfBase64ShaMatchesCanonical": true,
+    "t2PdfBase64ShaMatchesCanonical": true,
+    "t2PaymentLinkAmountDue": 1238.5,
+    "t3ExpiredKeyFailedClosed": true,
+    "t3RefreshedChildRecovered": true,
+    "t4PdfBase64ShaMatchesCanonical": true,
+    "t4PaymentLinkUnavailableReason": "already_paid",
+    "t5UnknownPartialAuthorityState": "unknown",
+    "t5UnknownPartialAmountDue": null,
+    "t5UnknownPartialPayable": false
+  },
+  "boundary7_ssePulseEvents": {
+    "streamPath": "/v1/events/stream",
+    "deduplicatedEventsCount": 2,
+    "duplicateEventsCount": 0,
+    "cursors": [
+      "evt_seq_1",
+      "evt_seq_2"
+    ],
+    "topics": [
+      "receivables.collected",
+      "receivables.collected"
+    ]
+  }
+}

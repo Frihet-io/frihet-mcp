@@ -14,6 +14,7 @@ import {
   buildLocalDiscoveryCapability,
   CAPABILITY_META_KEY,
 } from "./capability-truth.js";
+import { applyEffectPolicy } from "./effect-policy.js";
 import { applyFiscalAliases } from "./fiscal-aliases.js";
 import { applyClaudeCandidateProfile, CLAUDE_CANDIDATE_TOOLS, CLAUDE_GROUP_METADATA } from "./claude-profile.js";
 import { applyGoogleProfile, GOOGLE_CANDIDATE_TOOLS } from "./google-profile.js";
@@ -22,19 +23,28 @@ import {
   applyOpenAIProfile,
   applyOpenAIReviewProfiles,
 } from "./openai-profile.js";
+import { registerOpenAI103CandidateTools } from "./openai-103/openai-expansion-103.js";
+import { registerOpenAI105CandidateTools } from "./openai-105/openai-expansion-105.js";
 import { registerAllPrompts } from "./prompts/register-all.js";
+import { measureRuntimeStageSync } from "./metrics.js";
+import { redactPolicyOutput } from "./redaction.js";
 import { registerAllResources } from "./resources/register-all.js";
+import { registerMcpApps } from "./mcp-apps/register.js";
 import { applyToolExposureProfile } from "./tool-exposure.js";
 import { registerAllTools } from "./tools/register-all.js";
 
 export interface McpSurfaceComposition {
   readonly openaiMode: boolean;
+  readonly openaiCandidateV7?: boolean;
+  readonly openaiCandidateV8?: boolean;
   readonly groupedMode: boolean;
   readonly includeDynamicResources: boolean;
   readonly claudeMode?: boolean;
+  readonly claudeCandidateNext?: boolean;
   readonly googleMode?: boolean;
   readonly museMode?: boolean;
   readonly demoMode?: boolean;
+  readonly mcpAppsMode?: boolean;
 }
 
 export function localMcpSurfaceComposition(
@@ -43,8 +53,25 @@ export function localMcpSurfaceComposition(
   claudeMode = false,
   googleMode = false,
   museMode = false,
+  extra?: {
+    readonly claudeCandidateNext?: boolean;
+    readonly mcpAppsMode?: boolean;
+    readonly openaiCandidateV7?: boolean;
+    readonly openaiCandidateV8?: boolean;
+  },
 ): McpSurfaceComposition {
-  return { openaiMode, groupedMode, includeDynamicResources: true, claudeMode, googleMode, museMode };
+  return {
+    openaiMode,
+    ...(extra?.openaiCandidateV7 ? { openaiCandidateV7: true } : {}),
+    ...(extra?.openaiCandidateV8 ? { openaiCandidateV8: true } : {}),
+    groupedMode,
+    includeDynamicResources: true,
+    claudeMode,
+    ...(extra?.claudeCandidateNext ? { claudeCandidateNext: true } : {}),
+    ...(extra?.mcpAppsMode ? { mcpAppsMode: true } : {}),
+    googleMode,
+    museMode,
+  };
 }
 
 export function remoteMcpSurfaceComposition(
@@ -53,8 +80,51 @@ export function remoteMcpSurfaceComposition(
   claudeMode = false,
   googleMode = false,
   museMode = false,
+  extra?: {
+    readonly claudeCandidateNext?: boolean;
+    readonly mcpAppsMode?: boolean;
+    readonly openaiCandidateV7?: boolean;
+    readonly openaiCandidateV8?: boolean;
+  },
 ): McpSurfaceComposition {
-  return { openaiMode, groupedMode, includeDynamicResources: false, claudeMode, googleMode, museMode };
+  return {
+    openaiMode,
+    ...(extra?.openaiCandidateV7 ? { openaiCandidateV7: true } : {}),
+    ...(extra?.openaiCandidateV8 ? { openaiCandidateV8: true } : {}),
+    groupedMode,
+    includeDynamicResources: false,
+    claudeMode,
+    ...(extra?.claudeCandidateNext ? { claudeCandidateNext: true } : {}),
+    ...(extra?.mcpAppsMode ? { mcpAppsMode: true } : {}),
+    googleMode,
+    museMode,
+  };
+}
+
+/**
+ * Output privacy boundary shared by EVERY profile (default stdio, remote full
+ * host, and the reviewed profiles, which add their own stricter redaction).
+ * Installed before every other registerTool/registerResource wrapper this
+ * composition adds, so it wraps outermost: it runs last on every result, after
+ * demo stamping, grouped exposure and profile projection, right before the SDK
+ * validates and sends it. Hosts must not wrap these methods before calling
+ * registerMcpSurface (stdio index.ts and the remote Worker do not).
+ */
+function installOutputPolicyBoundary(server: McpServer): void {
+  const registerTool = server.registerTool.bind(server);
+  server.registerTool = ((name: string, config: unknown, handler: (...args: unknown[]) => unknown) =>
+    registerTool(name, config as Parameters<typeof registerTool>[1], (async (...args: unknown[]) => {
+      const rawResult = await handler(...args);
+      return measureRuntimeStageSync("policy_redaction", name, () => redactPolicyOutput(rawResult));
+    }) as Parameters<typeof registerTool>[2])) as typeof server.registerTool;
+
+  const registerResource = server.registerResource.bind(server) as (...args: unknown[]) => unknown;
+  server.registerResource = ((...args: unknown[]) => {
+    const read = args[args.length - 1];
+    if (typeof read !== "function") return registerResource(...args);
+    return registerResource(...args.slice(0, -1), async (...readArgs: unknown[]) =>
+      redactPolicyOutput(await (read as (...a: unknown[]) => unknown)(...readArgs)));
+  }) as typeof server.registerResource;
 }
 
 export function registerMcpSurface(
@@ -66,6 +136,22 @@ export function registerMcpSurface(
   if (activeModes > 1) {
     throw new Error("FRIHET_OPENAI_MODE, FRIHET_CLAUDE_MODE, FRIHET_GOOGLE_MODE, and FRIHET_MUSE_MODE are mutually exclusive");
   }
+  if (options.mcpAppsMode && activeModes > 0) {
+    throw new Error("FRIHET_MCP_APPS cannot be combined with reviewed/restricted connector profiles");
+  }
+  if (options.openaiCandidateV7 && !options.openaiMode) {
+    throw new Error("FRIHET_OPENAI_CANDIDATE_V7 requires FRIHET_OPENAI_MODE=true");
+  }
+  if (options.openaiCandidateV7 && options.groupedMode) {
+    throw new Error("FRIHET_OPENAI_CANDIDATE_V7 cannot be combined with grouped tool mode");
+  }
+  if (options.openaiCandidateV8 && !options.openaiMode) {
+    throw new Error("FRIHET_OPENAI_CANDIDATE_V8 requires FRIHET_OPENAI_MODE=true");
+  }
+  if (options.openaiCandidateV8 && options.groupedMode) {
+    throw new Error("FRIHET_OPENAI_CANDIDATE_V8 cannot be combined with grouped tool mode");
+  }
+  installOutputPolicyBoundary(server);
   if (options.claudeMode) {
     // Directory reads annotations.title. Install before grouped discovery eagerly
     // registers its meta-tools, and clone annotations to preserve shared hints.
@@ -133,7 +219,14 @@ export function registerMcpSurface(
       });
     }
   } else if (options.openaiMode) {
-    applyOpenAIProfile(server);
+    applyOpenAIProfile(
+      server,
+      options.openaiCandidateV8
+        ? { candidateVersion: "v8", client }
+        : options.openaiCandidateV7
+          ? { candidateVersion: "v7" }
+          : undefined,
+    );
   }
 
   if (!options.openaiMode && !options.googleMode && !options.museMode) {
@@ -148,8 +241,31 @@ export function registerMcpSurface(
     applyMuseProfile(server);
   }
 
+  // Profile wrappers above may delete withheld keys in place. Apply the same
+  // policy again closest to the handlers, while those keys still exist, so
+  // their copies in free-text fields and text blocks are scrubbed too.
+  installOutputPolicyBoundary(server);
+  // Last wrapper installed = first to see each tool: guarded tools gain/verify
+  // their `confirm` interlock before discovery or profiles read the schema. The
+  // reviewed OpenAI and preview.5 Claude descriptors stay frozen unless
+  // `claudeCandidateNext: true` unlocks the next (#333) Claude candidate.
+  if (!options.openaiMode && (!options.claudeMode || options.claudeCandidateNext === true)) {
+    applyEffectPolicy(server);
+  }
   registerAllTools(server, client);
+  if (options.openaiMode && (options.openaiCandidateV7 || options.openaiCandidateV8)) {
+    registerOpenAI103CandidateTools(server, client);
+  }
+  if (options.openaiMode && options.openaiCandidateV8) {
+    registerOpenAI105CandidateTools(server, client);
+    registerMcpApps(server, client, {
+      excludeSurfaces: new Set(["reconciliation-review"]),
+    });
+  }
   applyFiscalAliases(server);
+  if (options.mcpAppsMode) {
+    registerMcpApps(server, client);
+  }
   registerAllResources(server, options.includeDynamicResources ? client : undefined);
   registerAllPrompts(server);
 }

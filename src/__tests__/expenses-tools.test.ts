@@ -320,3 +320,38 @@ describe("create_expense — registration and handler contract (#1062)", () => {
     assert.equal(sc.paidDate, "2026-03-15");
   });
 });
+
+describe("delete_expense — 409 ledger/booked/billed guidance (#4232)", () => {
+  test("description documents 409 restriction for ledger-posted and booked expenses", () => {
+    const server = new StubMcpServer();
+    const client = { deleteExpense: async () => undefined } as unknown as IFrihetClient;
+    registerExpenseTools(server as unknown as Parameters<typeof registerExpenseTools>[0], client);
+    const desc = String(server.tools.get("delete_expense")?.config.description ?? "");
+    assert.match(desc, /general ledger/i);
+    assert.match(desc, /409/);
+    assert.match(desc, /web app/i);
+    assert.match(desc, /libro diario/i);
+  });
+
+  test("409 EXPENSE_LEDGER_POSTED_NOT_DELETABLE surfaces static remediation without backend leakage", async () => {
+    const { FrihetApiError } = await import("../client.js");
+    const server = new StubMcpServer();
+    const client = {
+      deleteExpense: async () => {
+        throw new FrihetApiError(
+          409,
+          "EXPENSE_LEDGER_POSTED_NOT_DELETABLE",
+          "PRIVATE_internal_msg",
+          "PRIVATE_internal_detail",
+        );
+      },
+    } as unknown as IFrihetClient;
+    registerExpenseTools(server as unknown as Parameters<typeof registerExpenseTools>[0], client);
+    const result = await server.tools.get("delete_expense")!.handler({ id: "exp_posted" });
+    assert.equal(result.isError, true);
+    const text = result.content[0]!.text;
+    assert.match(text, /general ledger/i);
+    assert.match(text, /Frihet web app/i);
+    assert.doesNotMatch(text, /PRIVATE_/);
+  });
+});

@@ -19,7 +19,7 @@ export interface IFrihetClient {
   // Invoices
   listInvoices(params?: { limit?: number; offset?: number; after?: string; fields?: string; status?: string; from?: string; to?: string; clientId?: string; seriesId?: string }): Promise<PaginatedResponse<Record<string, unknown>>>;
   getInvoice(id: string): Promise<Record<string, unknown>>;
-  createInvoice(data: Record<string, unknown>): Promise<Record<string, unknown>>;
+  createInvoice(data: Record<string, unknown>, idempotencyKey?: string): Promise<Record<string, unknown>>;
   updateInvoice(id: string, data: Record<string, unknown>): Promise<Record<string, unknown>>;
   /**
    * Resolves to the soft-cancel payload when the backend answered 200 (non-draft

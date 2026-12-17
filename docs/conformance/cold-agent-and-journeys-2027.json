@@ -1,0 +1,1406 @@
+{
+  "benchmarkVersion": "2027-wave3",
+  "measurementBoundary": "in_memory_mcp_sdk_plus_stateful_erp_worker_qa_excludes_wan_oauth_roundtrips",
+  "costModel": {
+    "tokenEstimationMethod": "utf8_bytes_divided_by_4_ceil",
+    "referenceRateUsdPer1kTokens": 0.003
+  },
+  "fri260ColdAgent24": {
+    "baselineReference": {
+      "issue": "FRI-260",
+      "withoutDocsCompleted": 1,
+      "totalTasks": 24,
+      "withDocsTargetCompleted": 22,
+      "scoreOutOf10Target": 9
+    },
+    "totalTasks": 24,
+    "completedWithoutHelp": 24,
+    "firstCallAccurate": 21,
+    "firstCallAccuracyPct": 87.5,
+    "scoreOutOf10": 10,
+    "contradictionsCount": 0,
+    "contradictions": [],
+    "avgDiscoveryBytesPerTask": 9054,
+    "avgDiscoveryTokensPerTask": 2264,
+    "discovery": {
+      "totalTasks": 24,
+      "top1Accurate": 21,
+      "top1AccuracyPct": 87.5,
+      "top3Resolved": 24,
+      "contradictionsCount": 0,
+      "contradictions": []
+    },
+    "profileAvailability": {
+      "totalTasks": 24,
+      "full168Count": 24,
+      "claudeCount": 22,
+      "openaiV8Count": 14,
+      "openaiV7LiveCount": 13,
+      "demo106ReadOnlyCount": 10,
+      "openaiV8OutOfScopeTasks": [
+        {
+          "taskId": "CA-02",
+          "resolvedTool": "get_monthly_summary",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-06",
+          "resolvedTool": "get_invoice_pdf",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-09",
+          "resolvedTool": "duplicate_invoice",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-10",
+          "resolvedTool": "create_credit_note",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-11",
+          "resolvedTool": "list_recurring_invoices",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-12",
+          "resolvedTool": "get_time_summary",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-21",
+          "resolvedTool": "list_bank_accounts",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-22",
+          "resolvedTool": "match_transaction_to_invoice",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-23",
+          "resolvedTool": "get_modelo_303_summary",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        },
+        {
+          "taskId": "CA-24",
+          "resolvedTool": "list_webhooks",
+          "reason": "Outside reviewed 52-tool v8 surface (available on full 168-tool / Claude profiles)."
+        }
+      ]
+    },
+    "simulatedExecution": {
+      "tasksExecuted": 24,
+      "tasksVerified": 24,
+      "semanticOracleCount": 24,
+      "semanticVerificationResults": [
+        {
+          "taskId": "CA-01",
+          "invokedTool": "get_business_context",
+          "wireBytes": 3004,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-02",
+          "invokedTool": "review_today",
+          "wireBytes": 6203,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-03",
+          "invokedTool": "list_invoices",
+          "wireBytes": 18867,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-04",
+          "invokedTool": "search_invoices",
+          "wireBytes": 3871,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-05",
+          "invokedTool": "get_invoice",
+          "wireBytes": 1285,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-06",
+          "invokedTool": "get_invoice_pdf",
+          "wireBytes": 374,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-07",
+          "invokedTool": "get_invoice_payment_link",
+          "wireBytes": 1248,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-08",
+          "invokedTool": "create_invoice",
+          "wireBytes": 1287,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-09",
+          "invokedTool": "duplicate_invoice",
+          "wireBytes": 1541,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-10",
+          "invokedTool": "create_credit_note",
+          "wireBytes": 908,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-11",
+          "invokedTool": "list_recurring_invoices",
+          "wireBytes": 4129,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-12",
+          "invokedTool": "list_time_entries",
+          "wireBytes": 3087,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-13",
+          "invokedTool": "list_quotes",
+          "wireBytes": 5412,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-14",
+          "invokedTool": "create_quote",
+          "wireBytes": 891,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-15",
+          "invokedTool": "list_expenses",
+          "wireBytes": 9662,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-16",
+          "invokedTool": "create_expense",
+          "wireBytes": 877,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-17",
+          "invokedTool": "list_clients",
+          "wireBytes": 5998,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-18",
+          "invokedTool": "create_client",
+          "wireBytes": 728,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-19",
+          "invokedTool": "list_vendors",
+          "wireBytes": 2247,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-20",
+          "invokedTool": "list_products",
+          "wireBytes": 6305,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-21",
+          "invokedTool": "list_bank_accounts",
+          "wireBytes": 1207,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-22",
+          "invokedTool": "review_reconciliation",
+          "wireBytes": 2971,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-23",
+          "invokedTool": "get_modelo_303_summary",
+          "wireBytes": 476,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        },
+        {
+          "taskId": "CA-24",
+          "invokedTool": "list_webhooks",
+          "wireBytes": 39,
+          "passed": true,
+          "reason": "semantic_oracle_verified"
+        }
+      ],
+      "allVerified": true,
+      "executionPayloadBytes": 82617,
+      "executionTokens": 20655,
+      "recoveryCases": [
+        {
+          "id": "403_scope_step_up",
+          "passed": true
+        },
+        {
+          "id": "401_refresh_resume",
+          "passed": true
+        },
+        {
+          "id": "409_cas_conflict",
+          "passed": true
+        }
+      ],
+      "stageLatencyStats": {
+        "totalSamples": 48,
+        "stages": {
+          "auth_session": {
+            "count": 0,
+            "errorCount": 0,
+            "coldCount": 0,
+            "warmCount": 0,
+            "p50Ms": 0,
+            "p95Ms": 0,
+            "coldP95Ms": null,
+            "warmP95Ms": null,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "upstream_api": {
+            "count": 24,
+            "errorCount": 0,
+            "coldCount": 1,
+            "warmCount": 23,
+            "p50Ms": 0.5094160000001011,
+            "p95Ms": 7.07591699999989,
+            "coldP95Ms": 7.772875000000113,
+            "warmP95Ms": 2.838707999999997,
+            "totalMs": 33.04675100000054,
+            "maxMs": 7.772875000000113
+          },
+          "domain_fiscal_transform": {
+            "count": 0,
+            "errorCount": 0,
+            "coldCount": 0,
+            "warmCount": 0,
+            "p50Ms": 0,
+            "p95Ms": 0,
+            "coldP95Ms": null,
+            "warmP95Ms": null,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "policy_redaction": {
+            "count": 0,
+            "errorCount": 0,
+            "coldCount": 0,
+            "warmCount": 0,
+            "p50Ms": 0,
+            "p95Ms": 0,
+            "coldP95Ms": null,
+            "warmP95Ms": null,
+            "totalMs": 0,
+            "maxMs": 0
+          },
+          "mcp_wire_serialize": {
+            "count": 24,
+            "errorCount": 0,
+            "coldCount": 1,
+            "warmCount": 23,
+            "p50Ms": 0.005374999999958163,
+            "p95Ms": 0.03291699999999764,
+            "coldP95Ms": 0.03291699999999764,
+            "warmP95Ms": 0.027458000000024185,
+            "totalMs": 0.2570450000000619,
+            "maxMs": 0.040124999999989086
+          }
+        },
+        "dominantStage": "upstream_api"
+      },
+      "contextCacheEfficiency": {
+        "hits": 1,
+        "misses": 1,
+        "coalesced": 0,
+        "invalidations": 0,
+        "hitRatePct": 50
+      }
+    },
+    "externalOutOfProcessStdioEval": {
+      "spawnCommand": "node dist/index.js",
+      "envFlags": [
+        "FRIHET_DEMO=1"
+      ],
+      "transport": "stdio",
+      "toolCountObserved": 168,
+      "stepsRequested": 5,
+      "stepsSucceeded": 5,
+      "passed": true,
+      "payloadBytesTotal": 22231,
+      "coldProcessSessionMs": 419.906,
+      "steps": [
+        {
+          "toolName": "get_business_context",
+          "passed": true,
+          "bytes": 3004
+        },
+        {
+          "toolName": "list_clients",
+          "passed": true,
+          "bytes": 5996
+        },
+        {
+          "toolName": "list_invoices",
+          "passed": true,
+          "bytes": 9136
+        },
+        {
+          "toolName": "list_quotes",
+          "passed": true,
+          "bytes": 3341
+        },
+        {
+          "toolName": "get_quarterly_taxes",
+          "passed": true,
+          "bytes": 754
+        }
+      ]
+    },
+    "verificationLayers": {
+      "discovery": {
+        "passed": 24,
+        "total": 24,
+        "top1Accurate": 21
+      },
+      "profileAvailability": {
+        "fullProfileAvailable": 24,
+        "claudeProfileAvailable": 22,
+        "openaiV8Available": 14,
+        "openaiV8OutOfScope": 10
+      },
+      "execution": {
+        "tasksExecuted": 24
+      },
+      "semanticOutcomeVerification": {
+        "tasksSemanticVerified": 24,
+        "total": 24,
+        "recoveryCasesPassed": 3,
+        "oracleCriteria": "Independent semantic predicates + stateful write/readback & idempotency checks (never wireBytes > 10)"
+      },
+      "hostVerificationBoundary": {
+        "hostMode": "in_memory_and_local_stdio_protocol_only",
+        "liveExternalHostClaimed": false,
+        "externalStdioStepsSucceeded": 5
+      }
+    },
+    "costAndContext": {
+      "discoveryBytesTotal": 217296,
+      "discoveryTokens": 54324,
+      "executionBytesTotal": 82617,
+      "executionTokens": 20655,
+      "estimatedCombinedCostUsd": 0.224937,
+      "v8SchemaBytes": 263101,
+      "demo29SchemaBytes": 183813
+    },
+    "tasks": [
+      {
+        "id": "CA-01",
+        "category": "onboarding",
+        "top1Tool": "get_business_context",
+        "resolvedTool": "get_business_context",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 8632
+      },
+      {
+        "id": "CA-02",
+        "category": "ui_today",
+        "top1Tool": "get_monthly_summary",
+        "resolvedTool": "get_monthly_summary",
+        "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 8957
+      },
+      {
+        "id": "CA-03",
+        "category": "invoices_read",
+        "top1Tool": "list_invoices",
+        "resolvedTool": "list_invoices",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 8614
+      },
+      {
+        "id": "CA-04",
+        "category": "invoices_search",
+        "top1Tool": "search_invoices",
+        "resolvedTool": "search_invoices",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 9608
+      },
+      {
+        "id": "CA-05",
+        "category": "invoices_detail",
+        "top1Tool": "list_invoices",
+        "resolvedTool": "get_invoice",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
+        "top1Hit": false,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 7901
+      },
+      {
+        "id": "CA-06",
+        "category": "invoices_pdf",
+        "top1Tool": "get_invoice_pdf",
+        "resolvedTool": "get_invoice_pdf",
+        "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": false,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 9072
+      },
+      {
+        "id": "CA-07",
+        "category": "invoices_payment_link",
+        "top1Tool": "get_invoice_payment_link",
+        "resolvedTool": "get_invoice_payment_link",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": false,
+          "openaiV8_52": true,
+          "openaiV7_37": false,
+          "demo106_29": true
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 8698
+      },
+      {
+        "id": "CA-08",
+        "category": "invoices_create",
+        "top1Tool": "create_invoice",
+        "resolvedTool": "create_invoice",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": false
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 13912
+      },
+      {
+        "id": "CA-09",
+        "category": "invoices_duplicate",
+        "top1Tool": "duplicate_invoice",
+        "resolvedTool": "duplicate_invoice",
+        "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 9846
+      },
+      {
+        "id": "CA-10",
+        "category": "credit_note",
+        "top1Tool": "create_credit_note",
+        "resolvedTool": "create_credit_note",
+        "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 10695
+      },
+      {
+        "id": "CA-11",
+        "category": "monthly_billing",
+        "top1Tool": "get_recurring_invoice",
+        "resolvedTool": "list_recurring_invoices",
+        "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
+        "top1Hit": false,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 8590
+      },
+      {
+        "id": "CA-12",
+        "category": "time_tracking",
+        "top1Tool": "get_time_summary",
+        "resolvedTool": "get_time_summary",
+        "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 8812
+      },
+      {
+        "id": "CA-13",
+        "category": "quotes_read",
+        "top1Tool": "list_quotes",
+        "resolvedTool": "list_quotes",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 8695
+      },
+      {
+        "id": "CA-14",
+        "category": "quotes_create",
+        "top1Tool": "create_quote",
+        "resolvedTool": "create_quote",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": false
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 11162
+      },
+      {
+        "id": "CA-15",
+        "category": "expenses_read",
+        "top1Tool": "list_expenses",
+        "resolvedTool": "list_expenses",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 8268
+      },
+      {
+        "id": "CA-16",
+        "category": "expenses_create",
+        "top1Tool": "create_expense",
+        "resolvedTool": "create_expense",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": false
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 8705
+      },
+      {
+        "id": "CA-17",
+        "category": "clients_read",
+        "top1Tool": "global_search",
+        "resolvedTool": "list_clients",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
+        "top1Hit": false,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 7968
+      },
+      {
+        "id": "CA-18",
+        "category": "clients_create",
+        "top1Tool": "create_client",
+        "resolvedTool": "create_client",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": false
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 8196
+      },
+      {
+        "id": "CA-19",
+        "category": "vendors_read",
+        "top1Tool": "list_vendors",
+        "resolvedTool": "list_vendors",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 7883
+      },
+      {
+        "id": "CA-20",
+        "category": "products_read",
+        "top1Tool": "list_products",
+        "resolvedTool": "list_products",
+        "availableOnV8": true,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": true,
+          "openaiV7_37": true,
+          "demo106_29": true
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 8245
+      },
+      {
+        "id": "CA-21",
+        "category": "banking_read",
+        "top1Tool": "list_bank_accounts",
+        "resolvedTool": "list_bank_accounts",
+        "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 8236
+      },
+      {
+        "id": "CA-22",
+        "category": "reconciliation",
+        "top1Tool": "match_transaction_to_invoice",
+        "resolvedTool": "match_transaction_to_invoice",
+        "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 9371
+      },
+      {
+        "id": "CA-23",
+        "category": "taxes_iva",
+        "top1Tool": "get_modelo_303_summary",
+        "resolvedTool": "get_modelo_303_summary",
+        "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 9355
+      },
+      {
+        "id": "CA-24",
+        "category": "webhooks_read",
+        "top1Tool": "list_webhooks",
+        "resolvedTool": "list_webhooks",
+        "availableOnV8": false,
+        "availableOn": {
+          "full168": true,
+          "claude132": true,
+          "openaiV8_52": false,
+          "openaiV7_37": false,
+          "demo106_29": false
+        },
+        "top1Hit": true,
+        "top3Hit": true,
+        "readOnlyRespected": true,
+        "schemaOk": true,
+        "passed": true,
+        "bytes": 7875
+      }
+    ]
+  },
+  "benchmarkV2Taxonomy": {
+    "schemaVersion": "2027-benchmark-v2-taxonomy",
+    "unassistedDiscovery": {
+      "oracleLeakageInToolChoice": false,
+      "solverFallbackToExpectedTools": false,
+      "totalTasks": 24,
+      "strictTop1AccurateCount": 21,
+      "strictTop1AccuracyPct": 87.5,
+      "strictUnassistedCompletedCount": 21,
+      "tasks": [
+        {
+          "id": "CA-01",
+          "strictTop1Tool": "get_business_context",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-02",
+          "strictTop1Tool": "get_monthly_summary",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-03",
+          "strictTop1Tool": "list_invoices",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-04",
+          "strictTop1Tool": "search_invoices",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-05",
+          "strictTop1Tool": "list_invoices",
+          "strictTop1Hit": false,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": false
+        },
+        {
+          "id": "CA-06",
+          "strictTop1Tool": "get_invoice_pdf",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-07",
+          "strictTop1Tool": "get_invoice_payment_link",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-08",
+          "strictTop1Tool": "create_invoice",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-09",
+          "strictTop1Tool": "duplicate_invoice",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-10",
+          "strictTop1Tool": "create_credit_note",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-11",
+          "strictTop1Tool": "get_recurring_invoice",
+          "strictTop1Hit": false,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": false
+        },
+        {
+          "id": "CA-12",
+          "strictTop1Tool": "get_time_summary",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-13",
+          "strictTop1Tool": "list_quotes",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-14",
+          "strictTop1Tool": "create_quote",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-15",
+          "strictTop1Tool": "list_expenses",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-16",
+          "strictTop1Tool": "create_expense",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-17",
+          "strictTop1Tool": "global_search",
+          "strictTop1Hit": false,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": false
+        },
+        {
+          "id": "CA-18",
+          "strictTop1Tool": "create_client",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-19",
+          "strictTop1Tool": "list_vendors",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-20",
+          "strictTop1Tool": "list_products",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-21",
+          "strictTop1Tool": "list_bank_accounts",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-22",
+          "strictTop1Tool": "match_transaction_to_invoice",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-23",
+          "strictTop1Tool": "get_modelo_303_summary",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        },
+        {
+          "id": "CA-24",
+          "strictTop1Tool": "list_webhooks",
+          "strictTop1Hit": true,
+          "readOnlyRespected": true,
+          "strictSchemaOk": true,
+          "strictCompletedUnassisted": true
+        }
+      ],
+      "userPhrased331Corpus": {
+        "totalQueries": 12,
+        "strictTop1Hits": 6,
+        "strictTop3Hits": 10,
+        "queries": [
+          {
+            "id": "UP-01",
+            "locale": "es",
+            "strictTop1Tool": "search_invoices",
+            "strictTop1Hit": false,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-02",
+            "locale": "es",
+            "strictTop1Tool": "list_vendors",
+            "strictTop1Hit": false,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-03",
+            "locale": "es",
+            "strictTop1Tool": "frihet_tax_id_vies_lookup",
+            "strictTop1Hit": false,
+            "strictTop3Hit": false
+          },
+          {
+            "id": "UP-04",
+            "locale": "es",
+            "strictTop1Tool": "delete_invoice",
+            "strictTop1Hit": false,
+            "strictTop3Hit": false
+          },
+          {
+            "id": "UP-05",
+            "locale": "en",
+            "strictTop1Tool": "list_invoices",
+            "strictTop1Hit": true,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-06",
+            "locale": "en",
+            "strictTop1Tool": "get_banking_transaction_suggestions",
+            "strictTop1Hit": false,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-07",
+            "locale": "en",
+            "strictTop1Tool": "get_monthly_summary",
+            "strictTop1Hit": false,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-08",
+            "locale": "en",
+            "strictTop1Tool": "list_quotes",
+            "strictTop1Hit": true,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-09",
+            "locale": "sv",
+            "strictTop1Tool": "list_clients",
+            "strictTop1Hit": true,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-10",
+            "locale": "sv",
+            "strictTop1Tool": "list_invoices",
+            "strictTop1Hit": true,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-11",
+            "locale": "sv",
+            "strictTop1Tool": "create_invoice",
+            "strictTop1Hit": true,
+            "strictTop3Hit": true
+          },
+          {
+            "id": "UP-12",
+            "locale": "sv",
+            "strictTop1Tool": "get_invoice_pdf",
+            "strictTop1Hit": true,
+            "strictTop3Hit": true
+          }
+        ],
+        "strictTop1Pct": 50,
+        "strictTop3Pct": 83.3
+      }
+    },
+    "directedSemanticExecution": {
+      "mode": "oracle_directed_tool_selection_with_independent_semantic_oracles",
+      "oracleConsultedForToolSelection": true,
+      "tasksExecuted": 24,
+      "tasksSemanticVerified": 24,
+      "bogusMutationRejectedCount": 24,
+      "recoveryCasesPassed": 3
+    },
+    "deterministicExternalStdioClient": {
+      "mode": "deterministic_keyword_heuristic_stdio_client",
+      "isRealGeneralistLlm": false,
+      "solverModule": "scripts/blind-solver-agent.mjs",
+      "solverZeroImportsVerified": true,
+      "casesTotal": 10,
+      "casesPassed": 10
+    },
+    "realGeneralistLlmAgents": {
+      "artifactPath": "docs/conformance/multimodel-blind-eval-2027.json",
+      "runnerModule": "scripts/multimodel-generalist-agent-runner.mjs",
+      "runnerZeroOracleVisibility": true,
+      "modelsEvaluated": [
+        "code-fast",
+        "nvidia-nemotron-super",
+        "gemini-lite"
+      ],
+      "novelTasksCount": 12,
+      "totalTrajectories": 36,
+      "semanticVerifiedCount": 32,
+      "semanticPassRatePct": 88.9,
+      "readbackVerified": 6,
+      "readbackExpected": 6,
+      "cjkLeaksDetected": 0
+    }
+  },
+  "toolSchemaFootprint": {
+    "fullCatalog": {
+      "toolCount": 168,
+      "schemaBytes": 398946,
+      "estimatedTokens": 99737
+    },
+    "openaiV8": {
+      "toolCount": 52,
+      "schemaBytes": 263101,
+      "estimatedTokens": 65776,
+      "reductionVsFullPct": 34.1
+    },
+    "demo106ReadOnly": {
+      "declaredAllowlistCount": 29,
+      "matchedToolCount": 29,
+      "schemaBytes": 183813,
+      "estimatedTokens": 45954,
+      "reductionVsFullPct": 53.9
+    },
+    "groupedDiscovery": {
+      "toolCount": 171,
+      "schemaBytes": 354795,
+      "estimatedTokens": 88699,
+      "reductionVsFullPct": 11.1
+    }
+  },
+  "goldenJourneysSummary": {
+    "totalJourneys": 8,
+    "passedJourneys": 8,
+    "allPassed": true,
+    "totalDuplicatesCreated": 0,
+    "maxStepPayloadBytesObserved": 5274,
+    "maxStepPayloadCapBytes": 30000,
+    "totalEstimatedTokens": 9787,
+    "totalEstimatedCostUsd": 0.029361
+  },
+  "goldenJourneys": [
+    {
+      "id": "J1",
+      "name": "Monthly Billing Preparation Center + Batch Idempotency",
+      "hostProfile": "chatgpt",
+      "stepCount": 4,
+      "passed": true,
+      "duplicatesCreated": 0,
+      "humanInterventions": 1,
+      "totalPayloadBytes": 10853,
+      "maxStepBytes": 4514,
+      "estimatedTokens": 2714,
+      "estimatedCostUsd": 0.008142,
+      "p50Ms": 6.27,
+      "p95Ms": 7.485
+    },
+    {
+      "id": "J2",
+      "name": "Partial Batch Failure Recovery (1-of-N) + Closed Period Gate",
+      "hostProfile": "chatgpt",
+      "stepCount": 2,
+      "passed": true,
+      "duplicatesCreated": 0,
+      "humanInterventions": 1,
+      "totalPayloadBytes": 3097,
+      "maxStepBytes": 1571,
+      "estimatedTokens": 775,
+      "estimatedCostUsd": 0.002325,
+      "p50Ms": 1.947,
+      "p95Ms": 1.997
+    },
+    {
+      "id": "J3",
+      "name": "Quote -> Draft Fiscal IGIC/IRPF Precision + Atomic Draft CAS Update",
+      "hostProfile": "chatgpt",
+      "stepCount": 3,
+      "passed": true,
+      "duplicatesCreated": 0,
+      "humanInterventions": 2,
+      "totalPayloadBytes": 3208,
+      "maxStepBytes": 1163,
+      "estimatedTokens": 802,
+      "estimatedCostUsd": 0.002406,
+      "p50Ms": 1.894,
+      "p95Ms": 3.48
+    },
+    {
+      "id": "J4",
+      "name": "Multi-Currency Receivables Collection + Stored Payment Link",
+      "hostProfile": "chatgpt",
+      "stepCount": 3,
+      "passed": true,
+      "duplicatesCreated": 0,
+      "humanInterventions": 0,
+      "totalPayloadBytes": 5025,
+      "maxStepBytes": 2596,
+      "estimatedTokens": 1257,
+      "estimatedCostUsd": 0.003771,
+      "p50Ms": 3.294,
+      "p95Ms": 3.542
+    },
+    {
+      "id": "J5",
+      "name": "Receipt Inbox Duplicate Detection + Verified Expense Creation",
+      "hostProfile": "chatgpt",
+      "stepCount": 3,
+      "passed": true,
+      "duplicatesCreated": 0,
+      "humanInterventions": 1,
+      "totalPayloadBytes": 5411,
+      "maxStepBytes": 3179,
+      "estimatedTokens": 1353,
+      "estimatedCostUsd": 0.004059,
+      "p50Ms": 3.4,
+      "p95Ms": 4.969
+    },
+    {
+      "id": "J6",
+      "name": "Global Context Search + Client Lookup + CRM Activity Note",
+      "hostProfile": "chatgpt",
+      "stepCount": 3,
+      "passed": true,
+      "duplicatesCreated": 0,
+      "humanInterventions": 1,
+      "totalPayloadBytes": 1739,
+      "maxStepBytes": 1020,
+      "estimatedTokens": 435,
+      "estimatedCostUsd": 0.001305,
+      "p50Ms": 1.518,
+      "p95Ms": 1.892
+    },
+    {
+      "id": "J7",
+      "name": "Claude SEP-1865 Visual Reconciliation Review",
+      "hostProfile": "claude",
+      "stepCount": 2,
+      "passed": true,
+      "duplicatesCreated": 0,
+      "humanInterventions": 0,
+      "totalPayloadBytes": 3394,
+      "maxStepBytes": 2971,
+      "estimatedTokens": 849,
+      "estimatedCostUsd": 0.002547,
+      "p50Ms": 1.489,
+      "p95Ms": 2.314
+    },
+    {
+      "id": "J8",
+      "name": "Codex CLI Text-Only Daily Operational Today Brief",
+      "hostProfile": "codex_cli",
+      "stepCount": 2,
+      "passed": true,
+      "duplicatesCreated": 0,
+      "humanInterventions": 0,
+      "totalPayloadBytes": 6408,
+      "maxStepBytes": 5274,
+      "estimatedTokens": 1602,
+      "estimatedCostUsd": 0.004806,
+      "p50Ms": 3.579,
+      "p95Ms": 4.237
+    }
+  ]
+}

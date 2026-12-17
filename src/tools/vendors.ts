@@ -203,9 +203,9 @@ export function registerVendorTools(server: McpServer, client: IFrihetClient): v
       title: "List Vendors",
       description:
         "List all vendors/suppliers with optional pagination and search. " +
-        "Returns contact info, tax IDs, and addresses. " +
+        "Returns contact info and addresses; tax IDs are not included in MCP output. " +
         "/ Lista todos los proveedores con paginacion y busqueda opcional. " +
-        "Devuelve informacion de contacto, NIF/CIF y direcciones.",
+        "Devuelve informacion de contacto y direcciones; el NIF/CIF no se incluye en la salida MCP.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         q: z.string().optional().describe("Search query (name, email, etc.) / Busqueda por texto"),

@@ -181,39 +181,99 @@ export function inspectPublishedArtifact(metadata, tarball, requestedVersion) {
   const optInRegistrationFiles = new Map([
     ['package/dist/mpp-sandbox.js', new Set(['mpp_sandbox_verify_read'])],
     ['package/dist/invoice-payment-link.js', new Set(['get_invoice_payment_link'])],
+    ['package/dist/mcp-apps/register.js', new Set([
+      'review_invoices',
+      'review_reconciliation',
+      'review_expenses',
+      'review_today',
+      'review_monthly_billing',
+    ])],
     ['package/dist/openai-103/openai-expansion-103.js', new Set([
       'get_daily_operational_brief', 'get_business_period_summary',
       'search_clients', 'search_vendors',
     ])],
+    ['package/dist/openai-105/openai-expansion-105.js', new Set([
+      'prepare_monthly_billing_plan', 'update_draft_invoice',
+      'convert_quote_to_draft_invoice', 'clone_invoice_to_draft',
+      'execute_monthly_billing_batch', 'prepare_receivables_collection_review',
+      'prepare_expense_document_inbox', 'search_workspace_context',
+    ])],
   ]);
-  const isServerRegisterToolBindCall = (expr) =>
+  // 3.0.0 added dist/effect-policy.js, which wraps registration through a local
+  // alias of the server: `const target = server; const registerTool =
+  // target.registerTool.bind(target); target.registerTool = (name, config,
+  // handler) => ...; registerTool(name, ...)`. It is the same interception as
+  // the adapters, with receiver `target` instead of `server`, and is accepted
+  // only in this file, only with that receiver, and only when the alias
+  // `const target = server` is declared exactly once in it.
+  const EFFECT_POLICY_FILE = 'package/dist/effect-policy.js';
+  const receiverOf = (path) => (path === EFFECT_POLICY_FILE ? 'target' : 'server');
+  const isInterceptionFile = (path) => adapterFiles.has(path) || path === EFFECT_POLICY_FILE;
+  const countTargetAliases = (source) => {
+    let count = 0;
+    const walk = (n) => {
+      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.name.text === 'target' &&
+          n.initializer && ts.isIdentifier(n.initializer) && n.initializer.text === 'server') count += 1;
+      ts.forEachChild(n, walk);
+    };
+    walk(source);
+    return count;
+  };
+  const isRegisterToolBindCall = (expr, receiver) =>
     Boolean(expr) && ts.isCallExpression(expr) && expr.arguments.length === 1 &&
-    ts.isIdentifier(expr.arguments[0]) && expr.arguments[0].text === 'server' &&
+    ts.isIdentifier(expr.arguments[0]) && expr.arguments[0].text === receiver &&
     ts.isPropertyAccessExpression(expr.expression) && expr.expression.name.text === 'bind' &&
     ts.isPropertyAccessExpression(expr.expression.expression) &&
     expr.expression.expression.name.text === 'registerTool' &&
     ts.isIdentifier(expr.expression.expression.expression) &&
-    expr.expression.expression.expression.text === 'server';
+    expr.expression.expression.expression.text === receiver;
+  // A bare registerTool(...) call in effect-policy.js must sit inside the arrow assigned to `target.registerTool`.
+  const isInsideTargetWrapper = (node) => {
+    for (let n = node.parent; n; n = n.parent) {
+      if (ts.isArrowFunction(n) && ts.isBinaryExpression(n.parent) && n.parent.right === n &&
+          n.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(n.parent.left) &&
+          n.parent.left.name.text === 'registerTool' && ts.isIdentifier(n.parent.left.expression) &&
+          n.parent.left.expression.text === 'target') return isNameConfigHandlerArrow(n);
+    }
+    return false;
+  };
   const isAdapterBoundIdentifier = (path, node) => {
-    if (!adapterFiles.has(path)) return false;
+    if (!isInterceptionFile(path)) return false;
     const parent = node.parent;
     if (ts.isVariableDeclaration(parent) && parent.name === node) {
-      return isServerRegisterToolBindCall(parent.initializer);
+      return isRegisterToolBindCall(parent.initializer, receiverOf(path));
     }
     if (ts.isCallExpression(parent) && parent.expression === node && !parent.questionDotToken) {
       const firstArg = parent.arguments[0];
+      if (path === EFFECT_POLICY_FILE && !isInsideTargetWrapper(parent)) return false;
       return parent.arguments.length === 3 && Boolean(firstArg) && ts.isIdentifier(firstArg) && firstArg.text === 'name';
     }
     return false;
   };
+  const isNameConfigHandlerArrow = (fn) =>
+    ts.isArrowFunction(fn) && fn.parameters.length === 3 &&
+    ['name', 'config', 'handler'].every((expected, i) => ts.isIdentifier(fn.parameters[i].name) && fn.parameters[i].name.text === expected);
   const isAdapterAccess = (path, access) => {
-    if (!adapterFiles.has(path) || !ts.isIdentifier(access.expression) || access.expression.text !== 'server') return false;
+    const receiver = receiverOf(path);
+    if (!isInterceptionFile(path) || !ts.isIdentifier(access.expression) || access.expression.text !== receiver) return false;
     const parent = access.parent;
     if (ts.isTypeOfExpression(parent)) return path === 'package/dist/openai-profile.js';
     if (ts.isBinaryExpression(parent) && parent.left === access && parent.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      if (path === EFFECT_POLICY_FILE) return isNameConfigHandlerArrow(parent.right);
+      // 3.0.0 server-composition.js wraps ONE arrow in a single pair of parentheses
+      // (installOutputPolicyBoundary); accepted only there, only for the exact arrow.
+      if (path === 'package/dist/server-composition.js' && ts.isParenthesizedExpression(parent.right) &&
+          isNameConfigHandlerArrow(parent.right.expression)) return true;
       return ts.isArrowFunction(parent.right) || ts.isFunctionExpression(parent.right);
     }
-    return isServerRegisterToolBindCall(parent?.parent) && parent.name.text === 'bind';
+    if (!isRegisterToolBindCall(parent?.parent, receiver) || parent.name.text !== 'bind') return false;
+    // effect-policy.js: the bound function must be stored as `const registerTool = ...bind(target)`,
+    // never invoked inline or kept under another name.
+    if (path === EFFECT_POLICY_FILE) {
+      const decl = parent.parent.parent;
+      return ts.isVariableDeclaration(decl) && ts.isIdentifier(decl.name) && decl.name.text === 'registerTool' && decl.initializer === parent.parent;
+    }
+    return true;
   };
   for (const [path, bytes] of files) {
     if (!/\.(?:js|mjs|cjs|jsx)$/.test(path)) continue;
@@ -221,6 +281,9 @@ export function inspectPublishedArtifact(metadata, tarball, requestedVersion) {
     const source = ts.createSourceFile(path, bytes.toString('utf8'), ts.ScriptTarget.ES2022, true, ts.ScriptKind.JS);
     if (source.parseDiagnostics.length) throw new Error(`unparseable published JavaScript: ${path}`);
     const unsupported = () => { throw new Error(`unsupported published registerTool shape or location: ${path}`); };
+    if (path === EFFECT_POLICY_FILE && countTargetAliases(source) !== 1) {
+      if (/registerTool/.test(source.text)) unsupported();
+    }
     const visit = (node) => {
       if (ts.isIdentifier(node) && node.text === 'registerTool') {
         const access = node.parent;

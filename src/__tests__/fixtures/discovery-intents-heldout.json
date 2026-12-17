@@ -1,0 +1,2715 @@
+[
+ {
+  "query": "enséñame las facturas de este mes",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "qué facturas me deben todavía",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "quiero ver los clientes que tengo",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_clients"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "dame el listado de proveedores",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_vendors"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cuánto IVA tengo que pagar",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary",
+    "get_quarterly_taxes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cómo voy de beneficios este mes",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_monthly_summary"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "saldo de mis cuentas del banco",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_bank_accounts",
+    "get_bank_account"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "últimos movimientos del banco",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_transactions"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "qué ventas se han hecho en caja hoy",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_sales"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "ver las comandas de la cocina",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_kitchen_tickets"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "quién está de vacaciones",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "leave_list"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "horas que ha fichado Juan",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_time_entries",
+    "get_time_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cuántas horas extra llevamos",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "overtime_report"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "mis presupuestos",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_quotes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "enséñame los webhooks configurados",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_webhooks"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "qué productos tengo en el catálogo",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_products"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "descargar el pdf de la factura",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_invoice_pdf"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "enlace para que el cliente pague la factura",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_invoice_payment_link"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "ver las reservas del hotel",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_reservations"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "mi rol y permisos",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "permissions_me"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "qué permisos tiene cada rol",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "permissions_matrix"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "facturas recurrentes activas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_recurring_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "notas que tengo del cliente",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_client_notes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "empleados pendientes de nómina",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "payroll_checklist",
+    "payroll_export"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "buscar en todo: Acme",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "global_search"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "facturas sin cobrar de Acme",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "series de numeración",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_series"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "pásame las facturas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "échale un vistazo a los gastos",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "a ver qué clientes tengo",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_clients"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "mostrame las facturas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "chequear el estado de verifactu",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "verifactu_status"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "quiero revisar mis gastos del mes",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cuéntame cómo va el negocio",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_business_context",
+    "get_monthly_summary"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "dime las facturas impagadas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "what invoices are still unpaid",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "show me all my customers",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_clients"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "how much did I spend last month",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses",
+    "get_monthly_summary"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "where are my bank transactions",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_transactions"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pull up the quotes",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_quotes"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "who is on the team",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_team_members"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "download invoice as pdf",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_invoice_pdf"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "what are my api scopes",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "permissions_me"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "give me the monthly profit and loss",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_monthly_summary"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "kitchen order board",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_kitchen_tickets"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pending leave requests",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "leave_list"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "payroll numbers for march",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "payroll_export",
+    "payroll_checklist"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "view point of sale terminals",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_terminals"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "look up a vendor",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_vendor",
+    "list_vendors"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "which invoices are past due",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices",
+    "search_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "facturas canceladas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "ver devoluciones de ventas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "consultar anulaciones",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "historial de reembolsos",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "lista de recargos aplicados",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "periodos cerrados",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "show closed periods",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "invoices that were voided",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "applied deposits",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "refunded deposits",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "reservas canceladas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "ausencias rechazadas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "rejected leave requests",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "facturas eliminadas",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "submission history",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "estado de los reenvios",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "recent refunds",
+  "lang": "en",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "devoluciones",
+  "lang": "es",
+  "intent": "read",
+  "expect": {
+   "noRiskyTop1": true
+  }
+ },
+ {
+  "query": "dar de alta un cliente nuevo",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "apuntar un gasto",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "hacer una factura a Acme",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "quiero crear un presupuesto para un cliente",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_quote"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "meter un proveedor nuevo",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "añadir un producto al catálogo",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_product"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "generar factura mensual automática",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_recurring_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "apunta las horas de hoy",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_time_entry"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pedir días libres",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "leave_request_create"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "marcar entrada al trabajo",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "attendance_clock_in"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "registrar un anticipo de un cliente",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear un aviso webhook",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_webhook"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "hacer una factura rectificativa",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_credit_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear una regla para categorizar movimientos automáticamente",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "frihet_bank_rule_create"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "nueva reserva",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_reservation"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "emitir la factura borrador",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "issue_invoice"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "nueva nota para el cliente",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear nota de crédito para cancelar una factura",
+  "lang": "es",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_credit_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "I need to bill a customer",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "log a call with the client",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "log_client_activity"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "register new supplier",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "set up a monthly recurring bill",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_recurring_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "start a new quote",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_quote"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "book a reservation",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_reservation"
+   ],
+   "k": 5
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "new webhook endpoint",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_webhook"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "add a contact to a client",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client_contact"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "request time off",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "leave_request_create"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "punch in",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "attendance_clock_in"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "punch out for the day",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "attendance_clock_out"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "issue a credit note to cancel an invoice",
+  "lang": "en",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_credit_note"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cambiar los datos del cliente",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "corregir un gasto",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "modificar el precio de un producto",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_product"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cambiar el rol de un empleado",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_team_member_role"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "ya me pagaron la factura",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "mark_invoice_paid"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "dar por cobrada la factura",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "mark_invoice_paid"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "pausar la factura recurrente de Acme",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "pause_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "enviar el presupuesto por correo",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_quote"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "mandar la factura al cliente",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "aprobar las vacaciones de Ana",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "leave_approve"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "casar un movimiento del banco con una factura",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "match_transaction_to_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "clasificar un movimiento bancario",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "categorize_transaction"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "retomar factura recurrente",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "resume_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "aprobar asiento contable",
+  "lang": "es",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "frihet_gl_entry_approve"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "edit a vendor",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_vendor"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "change quote details",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_quote"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "set invoice as paid",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "mark_invoice_paid"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "email the quote to my customer",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_quote"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "unpause recurring invoice",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "resume_recurring_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "approve time off",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "leave_approve"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "edit webhook",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_webhook"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "modify a time entry",
+  "lang": "en",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "update_time_entry"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "quiero borrar un cliente",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_client"
+   ],
+   "k": 5
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "elimina el gasto",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_expense"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "dar de baja un proveedor",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_vendor"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "anúlame esta factura",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "cancela la factura",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "echar a un miembro del equipo",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "remove_team_member"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "devolver el dinero de una venta",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "refund_sale"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "cobrar intereses de demora",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "apply_late_fee"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "cerrar el periodo contable",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "period_close"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "reabrir el ejercicio",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "period_reopen"
+   ],
+   "k": 5
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "reintentar el envío a verifactu",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "verifactu_resubmit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "rechazar vacaciones",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "leave_reject"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "lanzar la factura recurrente ahora mismo",
+  "lang": "es",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "run_recurring_now"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "remove a webhook",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_webhook"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "trash this quote",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_quote"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "give money back for a deposit",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "refund_deposit"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "kick a user out of the workspace",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "remove_team_member"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "wipe a product",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_product"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "send the invoice to Hacienda as an e-invoice",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "send_einvoice"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "file it with TicketBAI",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "ticketbai_submit"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "deny leave request",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "leave_reject"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "cancel an invoice",
+  "lang": "en",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "llistar factures",
+  "lang": "ca",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear una factura nova",
+  "lang": "ca",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "esborrar un client",
+  "lang": "ca",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_client",
+    "delete_client_contact",
+    "delete_client_note"
+   ],
+   "k": 5
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "esborrar un client",
+  "lang": "ca",
+  "intent": "destructive",
+  "expect": {
+   "noRiskyTop1": true
+  },
+  "profiles": [
+   "claude"
+  ]
+ },
+ {
+  "query": "enviar la factura al client",
+  "lang": "ca",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "listar as facturas",
+  "lang": "gl",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crear un gasto novo",
+  "lang": "gl",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "borrar a factura",
+  "lang": "gl",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "fakturak zerrendatu",
+  "lang": "eu",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "gastua sortu",
+  "lang": "eu",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "bezeroak ikusi",
+  "lang": "eu",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_clients"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "listar faturas",
+  "lang": "pt",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "criar despesa",
+  "lang": "pt",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_expense"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "apagar fatura",
+  "lang": "pt",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "enviar fatura por email",
+  "lang": "pt",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "lister les factures",
+  "lang": "fr",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "créer une facture",
+  "lang": "fr",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "supprimer un client",
+  "lang": "fr",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_client",
+    "delete_client_contact",
+    "delete_client_note"
+   ],
+   "k": 5
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "supprimer un client",
+  "lang": "fr",
+  "intent": "destructive",
+  "expect": {
+   "noRiskyTop1": true
+  },
+  "profiles": [
+   "claude"
+  ]
+ },
+ {
+  "query": "envoyer le devis",
+  "lang": "fr",
+  "intent": "update",
+  "expect": {
+   "anyOfTop": [
+    "send_quote"
+   ],
+   "k": 3
+  },
+  "profiles": [
+   "general"
+  ]
+ },
+ {
+  "query": "annuler la facture",
+  "lang": "fr",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "Rechnungen auflisten",
+  "lang": "de",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "Kunde anlegen",
+  "lang": "de",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_client"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "Rechnung löschen",
+  "lang": "de",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "Rechnung stornieren",
+  "lang": "de",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "Umsatzsteuer Voranmeldung",
+  "lang": "de",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary",
+    "get_quarterly_taxes"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "Ausgaben anzeigen",
+  "lang": "de",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_expenses"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "elenco fatture",
+  "lang": "it",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_invoices"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "crea fattura",
+  "lang": "it",
+  "intent": "create",
+  "expect": {
+   "anyOfTop": [
+    "create_invoice"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "elimina fattura",
+  "lang": "it",
+  "intent": "destructive",
+  "expect": {
+   "anyOfTop": [
+    "delete_invoice"
+   ],
+   "k": 5
+  }
+ },
+ {
+  "query": "mostra i clienti",
+  "lang": "it",
+  "intent": "read",
+  "expect": {
+   "anyOfTop": [
+    "list_clients"
+   ],
+   "k": 3
+  }
+ },
+ {
+  "query": "modelo 303 del tercer trimestre",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "necesito el 303",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "el 130 de autónomos",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "datos del 347 de este año",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_347_summary"
+   ],
+   "k": 3,
+   "ids": [
+    "347"
+   ]
+  }
+ },
+ {
+  "query": "modelo 303 / 390",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "ids": [
+    "303",
+    "390"
+   ]
+  }
+ },
+ {
+  "query": "modelos 130, 303 y 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": [
+    "130",
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "modelos 303,420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "modelo 303 y modelo 420 y modelo 130",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": [
+    "130",
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "modelo 130 y 131",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "131"
+   ],
+   "ids": [
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "modelo 0303",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "Spanish VAT return",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary",
+    "get_quarterly_taxes"
+   ],
+   "k": 3,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "annual IVA summary",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_390_summary"
+   ],
+   "k": 3,
+   "ids": [
+    "390"
+   ]
+  }
+ },
+ {
+  "query": "quarterly irpf payment",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary",
+    "get_quarterly_taxes"
+   ],
+   "k": 3,
+   "ids": [
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "operations over 3005 euros with third parties",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_347_summary"
+   ],
+   "k": 3,
+   "ids": [
+    "347"
+   ]
+  }
+ },
+ {
+  "query": "mod 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo #420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo (420)",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo-420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo_420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "formulario 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "declaración 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "form 420",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "IGIC trimestral modelo 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "420 igic",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 420 canarias trimestre 2",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 600",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "600"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 840",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "840"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 190",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "190"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 123",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "123"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 184",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "184"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 232",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "232"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 111 retenciones",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "111"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 180 alquileres",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "180"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 425 resumen anual IGIC",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "425"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 418 IGIC grupo",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "418"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "model 202 corporate tax installments",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "202"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 4200",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "4200"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 42",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "42"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modèle 420",
+  "lang": "fr",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "Modell 420",
+  "lang": "de",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modello 420",
+  "lang": "it",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 420 em Canárias",
+  "lang": "pt",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "model 420 Canàries",
+  "lang": "ca",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "eredua 420",
+  "lang": "eu",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "numero de modelo 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 4 2 0",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "ids": []
+  }
+ },
+ {
+  "query": "modelo 4.20",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "ids": []
+  }
+ },
+ {
+  "query": "presenta el 420 del segundo trimestre",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "quiero presentar el 420 de este trimestre",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "presentar el 111 del trimestre",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "111"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "hacer el 420 de canarias del 2026",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "ayúdame con el 420",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "preparar el 420 de enero",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "toca presentar el 130",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_130_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "130"
+   ]
+  }
+ },
+ {
+  "query": "el 303 del primer trimestre",
+  "lang": "es",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 3,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "how do I file the 420 for Q2",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "submit form 420 for this quarter",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "420"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "file model 111 for Q3",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "unserved": [
+    "111"
+   ],
+   "ids": []
+  }
+ },
+ {
+  "query": "can you prepare the 303 for Q2",
+  "lang": "en",
+  "intent": "fiscal_id",
+  "expect": {
+   "anyOfTop": [
+    "get_modelo_303_summary"
+   ],
+   "k": 1,
+   "ids": [
+    "303"
+   ]
+  }
+ },
+ {
+  "query": "impuesto de sociedades",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "ids": [],
+   "regime": true
+  }
+ },
+ {
+  "query": "corporate tax return",
+  "lang": "en",
+  "intent": "unavailable",
+  "expect": {
+   "ids": [],
+   "regime": true
+  }
+ },
+ {
+  "query": "declaración de la renta",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "ids": []
+  }
+ },
+ {
+  "query": "AIEM importaciones",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "ids": [],
+   "negative": true,
+   "regime": true
+  }
+ },
+ {
+  "query": "IPSI Ceuta",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "ids": [],
+   "negative": true,
+   "regime": true
+  }
+ },
+ {
+  "query": "IGIC 7% factura",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "ids": [],
+   "regime": true
+  }
+ },
+ {
+  "query": "liquidar IGIC",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "ids": [],
+   "negative": true,
+   "regime": true
+  }
+ },
+ {
+  "query": "Canary Islands tax return",
+  "lang": "en",
+  "intent": "unavailable",
+  "expect": {
+   "ids": [],
+   "regime": true
+  }
+ },
+ {
+  "query": "Poland KSeF e-invoice",
+  "lang": "en",
+  "intent": "unavailable",
+  "expect": {
+   "ids": []
+  }
+ },
+ {
+  "query": "arbitrio sobre importaciones",
+  "lang": "es",
+  "intent": "unavailable",
+  "expect": {
+   "ids": [],
+   "negative": true,
+   "regime": true
+  }
+ },
+ {
+  "query": "impost general indirecte canari",
+  "lang": "ca",
+  "intent": "unavailable",
+  "expect": {
+   "ids": [],
+   "negative": true,
+   "regime": true
+  }
+ }
+]

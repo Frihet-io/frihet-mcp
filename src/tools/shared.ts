@@ -12,9 +12,10 @@ import type { ToolAnnotations, Annotations } from "@modelcontextprotocol/sdk/typ
 import { z } from "zod/v4";
 import type { PaginatedResponse } from "../types.js";
 import { log, logToolCall } from "../logger.js";
-import { recordToolCall } from "../metrics.js";
+import { measureRuntimeAuthStage, measureRuntimeStageSync, measureRuntimeToolStage, recordToolCall } from "../metrics.js";
 import { sanitizeServerRemediation } from "../redaction.js";
 import { isLocalInputValidationError } from "../client.js";
+import { classifyToolRecovery } from "../recovery-ladder.js";
 
 /* ------------------------------------------------------------------ */
 /*  Safety annotations for MCP tool registrations                      */
@@ -111,30 +112,8 @@ const UNEXPECTED_ERROR_CLASSES = new Set([
 const FORBIDDEN_FRIENDLY_MESSAGE =
   "Access denied. Reconnect Frihet or use configured credentials with permission for this action. / Acceso denegado. Vuelve a conectar Frihet o usa credenciales con permiso para esta accion.";
 
-/**
- * Static, provider-independent remediation hints keyed by normalized backend
- * `errorCode`. Never interpolate `error.message`, `error.detail`, or IDs here.
- */
-export const STATIC_ERROR_CODE_REMEDIATION: Readonly<Record<string, string>> = {
-  IDEMPOTENCY_KEY_REUSED:
-    "The same Idempotency-Key was reused with a different request payload. Reconcile the existing record before deciding whether to retry with a new key. / La misma Idempotency-Key se reutilizó con otros parámetros. Consulta el registro existente antes de decidir si reintentar con una nueva clave.",
-  INVOICE_STATUS_PRECONDITION_FAILED:
-    "The invoice status changed or does not allow this operation. Read the invoice with get_invoice before retrying. / El estado de la factura cambió o no permite esta operación. Consulta la factura con get_invoice antes de reintentar.",
-  INVOICE_REVISION_PRECONDITION_FAILED:
-    "The invoice was modified concurrently (stale revision). Read the latest invoice with get_invoice before retrying. / La factura fue modificada concurrentemente. Consulta la última versión con get_invoice antes de reintentar.",
-  TRANSACTION_CONFLICT:
-    "Concurrent update conflict on this record. Read the current record state before retrying. / Conflicto de actualización concurrente en este registro. Consulta el estado actual antes de reintentar.",
-  ALREADY_ISSUED:
-    "This document has already been issued and cannot be issued or edited as a draft again. Read the current record or create a credit note if rectification is needed. / Este documento ya fue emitido y no puede volver a emitirse o editarse como borrador. Consulta el registro actual o crea una rectificativa si corresponde.",
-  PERIOD_CLOSED:
-    "The target fiscal/accounting period is closed. Check the accounting period status before retrying in an open period. / El periodo fiscal/contable está cerrado. Comprueba el estado del periodo antes de reintentar.",
-  ORIGINAL_INVOICE_IS_DRAFT:
-    "A credit note cannot be created for a draft invoice. Issue or finalize the original invoice first, or edit/delete the draft directly. / No se puede crear una rectificativa sobre una factura en borrador. Emite primero la factura original o edita/elimina el borrador.",
-  ORIGINAL_INVOICE_FULLY_CREDITED:
-    "The original invoice has already been fully credited. Read the invoice and existing credit notes before taking further action. / La factura original ya ha sido abonada en su totalidad. Consulta la factura y sus rectificativas antes de continuar.",
-  PLAN_UPGRADE_REQUIRED:
-    "This action requires a higher Frihet workspace plan. Check current plan limits with get_business_context and upgrade the workspace plan if needed. / Esta acción requiere un plan superior de Frihet. Revisa los límites del plan actual con get_business_context.",
-};
+export { STATIC_ERROR_CODE_REMEDIATION } from "../error-code-remediation.js";
+import { STATIC_ERROR_CODE_REMEDIATION } from "../error-code-remediation.js";
 
 /**
  * Maps an error to a user-friendly MCP tool response with error annotations.
@@ -204,7 +183,7 @@ export function handleToolError(error: unknown, toolName?: string): {
     const staticHint =
       !operationOutcomeUnknown
       && !localValidationRejected
-      && (error.statusCode === 400 || error.statusCode === 403 || error.statusCode === 409 || error.statusCode === 422)
+      && (error.statusCode === 400 || error.statusCode === 403 || error.statusCode === 409 || error.statusCode === 422 || (error.statusCode === 404 && normalizedErrorCode === "CLIENT_NOT_FOUND"))
       && Object.hasOwn(STATIC_ERROR_CODE_REMEDIATION, normalizedErrorCode)
         ? STATIC_ERROR_CODE_REMEDIATION[normalizedErrorCode]
         : undefined;
@@ -231,6 +210,13 @@ export function handleToolError(error: unknown, toolName?: string): {
       friendlyMessage = `${friendlyMessage} ${staticHint}`;
     }
 
+    const recovery = classifyToolRecovery({
+      statusCode: error.statusCode,
+      errorCode: normalizedErrorCode,
+      isLocalValidation: localValidationRejected,
+      operationOutcomeUnknown,
+    });
+
     return {
       content: [
         {
@@ -240,33 +226,30 @@ export function handleToolError(error: unknown, toolName?: string): {
         },
       ],
       isError: true,
-      ...(error.statusCode === 401 || operationOutcomeUnknown || definitiveDenial || localValidationRejected || requestRejected || conflict
-        ? {
-            _meta: {
-              ...(definitiveDenial
-                ? { [error.statusCode === 404 ? "io.frihet/resourceNotFound" : "io.frihet/accessDenied"]: true }
-                : {}),
-              ...(error.statusCode === 401
-                ? { "io.frihet/authenticationRequired": true }
-                : {}),
-              ...(localValidationRejected
-                ? { "io.frihet/localValidationRejected": true }
-                : {}),
-              ...(requestRejected
-                ? { "io.frihet/requestRejected": true }
-                : {}),
-              ...(conflict
-                ? { "io.frihet/conflict": true }
-                : {}),
-              ...(operationOutcomeUnknown
-                ? { "io.frihet/operationOutcomeUnknown": true }
-                : {}),
-              ...(transportOutcomeUnknown
-                ? { "io.frihet/transportOutcomeUnknown": true }
-                : {}),
-            },
-          }
-        : {}),
+      _meta: {
+        ...(definitiveDenial
+          ? { [error.statusCode === 404 ? "io.frihet/resourceNotFound" : "io.frihet/accessDenied"]: true }
+          : {}),
+        ...(error.statusCode === 401
+          ? { "io.frihet/authenticationRequired": true }
+          : {}),
+        ...(localValidationRejected
+          ? { "io.frihet/localValidationRejected": true }
+          : {}),
+        ...(requestRejected
+          ? { "io.frihet/requestRejected": true }
+          : {}),
+        ...(conflict
+          ? { "io.frihet/conflict": true }
+          : {}),
+        ...(operationOutcomeUnknown
+          ? { "io.frihet/operationOutcomeUnknown": true }
+          : {}),
+        ...(transportOutcomeUnknown
+          ? { "io.frihet/transportOutcomeUnknown": true }
+          : {}),
+        "io.frihet/recovery": recovery,
+      },
     };
   }
 
@@ -775,7 +758,8 @@ export const webhookItemOutput = z.object({
   _demoNotice: z.string().optional(),
 }).strict();
 
-/** Create alone may echo the caller-supplied signing secret once. */
+/** The API may echo the signing secret on create; the shared output boundary
+ * (redactPolicyOutput) withholds it, so `secret` is optional and never sent. */
 export const webhookCreateOutput = webhookItemOutput.extend({
   secret: z.string().optional(),
 }).strict();
@@ -1716,7 +1700,12 @@ export async function withToolLogging(
 ): Promise<ToolResult> {
   const startTime = Date.now();
   try {
-    const result = await fn();
+    await measureRuntimeAuthStage(toolName);
+    const result = await measureRuntimeToolStage("upstream_api", toolName, fn);
+    measureRuntimeStageSync("mcp_wire_serialize", toolName, () => {
+      const raw: unknown = result.structuredContent ?? result.content;
+      return typeof raw === "string" ? raw.length : JSON.stringify(raw ?? null).length;
+    });
     const durationMs = Math.round(Date.now() - startTime);
     logToolCall(toolName, startTime, true);
     recordToolCall(toolName, durationMs, true);

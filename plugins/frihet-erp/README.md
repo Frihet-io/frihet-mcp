@@ -6,9 +6,9 @@ receivables and other available business operations. The publisher is
 
 ## Included
 
-- `mcp.json` starts the local stdio server pinned to `@frihet/mcp-server@2.0.2`.
-  Its full source catalogue contains **158 canonical operations plus five fiscal
-  aliases: 163 tool names**. Availability still depends on the connected version,
+- `mcp.json` starts the local stdio server pinned to `@frihet/mcp-server@3.0.0`.
+  Its full source catalogue contains **163 canonical operations plus five fiscal
+  aliases: 168 tool names**. Availability still depends on the connected version,
   workspace configuration, permissions and each tool's capability metadata.
 - `skills/` contains eight guided workflows: `frihet-mcp`, `clientes`, `cobros`,
   `documentos`, `gastos`, `operaciones`, `revision-mensual` and `tesoreria`.
@@ -80,6 +80,10 @@ currencies. Drafting a proposed change does not save or send it. An authorized
 write follows the actual tool's permissions and confirmation requirements.
 Do not infer tax treatment from an address or treat an API response as fiscal
 acceptance, payment collection or message delivery without the relevant evidence.
+
+## Upgrading to 3.0.0
+
+This version pins `@frihet/mcp-server@3.0.0`. In the general composition (this local stdio package), 21 tools newly refuse a call without a literal `confirm: true` (38 always-guarded in total), and 4 more (`create_invoice`, `update_invoice`, `create_quote`, `update_quote`) require it only conditionally: invoices when `status` is `sent` or `cancelled` or when `documentNumber` is supplied; quotes when `status` is present and not `draft`. `confirm: true` is an interlock, not proof of human approval. Also, a `create_invoice` draft no longer gets an invoice number at creation; the API assigns it when the draft is issued. See the `[3.0.0]` section of the [CHANGELOG](https://github.com/Frihet-io/frihet-mcp/blob/main/CHANGELOG.md).
 
 ## Links
 

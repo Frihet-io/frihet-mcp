@@ -1,0 +1,150 @@
+{
+  "measurementBoundary": "local_in_memory_sdk_simulation_plus_vm_dom_excludes_oauth_and_wan_network",
+  "tokenEstimationMethod": "utf8_bytes_divided_by_4_ceil",
+  "resources": {
+    "ui://frihet/today-summary.html": {
+      "bytes": 47190,
+      "sha256": "50a5ea79005132678b22f8f8aa947fdbb8f49ef6fbd2f280e60786edf25db167",
+      "widgetOriginCompatible": true,
+      "issues": []
+    },
+    "ui://frihet/monthly-billing-review.html": {
+      "bytes": 47245,
+      "sha256": "579f7f89268e42eb38f1cd04eb79a2c1ab9cea6a86274793154127625ffb5583",
+      "widgetOriginCompatible": true,
+      "issues": []
+    },
+    "ui://frihet/invoice-review.html": {
+      "bytes": 47162,
+      "sha256": "25a5d6d0eba85950418f4fbc6f624f4e7d2f5c75d4aa89844824cab657fc4a5a",
+      "widgetOriginCompatible": true,
+      "issues": []
+    },
+    "ui://frihet/reconciliation-review.html": {
+      "bytes": 47245,
+      "sha256": "23d1d09724bbcfe77ff17d79a5184a5dbb50c922a742ccb13e1758619531e4e3",
+      "widgetOriginCompatible": true,
+      "issues": []
+    },
+    "ui://frihet/expense-review.html": {
+      "bytes": 47154,
+      "sha256": "34cd9fee124a1001abe3c26a6c9ae541b0d98a0c25e0ecc74ed26f5233429e5f",
+      "widgetOriginCompatible": true,
+      "issues": []
+    }
+  },
+  "widgetOriginAudit": {
+    "openaiReviewedV6": {
+      "mcpServerUrl": "https://openai-mcp.frihet.io/mcp",
+      "generatedOrigin": "https://mcp-endpoint-0b2525ed84403eeb39114f494b094465.web-sandbox.oaiusercontent.com",
+      "v6WidgetCount": 0,
+      "status": "N/A (v6 exposes zero widgets; unaffected by Dec 15, 2026 widget-origin cutover)"
+    },
+    "generalMcpEndpoint": {
+      "mcpServerUrl": "https://mcp.frihet.io/mcp",
+      "generatedOrigin": "https://mcp-endpoint-830826094e61dfa56d4067784212bd8e.web-sandbox.oaiusercontent.com"
+    }
+  },
+  "demoSimulation": {
+    "review_today": {
+      "uiColdInMemoryMs": 48.04,
+      "cliColdInMemoryMs": 2.218,
+      "warmP50Ms": 1.788,
+      "warmP95Ms": 6.857,
+      "uiTextBytes": 1394,
+      "uiStructuredBytes": 3770,
+      "estimatedTokensBytesOver4": 1291,
+      "cliTextBytes": 1394
+    },
+    "review_monthly_billing": {
+      "uiColdInMemoryMs": 15.707,
+      "cliColdInMemoryMs": 11.29,
+      "warmP50Ms": 0.759,
+      "warmP95Ms": 5.14,
+      "uiTextBytes": 893,
+      "uiStructuredBytes": 1980,
+      "estimatedTokensBytesOver4": 719,
+      "cliTextBytes": 893
+    },
+    "review_invoices": {
+      "uiColdInMemoryMs": 5.826,
+      "cliColdInMemoryMs": 13.341,
+      "warmP50Ms": 5.483,
+      "warmP95Ms": 131.771,
+      "uiTextBytes": 1690,
+      "uiStructuredBytes": 8897,
+      "estimatedTokensBytesOver4": 2647,
+      "cliTextBytes": 1690
+    },
+    "review_reconciliation": {
+      "uiColdInMemoryMs": 4.518,
+      "cliColdInMemoryMs": 30.992,
+      "warmP50Ms": 1.632,
+      "warmP95Ms": 20.282,
+      "uiTextBytes": 1083,
+      "uiStructuredBytes": 3547,
+      "estimatedTokensBytesOver4": 1158,
+      "cliTextBytes": 1083
+    },
+    "review_expenses": {
+      "uiColdInMemoryMs": 4.361,
+      "cliColdInMemoryMs": 7.702,
+      "warmP50Ms": 3.304,
+      "warmP95Ms": 7.613,
+      "uiTextBytes": 1485,
+      "uiStructuredBytes": 5655,
+      "estimatedTokensBytesOver4": 1785,
+      "cliTextBytes": 1485
+    }
+  },
+  "comparison10Invoices": {
+    "raw_list_invoices_10": {
+      "callMs": 7.505,
+      "textChars": 5825,
+      "textBytes": 5825,
+      "structuredChars": 4591,
+      "structuredBytes": 4591,
+      "totalBytes": 10416,
+      "estimatedTokensBytesOver4": 2604
+    },
+    "antigravity-host": {
+      "callMs": 37.654,
+      "textChars": 1706,
+      "textBytes": 1787,
+      "structuredChars": 9274,
+      "structuredBytes": 9344,
+      "totalBytes": 11131,
+      "estimatedTokensBytesOver4": 2783
+    },
+    "chatgpt-bounded": {
+      "callMs": 4.028,
+      "textChars": 1706,
+      "textBytes": 1787,
+      "structuredChars": 4074,
+      "structuredBytes": 4144,
+      "totalBytes": 5931,
+      "estimatedTokensBytesOver4": 1483
+    },
+    "text-only": {
+      "callMs": 3.388,
+      "textChars": 1706,
+      "textBytes": 1787,
+      "structuredChars": 9267,
+      "structuredBytes": 9337,
+      "totalBytes": 11124,
+      "estimatedTokensBytesOver4": 2781
+    },
+    "historicalClaudeList10Chars": 13248,
+    "mutationsExecuted": 0
+  },
+  "domBridgeCheck": {
+    "initializedSent": true,
+    "darkTheme": "dark",
+    "lightTheme": "light",
+    "sizeChangedCount": 2,
+    "detailCallSent": true,
+    "updateModelContextSent": true,
+    "hasContainer375Rule": true,
+    "hasLightDarkMeta": true
+  }
+}

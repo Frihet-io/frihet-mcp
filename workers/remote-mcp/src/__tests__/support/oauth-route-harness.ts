@@ -384,8 +384,8 @@ export type PostFault =
   | { kind: "network-before" }
   | { kind: "lost-after" }
   | { kind: "timeout-after" }
-  | { kind: "status-before"; status: number; body?: unknown }
-  | { kind: "status-after"; status: number; body?: unknown }
+  | { kind: "status-before"; status: number; body?: unknown; raw?: string }
+  | { kind: "status-after"; status: number; body?: unknown; raw?: string }
   | { kind: "malformed-after" }
   | { kind: "hang" };
 
@@ -469,6 +469,7 @@ export class FakeErpAuthority {
     }
     if (fault?.kind === "network-before") throw new TypeError("fetch failed");
     if (fault?.kind === "status-before") {
+      if (fault.raw !== undefined) return new Response(fault.raw, { status: fault.status });
       return json(fault.body ?? { error: "injected" }, fault.status);
     }
     if (this.correlations.has(correlationId)) {
@@ -480,6 +481,7 @@ export class FakeErpAuthority {
       throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
     }
     if (fault?.kind === "status-after") {
+      if (fault.raw !== undefined) return new Response(fault.raw, { status: fault.status });
       return json(fault.body ?? { error: "injected" }, fault.status);
     }
     if (fault?.kind === "malformed-after") {
@@ -651,7 +653,7 @@ export async function createOAuthRouteHarness(
         return json({ error: "invalid_token" }, 401);
       }
       if (profile === "claude" && request.method !== "DELETE" && !isClaudeIdentityAdmitted(handlerEnv, identity)) {
-        return claudeAdmissionUnavailableResponse();
+        return claudeAdmissionUnavailableResponse({ stage: "ingress", env: handlerEnv });
       }
       return json({ keyId: ctx.props?.keyId, userId });
     },
@@ -776,7 +778,7 @@ export async function createOAuthRouteHarness(
       return response;
     } catch (error) {
       if (profile === "claude" && error instanceof ClaudeAdmissionPolicyError && !exchange?.hasLease()) {
-        return claudeAdmissionUnavailableResponse();
+        return claudeAdmissionUnavailableResponse({ stage: "exchange", env });
       }
       const settlement = await exchange?.settleThrown(error);
       if (settlement) return settlement.response;

@@ -1,0 +1,203 @@
+{
+  "schemaVersion": "2027-e2e-latency-v2",
+  "observedColdAndWarmSamples": {
+    "inProcessRuntime": {
+      "authSessionMode": "simulated_cpu_bound_in_process",
+      "policyRedactionMode": "live_redactPolicyOutput_wrapper",
+      "coldSampleCount": 6,
+      "warmSampleCount": 24,
+      "coldP50Ms": 7.61,
+      "coldP95Ms": 38.6,
+      "warmP50Ms": 3.69,
+      "warmP95Ms": 7.15,
+      "stageTelemetry": {
+        "totalSamples": 195,
+        "stages": {
+          "auth_session": {
+            "count": 30,
+            "errorCount": 0,
+            "coldCount": 6,
+            "warmCount": 24,
+            "p50Ms": 0.05654200000003584,
+            "p95Ms": 0.6532499999999573,
+            "coldP95Ms": 0.9005840000000944,
+            "warmP95Ms": 0.06120799999996507,
+            "totalMs": 4.972709000000123,
+            "maxMs": 0.9005840000000944
+          },
+          "upstream_api": {
+            "count": 30,
+            "errorCount": 0,
+            "coldCount": 6,
+            "warmCount": 24,
+            "p50Ms": 1.2056669999999485,
+            "p95Ms": 7.549250000000029,
+            "coldP95Ms": 27.126750000000015,
+            "warmP95Ms": 3.202042000000006,
+            "totalMs": 79.02016900000035,
+            "maxMs": 27.126750000000015
+          },
+          "domain_fiscal_transform": {
+            "count": 45,
+            "errorCount": 0,
+            "coldCount": 0,
+            "warmCount": 45,
+            "p50Ms": 0.0030829999999468782,
+            "p95Ms": 0.011457999999947788,
+            "coldP95Ms": null,
+            "warmP95Ms": 0.011457999999947788,
+            "totalMs": 0.2471239999995305,
+            "maxMs": 0.06737500000008367
+          },
+          "policy_redaction": {
+            "count": 60,
+            "errorCount": 0,
+            "coldCount": 0,
+            "warmCount": 60,
+            "p50Ms": 0.6868749999999864,
+            "p95Ms": 2.3914590000000544,
+            "coldP95Ms": null,
+            "warmP95Ms": 2.3914590000000544,
+            "totalMs": 55.33379000000002,
+            "maxMs": 6.566582999999923
+          },
+          "mcp_wire_serialize": {
+            "count": 30,
+            "errorCount": 0,
+            "coldCount": 0,
+            "warmCount": 30,
+            "p50Ms": 0.019833000000062384,
+            "p95Ms": 0.03695900000002439,
+            "coldP95Ms": null,
+            "warmP95Ms": 0.03695900000002439,
+            "totalMs": 0.6580820000000358,
+            "maxMs": 0.08187499999996817
+          }
+        },
+        "dominantStage": "upstream_api"
+      },
+      "contextCache": {
+        "hits": 19,
+        "misses": 6,
+        "coalesced": 0,
+        "invalidations": 5,
+        "evictions": 0,
+        "size": 1
+      },
+      "langfuseStageAttributeCount": 10,
+      "budgets": {
+        "inProcessWarmP95MaxMs": 2500,
+        "contextCacheMinHitRate": 0.75,
+        "observedHitRate": 0.76
+      }
+    },
+    "authenticatedQaHttpEndToEnd": {
+      "measurementBoundary": "Out-of-process dist/index.js over StdioClientTransport -> qa-local-fetch-router -> OAuth Session Proxy -> ERP/Firestore Simulator -> real src/observability.ts Langfuse POST /api/public/ingestion (localhost QA cluster)",
+      "beforeOptimization": {
+        "mode": "before_unoptimized",
+        "coldSampleCount": 30,
+        "warmSampleCount": 75,
+        "coldP50Ms": 802.29,
+        "coldP95Ms": 1201.31,
+        "warmP50Ms": 34.83,
+        "warmP95Ms": 57.49,
+        "auditRecordsDelivered": 106,
+        "expectedAuditRecords": 106,
+        "langfuseBatchesCaptured": 106,
+        "piiLeaksCount": 0
+      },
+      "afterOptimization": {
+        "mode": "after_optimized",
+        "coldSampleCount": 30,
+        "warmSampleCount": 75,
+        "coldP50Ms": 768.1,
+        "coldP95Ms": 1310.36,
+        "warmP50Ms": 7.1,
+        "warmP95Ms": 13.92,
+        "auditRecordsDelivered": 106,
+        "expectedAuditRecords": 106,
+        "langfuseBatchesCaptured": 106,
+        "piiLeaksCount": 0
+      },
+      "quantifiedImprovement": {
+        "coldP50DeltaPct": 4.3,
+        "coldP95DeltaPct": -9.1,
+        "warmP50DeltaPct": 79.6,
+        "warmP95DeltaPct": 75.8,
+        "auditConsistencyBeforeAndAfterPct": 100,
+        "langfusePiiLeaksTotal": 0
+      }
+    },
+    "liveEdgeBaselineNonPii": {
+      "measuredAt": "2026-12-16",
+      "surfaces": [
+        {
+          "endpoint": "mcp.frihet.io/health",
+          "httpStatus": 200,
+          "observedTtfbRangeSeconds": [
+            0.91,
+            3.06
+          ]
+        },
+        {
+          "endpoint": "openai-mcp.frihet.io/.well-known/oauth-protected-resource",
+          "httpStatus": 200,
+          "observedTtfbRangeSeconds": [
+            0.78,
+            2.3
+          ]
+        },
+        {
+          "endpoint": "claude-mcp.frihet.io/.well-known/oauth-protected-resource",
+          "httpStatus": 403,
+          "note": "Cloudflare bot challenge on bare curl",
+          "observedTtfbRangeSeconds": [
+            0.42,
+            0.56
+          ]
+        },
+        {
+          "endpoint": "api.frihet.io/v1",
+          "httpStatus": 401,
+          "observedTtfbRangeSeconds": [
+            0.82,
+            1.27
+          ]
+        }
+      ]
+    }
+  },
+  "measuredRootCausesAndHypothesesOf12500MsP95": [
+    {
+      "id": "erp-gen1-monolith-cold-start",
+      "tramo": "erp_function",
+      "classification": "source_verified_production_hypothesis",
+      "evidence": "Frihet-ERP/functions/src/publicApi.ts imports full monolithic function tree at Gen1 cold start"
+    },
+    {
+      "id": "worker-oauth-do-roundtrips",
+      "tramo": "oauth_worker",
+      "classification": "architecture_verified_and_qa_proxy_measured",
+      "evidence": "Remote MCP Worker checks OAuth Durable Object state & key exchange on uncached requests"
+    },
+    {
+      "id": "firestore-context-7-queries-limit-500",
+      "tramo": "firestore_read",
+      "classification": "source_verified_and_qa_measured",
+      "evidence": "GET /api/v1/context runs 7 parallel Firestore queries including .limit(500) invoices scan"
+    },
+    {
+      "id": "synchronous-log-api-request-before-200",
+      "tramo": "erp_function",
+      "classification": "source_verified_and_qa_measured",
+      "evidence": "await logApiRequest(...) runs synchronously before returning HTTP 200 on /api/v1/context"
+    },
+    {
+      "id": "repeat-business-context-calls",
+      "tramo": "upstream_api",
+      "classification": "mitigated_in_mcp_runtime",
+      "evidence": "MCP App surfaces repeatedly read getBusinessContext(); mitigated in MCP by ScopedContextReadCache",
+      "cacheHitsObserved": 19
+    }
+  ]
+}

@@ -1353,15 +1353,15 @@
       {
         "name": "create_invoice",
         "title": "Create Invoice",
-        "description": "Create a new invoice. Requires client name and at least one line item. The invoice number is auto-generated. Defaults to draft status and today's date. Example: clientName='Acme Corp', items=[{description:'Consulting', quantity:10, unitPrice:150}], taxRate=21, irpfRate=15 / Crea una nueva factura. Requiere nombre del cliente y al menos un concepto. El numero se genera automaticamente. Por defecto estado borrador y fecha de hoy. Soporta retencion IRPF (autonomos ES), recargo de equivalencia, serie, anticipo y descuento global. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Create a new invoice. Requires a client (clientId of an existing client, or clientName) and at least one line item. To invoice an EXISTING client again, pass its clientId (e.g. from search_invoices/get_invoice of a previous invoice or from list_clients) — never re-type the name. A bare clientName reuses the single client with that name (case/spacing-insensitive); if several clients share it the call fails with a conflict BEFORE any number is reserved; if none matches a new client is created unless createClientIfMissing=false. To retry after a lost response, send the SAME idempotencyKey (a UUID you generate once per intended invoice). Defaults to draft status and today's date. Drafts get their invoice number when issued: a draft created without documentNumber has no number yet, so refer to it by its id; issuing it (status sent) assigns the next number. A documentNumber you pass is honored verbatim. Example: clientId='abc123', items=[{description:'Consulting', quantity:10, unitPrice:150}], taxRate=21, irpfRate=15 / Crea una nueva factura. Requiere cliente (clientId de un cliente existente o clientName) y al menos un concepto. Para volver a facturar a un cliente existente usa su clientId. Un clientName suelto reutiliza el unico cliente con ese nombre; si hay varios falla con conflicto ANTES de reservar numero; si no hay ninguno se crea uno salvo createClientIfMissing=false. Para reintentar tras perder la respuesta reenvia la MISMA idempotencyKey. Por defecto estado borrador y fecha de hoy. Los borradores reciben su numero de factura al emitirse: un borrador creado sin documentNumber aun no tiene numero, referencialo por su id. Soporta retencion IRPF (autonomos ES), recargo de equivalencia, serie, anticipo y descuento global. Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
             "clientName": {
+              "description": "Client/customer name / Nombre del cliente",
               "type": "string",
               "minLength": 1,
-              "maxLength": 200,
-              "description": "Client/customer name / Nombre del cliente"
+              "maxLength": 200
             },
             "clientId": {
               "description": "Existing client ID — stored client details are used for the document / ID de cliente existente",
@@ -1374,6 +1374,16 @@
             "clientAddress": {
               "description": "Client billing address shown on the invoice / Direccion fiscal del cliente",
               "type": "string"
+            },
+            "createClientIfMissing": {
+              "description": "Only with clientName: false = fail instead of creating a client when no name matches (default true) / Solo con clientName: false = falla en lugar de crear un cliente si no hay coincidencia",
+              "type": "boolean"
+            },
+            "idempotencyKey": {
+              "description": "Retry key: reuse the SAME value to retry this exact invoice without creating a second draft / Clave de reintento",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             },
             "items": {
               "minItems": 1,
@@ -1508,7 +1518,6 @@
             }
           },
           "required": [
-            "clientName",
             "items"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"
@@ -3114,7 +3123,7 @@
       {
         "name": "duplicate_invoice",
         "title": "Duplicate Invoice",
-        "description": "Duplicate an existing invoice for a new period. Copies all line items, client data, tax rate, and notes. Strips the original ID, document number, status, and timestamps. The new invoice starts as 'draft' with today's date (or the provided date). Perfect for recurring invoices — duplicate last month's invoice and adjust if needed. / Duplica una factura existente para un nuevo periodo. Copia conceptos, cliente, impuestos y notas. La nueva factura empieza como 'borrador' con fecha de hoy. Claude omits sensitive output fields under the shared redaction policy.",
+        "description": "Duplicate an existing invoice for a new period. Copies all line items, client data, tax rate, and notes. Strips the original ID, document number, status, and timestamps. The new invoice starts as 'draft' with today's date (or the provided date); drafts get their invoice number when issued. Perfect for recurring invoices — duplicate last month's invoice and adjust if needed. / Duplica una factura existente para un nuevo periodo. Copia conceptos, cliente, impuestos y notas. La nueva factura empieza como 'borrador' con fecha de hoy. Claude omits sensitive output fields under the shared redaction policy.",
         "inputSchema": {
           "type": "object",
           "properties": {
@@ -18780,10 +18789,10 @@
           "type": "object",
           "properties": {
             "clientName": {
+              "description": "Client/customer name / Nombre del cliente",
               "type": "string",
               "minLength": 1,
-              "maxLength": 200,
-              "description": "Client/customer name / Nombre del cliente"
+              "maxLength": 200
             },
             "clientId": {
               "description": "Existing client ID — stored client details are used for the document / ID de cliente existente",
@@ -18796,6 +18805,16 @@
             "clientAddress": {
               "description": "Client billing address shown on the invoice / Direccion fiscal del cliente",
               "type": "string"
+            },
+            "createClientIfMissing": {
+              "description": "Only with clientName: false = fail instead of creating a client when no name matches (default true) / Solo con clientName: false = falla en lugar de crear un cliente si no hay coincidencia",
+              "type": "boolean"
+            },
+            "idempotencyKey": {
+              "description": "Retry key: reuse the SAME value to retry this exact invoice without creating a second draft / Clave de reintento",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             },
             "items": {
               "minItems": 1,
@@ -18930,7 +18949,6 @@
             }
           },
           "required": [
-            "clientName",
             "items"
           ],
           "$schema": "http://json-schema.org/draft-07/schema#"

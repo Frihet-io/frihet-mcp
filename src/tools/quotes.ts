@@ -166,21 +166,34 @@ export function registerQuoteTools(server: McpServer, client: IFrihetClient): vo
   );
 
   // -- create_quote --
+  // Note (#344 item 3): single-shot create_quote (like create_invoice) deliberately
+  // does NOT auto-derive a deterministic idempotencyKey from its arguments, so
+  // intentional duplicate drafts (same client/items/date) are never silently
+  // collapsed; batch orchestration passes explicit caller/batch item keys.
 
   server.registerTool(
     "create_quote",
     {
       title: "Create Quote",
       description:
-        "Create a new quote/estimate for a client. Requires client name and at least one line item. " +
+        "Create a new quote/estimate for a client. Requires a client (clientId of an existing client, or clientName) and at least one line item. " +
+        "To quote an EXISTING client again, pass its clientId (e.g. from list_clients or get_quote) to skip ambiguous name lookup. " +
+        "A bare clientName reuses the single client with that name; if several clients share it the call fails with a conflict; " +
+        "if none matches a new client is created unless createClientIfMissing=false. " +
         "Quotes can later be converted to invoices. Defaults to draft status. " +
-        "Example: clientName='Acme Corp', items=[{description:'Design', quantity:1, unitPrice:3000}], validUntil='2026-04-30' " +
-        "/ Crea un nuevo presupuesto. Requiere nombre del cliente y al menos un concepto. " +
+        "Example: clientId='abc123', items=[{description:'Design', quantity:1, unitPrice:3000}], validUntil='2026-04-30' " +
+        "/ Crea un nuevo presupuesto. Requiere cliente (clientId de un cliente existente o clientName) y al menos un concepto. " +
+        "Para volver a presupuestar a un cliente existente usa su clientId. Un clientName suelto reutiliza el unico cliente con ese nombre; " +
+        "si hay varios falla con conflicto; si no hay ninguno se crea uno salvo createClientIfMissing=false. " +
         "Los presupuestos se pueden convertir en facturas despues.",
       annotations: CREATE_ANNOTATIONS,
       inputSchema: {
-        clientName: z.string().trim().min(1).max(200).describe("Client name / Nombre del cliente"),
+        clientName: z.string().trim().min(1).max(200).optional().describe("Client name / Nombre del cliente"),
         ...quoteOptionalFields,
+        createClientIfMissing: z
+          .boolean()
+          .optional()
+          .describe("Only with clientName: false = fail instead of creating a client when no name matches (default true) / Solo con clientName: false = falla en lugar de crear un cliente si no hay coincidencia"),
         items: z
           .array(quoteItemSchema)
           .min(1)
@@ -198,7 +211,25 @@ export function registerQuoteTools(server: McpServer, client: IFrihetClient): vo
       outputSchema: quoteItemOutput,
     },
     async (input) => withToolLogging("create_quote", async () => {
-      const result = await client.createQuote(input);
+      const normalizedClientName = input.clientName?.trim();
+      const normalizedClientId = input.clientId?.trim();
+      if (!normalizedClientName && !normalizedClientId) {
+        return {
+          content: [{
+            type: "text" as const,
+            text: "Error: clientId or clientName is required; nothing was created. / Se requiere clientId o clientName; no se creo nada.",
+          }],
+          isError: true,
+        };
+      }
+      const { clientName: _rawClientName, clientId: _rawClientId, ...rest } = input;
+      const payload: Record<string, unknown> = {
+        ...rest,
+        ...(normalizedClientName ? { clientName: normalizedClientName } : {}),
+        ...(normalizedClientId ? { clientId: normalizedClientId } : {}),
+        status: input.status ?? "draft",
+      };
+      const result = await client.createQuote(payload);
       const hints = enrichResponse("quotes", "create", result);
       return {
         content: [mutateContent(formatRecord("Quote created", result) + hints)],

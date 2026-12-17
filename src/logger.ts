@@ -31,6 +31,7 @@ const OPERATION_MESSAGES: Readonly<Record<string, string>> = {
   http_request: "MCP HTTP request completed",
   oauth_authorize: "MCP OAuth authorization event",
   oauth_callback: "MCP OAuth callback event",
+  claude_admission: "Claude admission policy rejected request",
   shutdown_metrics: "MCP shutdown event",
   langfuse_send: "MCP telemetry delivery event",
   langfuse_trace: "MCP telemetry trace event",
@@ -41,6 +42,8 @@ const PACKAGE_VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/u;
 const SAFE_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]);
 const SAFE_TRANSPORTS = new Set(["stdio", "remote"]);
 const SAFE_MCP_VERSIONS = new Set(["mcp/1.0"]);
+const SAFE_CLAUDE_ADMISSION_STAGES = new Set(["callback", "ingress", "exchange"]);
+const SAFE_CLAUDE_ADMISSION_POLICIES = new Set(["qa", "customers", "invalid"]);
 const LOCAL_ERROR_CODES = new Set([
   "tool_error",
   "telemetry_http_error",
@@ -98,6 +101,12 @@ function sanitizeMetadata(metadata: Record<string, unknown> | undefined): Record
   const retryCount = safeInteger(metadata.retryCount, 0, 100);
   const delayMs = safeInteger(metadata.delayMs, 0, 86_400_000);
   const uptime = safeInteger(metadata.uptime, 0, Number.MAX_SAFE_INTEGER);
+  const stage = typeof metadata.stage === "string" && SAFE_CLAUDE_ADMISSION_STAGES.has(metadata.stage)
+    ? metadata.stage
+    : undefined;
+  const policy = typeof metadata.policy === "string" && SAFE_CLAUDE_ADMISSION_POLICIES.has(metadata.policy)
+    ? metadata.policy
+    : undefined;
 
   if (version) safe.version = version;
   if (transport) safe.transport = transport;
@@ -107,6 +116,8 @@ function sanitizeMetadata(metadata: Record<string, unknown> | undefined): Record
   if (retryCount !== undefined) safe.retryCount = retryCount;
   if (delayMs !== undefined) safe.delayMs = delayMs;
   if (uptime !== undefined) safe.uptime = uptime;
+  if (stage) safe.stage = stage;
+  if (policy) safe.policy = policy;
   if (typeof metadata.success === "boolean") safe.success = metadata.success;
   if (typeof metadata.stub === "boolean") safe.stub = metadata.stub;
 

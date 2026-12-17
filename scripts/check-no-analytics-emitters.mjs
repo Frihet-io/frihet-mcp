@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "b20453031739c44bca08e59ad081d41c1a5e04686af77affff9959642db2596a", // adds W4 ERP parity tests only; all other scripts, deps, lifecycle and network settings unchanged
+  "package.json": "f9342cb49d2f81177baaa501ba2bcfa1813922a0a58bdf3caba545b7846344a4", // adds wave5-benchmark-v2-and-multimodel-eval.test.js to `test`. Earlier: a33a51950b06bce47193ae5d4b00f1408f1d9b5787a3ac59ebc8d995bd9682d3 (Wave 4).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -72,6 +72,10 @@ export const APPROVED_PACKAGE_RUNTIME_METADATA = Object.freeze({
       "dist",
       "!dist/__tests__",
       "!dist/**/*.map",
+      "!dist/qa-sandbox-runtime.*",
+      "!dist/qa-harness/**",
+      "!dist/journeys/**",
+      "!dist/canary/**",
       "scripts/postinstall.js",
       "assets/banner.svg",
       "assets/banner-light.svg",
@@ -137,6 +141,9 @@ export const APPROVED_PACKAGE_DEPENDENCIES = Object.freeze({
       "proxy-addr": ">=2.0.8",
       qs: ">=6.17.1 <7",
       nanoid: "5.1.16",
+      // Dependabot security: undici/ws/sharp/esbuild (dev-only wrangler toolchain) → patched versions; no new network sinks
+      miniflare: { sharp: ">=0.35.6 <0.36", undici: ">=7.30.5 <8", ws: ">=8.23.2 <9" },
+      wrangler: { esbuild: ">=0.28.2 <0.29" },
     },
     peerDependencies: {},
     resolutions: {},
@@ -275,25 +282,25 @@ export const APPROVED_STATIC_BINDINGS = Object.freeze({
  * reproduced after shadowing `fetch`, so partial function hashes are not enough.
  */
 export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
-  "src/client.ts": "11bb841b01f75dcfd2c47644bb88bc1ad1b97c5f5a9667be42861e1754141097", // Peppol export routing fields only; existing request transport, authority and retry/idempotency handling unchanged
+  "src/client.ts": "9a4b03e40cd0aca8c34333cdf0f67f193cb80227d69b2fe85fdfe5bbf8f699b3", // createInvoice forwards an optional caller Idempotency-Key through the existing request transport (no new sink, destination or payload field); caller keys are validated locally before sending; API error envelopes read the machine `code` only for the keyed remediation codes when `error` carries prose, via the new src/error-code-remediation.ts import (parsing only, nothing sent); Peppol export routing fields; authority and retry handling unchanged
   "workers/remote-mcp/src/claude-public-surface.ts": "5a8c2841e1f06e3bfbb24560cdd62f01818f6af7002f15f871599411b5b66938", // L2a: support/privacy copy states access expires after about 30 days without use and no later than 365 days after connecting (was 'within 30 days'); consent copy separates invoice usage from optional analytics; no new sink
-  "workers/remote-mcp/src/oauth-profile.ts": "d404aaf7c51a6fe675e7d1daae2317f7ea72b9e70b83f687b9359f857e6107b8", // #246: strict versioned admission policy and verified identity boundary, no new sink
+  "workers/remote-mcp/src/oauth-profile.ts": "b17bfd16cebf96431ba439719bb45ffdb10a2b98319fe802adc85835356cd1c8", // #345: structured warn diagnostics {stage, policy} on 503 admission denials (zero PII); #246: strict versioned admission policy and verified identity boundary, no new sink
   "src/observability.ts": "18ab9f86c3605e28d6af2bd85ee2633ddf12a11a329f80c25703dfc6eb90a8aa",
   "src/openai-review-oauth.ts": "50c8b29c6437e22e1e7d1a41016562653769a40d2f0aae5bc3f609ff3e031cdb", // L2a: provider default refreshTokenTTL aligned to the 365-day absolute cap (constant only, no sink); OAuth/OIDC review: exact connector scopes, discovery and UserInfo claim validation (pure metadata, no sink); confirm comment no longer claims every mutating tool requires it
   "workers/api-proxy/worker.js": "e60e1720bba3b71de414786b300386f2b62720b98665f671418a4d0541b168a4", // W4 updates only full-profile advertised tool counts; sinks and authority unchanged
   "workers/remote-mcp/src/api-url.ts": "d30673b8814eae5fc2f0cc0ea6ebdfa0885a710fab0571f2efdd8ac10d85d518",
-  "workers/remote-mcp/src/auth-handler.ts": "2e050bfc605df98410fd305c6b8e113b1c9d07ab6b3c607f264b714baf687aba", // #249: return the existing full-profile hold before consent/token processing; no new I/O or destination. #246: admission enforced before provisioning; #221 M1: revoke unredeemed grant in KV when commit responses are lost (no new destination); #205: commit carries the replaced grant ids into the durable state outbox; inline replacement kept as fast path (no new destination); #203: callback reserve/commit — state leased before I/O, unknown provisioning outcomes revoked by correlation through the same lifecycle authority (no new destination); earlier note: OAuth/OIDC review: verified email and issuer/audience/scope bindings added to the existing reviewed grant
+  "workers/remote-mcp/src/auth-handler.ts": "7e4537c9885586f0a81e6b69e23abe693d133ce20ca0e327beb75201f977aabb", // #345: passes stage:"callback" diagnostic context to claudeAdmissionUnavailableResponse (no new sink/I/O). Earlier: R3 review fixes: per-profile honorCodes (claude never reads the body or consults the table) and human client text in the existing { error } shape; no new I/O or destination. R3: provisioning failure body is classified against the closed authority code table to choose the client-facing answer (stop/retry/reconnect); settlement unchanged; reads the already-received response body only (no new I/O or destination). #249: return the existing full-profile hold before consent/token processing; no new I/O or destination. #246: admission enforced before provisioning; #221 M1: revoke unredeemed grant in KV when commit responses are lost (no new destination); #205: commit carries the replaced grant ids into the durable state outbox; inline replacement kept as fast path (no new destination); #203: callback reserve/commit — state leased before I/O, unknown provisioning outcomes revoked by correlation through the same lifecycle authority (no new destination); earlier note: OAuth/OIDC review: verified email and issuer/audience/scope bindings added to the existing reviewed grant
   "workers/remote-mcp/src/client.ts": "42332431accd5dfcd7ebc582dcd6f185aea740838ba3b00bbdbb493aac3070d4", // adapter no longer forwards the provisioning credential
-  "workers/remote-mcp/src/index.ts": "adceb6aa34a727397a273024b4d326ff75a44a297d8a3900eea0e7d8cda19cc9", // L2a sliding renewal: on refresh, after the token-family reserve, best-effort renewal of the same key via renewOAuthApiKeyBestEffort (the sink is registered at oauth-provisioning.ts, no new destination, never throws); refreshTokenTTL is the 365-day cap only on the code exchange; OpenAI privacy Retention now states about 30 days without use / 365-day cap (notice dated 2026-12-01); reviewed support/privacy copy separates invoice usage from optional analytics; no new sink in this file
+  "workers/remote-mcp/src/index.ts": "0c9082241a4f82d6abddca86324583cdf1a7f2612da8ae97b805131f89d499c8", // L2a sliding renewal: on refresh, after the token-family reserve, best-effort renewal of the same key via renewOAuthApiKeyBestEffort (the sink is registered at oauth-provisioning.ts, no new destination, never throws); refreshTokenTTL is the 365-day cap only on the code exchange; OpenAI privacy Retention now states about 30 days without use / 365-day cap (notice dated 2026-12-01); reviewed support/privacy copy separates invoice usage from optional analytics; no new sink in this file Merged with main: propagates optional opt-in FRIHET_OPENAI_CANDIDATE_V7 to remoteMcpSurfaceComposition when accessProfile=openai and logs exact tool count (default off keeps frozen v6). Earlier #351: propagates optional FRIHET_MCP_APPS to general remoteMcpSurfaceComposition only (blocked on OpenAI/Claude profiles); earlier #345: passes stage:"ingress"|"exchange" diagnostic context to claudeAdmissionUnavailableResponse (no new sink/auth change). Earlier: reviewed support/privacy copy separates invoice usage from optional analytics; sinks and auth unchanged
   "workers/remote-mcp/src/login-page.ts": "e47d2d45222a8b2188eb96c6d91e32e82d8fc7c2720a3606760eab9a4043ea98", // L2a: Claude consent states access expires after about 30 days without use and no later than 365 days after connecting; consent copy separates invoice usage from optional analytics; inline script and sinks unchanged
   "workers/remote-mcp/src/mcp-session-binding.ts": "cf792a5af0bf827b603e55fd77bcf9ae7e6facff4e7b2346b12165eef91b9ca5",
-  "workers/remote-mcp/src/oauth-provisioning.ts": "76096b933bd19ac2ffcf0ec6d23e04aba65bbdbb97542af776e51a661263c19d", // L2a: renewOAuthApiKey PATCH to the same exact dedicated lifecycle URL with the service secret only (no raw key, redirect manual, 5 s timeout), strict response parser, structured oauth-renewal log (info on success, error on failure) without secrets (keyId prefix is String()-safe), contract golden 2026-12-01 (no new destination); #203: callback reserve/commit — revoke-by-correlation DELETE to the same exact lifecycle URL (no new destination)
-  "workers/remote-mcp/src/oauth-state-store.ts": "37b6b20fd1e51707400d08b5afdb882ecff7c927f26b2d5fe43071c04fda1a20", // L2a: grant-replacement hand-off retried until a 366-day horizon instead of 31 days (replaced grants can renew); no new destination; #221 M1: /release disarms oauth_grant_replacement when a committed lease aborts after lost commit responses (no new destination); #221 L3: clarify >64 replaced-grant truncation docstring; only Claude Worker records carry accessProfile; existing-Worker records keep their earlier shape (no new destination); #205: grant-replacement outbox on commit, drained by the alarm before expiry cleanup through the token family's /token-family/supersede (same internal origin); fail-closed keyId binding kept; lifecycle logs carry outcome/stage/counts only (no new destination); #203: /consume replaced by /reserve /attempt /commit /release on the same internal Durable Object origin
+  "workers/remote-mcp/src/oauth-provisioning.ts": "2e79a4fb6b67c6540f3bfaa362fe4a6ddc2af3ccd0364ed654c5339c7f3acb2f", // L2a: renewOAuthApiKey PATCH to the same exact dedicated lifecycle URL with the service secret only (no raw key, redirect manual, 5 s timeout), strict response parser, structured oauth-renewal log (info on success, error on failure) without secrets (keyId prefix is String()-safe), contract golden 2026-12-01 (no new destination); #203: callback reserve/commit — revoke-by-correlation DELETE to the same exact lifecycle URL (no new destination) Merged with main: R3 review fixes: OAUTH_HONOR_CODES per profile, body reader never throws on a consumed/locked body (pure code, no new fetch or sink). R3: closed authority code table, per-profile requireCode, pure classifier and bounded reader of the response already received (no new fetch, sink or destination; fetch call sites untouched). #203: callback reserve/commit — revoke-by-correlation DELETE to the same exact lifecycle URL (no new destination)
+  "workers/remote-mcp/src/oauth-state-store.ts": "02bb704ec2e8ce58ca18e6f9ce8b2c3504b313ec6fc5647118aabf3c41c2cb2a", // L2a: grant-replacement hand-off retried until a 366-day horizon instead of 31 days (replaced grants can renew); no new destination; #221 M1: /release disarms oauth_grant_replacement when a committed lease aborts after lost commit responses (no new destination); #221 L3: clarify >64 replaced-grant truncation docstring; only Claude Worker records carry accessProfile; existing-Worker records keep their earlier shape (no new destination); #205: grant-replacement outbox on commit, drained by the alarm before expiry cleanup through the token family's /token-family/supersede (same internal origin); fail-closed keyId binding kept; lifecycle logs carry outcome/stage/counts only (no new destination); #203: /consume replaced by /reserve /attempt /commit /release on the same internal Durable Object origin Merged with main: R3 review fixes: revoke cleanup passes the per-profile honorCodes policy (claude keeps ok||404, body unread; no new destination). R3: keyId revoke cleanup judges a 404 through the closed code table instead of status alone (no new destination). #221 M1: /release disarms oauth_grant_replacement when a committed lease aborts after lost commit responses (no new destination); #221 L3: clarify >64 replaced-grant truncation docstring; only Claude Worker records carry accessProfile; existing-Worker records keep their earlier shape (no new destination); #205: grant-replacement outbox on commit, drained by the alarm before expiry cleanup through the token family's /token-family/supersede (same internal origin); fail-closed keyId binding kept; lifecycle logs carry outcome/stage/counts only (no new destination); #203: /consume replaced by /reserve /attempt /commit /release on the same internal Durable Object origin
   "workers/remote-mcp/src/oauth-token-family.ts": "85e0b21dfb4c5b5906c224e27fde3c3c1d27798199a343f64d6e95113527f03f", // L2a: new-family fallback expiry 365 days (absolute connection cap) and a read-only grantExpiryMs getter from the already-read KV grant; no new destination; #246: reversible policy pause checks the existing internal status without credential rotation; #205: supersede tombstones a replaced grant's family on the same internal Durable Object origin; OAuth/OIDC review: status lookup binds access tokens to the durable family tombstone and reviewed scopes
 });
 export const APPROVED_LOCKFILE_HASHES = Object.freeze({
-  "package-lock.json": "25c7329ad057734ed8dbeb5555c5ba10942b1f819039e722e215dd45dfbe0b1e",
-  "workers/remote-mcp/package-lock.json": "a2cc5bf5a695a7c709e040b0fd81cf51ab76bab4c014fe1a9c8f713edde24a88",
+  "package-lock.json": "a82162a30696f17ead3acd9d1d96edbef30cd1ed4ad821841757184d66b58bad", // 3.0.1 release: lockfile root version 3.0.0 -> 3.0.1; no dependency change, no new network sinks
+  "workers/remote-mcp/package-lock.json": "13d47e01b431c8dff83e31486b7f9ba90dd05f7ab3c183484239f3f06bda855c", // Dependabot security: cross-spawn, undici, ws, sharp, esbuild → patched versions; no new network sinks
 });
 export const APPROVED_CONFIG_FILE_HASHES = Object.freeze({
   "workers/remote-mcp/wrangler.claude.toml": "c9915d0c6d35f4b394c2f26e960ecbec09902d1e8ac45464859fb2bfb4c06ed5", // same provider/namespace; automatic invocation URL logs disabled, sanitized application logs retained
@@ -304,8 +311,8 @@ export const APPROVED_PUBLISHED_FILE_HASHES = Object.freeze({
   "assets/banner.svg": "2b32a68014580c334f8b180d8812d842c744a9a59bd2298a586bb95bd6179ebc",
   "assets/banner-light.svg": "4e9a087513a09a507b37578d80ef967f533b924a21dd39b14f4ec674f9d7a5b6",
   "assets/logo-400.png": "5d9da4692a5f34cef61c59a40521a10c9bbe5d70a39e67f34dd49ec05b2da2dd",
-  "docs/agent-onboarding.json": "17ea0400ced9f6494dbfe766a9ee86b7fcc011213e2d8f054b0ac1f35f7d3dbe", // W4 tool inventory and conditional issuance effects; no new emitter
-  "README.md": "c570989bee0e4204bb099ebd9c91b95708eb6c7fb0286c36f8814e519a028c39", // supplier receipt routing and first-party how-to links; no runtime emitter
+  "docs/agent-onboarding.json": "0206f43c7a27ed6d9afca119e48cf6a957522199e8cbce5bf94c7a4b7dd3c993", // #330: invoice status trigger is now rule "in" sent/cancelled (was except draft); trigger data only, no new emitter
+  "README.md": "888505f121a85686d6ce4cf76dbf48cf8a20c8189aaccec6a0901840faa63116", // adds a "Try it in Google Colab" paragraph and badge link to Quick start (prose and a badge image URL, no emitter; the badge is a static colab-badge.svg link, nothing runs on load). Earlier: adds one "Before you push: npm run verify:all" sentence to Development; prose only, no emitter. Earlier: truthful VeriFactu/IGIC/TicketBAI/payroll-prep boundaries (#4222); no runtime emitter
   "LICENSE": "4114205a864bbaf10b8c6fe8659cb7504562447c47c500fe4d0032dcf3aa2c97",
 });
 export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
@@ -317,9 +324,9 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/prepare-claude-oauth-provider.mjs": "dad174646f224c4e94c146e1a88c4df47900e1443c8051ee82adc5b639f14859", // isolated Claude build and release boundary
   "scripts/__tests__/claude-hosted-release.test.mjs": "cdd433a3eadee50d26f00a618f34479c2cf9201399554101ad89f81035011408", // reviewed source-only admission, authenticated backup-version and topology tests; no telemetry emitter or new sink
   "scripts/__tests__/claude-oauth-provider.test.mjs": "38574a639ea001da69eff795d3d9c7a22959c355a0430e6b0065328ed6e30447", // isolated Claude build and release boundary
-  "scripts/check-openai-public-surface.mjs": "7ca40c8f4f06d9db2fd056e72f13916b86da6c584fbb170f24bf4f6ee2726a54", // directory-readiness: adds the /.well-known/oauth-protected-resource/mcp probe
-  "scripts/__tests__/openai-public-surface.test.mjs": "190249c19229a83ea0c64ad7458e568c608addd927e5f49264e43d10f5c0c979", // directory-readiness: fixture and origin-only case for the path-inserted metadata
-  ".github/workflows/ci.yml": "14e63b0783556bbe0bbc8851d8ec91bc0549c2e6720faebea5aa301fbfb5587c",
+  "scripts/check-openai-public-surface.mjs": "034c7afb5132bf8eb0cb087de8dbd1bcfd1b102a5ee4dfd038811318b137a2f6", // #341: compare descriptor auth.scopes against requested FRIHET_CONNECTOR_SCOPE rather than authorizationServer.scopes_supported (no new network sink or probe)
+  "scripts/__tests__/openai-public-surface.test.mjs": "62be72268be10c00da2b5b01efd1b1dc9a59e56444c1a5be0a0bab445b4c4d7c", // #341: fixture and regression for descriptor auth.scopes vs FRIHET_CONNECTOR_SCOPE
+  ".github/workflows/ci.yml": "5905d48130cb6633ea8a8f80f56eec12dd267fc7f12610e05910407bbbeb3881", // 3.0.1 release: pre-install lockfile pin for package-lock.json follows the 3.0.1 root version (adbacd06 -> a82162a3); no network sink, no new action. Earlier: adds one local step running scripts/check-colab-notebooks.mjs and scripts/run-colab-notebooks.mjs (static notebook gate; headless execution of the demo notebook against the local build in a throwaway venv, pip install from PyPI with exact pins); no analytics sink, no new GitHub action. Earlier: 3.0.0 release: pre-install lockfile pin for package-lock.json follows the 3.0.0 root version (d61731b7 -> adbacd06); the rest of the file is the check:test-counts step already approved; no network sink, no new action
   "scripts/__tests__/conformance-phase0.test.mjs": "8d297ffab31b3420fbc00d2386f6f090088c958d08e4d7d7973342e1fb5b626b",
   "scripts/__tests__/conformance-provenance.test.mjs": "c12334f25dca21d4c8133a4e9c1bcbf569335b854dbfab4f73683e964cddd8ec",
   "scripts/__tests__/openai-worker-review-wire.test.mjs": "83e0ef30c411c938dfc4ca0ff08cbdc067f470cd93a1111763f3934d77f7ebd5",
@@ -327,7 +334,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/__tests__/sync-openapi-retry.test.mjs": "67828e32c4fb6ad007ab0b940625f5c40edfbde22149eddf7e0de5527f78b41a",
   "scripts/analytics-tripwire.sh": "ddc434ddb44b7e7c9cb55f935d3b64c2b7e4e299fe7da1398f107e020068defd",
   "scripts/assert-publish-anchor.mjs": "3f256bb41969b75db8cb4be5cd5758a15b604f67b4770997f1ba57d22d951230",
-  "scripts/audit-mcp-refs.mjs": "569ec5327defe360e23831db5ac64c624dec8f074083d0172ab66f2f91e45e13", // W4 encodes existing locale literals with Unicode escapes; detector runtime behavior unchanged
+  "scripts/audit-mcp-refs.mjs": "05c6e6264087ac45aeaee9b2693fc0e5c759039582945c7fb869432f074f7ed0", // accepts opt-in 1.0.5+ workflow registrations in openai-105/openai-expansion-105.js and review_monthly_billing in mcp-apps/register.js; AST-only, no network sink
   "scripts/canary-mcp.mjs": "85dc19431bbd2677c944645b67e1132922c286cdb37a6332aa716a6512225243",
   "scripts/check-openai-worker-topology.mjs": "9faa435df74bda80ef9a1ecf52d322e7604f3d751c67f6ecab4213643e98172f",
   "scripts/check-openai-review-descriptor.mjs": "494acb06357f8ce080cb755b96d40b4959811223271b6d1419448e4fa76065cd",
@@ -353,7 +360,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/validate-openai-submission-schema.mjs": "a3fa908a5ea83d6468f2d77345e464f1832845f45677df2627d2eebb423c548a",
   "tsconfig.json": "fee86899bb77179611ed16b73572159d567e76a4717522e567900dbb17ac0804",
   "workers/remote-mcp/scripts/capture-openai-review.mjs": "155921985f9df2f9ed029691b7baf021c8737a7d9cb485dc366ab7ff9c890be2",
-  "workers/remote-mcp/tsconfig.json": "03d5bac68efb117ed224ec2091bb0918370cb4453ae2fa04bd5fd1d7aff26f54",
+  "workers/remote-mcp/tsconfig.json": "b53cafb806b2071b822ce5e20b8461e960d17f2b848d278b176e104a33a8814e",
 });
 export const APPROVED_REVIEW_FILE_HASHES = Object.freeze({
   "marketplace/openai/SUBMISSION.md": "72100b390832f925494d00810e4c00d39fb8ad8183ccc94e00785ef46d9e3472",

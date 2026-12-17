@@ -607,7 +607,7 @@ describe("Demo financial list filters", () => {
     assert.deepEqual(ids(fixtures.demoPage(records)), ["old", "a", "c", "b"], "other callers keep their existing ordering");
   });
 
-  test("SDK financial pages are newest-first with stable ties, totals and no missing/duplicated rows", async () => {
+  test("SDK date-filtered financial pages are newest-first with stable ties, totals and no missing/duplicated rows", async () => {
     const original = JSON.stringify([fixtures.demoInvoices, fixtures.demoExpenses, fixtures.demoTransactions]);
     await withPaginationSdk(new DemoFrihetClient(), localMcpSurfaceComposition(false, false), async (client) => {
       await client.listTools();
@@ -618,7 +618,7 @@ describe("Demo financial list filters", () => {
       ] as const) {
         const seen: unknown[] = [];
         for (let offset = 0; offset <= expected.length; offset += 2) {
-          const result = await client.callTool({ name, arguments: { limit: 2, offset } });
+          const result = await client.callTool({ name, arguments: { limit: 2, offset, ...(name === "list_invoices" ? { to: "2026-12-31" } : {}) } });
           assert.equal(result.isError, undefined);
           const page = result.structuredContent as { data: Record<string, unknown>[]; total: number; _demo: true };
           assert.equal(page.total, expected.length);

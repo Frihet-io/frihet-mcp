@@ -1,0 +1,192 @@
+{
+  "schemaVersion": "2027-release-candidate-v2",
+  "packageName": "@frihet/mcp-server",
+  "checkedInVersionFrozenAt": "3.0.1",
+  "publishedBaseline": {
+    "npmLatest": "3.0.1",
+    "npmGitHead": "68eb970",
+    "driftRunId": "49725388604",
+    "previousDriftRunId": "49684237094",
+    "remoteWorkerLiveVersion": "2.0.2",
+    "openaiLivePlugin": "1.0.4",
+    "claudePluginLive": "v1.18.0-preview.5",
+    "claudeConnectorStatus": "PUBLISHED (#214)"
+  },
+  "candidate": {
+    "targetSemver": "3.1.0",
+    "bumpKind": "minor",
+    "reason": "Backward-compatible additive capabilities since 3.0.1: La Muda C=8/R=7 StatusCircle + 17 locales, Lumen 7-boundary live QA continuity, real .tgz content-verified packaging (excluding QA sandbox/harness/journeys/canary), authenticated 5-stage perf + Langfuse spans, semantic benchmark V2, and blind multimodel eval. Zero breaking canonical tool removals.",
+    "openaiV8PluginCandidateVersion": "1.0.5",
+    "status": "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
+    "liveDriftSnapshotAtGeneration": {
+      "source": "git_history_verified",
+      "commitsSincePublishedNpm": 14,
+      "filesChangedSincePublishedNpm": 121
+    },
+    "realTarballPack": {
+      "targetVersion": "3.1.0",
+      "tarballFilename": "frihet-mcp-server-3.1.0.tgz",
+      "tarballBytes": 625443,
+      "tarballSha256": "1435fafb2ce39872b6ccfa2f383d0bb2d34d9ae2dcb3bda0fe26a9954155f964",
+      "contentMerkleSha256": "4eb5e34b94e931b73841822464dbc1bfc336e704934addee28fa6bad115ac7fb",
+      "reproducibleAcrossTwoCleanPacks": true,
+      "entryCount": 206,
+      "transitiveRuntimeModulesFromEntrypoint": 84,
+      "missingTransitiveImports": 0,
+      "exclusionsVerified": {
+        "qaSandboxRuntimeExcluded": true,
+        "lumenJourneysExcluded": true,
+        "qaHarnessExcluded": true,
+        "canaryExcluded": true,
+        "testsExcluded": true,
+        "sourceMapsExcluded": true
+      },
+      "cleanRoomInstalledChecks": {
+        "postinstallExitCode": 0,
+        "missingKeyExitCode": 1,
+        "demoStdioTools": 168,
+        "openaiV8StdioTools": 52,
+        "openaiV8McpAppTools": [
+          "review_expenses",
+          "review_invoices",
+          "review_monthly_billing",
+          "review_today"
+        ],
+        "claudeStdioTools": 129,
+        "installedHttpCompatPassed": true
+      },
+      "includesEntrypoint": true,
+      "includesQaSandboxRuntime": false,
+      "includesLumenFixture": false,
+      "includesQaHarness": false,
+      "includesCanary": false
+    }
+  },
+  "decoupledLanes": {
+    "issue336": {
+      "surface": "mcp.frihet.io (full-profile Cloudflare Worker)",
+      "liveVersion": "2.0.2",
+      "status": "HELD_BY_DESIGN",
+      "reason": "Dedicated OAuth authority contract incomplete (#336); npm 3.1.0 candidate must NOT wait for full-profile Worker."
+    },
+    "pr311": {
+      "branch": "fix/oauth-sliding-renewal",
+      "status": "DRAFT_CONFLICTING_HELD",
+      "reason": "Requires rebase against main + owner privacy/consent copy confirmation + ERP PATCH endpoint coordination."
+    },
+    "issue333": {
+      "surface": "Claude plugin preview.6 write interlocks",
+      "livePublished": "v1.18.0-preview.5 + connector #214",
+      "status": "DECOUPLED_CANDIDATE",
+      "reason": "Preserves published preview.5 and live Claude connector while maturing next interlocks."
+    }
+  },
+  "openIssuesClassification": {
+    "totalOpenTracked": 16,
+    "closedByScriptCount": 0,
+    "items": [
+      {
+        "number": 276,
+        "lane": "release-drift",
+        "title": "published-artifact drift: PUBLISHED_SURFACE_DRIFT, REMOTE_VERSION_DRIFT",
+        "action": "candidate_3_1_0_prepared_awaiting_owner_go"
+      },
+      {
+        "number": 261,
+        "lane": "release-drift",
+        "title": "OpenAPI drift: a published spec no longer matches the API",
+        "action": "track_with_erp_deploy"
+      },
+      {
+        "number": 336,
+        "lane": "oauth-authority-hold",
+        "title": "mcp.frihet.io (full profile) cannot be redeployed: no dedicated OAuth authority",
+        "action": "held_decoupled_do_not_deploy_2_0_2"
+      },
+      {
+        "number": 333,
+        "lane": "claude-next",
+        "title": "Claude profile: MCP-side confirm interlocks in the next connector candidate",
+        "action": "decoupled_preview_6_candidate"
+      },
+      {
+        "number": 351,
+        "lane": "mcp-apps",
+        "title": "MCP Apps: review invoices and reconciliation candidates before taking action",
+        "action": "la_muda_and_lumen_continuity_landed_pending_live_host_eval"
+      },
+      {
+        "number": 352,
+        "lane": "claude-workflows",
+        "title": "Claude workflow: guide first connection and workspace setup",
+        "action": "runtime_skill_ready_pending_preview_6"
+      },
+      {
+        "number": 353,
+        "lane": "claude-workflows",
+        "title": "Claude workflow: let users prepare actionable, redacted product feedback",
+        "action": "runtime_skill_ready_pending_preview_6"
+      },
+      {
+        "number": 354,
+        "lane": "claude-directory",
+        "title": "Claude Directory: verify listing metadata and real first-use examples",
+        "action": "pending_cowork_web_mobile_live_session"
+      },
+      {
+        "number": 214,
+        "lane": "claude-directory",
+        "title": "Claude Directory: expand from full catalog with provider-specific policy and live evidence",
+        "action": "connector_published_keep_open_until_full_parity"
+      },
+      {
+        "number": 273,
+        "lane": "openai-v8",
+        "title": "feat(chatgpt): publish the official ChatGPT plugin 1.0.2 with 4 workflow skills",
+        "action": "superseded_by_1_0_4_live_keep_until_v8_1_0_5"
+      },
+      {
+        "number": 330,
+        "lane": "erp-coordination",
+        "title": "effect-policy: calibrate interlocks with backend evidence",
+        "action": "calibrated_in_mcp_pending_erp_backend_parity"
+      },
+      {
+        "number": 331,
+        "lane": "discovery",
+        "title": "discovery: recall on user-phrased queries (~68% top-3) and supplier-bill wrong object",
+        "action": "keep_open_for_continuous_discovery_ratchet"
+      },
+      {
+        "number": 299,
+        "lane": "ecosystem-backlog",
+        "title": "Your skill frihet-mcp in the 1VR health-check report + design partner invitation",
+        "action": "external_partner_review"
+      },
+      {
+        "number": 93,
+        "lane": "ecosystem-backlog",
+        "title": "Demo GIF -> real MCP conversation",
+        "action": "media_backlog"
+      },
+      {
+        "number": 92,
+        "lane": "ecosystem-backlog",
+        "title": "Glama: remove duplicate legacy listing",
+        "action": "external_directory_cleanup"
+      },
+      {
+        "number": 51,
+        "lane": "ecosystem-backlog",
+        "title": "Roadmap (demand-gated): SEPA remesas, stock/inventory, CRM pipeline, modelos 111/115/190/349",
+        "action": "demand_gated_backlog"
+      }
+    ]
+  },
+  "rollbackRunbook": [
+    "npm: run `npm dist-tag add @frihet/mcp-server@3.0.1 latest` if 3.1.0 exhibits post-publish regressions.",
+    "OpenAI ChatGPT: keep v7/v8 schema parity while 1.0.4 remains live; rollback Worker deployment via Cloudflare Worker version promote.",
+    "Claude: leave preview.5 + connector #214 untouched while iterating preview.6 (#333).",
+    "mcp.frihet.io: kept at 2.0.2 until #336 OAuth authority gate is cleared."
+  ]
+}

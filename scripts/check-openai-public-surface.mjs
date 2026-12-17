@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { FRIHET_CONNECTOR_SCOPE } from "../src/openai-review-oauth.ts";
 
 const root = new URL("../", import.meta.url);
 const json = path => JSON.parse(readFileSync(new URL(path, root), "utf8"));
@@ -114,7 +115,10 @@ export async function inspectPublicSurface({ fetchImpl = globalThis.fetch, timeo
       && r.data?.auth?.authorization_endpoint === `${REVIEW_ORIGIN}/authorize`
       && r.data?.auth?.token_endpoint === `${REVIEW_ORIGIN}/token`
       && r.data?.auth?.registration_endpoint === `${REVIEW_ORIGIN}/register`
-      && isDeepStrictEqual(r.data?.auth?.scopes, contract.oauth.authorizationServer.scopes_supported)
+      // Descriptor auth.scopes names the connector scope requested at runtime
+      // (OPENAI_MCP_DESCRIPTOR.auth.scopes = [FRIHET_CONNECTOR_SCOPE]), whereas
+      // authorizationServer.scopes_supported includes OIDC identity scopes (#341).
+      && isDeepStrictEqual(r.data?.auth?.scopes, [FRIHET_CONNECTOR_SCOPE])
       && !Object.hasOwn(r.data, "openapi"));
   }
   check("rootMatchesDiscovery", "root", r => isDeepStrictEqual(r.data, responses.discovery?.data),

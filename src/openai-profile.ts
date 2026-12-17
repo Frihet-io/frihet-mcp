@@ -33,10 +33,41 @@ import { correctToolAnnotations } from "./capability-truth.js";
 import { MCP_RESOURCE_COUNT } from "./resources/register-all.js";
 import { SENSITIVE_FIELD_NAMES, deepRedact, redactText } from "./redaction.js";
 import {
+  computeAuthoritativeDocumentBreakdown,
+  type AuthoritativeFiscalBreakdown,
+} from "./fiscal-document-breakdown.js";
+import {
   buildOpenAIUnauthorizedChallenge,
   hasExactOpenAIReviewScopes,
   OPENAI_REVIEW_OAUTH_SCOPES,
 } from "./openai-review-oauth.js";
+import type { IFrihetClient } from "./client-interface.js";
+import {
+  customizeOpenAiV7CreateInputSchema,
+  formatBreakdownNoteForV7,
+  OPENAI_V7_AMBIGUOUS_CLIENT_TEXT,
+  OPENAI_V7_DESCRIPTION_OVERRIDES,
+  OPENAI_V7_INVOICE_BREAKDOWN_TOOLS,
+  OPENAI_V7_MISSING_CLIENT_IDENTITY_TEXT,
+  openaiV7FiscalBreakdownSchema,
+  resolveOpenAiV7StripFields,
+  toOpenAiV7FiscalBreakdown,
+  type OpenAIProfileCandidateVersion,
+} from "./openai-v7/openai-v7-profile.js";
+import {
+  attachOpenAiV8AppUrlSchema,
+  buildFrihetAppUrl,
+  createOpenAiV8ExpenseGuard,
+  customizeOpenAiV8CreateExpenseInputSchema,
+  customizeOpenAiV8CreateInvoiceInputSchema,
+  OPENAI_V8_CONFIRM_REQUIRED_TOOLS,
+  OPENAI_V8_DESCRIPTION_OVERRIDES,
+  OPENAI_V8_EXTRA_INCLUDED_TOOLS,
+  OPENAI_V8_MCP_APP_OUTPUT_SCHEMAS,
+  OPENAI_V8_MCP_APP_TOOLS,
+  OPENAI_V8_WEBHOOK_EVENT_TOOLS,
+  resolveOpenAiV8StripFields,
+} from "./openai-v8/openai-v8-profile.js";
 
 /* ------------------------------------------------------------------ */
 /*  Profile definition                                                 */
@@ -307,6 +338,9 @@ const PROFILE: OpenAIProfile = {
     list_quotes:    ["fields"],
     list_vendors:   ["fields", "q"],
     create_invoice: [
+      // #4299: base-profile additions the reviewed ChatGPT contract (v6) does not offer.
+      "createClientIfMissing",
+      "idempotencyKey",
       "clientId",
       "clientTaxId",
       "clientAddress",
@@ -322,6 +356,8 @@ const PROFILE: OpenAIProfile = {
       "fiscalTreatment",
     ],
     create_quote: [
+      // #344: base-profile additions the reviewed ChatGPT contract (v6) does not offer.
+      "createClientIfMissing",
       "clientId",
       "clientTaxId",
       "clientAddress",
@@ -348,6 +384,10 @@ const PROFILE: OpenAIProfile = {
     // The base API has legacy defaults for these accounting choices. ChatGPT
     // must receive an explicit user choice instead of silently accepting them.
     create_expense: ["date", "taxDeductible"],
+    // #4299 / #344: the base tools made clientName optional (clientId can stand in);
+    // the reviewed v6 contract has no clientId, so the name stays mandatory.
+    create_invoice: ["clientName"],
+    create_quote: ["clientName"],
   },
 
   // ── Output fields redacted ─────────────────────────────────────────
@@ -572,7 +612,11 @@ export const OPENAI_103_READ_ONLY_CANDIDATE_TOOLS: ReadonlySet<string> = new Set
 ]);
 
 export interface ApplyOpenAIProfileOptions {
-  candidateVersion?: "1.0.2" | "1.0.3";
+  candidateVersion?: OpenAIProfileCandidateVersion;
+  /** Opt-in: advertise `_meta["openai/profile"] = true` on `get_business_context` for multi-profile recognition. */
+  enableProfileToolMeta?: boolean;
+  /** Optional API client used by v8 for pre-write duplicate-expense detection. */
+  client?: IFrihetClient;
 }
 
 export const OPENAI_WORKSPACE_WEBHOOK_EVENT_TOOLS: ReadonlySet<string> = new Set([
@@ -622,7 +666,9 @@ const REVIEWED_NON_EMPTY_PATCH_TOOLS = new Set([
 ]);
 
 const PROFILE_FORCED_INPUT_VALUES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
-  create_invoice: { status: "draft" },
+  // provisionalDraft:false opts this reviewed surface out of unnumbered drafts: its contract (v6)
+  // discloses that a draft reserves a number, so its runtime effect stays as reviewed.
+  create_invoice: { status: "draft", provisionalDraft: false },
   create_quote: { status: "draft" },
 };
 
@@ -724,6 +770,7 @@ function buildReviewedOutputSchema(
   // transform, any, or unknown output.
   if (
     schema instanceof z.ZodString
+    || schema instanceof z.ZodStringFormat
     || schema instanceof z.ZodNumber
     || schema instanceof z.ZodBoolean
     || schema instanceof z.ZodLiteral
@@ -852,6 +899,9 @@ const REVIEWED_INVOICE_OUTPUT_TOOLS = new Set([
   "search_invoices",
   "get_invoice",
   "create_invoice",
+  "update_draft_invoice",
+  "convert_quote_to_draft_invoice",
+  "clone_invoice_to_draft",
 ]);
 
 const REVIEWED_QUOTE_OUTPUT_TOOLS = new Set([
@@ -955,7 +1005,7 @@ function capReviewedBusinessContext(name: string, schema: z.ZodObject): z.ZodObj
 }
 
 /** Contextual reviewed DTO refinements after the generic closed projection. */
-function customizeReviewedOutputSchema(name: string, schema: unknown): unknown {
+function customizeReviewedOutputSchema(name: string, schema: unknown, isV7 = false, isV8 = false): unknown {
   if (!(schema instanceof z.ZodObject)) {
     throw new Error(`${name} must expose a top-level object output schema`);
   }
@@ -994,9 +1044,18 @@ function customizeReviewedOutputSchema(name: string, schema: unknown): unknown {
     );
   } else if (name === "create_invoice") {
     reviewed = requireObjectFields(
-      reviewed.omit({ total: true }),
+      isV7 ? reviewed : reviewed.omit({ total: true }),
       ["clientId", "clientName", "items", "issueDate", "dueDate"],
     );
+    if (isV7) {
+      reviewed = reviewed.extend({
+        fiscalBreakdown: openaiV7FiscalBreakdownSchema,
+      });
+    }
+  } else if (name === "get_invoice" && isV7) {
+    reviewed = reviewed.extend({
+      fiscalBreakdown: openaiV7FiscalBreakdownSchema,
+    });
   } else if (name === "create_quote") {
     reviewed = requireObjectFields(
       reviewed.omit({ total: true }),
@@ -1014,8 +1073,15 @@ function customizeReviewedOutputSchema(name: string, schema: unknown): unknown {
     if (!(data instanceof z.ZodArray) || !(data.element instanceof z.ZodObject)) {
       throw new Error(`${name} must expose a paginated object array`);
     }
+    const rowSchema = selectReviewedObjectFields(data.element, summaryFields);
     reviewed = reviewed.extend({
-      data: z.array(selectReviewedObjectFields(data.element, summaryFields)),
+      data: z.array(
+        isV7 && OPENAI_V7_INVOICE_BREAKDOWN_TOOLS.has(name)
+          ? rowSchema.extend({
+              fiscalBreakdown: openaiV7FiscalBreakdownSchema.optional(),
+            })
+          : rowSchema,
+      ),
     });
   }
 
@@ -1066,6 +1132,9 @@ function customizeReviewedOutputSchema(name: string, schema: unknown): unknown {
       success: z.literal(true),
       result: z.discriminatedUnion("outcome", [deleted, cancelled]),
     }).strict();
+  }
+  if (isV8) {
+    reviewed = attachOpenAiV8AppUrlSchema(name, reviewed);
   }
   return reviewed;
 }
@@ -1152,14 +1221,65 @@ function customizeReviewedOutputValue(name: string, value: unknown): unknown {
   return value;
 }
 
-function reviewedStructuredContentSummary(name: string, value: unknown): string {
+const V6_AMBIGUOUS_CLIENT_TEXT =
+  "Error: multiple clients in this workspace share that clientName, so Frihet refused to guess, " +
+  "create a duplicate client, or reserve a document number. This v6 connector profile does not accept clientId; " +
+  "do NOT retry with modified names. Ask the user to resolve/merge the duplicate contacts or create the draft in the Frihet web app. " +
+  "/ Varios clientes comparten ese nombre en este espacio de trabajo, por lo que Frihet rechazó adivinar, duplicar el cliente o reservar número. " +
+  "Este perfil v6 no admite clientId; no reintentes cambiando el nombre. Pide al usuario que resuelva el contacto duplicado o cree el borrador en la app web de Frihet.";
+
+function formatMoneyForSummary(amount: number, currency: string): string {
+  return `${amount.toFixed(2)} ${currency}`;
+}
+
+function formatBreakdownNoteForV6(
+  name: string,
+  breakdown: AuthoritativeFiscalBreakdown,
+  rowBreakdowns?: readonly AuthoritativeFiscalBreakdown[],
+): string {
+  if (name === "get_invoice" || name === "get_quote") {
+    if (breakdown.netTotal !== null && breakdown.withholdingStatus === "applied") {
+      const baseText = breakdown.subtotal !== null ? formatMoneyForSummary(breakdown.subtotal, breakdown.currency) : "unavailable";
+      const taxText = breakdown.indirectTaxAmount !== null ? formatMoneyForSummary(breakdown.indirectTaxAmount, breakdown.currency) : "unavailable";
+      const irpfText = breakdown.irpfAmount !== null ? formatMoneyForSummary(breakdown.irpfAmount, breakdown.currency) : "unavailable";
+      const rateText = breakdown.irpfRate !== null ? ` at ${breakdown.irpfRate}%` : "";
+      return ` Authoritative net payable total: ${formatMoneyForSummary(breakdown.netTotal, breakdown.currency)} (subtotal ${baseText}, indirect tax +${taxText}, IRPF withholding -${irpfText}${rateText}; withholding fields are omitted from structuredContent on this profile — never recompute total from items + taxRate alone).`;
+    }
+    if (breakdown.netTotal !== null && breakdown.withholdingStatus === "none") {
+      return ` Authoritative net payable total: ${formatMoneyForSummary(breakdown.netTotal, breakdown.currency)} (no IRPF withholding recorded on this document).`;
+    }
+    return " Authoritative net payable total or IRPF withholding status cannot be determined from the stored fields alone (withholding or payment modifiers may apply); do NOT reconstruct total from items + taxRate — verify in the Frihet web app.";
+  }
+
+  if (name === "create_invoice" || name === "create_quote") {
+    const netText = breakdown.netTotal !== null
+      ? formatMoneyForSummary(breakdown.netTotal, breakdown.currency)
+      : `unavailable (${breakdown.currency})`;
+    return ` Authoritative draft net total: ${netText}. This v6 connector schema does not accept IRPF withholding (irpfRate); if IRPF withholding legally applies, do NOT simulate it via discountRate or notes — set IRPF on the draft in the Frihet web app before issuing.`;
+  }
+
+  if (rowBreakdowns && rowBreakdowns.some((b) => b.netTotal === null || b.withholdingStatus === "unknown")) {
+    return " Note: summary rows without a stored total omit withholding details; call get_invoice on individual IDs for authoritative net amounts.";
+  }
+
+  return "";
+}
+
+function reviewedStructuredContentSummary(
+  name: string,
+  value: unknown,
+  preRedactFiscalNote = "",
+): string {
+  const appUrlSuffix = isRecord(value) && typeof value.appUrl === "string" && value.appUrl
+    ? ` Open in Frihet: ${value.appUrl}`
+    : "";
   if (isRecord(value) && Array.isArray(value.data)) {
-    return `Frihet returned ${value.data.length} reviewed summary record(s) for ${name}. The declared fields are available in structuredContent.`;
+    return `Frihet returned ${value.data.length} reviewed summary record(s) for ${name}. The declared fields are available in structuredContent.${preRedactFiscalNote}${appUrlSuffix}`;
   }
-  if (OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name)) {
-    return `Frihet completed ${name}. The reviewed result and any disclosed external effects are available in structuredContent.`;
+  if (OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name) || OPENAI_V8_CONFIRM_REQUIRED_TOOLS.has(name)) {
+    return `Frihet completed ${name}. The reviewed result and any disclosed external effects are available in structuredContent.${preRedactFiscalNote}${appUrlSuffix}`;
   }
-  return `Frihet returned the reviewed ${name} result in structuredContent.`;
+  return `Frihet returned the reviewed ${name} result in structuredContent.${preRedactFiscalNote}${appUrlSuffix}`;
 }
 
 /** Remove reviewed input fields while preserving a Zod object's strictness. */
@@ -1194,6 +1314,13 @@ function requireReviewedInputFields(
   schema: unknown,
   fields: readonly string[],
 ): z.ZodObject {
+  if (
+    !(schema instanceof z.ZodObject)
+    && schema !== null && typeof schema === "object" && !Array.isArray(schema)
+  ) {
+    // A raw Zod shape (create_invoice, #4299): same semantics as the object form.
+    return requireReviewedInputFields(z.object(schema as z.ZodRawShape), fields);
+  }
   if (!(schema instanceof z.ZodObject)) {
     throw new Error("Reviewed required input fields need a Zod object schema");
   }
@@ -1202,7 +1329,10 @@ function requireReviewedInputFields(
   for (const field of fields) {
     const value = shape[field];
     if (!value) throw new Error(`Reviewed required input field is missing: ${field}`);
-    required[field] = value.nonoptional();
+    const strict = value.nonoptional();
+    // nonoptional() wraps the field and drops its description; keep it so the
+    // reviewed descriptor still carries the field's own text (#4299).
+    required[field] = value.description && !strict.description ? strict.describe(value.description) : strict;
   }
   return schema.extend(required);
 }
@@ -1359,6 +1489,9 @@ function reviewedConfirmationDescription(name: string): string {
   if (name === "delete_quote") {
     return "Set true only after the user authorizes Frihet to permanently delete the quote if it is a clean draft with no delivery, response, attachment, or conversion evidence, or to retain and cancel it when non-draft; a protected draft is refused, and cancellation may deliver a quote-updated event to active owner-configured webhooks.";
   }
+  if (name === "execute_monthly_billing_batch") {
+    return "Set true only after the user authorizes creating the selected numbered draft invoices, advancing workspace numbering counters, consuming monthly invoice usage, and delivering any owner-configured webhook events or admin/accountant notifications.";
+  }
   if (REVIEWED_PERMANENT_DELETE_TOOLS.has(name)) {
     return "Set true only after the user authorizes this permanent deletion; it cannot be undone.";
   }
@@ -1436,11 +1569,19 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
   installOpenAIToolsListSecurityProjection(server);
   const fieldsToRedact = PROFILE.redactOutputFields;
   const activeIncludeTools = new Set<string>(PROFILE.includeTools);
-  if (options?.candidateVersion === "1.0.3") {
+  const isV8 = options?.candidateVersion === "v8";
+  const isV7 = options?.candidateVersion === "v7" || isV8;
+  if (options?.candidateVersion === "1.0.3" || isV7) {
     for (const tool of OPENAI_103_READ_ONLY_CANDIDATE_TOOLS) {
       activeIncludeTools.add(tool);
     }
   }
+  if (isV8) {
+    for (const tool of OPENAI_V8_EXTRA_INCLUDED_TOOLS) {
+      activeIncludeTools.add(tool);
+    }
+  }
+  const expenseGuard = isV8 ? createOpenAiV8ExpenseGuard(options?.client) : undefined;
 
   /* ── Intercept registerTool ─────────────────────────────────────── */
 
@@ -1469,10 +1610,15 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
     config._meta = {
       ...(config._meta ?? {}),
       securitySchemes: config.securitySchemes,
+      ...(options?.enableProfileToolMeta === true && name === "get_business_context"
+        ? { "openai/profile": true }
+        : {}),
     };
 
     // 3. Replace descriptions
-    const descOverride = PROFILE.descriptionOverrides[name];
+    const descOverride = (isV8 ? OPENAI_V8_DESCRIPTION_OVERRIDES[name] : undefined)
+      ?? (isV7 ? OPENAI_V7_DESCRIPTION_OVERRIDES[name] : undefined)
+      ?? PROFILE.descriptionOverrides[name];
     if (descOverride) {
       config.description = descOverride;
     }
@@ -1521,13 +1667,26 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
     }
 
     // 4. Strip sensitive input fields
-    const inputStrip = PROFILE.stripInputFields[name];
+    const baseInputStrip = PROFILE.stripInputFields[name];
+    const v7Strip = isV7 ? resolveOpenAiV7StripFields(name, baseInputStrip) : baseInputStrip;
+    const inputStrip = isV8 ? resolveOpenAiV8StripFields(name, v7Strip) : v7Strip;
     if (inputStrip && config.inputSchema) {
       config.inputSchema = stripReviewedInputFields(config.inputSchema, inputStrip);
     }
-    const requiredInput = PROFILE.requireInputFields[name];
+    const requiredInput = (isV7 && (name === "create_invoice" || name === "create_quote"))
+      ? undefined
+      : PROFILE.requireInputFields[name];
     if (requiredInput && config.inputSchema) {
       config.inputSchema = requireReviewedInputFields(config.inputSchema, requiredInput);
+    }
+    if (isV7 && config.inputSchema) {
+      config.inputSchema = customizeOpenAiV7CreateInputSchema(name, config.inputSchema);
+    }
+    if (isV8 && name === "create_expense" && config.inputSchema) {
+      config.inputSchema = customizeOpenAiV8CreateExpenseInputSchema(config.inputSchema);
+    }
+    if (isV8 && name === "create_invoice" && config.inputSchema) {
+      config.inputSchema = customizeOpenAiV8CreateInvoiceInputSchema(config.inputSchema);
     }
     if (OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name) && config.inputSchema) {
       config.inputSchema = addReviewedConfirmation(
@@ -1560,6 +1719,10 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
     }
     config.inputSchema = closeReviewedInputSchema(config.inputSchema ?? {});
 
+    if (isV8 && !config.outputSchema && OPENAI_V8_MCP_APP_OUTPUT_SCHEMAS[name]) {
+      config.outputSchema = OPENAI_V8_MCP_APP_OUTPUT_SCHEMAS[name];
+    }
+
     // 4a. Strip sensitive fields from the OUTPUT schema descriptor too.
     // The handler wrapper (step 5) redacts VALUES at runtime; this removes the
     // field DECLARATIONS (taxId/secret/iban/…) from the outputSchema advertised
@@ -1568,6 +1731,8 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
       ? customizeReviewedOutputSchema(
           name,
           buildReviewedOutputSchema(config.outputSchema, fieldsToRedact),
+          isV7,
+          isV8,
         )
       : undefined;
     if (reviewedOutputSchema) config.outputSchema = reviewedOutputSchema;
@@ -1579,14 +1744,14 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const wrappedHandler = async (input: any) => {
       if (
-        OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name) &&
+        (OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name) || (isV8 && OPENAI_V8_CONFIRM_REQUIRED_TOOLS.has(name))) &&
         input?.confirm !== true
       ) {
         const consequence = name === "delete_quote"
           ? "A clean draft with no delivery, response, attachment, or conversion evidence is permanently deleted; a protected draft is refused; a non-draft quote is retained and cancelled, and cancellation may deliver a quote-updated event to active endpoints configured by the workspace owner."
           : REVIEWED_PERMANENT_DELETE_TOOLS.has(name)
             ? "This permanently deletes a Frihet record and cannot be undone."
-            : OPENAI_WORKSPACE_WEBHOOK_EVENT_TOOLS.has(name)
+            : OPENAI_WORKSPACE_WEBHOOK_EVENT_TOOLS.has(name) || (isV8 && OPENAI_V8_WEBHOOK_EVENT_TOOLS.has(name))
               ? "This write may deliver one or more business events to active endpoints configured by the workspace owner."
               : "This changes a record in the Frihet workspace.";
         return {
@@ -1634,6 +1799,19 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
       }
 
       const handlerInput = { ...validatedInput.data };
+      if (isV7 && (name === "create_invoice" || name === "create_quote")) {
+        const hasClientId = typeof handlerInput.clientId === "string" && handlerInput.clientId.trim().length > 0;
+        const hasClientName = typeof handlerInput.clientName === "string" && handlerInput.clientName.trim().length > 0;
+        if (!hasClientId && !hasClientName) {
+          return {
+            content: [{
+              type: "text" as const,
+              text: OPENAI_V7_MISSING_CLIENT_IDENTITY_TEXT,
+            }],
+            isError: true,
+          };
+        }
+      }
       if (paginationLimit !== undefined && handlerInput.limit === undefined) {
         handlerInput.limit = Math.min(
           OPENAI_REVIEW_PAGINATION_DEFAULT,
@@ -1653,6 +1831,47 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
           }],
           isError: true,
         };
+      }
+      let expenseIdempotencyKey: string | undefined;
+      let expenseFingerprint: string | undefined;
+      if (isV8 && name === "create_expense" && expenseGuard) {
+        expenseIdempotencyKey = typeof handlerInput.idempotencyKey === "string" ? handlerInput.idempotencyKey : undefined;
+        const allowDup = handlerInput.allowPossibleDuplicate === true;
+        delete handlerInput.idempotencyKey;
+        delete handlerInput.allowPossibleDuplicate;
+        const decision = await expenseGuard.checkBeforeCreate({
+          description: typeof handlerInput.description === "string" ? handlerInput.description : undefined,
+          taxDeductible: typeof handlerInput.taxDeductible === "boolean" ? handlerInput.taxDeductible : undefined,
+          category: typeof handlerInput.category === "string" ? handlerInput.category : undefined,
+          vendorId: typeof handlerInput.vendorId === "string" ? handlerInput.vendorId : undefined,
+          vendor: typeof handlerInput.vendor === "string" ? handlerInput.vendor : undefined,
+          amount: typeof handlerInput.amount === "number" ? handlerInput.amount : 0,
+          date: typeof handlerInput.date === "string" ? handlerInput.date : undefined,
+          idempotencyKey: expenseIdempotencyKey,
+          allowPossibleDuplicate: allowDup,
+        });
+        if (decision.kind === "idempotency_mismatch") {
+          return {
+            content: [{
+              type: "text" as const,
+              text: `Error: idempotencyKey "${decision.key}" was already used with different expense parameters. Supply a new idempotencyKey to create a distinct expense.`,
+            }],
+            isError: true,
+          };
+        }
+        if (decision.kind === "replay") {
+          return decision.result;
+        }
+        if (decision.kind === "duplicate_blocked") {
+          return {
+            content: [{
+              type: "text" as const,
+              text: `Possible duplicate expense detected: existing expense ${decision.match.existingId} (${decision.match.vendor}, ${decision.match.amount}, ${decision.match.date ?? "undated"}). Inspect via review_expenses or retry with allowPossibleDuplicate=true if this is a separate charge.`,
+            }],
+            isError: true,
+          };
+        }
+        expenseFingerprint = decision.fingerprint;
       }
       const result = await handler(handlerInput);
 
@@ -1696,6 +1915,26 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
         };
       }
 
+      if (
+        result.isError === true
+        && (name === "create_invoice" || name === "create_quote")
+        && Array.isArray(result.content)
+      ) {
+        for (const block of result.content) {
+          if (
+            block.type === "text"
+            && typeof block.text === "string"
+            && (
+              block.text.includes("CLIENT_NAME_AMBIGUOUS")
+              || block.text.includes("Several clients share that name")
+              || block.text.includes("Several clients in this workspace share that name")
+            )
+          ) {
+            block.text = isV7 ? OPENAI_V7_AMBIGUOUS_CLIENT_TEXT : V6_AMBIGUOUS_CLIENT_TEXT;
+          }
+        }
+      }
+
       if (result.isError === true && name === "create_expense") {
         for (const block of result.content ?? []) {
           if (block.type === "text" && typeof block.text === "string") {
@@ -1707,8 +1946,81 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
       // Redact structuredContent, then project it through the closed reviewed
       // schema. This allowlist drops every undeclared backend field (including
       // future fields) rather than trying to maintain an exhaustive blacklist.
+      let preRedactFiscalNote = "";
       if (result.structuredContent) {
+        if (isRecord(result.structuredContent)) {
+          if (
+            name === "get_invoice"
+            || name === "get_quote"
+            || name === "create_invoice"
+            || name === "create_quote"
+          ) {
+            const breakdown = computeAuthoritativeDocumentBreakdown(result.structuredContent, {
+              isPartialProjection: false,
+            });
+            const exposeBreakdown = isV7 && OPENAI_V7_INVOICE_BREAKDOWN_TOOLS.has(name);
+            if (
+              (name === "get_invoice" || name === "get_quote" || (isV7 && name === "create_invoice"))
+              && typeof result.structuredContent.total !== "number"
+              && breakdown.netTotal !== null
+              && breakdown.withholdingStatus !== "unknown"
+            ) {
+              result.structuredContent.total = breakdown.netTotal;
+            }
+            if (exposeBreakdown) {
+              result.structuredContent.fiscalBreakdown = toOpenAiV7FiscalBreakdown(breakdown);
+            }
+            preRedactFiscalNote = (exposeBreakdown || (isV7 && name === "create_quote"))
+              ? formatBreakdownNoteForV7(name, breakdown)
+              : formatBreakdownNoteForV6(name, breakdown);
+          } else if (
+            (name === "list_invoices" || name === "search_invoices" || name === "list_quotes")
+            && Array.isArray(result.structuredContent.data)
+          ) {
+            const rowBreakdowns: AuthoritativeFiscalBreakdown[] = [];
+            const exposeRowBreakdown = isV7 && OPENAI_V7_INVOICE_BREAKDOWN_TOOLS.has(name);
+            for (const row of result.structuredContent.data) {
+              if (!isRecord(row)) continue;
+              const rowBreakdown = computeAuthoritativeDocumentBreakdown(row, {
+                isPartialProjection: true,
+              });
+              rowBreakdowns.push(rowBreakdown);
+              if (
+                typeof row.total !== "number"
+                && rowBreakdown.netTotal !== null
+                && rowBreakdown.withholdingStatus !== "unknown"
+              ) {
+                row.total = rowBreakdown.netTotal;
+              }
+              if (exposeRowBreakdown) {
+                row.fiscalBreakdown = toOpenAiV7FiscalBreakdown(rowBreakdown);
+              }
+            }
+            const emptyBreakdown: AuthoritativeFiscalBreakdown = {
+              currency: "EUR",
+              subtotal: null,
+              discountAmount: null,
+              indirectTaxRate: null,
+              indirectTaxAmount: null,
+              surchargeRate: null,
+              surchargeAmount: null,
+              withholdingStatus: "unknown",
+              irpfRate: null,
+              irpfAmount: null,
+              netTotal: null,
+              unpaidBalanceDeterminable: false,
+              provenance: "unavailable",
+            };
+            preRedactFiscalNote = exposeRowBreakdown
+              ? formatBreakdownNoteForV7(name, emptyBreakdown, rowBreakdowns)
+              : formatBreakdownNoteForV6(name, emptyBreakdown, rowBreakdowns);
+          }
+        }
         customizeReviewedOutputValue(name, result.structuredContent);
+        if (isV8 && isRecord(result.structuredContent)) {
+          const appUrl = buildFrihetAppUrl(name, result.structuredContent.id);
+          if (appUrl) result.structuredContent.appUrl = appUrl;
+        }
         deepRedact(result.structuredContent, fieldsToRedact);
         if (reviewedOutputSchema instanceof z.ZodType) {
           const projected = await reviewedOutputSchema.safeParseAsync(
@@ -1746,16 +2058,21 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
 
       // Do not duplicate the full structured payload into the display block.
       // That doubled PII/free text and response size without adding model value.
-      // Text-only errors still use the conservative redaction fallback.
+      // Text-only errors and MCP Apps visual fallbacks still use bounded redaction.
+      const preserveMcpAppText = isV8 && OPENAI_V8_MCP_APP_TOOLS.has(name);
       if (Array.isArray(result.content)) {
-        const safeStructuredText = result.structuredContent
-          ? reviewedStructuredContentSummary(name, result.structuredContent)
+        const safeStructuredText = result.structuredContent && !preserveMcpAppText
+          ? reviewedStructuredContentSummary(name, result.structuredContent, preRedactFiscalNote)
           : undefined;
         for (const block of result.content) {
           if (block.type === "text" && typeof block.text === "string") {
             block.text = safeStructuredText ?? redactText(block.text, fieldsToRedact);
           }
         }
+      }
+
+      if (isV8 && name === "create_expense" && expenseGuard && expenseIdempotencyKey && expenseFingerprint !== undefined && result.isError !== true) {
+        expenseGuard.rememberResult(expenseIdempotencyKey, expenseFingerprint, result);
       }
 
       return result;
@@ -1771,10 +2088,15 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
   // registerResource(name, uri, config, handler) — 4 args
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   server.registerResource = (name: string, ...rest: any[]) => {
-    // Public ChatGPT Apps do not need MCP resources. Several full-server
-    // resources contain broad fiscal/compliance reference material or raw
-    // workspace lists that are outside the reviewed 33-tool MCP surface.
-    if (PROFILE.excludeResources) return;
+    const uri = rest[0];
+    const allowV8UiResource =
+      isV8 &&
+      typeof uri === "string" &&
+      /^ui:\/\/frihet\/[a-z0-9-]+\.html$/u.test(uri) &&
+      uri !== "ui://frihet/reconciliation-review.html";
+    // Public ChatGPT Apps do not need general MCP resources (raw fiscal reference
+    // or raw workspace lists). In v8, allow only standalone ui://frihet/*.html templates.
+    if (PROFILE.excludeResources && !allowV8UiResource) return;
 
     // Skip resources that expose too much raw PII
     if (EXCLUDE_RESOURCES.has(name)) return;
@@ -1787,7 +2109,7 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
         const result = await handler(...args);
 
         // Resources return { contents: [{ uri, text?, blob? }] }
-        if (result?.contents && Array.isArray(result.contents)) {
+        if (!allowV8UiResource && result?.contents && Array.isArray(result.contents)) {
           for (const content of result.contents) {
             if (typeof content.text === "string") {
               // Parse JSON, redact, re-serialize for clean removal

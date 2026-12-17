@@ -1,9 +1,10 @@
 ---
 name: cobros
 description: >-
-  Review pending and overdue invoices in a connected Frihet workspace. Use for
-  cobros pendientes, impagos, morosos, antigüedad de saldos, receivables or payment
-  follow-up. Verifies partial payments and currencies, then drafts reminders.
+  Find overdue balances and draft payment reminders in Frihet. Use for cobros
+  pendientes, facturas vencidas, impagos, morosos, antigüedad de saldos,
+  receivables or payment follow-up. Check partial payments and credits,
+  separate currencies and flag unverified balances.
 license: MIT
 ---
 
@@ -22,6 +23,11 @@ Entrega una tabla con factura, cliente, vencimiento, días vencidos, saldo y mon
 Separa lo vencido de lo todavía no vencido. Muestra saldos desconocidos y cobertura
 parcial. Propón prioridades dentro de cada moneda y redacta recordatorios cuando
 se soliciten. No escales automáticamente a amenazas o reclamaciones legales.
+
+Si pide un solo recordatorio, respeta su criterio de prioridad. Para la factura
+más antigua, usa la fecha de vencimiento entre saldos positivos verificados.
+Si hay empate y el criterio no decide, muestra las opciones. Si faltan páginas,
+acota la selección a lo revisado. Si falta el saldo, evita reclamar ese importe.
 
 Un informe o un borrador de recordatorio no autoriza envíos, marcas de pago,
 conciliaciones, devoluciones ni cambios en clientes. Para enviar, comprueba el

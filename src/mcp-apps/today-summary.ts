@@ -1,0 +1,586 @@
+/**
+ * `today-summary` («Hoy») MCP App data builder and text fallback formatter (#351 Slice 3).
+ *
+ * Wraps the existing read-only `generateDailyOperationalBrief` workflow into the
+ * shared SEP-1865 view-model envelope: separates draft vs issued activity, marks
+ * unpaid nominal totals honestly, surfaces `knownUnknowns`, and executes zero writes.
+ */
+
+import type { IFrihetClient } from "../client-interface.js";
+import {
+  formatProvenancedAmount,
+  generateDailyOperationalBrief,
+  type BriefPriorityItem,
+  type DailyOperationalBrief,
+  type ProvenancedAmount,
+} from "../workflows/daily-operational-brief.js";
+import { getCachedBusinessContext } from "./cached-context.js";
+import {
+  classifyMcpAppClientError,
+  DEFAULT_STALE_AFTER_SECONDS,
+  formatCurrencyScalar,
+  isDemoClientInstance,
+  MCP_APP_VIEW_MODEL_VERSION,
+  normalizeMcpAppLocale,
+  trLocale,
+  truncateBoundedText,
+  type McpAppEnvelopeBase,
+  type McpAppLocale,
+  type McpAppStateKind,
+  type TriStateAmount,
+} from "./view-model.js";
+
+export const TODAY_SUMMARY_RESOURCE_URI = "ui://frihet/today-summary.html" as const;
+
+export interface TodaySummaryInput {
+  readonly itemId?: string;
+  readonly limit?: number;
+  readonly staleAfterDays?: number;
+  readonly locale?: McpAppLocale;
+  readonly staleAfterSeconds?: number;
+  readonly nowIso?: string;
+}
+
+export interface TodaySummaryRow {
+  readonly id: string;
+  readonly detailArgs: { readonly itemId: string };
+  readonly cells: Record<string, string>;
+  readonly status: string;
+  readonly priority: "high" | "medium" | "low";
+  readonly category: BriefPriorityItem["category"];
+  readonly title: string;
+  readonly why: string;
+  readonly recommendedTool: string;
+  readonly requiresConfirmation: boolean;
+  readonly autoExecuted: false;
+  readonly amount: TriStateAmount | null;
+}
+
+export interface TodaySummaryDetail {
+  readonly id: string;
+  readonly heading: string;
+  readonly subheading: string;
+  readonly fields: ReadonlyArray<{ readonly label: string; readonly value: string }>;
+  readonly itemColumns: ReadonlyArray<{ readonly key: string; readonly label: string }>;
+  readonly items: ReadonlyArray<Record<string, string>>;
+  readonly mutationsExecuted: 0;
+}
+
+export interface TodaySummaryPayload {
+  readonly cards: ReadonlyArray<{ readonly label: string; readonly value: string; readonly note?: string }>;
+  readonly columns: ReadonlyArray<{ readonly key: string; readonly label: string; readonly numeric?: boolean; readonly badge?: boolean }>;
+  readonly rows: readonly TodaySummaryRow[];
+  readonly detail: TodaySummaryDetail | null;
+  readonly knownUnknowns: readonly string[];
+  readonly mutationsExecuted: 0;
+  readonly isPartialCoverage: boolean;
+  readonly realOutstandingBalanceDeterminable: false;
+  readonly note: string;
+}
+
+export type TodaySummaryViewModel = McpAppEnvelopeBase<"today-summary", TodaySummaryPayload>;
+
+function columnsForLocale(locale: McpAppLocale) {
+  return trLocale(locale, {
+    es: [
+      { key: "priority", label: "Prioridad", badge: true },
+      { key: "category", label: "Área" },
+      { key: "title", label: "Qué revisar" },
+      { key: "amount", label: "Importe", numeric: true },
+      { key: "nextAction", label: "Siguiente paso" },
+    ],
+    en: [
+      { key: "priority", label: "Priority", badge: true },
+      { key: "category", label: "Area" },
+      { key: "title", label: "Review item" },
+      { key: "amount", label: "Amount", numeric: true },
+      { key: "nextAction", label: "Suggested next step" },
+    ],
+    sv: [
+      { key: "priority", label: "Prioritet", badge: true },
+      { key: "category", label: "Område" },
+      { key: "title", label: "Att granska" },
+      { key: "amount", label: "Belopp", numeric: true },
+      { key: "nextAction", label: "Nästa steg" },
+    ],
+  });
+}
+
+function provenancedToTriState(p?: ProvenancedAmount): TriStateAmount | null {
+  if (!p) return null;
+  if (p.amount === null || p.provenance === "unavailable") {
+    return {
+      kind: "unavailable",
+      amount: null,
+      currency: p.currency || null,
+      provenance: "unavailable",
+      sourceField: p.fieldOrFormula,
+    };
+  }
+  return {
+    kind: "value",
+    amount: p.amount,
+    currency: p.currency,
+    provenance: p.provenance,
+    sourceField: p.fieldOrFormula,
+  };
+}
+
+function formatPriorityAmount(p: ProvenancedAmount | undefined, locale: McpAppLocale): string {
+  if (!p) return "-";
+  if (p.amount === null || p.provenance === "unavailable") {
+    return trLocale(locale, { es: "No disponible", en: "Unavailable", sv: "Ej tillgänglig" });
+  }
+  if (p.provenance === "mixed_currency_unconverted") {
+    return formatProvenancedAmount(p);
+  }
+  return formatCurrencyScalar(p.amount, p.currency, locale);
+}
+
+function priorityItemId(item: BriefPriorityItem, index: number): string {
+  const firstRef = item.recordRefs[0]?.id;
+  return firstRef ? `${item.category}:${firstRef}` : `item_${index}`;
+}
+
+function projectPriorityRow(
+  item: BriefPriorityItem,
+  index: number,
+  locale: McpAppLocale,
+): TodaySummaryRow {
+  const id = priorityItemId(item, index);
+  const priorityLabel = locale === "es"
+    ? (item.priority === "high" ? "alta" : item.priority === "medium" ? "media" : "baja")
+    : locale === "sv"
+      ? (item.priority === "high" ? "hög" : item.priority === "medium" ? "medel" : "låg")
+      : item.priority;
+
+  return {
+    id,
+    detailArgs: { itemId: id },
+    cells: {
+      priority: priorityLabel,
+      category: item.category,
+      title: truncateBoundedText(item.title, 76),
+      amount: formatPriorityAmount(item.amount, locale),
+      nextAction: `${item.suggestedNextAction.recommendedTool} (${trLocale(locale, { es: "0 escrituras", en: "0 writes", sv: "0 ändringar" })})`,
+    },
+    status: item.priority,
+    priority: item.priority,
+    category: item.category,
+    title: truncateBoundedText(item.title, 120),
+    why: truncateBoundedText(item.why, 240),
+    recommendedTool: item.suggestedNextAction.recommendedTool,
+    requiresConfirmation: item.suggestedNextAction.requiresConfirmation,
+    autoExecuted: false,
+    amount: provenancedToTriState(item.amount),
+  };
+}
+
+function buildDetailBlock(
+  item: BriefPriorityItem,
+  id: string,
+  brief: DailyOperationalBrief,
+  locale: McpAppLocale,
+): TodaySummaryDetail {
+  const fields: Array<{ readonly label: string; readonly value: string }> = [
+    { label: trLocale(locale, { es: "Prioridad", en: "Priority", sv: "Prioritet" }), value: item.priority },
+    { label: trLocale(locale, { es: "Por qué hoy", en: "Why prioritized", sv: "Varför idag" }), value: truncateBoundedText(item.why, 240) },
+    {
+      label: trLocale(locale, { es: "Importe asociado", en: "Associated amount", sv: "Kopplat belopp" }),
+      value: formatPriorityAmount(item.amount, locale),
+    },
+    {
+      label: trLocale(locale, { es: "Acción sugerida", en: "Suggested next action", sv: "Föreslaget nästa steg" }),
+      value: truncateBoundedText(item.suggestedNextAction.description, 200),
+    },
+    {
+      label: trLocale(locale, { es: "Herramienta recomendada", en: "Recommended tool", sv: "Rekommenderat verktyg" }),
+      value: `${item.suggestedNextAction.recommendedTool} (requiresConfirmation=${String(item.suggestedNextAction.requiresConfirmation)}, autoExecuted=false)`,
+    },
+    {
+      label: trLocale(locale, { es: "Escrituras ejecutadas", en: "Mutations executed", sv: "Utförda ändringar" }),
+      value: "0",
+    },
+  ];
+
+  const items: Array<Record<string, string>> = [
+    ...item.recordRefs.map((ref) => ({
+      kind: ref.type,
+      reference: ref.id,
+      detail: truncateBoundedText(ref.label, 120),
+    })),
+    ...brief.knownUnknowns.slice(0, 4).map((u, idx) => ({
+      kind: locale === "es" ? `incógnita_${idx + 1}` : locale === "sv" ? `okänd_${idx + 1}` : `unknown_${idx + 1}`,
+      reference: "knownUnknown",
+      detail: truncateBoundedText(u, 140),
+    })),
+  ];
+
+  return {
+    id,
+    heading: truncateBoundedText(item.title, 120),
+    subheading: trLocale(locale, {
+      es: `${item.recordRefs.length} referencia(s) respaldadas · ${brief.knownUnknowns.length} incógnita(s) declaradas`,
+      en: `${item.recordRefs.length} record ref(s) · ${brief.knownUnknowns.length} declared unknown(s)`,
+      sv: `${item.recordRefs.length} postref. · ${brief.knownUnknowns.length} deklarerade okända`,
+    }),
+    fields,
+    itemColumns: [
+      { key: "kind", label: trLocale(locale, { es: "Tipo", en: "Type", sv: "Typ" }) },
+      { key: "reference", label: trLocale(locale, { es: "Referencia", en: "Reference", sv: "Referens" }) },
+      { key: "detail", label: trLocale(locale, { es: "Detalle / límite", en: "Detail / limit", sv: "Detalj / gräns" }) },
+    ],
+    items,
+    mutationsExecuted: 0,
+  };
+}
+
+/**
+ * Execute read-only Frihet daily brief synthesis for «Hoy» review UI & text fallback.
+ */
+export async function buildTodaySummary(
+  client: IFrihetClient,
+  input: TodaySummaryInput = {},
+): Promise<TodaySummaryViewModel> {
+  const locale: McpAppLocale = normalizeMcpAppLocale(input.locale);
+  const limit = Math.min(25, Math.max(1, Math.trunc(input.limit ?? 15)));
+  const staleAfterSeconds = typeof input.staleAfterDays === "number" && Number.isFinite(input.staleAfterDays)
+    ? Math.max(60, Math.trunc(input.staleAfterDays * 86_400))
+    : Math.max(1, Math.trunc(input.staleAfterSeconds ?? DEFAULT_STALE_AFTER_SECONDS));
+  const fetchedAt = input.nowIso ?? new Date().toISOString();
+  const asOfDate = fetchedAt.slice(0, 10);
+  const demo = isDemoClientInstance(client);
+  const source: "demo_fixture" | "live_api" = demo ? "demo_fixture" : "live_api";
+
+  const query: Record<string, unknown> = {
+    ...(input.itemId ? { itemId: input.itemId } : {}),
+    ...(input.staleAfterDays !== undefined ? { staleAfterDays: input.staleAfterDays } : {}),
+  };
+
+  let workspaceCurrency = "EUR";
+  let workspaceName: string | null = null;
+  let workspaceZone: string | null = null;
+
+  try {
+    const ctx = await getCachedBusinessContext(client);
+    const business = ((ctx.business ?? ctx.company) ?? {}) as Record<string, unknown>;
+    if (typeof business.currency === "string" && business.currency.trim()) workspaceCurrency = business.currency.trim();
+    if (typeof business.name === "string" && business.name.trim()) workspaceName = truncateBoundedText(business.name, 80);
+    if (typeof business.fiscalZone === "string" && business.fiscalZone.trim()) workspaceZone = business.fiscalZone.trim();
+  } catch (err) {
+    const classified = classifyMcpAppClientError(err, locale);
+    if (classified.state === "expired" || classified.state === "denied") {
+      return emptyOrErrorEnvelope({
+        locale,
+        state: classified.state,
+        error: classified.error,
+        source,
+        toolsUsed: ["get_business_context"],
+        fetchedAt,
+        staleAfterSeconds,
+        workspace: { name: null, currency: workspaceCurrency, fiscalZone: null, language: locale },
+        limit,
+        query,
+      });
+    }
+  }
+
+  let brief: DailyOperationalBrief;
+  try {
+    brief = await generateDailyOperationalBrief(client, {
+      asOfDate,
+      pageLimit: Math.max(limit, 20),
+    });
+  } catch (err) {
+    const classified = classifyMcpAppClientError(err, locale);
+    return emptyOrErrorEnvelope({
+      locale,
+      state: classified.state,
+      error: classified.error,
+      source,
+      toolsUsed: ["get_business_context", "list_invoices", "list_quotes", "list_expenses", "list_clients"],
+      fetchedAt,
+      staleAfterSeconds,
+      workspace: { name: workspaceName, currency: workspaceCurrency, fiscalZone: workspaceZone, language: locale },
+      limit,
+      query,
+    });
+  }
+
+  const toolsUsed = Array.from(
+    new Set([
+      "get_business_context",
+      ...Object.values(brief.coverage.resources).map((r) => r.sourceTool),
+    ]),
+  );
+
+  const boundedPriorities = brief.priorities.slice(0, limit);
+  const rows = boundedPriorities.map((item, idx) => projectPriorityRow(item, idx, locale));
+
+  let detail: TodaySummaryDetail | null = null;
+  let visibleRows = rows;
+
+  if (input.itemId) {
+    const idx = rows.findIndex((r) => r.id === input.itemId);
+    if (idx === -1) {
+      return emptyOrErrorEnvelope({
+        locale,
+        state: "error",
+        error: {
+          code: "not_found",
+          message: trLocale(locale, {
+            es: "Elemento prioritario no encontrado en el resumen «Hoy» actual.",
+            en: "Priority item not found in current Today summary.",
+            sv: "Prioriterad post hittades inte i aktuell «Idag»-översikt.",
+          }),
+          remediation: trLocale(locale, {
+            es: "Actualiza la vista de «Hoy» para ver los elementos vigentes.",
+            en: "Refresh the Today summary view to inspect active priority items.",
+            sv: "Uppdatera «Idag»-vyn för att visa aktuella prioriteringar.",
+          }),
+        },
+        source,
+        toolsUsed,
+        fetchedAt,
+        staleAfterSeconds,
+        workspace: { name: workspaceName, currency: workspaceCurrency, fiscalZone: workspaceZone, language: locale },
+        limit,
+        query,
+      });
+    }
+    detail = buildDetailBlock(boundedPriorities[idx], rows[idx].id, brief, locale);
+    visibleRows = [rows[idx]];
+  }
+
+  const state: McpAppStateKind = visibleRows.length === 0 && !detail ? "empty" : "ready";
+  const sep = brief.activitySeparation;
+  const knownUnknowns = brief.knownUnknowns.map((u) => truncateBoundedText(u, 220));
+
+  const cards = [
+    {
+      label: trLocale(locale, { es: "Prioridades hoy", en: "Today priorities", sv: "Dagens prioriteringar" }),
+      value: `${visibleRows.length} / ${brief.priorities.length}`,
+      note: brief.coverage.isPartial
+        ? trLocale(locale, { es: "Muestra parcial (paginar)", en: "Partial sample (paginated)", sv: "Delurval (sidindelat)" })
+        : trLocale(locale, { es: `Cobertura completa (${asOfDate})`, en: `Full coverage (${asOfDate})`, sv: `Full täckning (${asOfDate})` }),
+    },
+    {
+      label: trLocale(locale, { es: "Emitidas pendientes (nominal)", en: "Unpaid issued (nominal)", sv: "Obetalda utfärdade (nominellt)" }),
+      value: formatPriorityAmount(sep.issuedActivity.unpaidNominalTotal, locale),
+      note: trLocale(locale, {
+        es: `${sep.issuedActivity.overdueNominalInvoicesCount} vencida(s) · sin cobros parciales`,
+        en: `${sep.issuedActivity.overdueNominalInvoicesCount} overdue · partial payments unknown`,
+        sv: `${sep.issuedActivity.overdueNominalInvoicesCount} förfallna · delbetalningar okända`,
+      }),
+    },
+    {
+      label: trLocale(locale, { es: "Borradores (separados)", en: "Drafts (separated)", sv: "Utkast (separerade)" }),
+      value: locale === "sv"
+        ? `${sep.draftActivity.invoiceDraftsCount} fakt. · ${sep.draftActivity.quoteDraftsCount} off.`
+        : locale === "en"
+          ? `${sep.draftActivity.invoiceDraftsCount} inv. · ${sep.draftActivity.quoteDraftsCount} quo.`
+          : `${sep.draftActivity.invoiceDraftsCount} fact. · ${sep.draftActivity.quoteDraftsCount} pres.`,
+      note: formatPriorityAmount(sep.draftActivity.invoiceDraftsTotal, locale),
+    },
+    {
+      label: trLocale(locale, { es: "Gastos e incógnitas", en: "Expenses & unknowns", sv: "Utgifter och okända" }),
+      value: formatPriorityAmount(sep.recordedExpenses.expensesTotal, locale),
+      note: trLocale(locale, {
+        es: `${knownUnknowns.length} incógnita(s) · ${sep.recordedExpenses.pendingReviewCount} gasto(s) por revisar`,
+        en: `${knownUnknowns.length} unknown(s) · ${sep.recordedExpenses.pendingReviewCount} expense(s) to review`,
+        sv: `${knownUnknowns.length} okänd(a) · ${sep.recordedExpenses.pendingReviewCount} utgift(er) att granska`,
+      }),
+    },
+  ];
+
+  const note = trLocale(locale, {
+    es: "Resumen operativo «Hoy» en solo lectura: separa borradores de actividad emitida, muestra nominales sin asumir cobros parciales no consultados y declara incógnitas conocidas (0 escrituras).",
+    en: "Read-only «Today» operational summary: separates drafts from issued activity, labels nominal unpaid balances without assuming unseen partial payments, and lists known unknowns (0 writes).",
+    sv: "Skrivskyddad «Idag»-översikt: skiljer utkast från utfärdade fakturor, visar nominella obetalda saldon utan att anta dolda delbetalningar och redovisar kända luckor (0 ändringar).",
+  });
+
+  return {
+    schemaVersion: MCP_APP_VIEW_MODEL_VERSION,
+    surface: "today-summary",
+    state,
+    locale,
+    title: trLocale(locale, { es: "Resumen operativo «Hoy»", en: "Today Operational Summary", sv: "Daglig översikt «Idag»" }),
+    subtitle: workspaceName
+      ? `${workspaceName} · ${workspaceCurrency} · ${asOfDate}`
+      : `${workspaceCurrency} · ${asOfDate}`,
+    provenance: {
+      source,
+      tools: toolsUsed,
+      fetchedAt,
+      staleAfterSeconds,
+      freshness: "fresh",
+      coverageComplete: !brief.coverage.isPartial,
+      ...(demo ? { demoNotice: "DEMO MODE — synthetic fixtures" } : {}),
+    },
+    workspace: {
+      name: workspaceName,
+      currency: workspaceCurrency,
+      fiscalZone: workspaceZone,
+      language: locale,
+    },
+    pagination: {
+      limit,
+      offset: 0,
+      returned: visibleRows.length,
+      total: brief.priorities.length,
+      hasMore: false,
+    },
+    ...(Object.keys(query).length > 0 ? { query } : {}),
+    data: {
+      cards,
+      columns: columnsForLocale(locale),
+      rows: visibleRows,
+      detail,
+      knownUnknowns,
+      mutationsExecuted: 0,
+      isPartialCoverage: brief.coverage.isPartial,
+      realOutstandingBalanceDeterminable: false,
+      note,
+    },
+  };
+}
+
+function emptyOrErrorEnvelope(params: {
+  locale: McpAppLocale;
+  state: "expired" | "denied" | "error";
+  error: McpAppEnvelopeBase<"today-summary", TodaySummaryPayload>["error"];
+  source: "demo_fixture" | "live_api";
+  toolsUsed: string[];
+  fetchedAt: string;
+  staleAfterSeconds: number;
+  workspace: McpAppEnvelopeBase<"today-summary", TodaySummaryPayload>["workspace"];
+  limit: number;
+  query?: Record<string, unknown>;
+}): TodaySummaryViewModel {
+  return {
+    schemaVersion: MCP_APP_VIEW_MODEL_VERSION,
+    surface: "today-summary",
+    state: params.state,
+    locale: params.locale,
+    title: trLocale(params.locale, { es: "Resumen operativo «Hoy»", en: "Today Operational Summary", sv: "Daglig översikt «Idag»" }),
+    subtitle: params.workspace.name ?? params.workspace.currency,
+    provenance: {
+      source: params.source,
+      tools: params.toolsUsed,
+      fetchedAt: params.fetchedAt,
+      staleAfterSeconds: params.staleAfterSeconds,
+      freshness: "stale",
+      coverageComplete: false,
+    },
+    workspace: params.workspace,
+    pagination: { limit: params.limit, offset: 0, returned: 0, total: 0, hasMore: false },
+    ...(params.query && Object.keys(params.query).length > 0 ? { query: params.query } : {}),
+    error: params.error,
+    data: {
+      cards: [],
+      columns: columnsForLocale(params.locale),
+      rows: [],
+      detail: null,
+      knownUnknowns: [],
+      mutationsExecuted: 0,
+      isPartialCoverage: true,
+      realOutstandingBalanceDeterminable: false,
+      note: params.error?.remediation ?? "",
+    },
+  };
+}
+
+const TEXT_ENCODER = new TextEncoder();
+
+function boundFallbackMarkdown(
+  headerLines: readonly string[],
+  bodyLines: readonly string[],
+  footerLines: readonly string[],
+  moreLabel: (omitted: number) => string,
+  maxBytes = 3960,
+): string {
+  const head = headerLines.join("\n");
+  const footer = footerLines.filter(Boolean).join("\n");
+  let used = TEXT_ENCODER.encode(head).byteLength + (footer ? TEXT_ENCODER.encode("\n\n" + footer).byteLength : 0);
+  const kept: string[] = [];
+  for (let i = 0; i < bodyLines.length; i++) {
+    const line = bodyLines[i]!;
+    const left = bodyLines.length - (i + 1);
+    const reserve = left > 0 ? TEXT_ENCODER.encode("\n" + moreLabel(left)).byteLength : 0;
+    const cost = TEXT_ENCODER.encode("\n" + line).byteLength;
+    if (used + cost + reserve > maxBytes) {
+      kept.push(moreLabel(bodyLines.length - i));
+      break;
+    }
+    kept.push(line);
+    used += cost;
+  }
+  let out = [head, ...kept, ...(footer ? ["", footer] : [])].join("\n");
+  while (TEXT_ENCODER.encode(out).byteLength > 4095 && out.length > 0) {
+    out = out.slice(0, -16).trimEnd() + "…";
+  }
+  return out;
+}
+
+/** Format compact scannable Markdown fallback equivalent for non-UI MCP hosts (< 4 KB). */
+export function formatTodaySummaryText(model: TodaySummaryViewModel): string {
+  const headerLines: string[] = [
+    `## ${model.title}`,
+    `_${model.subtitle}_ · \`${model.provenance.source}\``,
+  ];
+
+  if (model.error) {
+    return [
+      ...headerLines,
+      `**${trLocale(model.locale, { es: "Estado", en: "Status", sv: "Status" })}:** ${model.state} — ${model.error.message}`,
+      `**${trLocale(model.locale, { es: "Siguiente paso", en: "Next step", sv: "Nästa steg" })}:** ${model.error.remediation}`,
+    ].join("\n");
+  }
+
+  headerLines.push("", `### ${trLocale(model.locale, { es: "KPIs operativos", en: "Operational KPIs", sv: "Operativa nyckeltal" })}`);
+  for (const card of model.data.cards) {
+    headerLines.push(`- **${card.label}:** ${card.value}${card.note ? ` (${card.note})` : ""}`);
+  }
+
+  const bodyLines: string[] = [""];
+  if (model.data.detail) {
+    const d = model.data.detail;
+    bodyLines.push(`### ${d.heading}`, `_${d.subheading}_`);
+    for (const f of d.fields) bodyLines.push(`- **${f.label}:** ${f.value}`);
+    if (d.items.length > 0) {
+      bodyLines.push(`**${trLocale(model.locale, { es: "Referencias y límites", en: "References & limits", sv: "Referenser och gränser" })}:**`);
+      for (const it of d.items) bodyLines.push(`- [${it.kind}] \`${it.reference}\`: ${it.detail}`);
+    }
+  } else if (model.data.rows.length > 0) {
+    bodyLines.push(`### ${trLocale(model.locale, { es: "Prioridades", en: "Priorities", sv: "Prioriteringar" })} (${model.pagination.returned}/${model.pagination.total})`);
+    for (const row of model.data.rows) {
+      bodyLines.push(`- **[${row.cells.priority}]** ${row.cells.title} · ${row.cells.amount} → \`${row.cells.nextAction}\``);
+    }
+  } else {
+    bodyLines.push(trLocale(model.locale, {
+      es: "_Sin alertas prioritarias hoy._",
+      en: "_No priority alerts for today._",
+      sv: "_Inga prioriterade aviseringar idag._",
+    }));
+  }
+
+  const footerLines: string[] = [];
+  if (model.data.knownUnknowns.length > 0) {
+    footerLines.push(`**${trLocale(model.locale, { es: "Incógnitas declaradas", en: "Known unknowns", sv: "Deklarerade okända" })}:**`);
+    for (const u of model.data.knownUnknowns.slice(0, 3)) {
+      footerLines.push(`- ${truncateBoundedText(u, 180)}`);
+    }
+  }
+  footerLines.push(model.data.note, `Provenance: ${model.provenance.tools.join(", ")} @ ${model.provenance.fetchedAt}`);
+
+  return boundFallbackMarkdown(
+    headerLines,
+    bodyLines,
+    footerLines,
+    (n) => trLocale(model.locale, {
+      es: `… (+${n} más; ajusta \`limit\`)`,
+      en: `… (+${n} more; adjust \`limit\`)`,
+      sv: `… (+${n} till; justera \`limit\`)`,
+    }),
+  );
+}

@@ -1,10 +1,11 @@
 ---
 name: documentos
 description: >-
-  Prepare invoices and quotes for a connected Frihet workspace. Use for preparar
-  factura, presupuesto, invoice draft, quote or quote conversion. Resolves missing
-  client, currency and tax data before an authorized draft creation. Also use for
-  invoice recovery after timeout, lost response or resultado desconocido al crear.
+  Draft an invoice or quote and flag missing details in Frihet. Use for
+  preparar factura, presupuesto, invoice draft, quote conversion or recovery
+  after a timeout, lost response or resultado desconocido al crear. Also use
+  for últimas facturas y presupuestos, latest invoices or latest quotes. Check
+  the client, currency and tax treatment before saving an authorized draft.
 license: MIT
 ---
 
@@ -32,3 +33,8 @@ la petición que terminó en timeout».
 Para una conversión, verifica el presupuesto, el vínculo existente y la capacidad
 específica del servidor. No simules la conversión creando otra factura y cambiando
 el estado del presupuesto. Indica el paso en Frihet si la operación no existe.
+
+Para consultar las últimas facturas y presupuestos, sigue
+[documentos más recientes](../frihet-mcp/references/workflows.md#documentos-más-recientes).
+Aplica la fecha civil de corte y el límite solicitado. Conserva los filtros al
+paginar y comunica qué históricos sin fecha o número quedan fuera del resultado.

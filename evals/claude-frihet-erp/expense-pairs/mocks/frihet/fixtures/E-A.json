@@ -1,0 +1,9 @@
+{
+  "id": "E-A",
+  "description": "Material de taller",
+  "amount": 48,
+  "currency": "EUR",
+  "date": "2026-09-10",
+  "vendor": "Taller de Prueba",
+  "vendorId": "V-QA"
+}

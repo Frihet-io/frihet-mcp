@@ -405,6 +405,15 @@ for (const surface of ["stdio", "Worker composition"] as const) {
       assert.match(content.text, /get_modelo_130_summary/);
     }
 
+    // expense-batch must not assume mainland Spain when the zone is not given.
+    const batchUnknown = JSON.stringify(await client.getPrompt({ name: "expense-batch", arguments: {} }));
+    assert.match(batchUnknown, /get_business_context/);
+    assert.doesNotMatch(batchUnknown, /fiscal zone: peninsula|tax: IVA/);
+    for (const [fiscalZone, tax] of [["peninsula", "IVA"], ["canarias", "IGIC"], ["ceuta", "IPSI"]] as const) {
+      const batch = JSON.stringify(await client.getPrompt({ name: "expense-batch", arguments: { fiscalZone } }));
+      assert.match(batch, new RegExp(`fiscal zone: ${fiscalZone}, tax: ${tax}`));
+    }
+
     const unknown = await client.getPrompt({ name: "quarterly-tax-prep", arguments: { quarter: "2027-Q2" } });
     assert.match(JSON.stringify(unknown), /get_business_context/);
     const closing = await client.getPrompt({ name: "year-end-close", arguments: { year: "2027" } });

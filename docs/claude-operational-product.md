@@ -18,7 +18,7 @@ Tests use only the two independently prepared synthetic identities/workspaces.
 
 ## Exact product surface
 
-- Plugin: `frihet-erp`, version `1.18.0-preview.4`.
+- Plugin: `frihet-erp`, version `1.18.0-preview.5`.
 - Public display name: **Frihet**. The existing `frihet-erp` package identifier
   and submission path remain compatible with the saved Directory draft.
 - 125 canonical business operations, four fiscal aliases, three discovery tools:

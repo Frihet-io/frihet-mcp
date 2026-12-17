@@ -320,14 +320,22 @@ test("Claude denial messages never overrule an uncertain operation outcome", () 
   assert.doesNotMatch((falseFlag.content as Array<{ text: string }>)[0].text, /^NOT_FOUND:/);
 });
 
-test("general profile retains its existing outputs and inputs", async () => {
+test("general profile keeps its catalogue and business fields under the shared output boundary", async () => {
   const server = new McpServer({ name: "general-unchanged", version: "1.0.0" });
   registerMcpSurface(server, api([]), localMcpSurfaceComposition(false, false));
   const { client, close } = await connect(server);
   try {
     const result = await client.callTool({ name: "get_invoice", arguments: { id: "synthetic_record" } });
-    assert.equal((result.structuredContent as Record<string, unknown>).taxId, "PRIVATE_taxId_fixture");
-    assert.equal((result.structuredContent as Record<string, unknown>).iban, "PRIVATE_iban_fixture");
+    const structured = result.structuredContent as Record<string, unknown>;
+    // Tax identifiers and credentials are withheld in every profile; bank
+    // identifiers keep only their last 4 characters.
+    assert.equal("taxId" in structured, false);
+    assert.equal("secret" in structured, false);
+    assert.equal(structured.iban, "****ture");
+    assert.doesNotMatch(JSON.stringify(result), /PRIVATE_taxId_fixture|PRIVATE_iban_fixture|PRIVATE_secret_fixture/u);
+    // Fields outside the policy subset are unchanged on the general profile.
+    assert.equal(structured.paymentUrl, "PRIVATE_paymentUrl_fixture");
+    assert.equal(structured.documentNumber, "PRIVATE_documentNumber_fixture");
     assert.ok((await client.listTools()).tools.some((tool) => tool.name === "get_invoice_pdf"));
   } finally { await close(); }
 });

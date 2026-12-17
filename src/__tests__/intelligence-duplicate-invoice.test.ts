@@ -126,6 +126,27 @@ describe("duplicate_invoice — allowlist pick", () => {
     assert.equal(typeof captured.body!.issueDate, "string", "issueDate set");
   });
 
+  test("duplicate is an unnumbered provisional draft: provisionalDraft:true on the wire, no number shown (#4299)", async () => {
+    const captured: { body?: Record<string, unknown> } = {};
+    const server = new StubMcpServer();
+    const client = {
+      getInvoice: async (_id: string) => ({ ...STORED_INVOICE }),
+      createInvoice: async (data: Record<string, unknown>) => {
+        captured.body = data;
+        return { id: "inv_dup", status: "draft", documentNumber: "", clientName: "Acme Corp" };
+      },
+    } as unknown as import("../client-interface.js").IFrihetClient;
+    const { registerIntelligenceTools } = await import("../tools/intelligence.js");
+    registerIntelligenceTools(server as unknown as import("@modelcontextprotocol/sdk/server/mcp.js").McpServer, client);
+    const result = await server.tools.get("duplicate_invoice")!.handler({ id: "inv_123" });
+    assert.equal(captured.body!.provisionalDraft, true);
+    assert.equal("documentNumber" in captured.body!, false, "the original number is never copied");
+    const text = result.content.map((c) => c.text).join("\n");
+    assert.match(text, /without an invoice number/);
+    assert.match(text, /inv_dup/);
+    assert.equal(/"documentNumber"/.test(text), false, "an empty number is not rendered as a field");
+  });
+
   test("honors newIssueDate + newDueDate overrides", async () => {
     const captured: { body?: Record<string, unknown> } = {};
     const server = await makeServerCapturing(captured);

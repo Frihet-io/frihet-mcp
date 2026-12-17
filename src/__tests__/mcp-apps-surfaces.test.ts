@@ -1,0 +1,850 @@
+/**
+ * End-to-end verification tests for Frihet MCP Apps surfaces:
+ * `reconciliation-review`, `expense-review`, `today-summary` («Hoy»),
+ * and PR #362 shell/bridge hardening fixes (#351 Slices 2-3).
+ */
+
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import vm from "node:vm";
+
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+
+import type { IFrihetClient } from "../client-interface.js";
+import { DemoFrihetClient } from "../demo-client.js";
+import {
+  buildExpenseReview,
+  EXPENSE_REVIEW_RESOURCE_URI,
+  formatExpenseReviewText,
+  type ExpenseReviewViewModel,
+} from "../mcp-apps/expense-review.js";
+import { computeMcpAppHtmlSha256, renderMcpAppHtml } from "../mcp-apps/html-shell.js";
+import {
+  buildInvoiceReview,
+  INVOICE_REVIEW_RESOURCE_URI,
+  type InvoiceReviewViewModel,
+} from "../mcp-apps/invoice-review.js";
+import {
+  buildMonthlyBillingReview,
+  formatMonthlyBillingReviewText,
+  MONTHLY_BILLING_REVIEW_RESOURCE_URI,
+  type MonthlyBillingReviewViewModel,
+} from "../mcp-apps/monthly-billing-review.js";
+import {
+  MCP_APP_EXTENSION_ID,
+  MCP_APP_MIME_TYPE,
+} from "../mcp-apps/negotiation.js";
+import {
+  buildReconciliationReview,
+  formatReconciliationReviewText,
+  RECONCILIATION_REVIEW_RESOURCE_URI,
+  type ReconciliationReviewViewModel,
+} from "../mcp-apps/reconciliation-review.js";
+import { registerMcpApps } from "../mcp-apps/register.js";
+import {
+  buildTodaySummary,
+  formatTodaySummaryText,
+  TODAY_SUMMARY_RESOURCE_URI,
+  type TodaySummaryViewModel,
+} from "../mcp-apps/today-summary.js";
+import { classifyMcpAppClientError } from "../mcp-apps/view-model.js";
+import { auditMcpAppWidgetOriginReadiness } from "../mcp-apps/widget-origin.js";
+import { localMcpSurfaceComposition, registerMcpSurface } from "../server-composition.js";
+
+function makeReadOnlyGuardClient(
+  overrides: Partial<IFrihetClient> = {},
+  writes: string[] = [],
+): IFrihetClient {
+  return new Proxy(
+    {},
+    {
+      get: (_target, prop) => {
+        if (typeof prop !== "string" || ["then", "isDemoClient", "constructor"].includes(prop)) {
+          return undefined;
+        }
+        if (prop in overrides) {
+          return overrides[prop as keyof IFrihetClient];
+        }
+        if (
+          prop.startsWith("create") ||
+          prop.startsWith("update") ||
+          prop.startsWith("delete") ||
+          prop.startsWith("issue") ||
+          prop.startsWith("send") ||
+          prop.startsWith("mark") ||
+          prop.startsWith("apply") ||
+          prop.startsWith("refund") ||
+          prop === "matchTransactionToInvoice" ||
+          prop === "categorizeTransaction"
+        ) {
+          return () => {
+            writes.push(prop);
+            throw new Error(`Unexpected write on read-only review view: ${prop}`);
+          };
+        }
+        return async () => ({ data: [], total: 0, limit: 10, offset: 0 });
+      },
+    },
+  ) as IFrihetClient;
+}
+
+async function connectMcpAppsHost(
+  api: IFrihetClient,
+  opts: { uiClient?: boolean; clientName?: string } = {},
+) {
+  const server = new McpServer({ name: "frihet-mcp-apps-surfaces-test", version: "1.0.0" });
+  registerMcpSurface(
+    server,
+    api,
+    localMcpSurfaceComposition(false, false, false, false, false, { mcpAppsMode: true }),
+  );
+  const client = new Client(
+    { name: opts.clientName ?? "test-host", version: "1.0.0" },
+    opts.uiClient
+      ? {
+          capabilities: {
+            extensions: {
+              [MCP_APP_EXTENSION_ID]: { mimeTypes: [MCP_APP_MIME_TYPE] },
+            },
+          } as never,
+        }
+      : { capabilities: {} },
+  );
+  const [ct, st] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(st), client.connect(ct)]);
+  return {
+    client,
+    close: () => Promise.allSettled([client.close(), server.close()]),
+  };
+}
+
+describe("MCP Apps all 5 surfaces registration & isolation (#351)", () => {
+  test("registers all 5 ui:// resources and 5 read-only review_* tools within 50 KB and widget-origin readiness", async () => {
+    const { client, close } = await connectMcpAppsHost(new DemoFrihetClient(), {
+      uiClient: true,
+      clientName: "Antigravity",
+    });
+    try {
+      const resources = await client.listResources();
+      const uris = new Set(resources.resources.map((r) => r.uri));
+      assert.equal(uris.has(INVOICE_REVIEW_RESOURCE_URI), true);
+      assert.equal(uris.has(RECONCILIATION_REVIEW_RESOURCE_URI), true);
+      assert.equal(uris.has(EXPENSE_REVIEW_RESOURCE_URI), true);
+      assert.equal(uris.has(TODAY_SUMMARY_RESOURCE_URI), true);
+      assert.equal(uris.has(MONTHLY_BILLING_REVIEW_RESOURCE_URI), true);
+
+      const tools = await client.listTools();
+      for (const [name, uri] of [
+        ["review_invoices", INVOICE_REVIEW_RESOURCE_URI],
+        ["review_reconciliation", RECONCILIATION_REVIEW_RESOURCE_URI],
+        ["review_expenses", EXPENSE_REVIEW_RESOURCE_URI],
+        ["review_today", TODAY_SUMMARY_RESOURCE_URI],
+        ["review_monthly_billing", MONTHLY_BILLING_REVIEW_RESOURCE_URI],
+      ] as const) {
+        const t = tools.tools.find((item) => item.name === name);
+        assert.ok(t, `Missing tool ${name}`);
+        assert.equal(t.annotations?.readOnlyHint, true);
+        assert.equal(t.annotations?.destructiveHint, false);
+        assert.deepEqual((t._meta as Record<string, unknown>)?.ui, {
+          resourceUri: uri,
+          visibility: ["model", "app"],
+        });
+      }
+
+      for (const rawName of ["list_transactions", "list_expenses", "get_banking_transaction_suggestions"]) {
+        const rawTool = tools.tools.find((item) => item.name === rawName)!;
+        assert.equal((rawTool._meta as Record<string, unknown> | undefined)?.ui, undefined);
+      }
+
+      for (const uri of [
+        INVOICE_REVIEW_RESOURCE_URI,
+        RECONCILIATION_REVIEW_RESOURCE_URI,
+        EXPENSE_REVIEW_RESOURCE_URI,
+        TODAY_SUMMARY_RESOURCE_URI,
+        MONTHLY_BILLING_REVIEW_RESOURCE_URI,
+      ]) {
+        const res = await client.readResource({ uri });
+        const content = res.contents[0] as { text?: string; _meta?: Record<string, unknown> };
+        const html = content.text ?? "";
+        assert.ok(Buffer.byteLength(html, "utf8") < 50_000, `${uri} exceeded 50_000 bytes`);
+        assert.ok(html.includes("default-src 'none'"));
+        assert.ok(!/https?:\/\//iu.test(html));
+        const originReport = auditMcpAppWidgetOriginReadiness(html, content._meta);
+        assert.equal(originReport.compatible, true, `Widget origin audit failed for ${uri}: ${originReport.issues.join("; ")}`);
+        const digest = await computeMcpAppHtmlSha256(html);
+        assert.match(digest, /^[0-9a-f]{64}$/u);
+      }
+    } finally {
+      await close();
+    }
+
+    const excludedServer = new McpServer({ name: "exclude-test", version: "1.0.0" });
+    registerMcpApps(excludedServer, new DemoFrihetClient(), {
+      excludeSurfaces: new Set(["monthly-billing-review"]),
+    });
+    const exClient = new Client({ name: "test", version: "1.0.0" }, { capabilities: {} });
+    const [ct, st] = InMemoryTransport.createLinkedPair();
+    await Promise.all([excludedServer.connect(st), exClient.connect(ct)]);
+    try {
+      const exTools = await exClient.listTools();
+      const exRes = await exClient.listResources();
+      assert.equal(exTools.tools.some((t) => t.name === "review_monthly_billing"), false);
+      assert.equal(exRes.resources.some((r) => r.uri === MONTHLY_BILLING_REVIEW_RESOURCE_URI), false);
+    } finally {
+      await Promise.allSettled([exClient.close(), excludedServer.close()]);
+    }
+  });
+});
+
+describe("reconciliation-review surface (#351 Slice 2)", () => {
+  test("surfaces candidate matches and diffs with zero automatic selection and zero writes", async () => {
+    const writes: string[] = [];
+    const api = makeReadOnlyGuardClient(
+      {
+        getBusinessContext: async () => ({ business: { name: "Acme Iberia SL", currency: "EUR", fiscalZone: "PENINSULA" } }),
+        listTransactions: async () => ({
+          data: [
+            {
+              id: "tx_1",
+              date: "2026-11-10",
+              description: "Transferencia Cliente Norte",
+              amount: 1210,
+              currency: "EUR",
+              status: "unmatched",
+              accountId: "acc_main",
+              iban: "ES9121000418450200051332",
+            },
+            {
+              id: "tx_2",
+              date: "2026-11-11",
+              description: "Comisión TPV",
+              amount: -18.5,
+              currency: "EUR",
+              status: "matched",
+              matchedDocumentId: "exp_9",
+            },
+          ],
+          total: 2,
+          limit: 10,
+          offset: 0,
+        }),
+        getBankingTransactionSuggestions: async (txId) => ({
+          transactionId: txId,
+          limit: 10,
+          suggestions: [
+            {
+              documentId: "inv_101",
+              documentType: "invoice",
+              score: 96,
+              confidence: 0.96,
+              suggested: true,
+              amountDiff: 0,
+              dateDiff: 1,
+              reasons: ["Exact gross amount", "Counterparty match"],
+              breakdown: [{ signal: "amount", points: 60, similarity: 1, reason: "exact match" }],
+            },
+            {
+              documentId: "inv_102",
+              documentType: "invoice",
+              score: 52,
+              confidence: 0.52,
+              suggested: false,
+              amountDiff: -120,
+              dateDiff: 4,
+              reasons: ["Similar client prefix"],
+              breakdown: [{ signal: "counterparty", points: 32, similarity: 0.7, reason: "partial prefix" }],
+            },
+          ],
+        }),
+        listInvoices: async () => ({
+          data: [{ id: "inv_101", documentNumber: "F2026-101", clientName: "Cliente Norte SL" }],
+          total: 1,
+          limit: 50,
+          offset: 0,
+        }),
+      },
+      writes,
+    );
+
+    const { client, close } = await connectMcpAppsHost(api, { uiClient: true, clientName: "Antigravity" });
+    try {
+      const detailCall = await client.callTool({
+        name: "review_reconciliation",
+        arguments: { transactionId: "tx_1", locale: "es" },
+      });
+      const model = detailCall.structuredContent as unknown as ReconciliationReviewViewModel;
+      assert.equal(model.state, "ready");
+      assert.equal(model.data.autoSelected, null);
+      assert.equal(model.data.mutationsExecuted, 0);
+      assert.equal(model.data.detail?.autoSelected, null);
+      assert.equal(model.data.detail?.candidates.length, 2);
+      assert.ok(model.data.detail?.candidates[0]?.documentLabel.includes("F2026-101"));
+      assert.ok(!JSON.stringify(model).includes("ES9121000418450200051332"));
+      assert.deepEqual(writes, []);
+      const text = formatReconciliationReviewText(model);
+      assert.ok(text.includes("F2026-101"));
+      assert.ok(text.includes("96%"));
+    } finally {
+      await close();
+    }
+
+    // Canonical DemoFrihetClient transactions use `postedAt`, `matchedDocId`, and `status: "posted"`
+    const demoRecon = await buildReconciliationReview(new DemoFrihetClient(), { locale: "es" });
+    assert.equal(demoRecon.state, "ready");
+    assert.equal(demoRecon.data.rows.length, 4);
+    const txn1 = demoRecon.data.rows.find((r) => r.id === "demo_txn_001");
+    assert.equal(txn1?.date, "2026-07-03");
+    assert.equal(txn1?.matchedDocId, "demo_inv_001");
+    assert.ok(txn1?.cells.candidates.includes("demo_inv_001"));
+    assert.equal(demoRecon.data.cards[1]?.value, "2");
+
+    const demoDetail = await buildReconciliationReview(new DemoFrihetClient(), { transactionId: "demo_txn_001", locale: "en" });
+    assert.equal(demoDetail.state, "ready");
+    assert.ok(demoDetail.data.detail?.fields.some((f) => f.label === "Linked document" && f.value === "demo_inv_001"));
+
+    // Bounded pagination finds a transaction located past index 50
+    const pagedClient = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { currency: "EUR" } }),
+      listTransactions: async (params) => {
+        const off = params?.offset ?? 0;
+        if (off === 0) {
+          return {
+            data: Array.from({ length: 50 }, (_, idx) => ({
+              id: `tx_p1_${idx}`,
+              postedAt: "2026-11-01",
+              description: "Movimiento página 1",
+              amount: 10,
+              status: "posted",
+            })),
+            total: 52,
+            limit: 50,
+            offset: 0,
+          };
+        }
+        return {
+          data: [{ id: "tx_page2_target", postedAt: "2026-11-02", description: "Movimiento página 2", amount: 99, status: "pending" }],
+          total: 52,
+          limit: 50,
+          offset: 50,
+        };
+      },
+      getBankingTransactionSuggestions: async (txId) => ({
+        transactionId: txId,
+        limit: 10,
+        suggestions: [],
+      }),
+    });
+    const page2Detail = await buildReconciliationReview(pagedClient, { transactionId: "tx_page2_target", locale: "es" });
+    assert.equal(page2Detail.state, "ready");
+    assert.equal(page2Detail.data.detail?.id, "tx_page2_target");
+  });
+
+  test("rejects transactionId mismatch and degrades cleanly on 403/501 without echoing secrets", async () => {
+    const mismatchClient = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { currency: "EUR" } }),
+      listTransactions: async () => ({
+        data: [{ id: "tx_real", date: "2026-11-10", description: "Pago", amount: 50, status: "unmatched" }],
+        total: 1,
+        limit: 50,
+        offset: 0,
+      }),
+      getBankingTransactionSuggestions: async () => ({
+        transactionId: "tx_OTHER",
+        limit: 10,
+        suggestions: [{ documentId: "inv_secret", documentType: "invoice", score: 99, confidence: 0.99, suggested: true, amountDiff: 0, dateDiff: 0, reasons: [], breakdown: [] }],
+      }),
+    });
+
+    const mismatchModel = await buildReconciliationReview(mismatchClient, { transactionId: "tx_real", locale: "en" });
+    assert.equal(mismatchModel.state, "error");
+    assert.equal(mismatchModel.data.detail, null);
+    assert.ok(!JSON.stringify(mismatchModel).includes("inv_secret"));
+
+    const unavailableClient = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { currency: "EUR" } }),
+      listTransactions: async () => ({
+        data: [{ id: "tx_1", date: "2026-11-10", description: "Pago", amount: 50, status: "unmatched" }],
+        total: 1,
+        limit: 50,
+        offset: 0,
+      }),
+      getBankingTransactionSuggestions: async () => {
+        throw { statusCode: 501, errorCode: "NOT_DEPLOYED", message: "internal stack Bearer frh_secret_xyz" };
+      },
+    });
+    const unavailModel = await buildReconciliationReview(unavailableClient, { transactionId: "tx_1", locale: "en" });
+    assert.equal(unavailModel.state, "ready");
+    assert.equal(unavailModel.data.suggestionsUnavailableCount, 1);
+    assert.ok(!JSON.stringify(unavailModel).includes("frh_secret_xyz"));
+
+    const deniedClient = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { currency: "EUR" } }),
+      listTransactions: async () => {
+        throw { statusCode: 403, errorCode: "FORBIDDEN", message: "tenant violation Bearer abc" };
+      },
+    });
+    const deniedModel = await buildReconciliationReview(deniedClient, { locale: "es" });
+    assert.equal(deniedModel.state, "denied");
+    assert.equal(deniedModel.error?.code, "denied");
+    assert.ok(!JSON.stringify(deniedModel).includes("abc"));
+  });
+});
+
+describe("expense-review & today-summary surfaces (#351 Slice 3)", () => {
+  test("expense-review flags missing vendor/category, separates currencies, and preserves tri-state 0", async () => {
+    const writes: string[] = [];
+    const api = makeReadOnlyGuardClient(
+      {
+        getBusinessContext: async () => ({ business: { name: "Consultora Sur", currency: "EUR" } }),
+        listExpenses: async () => ({
+          data: [
+            { id: "exp_zero", description: "Bonificación cuota", amount: 0, currency: "EUR", vendor: "Banco X", category: "bank", taxDeductible: false, date: "2026-11-01" },
+            { id: "exp_missing", description: "Ticket sin asignar", amount: undefined, currency: "EUR", vendor: "", category: "", date: "2026-11-02" },
+            { id: "exp_usd", description: "Cloud SaaS USD", amount: 42.5, currency: "USD", vendor: "Cloud Corp", category: "software", taxDeductible: true, date: "2026-11-03" },
+          ],
+          total: 3,
+          limit: 10,
+          offset: 0,
+        }),
+        getExpense: async (id) => ({
+          id,
+          description: "Ticket sin asignar <img src=x onerror=alert(1)>",
+          amount: 19.99,
+          currency: "EUR",
+          date: "2026-11-02",
+        }),
+      },
+      writes,
+    );
+
+    const model = await buildExpenseReview(api, { locale: "es", nowIso: "2026-11-15T09:00:00Z" });
+    assert.equal(model.state, "ready");
+    assert.equal(model.data.missingVendorCount, 1);
+    assert.equal(model.data.missingCategoryCount, 1);
+    assert.equal(model.data.rows[0]?.amount.kind, "value");
+    assert.equal(model.data.rows[0]?.amount.amount, 0);
+    assert.equal(model.data.rows[1]?.amount.kind, "missing");
+    assert.equal(model.data.totalsByCurrency.EUR?.amount, 0);
+    assert.equal(model.data.totalsByCurrency.USD?.amount, 42.5);
+    assert.deepEqual(writes, []);
+
+    const { client, close } = await connectMcpAppsHost(api, { uiClient: true, clientName: "ChatGPT" });
+    try {
+      const res = await client.callTool({
+        name: "review_expenses",
+        arguments: { expenseId: "exp_missing", locale: "en" },
+      });
+      const detailModel = res.structuredContent as unknown as ExpenseReviewViewModel;
+      assert.equal(detailModel.state, "ready");
+      assert.ok(detailModel.data.detail?.fields.some((f) => f.value.includes("Missing vendor")));
+      const fallback = formatExpenseReviewText(detailModel);
+      assert.ok(fallback.includes("Expense Review"));
+    } finally {
+      await close();
+    }
+  });
+
+  test("today-summary wraps operational brief honestly with zero mutations and chatgpt-bounded compactness", async () => {
+    const writes: string[] = [];
+    const { client, close } = await connectMcpAppsHost(new DemoFrihetClient(), {
+      uiClient: true,
+      clientName: "ChatGPT",
+    });
+    try {
+      const listRes = await client.callTool({
+        name: "review_today",
+        arguments: { limit: 6, staleAfterDays: 3, locale: "es" },
+      });
+      const model = listRes.structuredContent as unknown as TodaySummaryViewModel;
+      assert.equal(model.state, "ready");
+      assert.equal(model.data.mutationsExecuted, 0);
+      assert.equal(model.data.realOutstandingBalanceDeterminable, false);
+      assert.ok(model.data.knownUnknowns.length > 0);
+      assert.ok(model.data.rows.length > 0 && model.data.rows.length <= 6);
+      assert.equal(
+        (listRes._meta?.["io.frihet/mcpAppMetrics"] as { adapterId?: string })?.adapterId,
+        "chatgpt-bounded",
+      );
+      const payloadLen = JSON.stringify(listRes.structuredContent).length;
+      assert.ok(payloadLen < 7500, `Expected compact chatgpt-bounded payload, got ${payloadLen}`);
+
+      const firstId = model.data.rows[0]!.id;
+      const detailRes = await client.callTool({
+        name: "review_today",
+        arguments: { itemId: firstId, locale: "en" },
+      });
+      const detailModel = detailRes.structuredContent as unknown as TodaySummaryViewModel;
+      assert.equal(detailModel.data.detail?.mutationsExecuted, 0);
+      assert.ok((detailModel.data.detail?.items.length ?? 0) > 0);
+
+      const textFallback = formatTodaySummaryText(detailModel);
+      assert.ok(textFallback.includes("Today Operational Summary"));
+    } finally {
+      await close();
+    }
+    const direct = await buildTodaySummary(makeReadOnlyGuardClient({}, writes), { itemId: "nonexistent", locale: "en" });
+    assert.equal(direct.state, "error");
+    assert.equal(direct.error?.code, "not_found");
+    assert.deepEqual(writes, []);
+  });
+});
+
+describe("PR #362 hardening fixes (shell security, error fallback, query persistence)", () => {
+  test("errorCode fallback and query preservation work on invoice-review & html-shell", async () => {
+    const classified = classifyMcpAppClientError({ errorCode: "NOT_DEPLOYED", message: "secret token" }, "en");
+    assert.equal(classified.error.code, "unavailable");
+
+    const api = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { currency: "EUR" } }),
+      listInvoices: async () => ({
+        data: [{ id: "inv_1", documentNumber: "F1", clientName: "Cliente", status: "sent", total: 100 }],
+        total: 1,
+        limit: 10,
+        offset: 0,
+      }),
+    });
+    const invModel = await buildInvoiceReview(api, { status: "sent", from: "2026-01-01", locale: "es" });
+    assert.deepEqual(invModel.query, { status: "sent", from: "2026-01-01" });
+
+    const html = renderMcpAppHtml({
+      surface: "reconciliation-review",
+      toolName: "review_reconciliation",
+      detailParam: "transactionId",
+      titleEs: "Conciliación",
+      titleEn: "Reconciliation",
+    });
+    assert.ok(html.includes("Object.create(null)"));
+    assert.ok(html.includes("window.parent === window || event.source !== window.parent"));
+    assert.ok(html.includes("Object.prototype.hasOwnProperty.call(pendingRequests"));
+    assert.ok(html.includes("detail.itemColumns"));
+    assert.ok(!html.includes('data-label="Concepto"'));
+
+    // Execute inline script syntax & check zero-prototype/source protection with mock DOM
+    const match = html.match(/<script>([\s\S]*?)<\/script>/u);
+    assert.ok(match && match[1]);
+    const listeners = new Map<string, Array<(ev: unknown) => void>>();
+    const posted: Array<Record<string, unknown>> = [];
+    const attrsByEl = new Map<string, Record<string, string>>();
+    const makeEl = (elId = "") => {
+      const elListeners = new Map<string, Array<() => void>>();
+      const attrs: Record<string, string> = {};
+      if (elId) attrsByEl.set(elId, attrs);
+      return {
+        textContent: "",
+        innerHTML: "",
+        hidden: false,
+        disabled: false,
+        style: { setProperty: () => {} },
+        setAttribute: (k: string, v: string) => { attrs[k] = v; },
+        removeAttribute: (k: string) => { delete attrs[k]; },
+        addEventListener: (ev: string, fn: () => void) => {
+          const arr = elListeners.get(ev) ?? [];
+          arr.push(fn);
+          elListeners.set(ev, arr);
+        },
+        dispatchClick: () => {
+          for (const fn of elListeners.get("click") ?? []) fn();
+        },
+        querySelectorAll: () => [],
+        focus: () => {},
+      };
+    };
+    const elements = new Map<string, ReturnType<typeof makeEl>>();
+    const getEl = (id: string) => {
+      if (!elements.has(id)) elements.set(id, makeEl(id));
+      return elements.get(id)!;
+    };
+    const parentWin = { postMessage: (msg: Record<string, unknown>) => posted.push(msg) };
+    const win: Record<string, unknown> = {
+      parent: parentWin,
+      addEventListener: (ev: string, fn: (e: unknown) => void) => {
+        const list = listeners.get(ev) ?? [];
+        list.push(fn);
+        listeners.set(ev, list);
+      },
+    };
+    const doc = {
+      documentElement: { lang: "es", scrollWidth: 375, setAttribute: () => {}, style: { setProperty: () => {} } },
+      body: { scrollHeight: 400 },
+      querySelector: () => makeEl(),
+      getElementById: getEl,
+    };
+    vm.runInNewContext(match[1], {
+      window: win,
+      document: doc,
+      Intl,
+      ResizeObserver: undefined,
+    });
+    assert.ok(posted.length >= 1, "Expected ui/initialize RPC message");
+
+    const msgListeners = listeners.get("message") ?? [];
+    const dispatchMsg = (data: unknown, source: unknown = parentWin) => {
+      for (const fn of msgListeners) fn({ source, data });
+    };
+
+    // Resolve ui/initialize so bridgeReady = true, then deliver a ready view model
+    const initRpc = posted.find((m) => m.method === "ui/initialize")!;
+    dispatchMsg({ jsonrpc: "2.0", id: initRpc.id, result: { hostContext: { theme: "dark" } } });
+    await new Promise((r) => setTimeout(r, 10));
+
+    dispatchMsg({
+      jsonrpc: "2.0",
+      method: "ui/notifications/tool-result",
+      params: {
+        structuredContent: {
+          schemaVersion: 1,
+          surface: "reconciliation-review",
+          state: "ready",
+          locale: "es",
+          title: "Conciliación",
+          subtitle: "Acme · EUR",
+          pagination: { limit: 10, offset: 0, returned: 1, total: 1, hasMore: false },
+          data: {
+            cards: [{ label: "Movimientos", value: "1 / 1" }],
+            columns: [{ key: "description", label: "Concepto" }],
+            rows: [{ id: "tx_keep", cells: { description: "Cobro intacto" } }],
+            detail: null,
+          },
+        },
+      },
+    });
+    const renderedTableHtml = getEl("table-region").innerHTML;
+    assert.ok(renderedTableHtml.includes("Cobro intacto"));
+
+    // Verify prototype-pollution style msg.id ("toString") does not crash or invoke pendingRequests["toString"]
+    dispatchMsg({ jsonrpc: "2.0", id: "toString", result: {} });
+    // Verify spoofed same-window event source when standalone cannot trigger tool-result
+    dispatchMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { isError: true } }, win);
+
+    // Trigger interactive btn-refresh -> tools/call returning { isError: true } (FrihetApiError, no structuredContent)
+    getEl("btn-refresh").dispatchClick();
+    const call1 = posted.filter((m) => m.method === "tools/call").at(-1)!;
+    dispatchMsg({ jsonrpc: "2.0", id: call1.id, result: { isError: true, content: [{ type: "text", text: "error" }] } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(attrsByEl.get("status-banner")?.["data-kind"], "bad");
+    assert.ok(getEl("status-banner").textContent.includes("MCP"));
+    assert.equal(getEl("table-region").innerHTML, renderedTableHtml);
+
+    // Trigger interactive btn-refresh -> tools/call returning withToolLogging unexpected_error without surface
+    getEl("btn-refresh").dispatchClick();
+    const call2 = posted.filter((m) => m.method === "tools/call").at(-1)!;
+    dispatchMsg({
+      jsonrpc: "2.0",
+      id: call2.id,
+      result: { isError: true, structuredContent: { error: "unexpected_error", errorClass: "Error" } },
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(attrsByEl.get("status-banner")?.["data-kind"], "bad");
+    assert.ok(getEl("status-banner").textContent.includes("MCP"));
+    assert.equal(getEl("table-region").innerHTML, renderedTableHtml);
+  });
+});
+
+describe("monthly-billing-review surface (MCP Apps 2.0)", () => {
+  test("unifies 5 billing sources, preserves uninvented rates, checks series/period, and executes zero writes", async () => {
+    const writes: string[] = [];
+    const api = makeReadOnlyGuardClient(
+      {
+        getBusinessContext: async () => ({ business: { name: "Estudio Iberia SL", currency: "EUR", fiscalZone: "PENINSULA" } }),
+        listInvoices: async () => ({
+          data: [
+            {
+              id: "inv_nov_acme",
+              documentNumber: "F2026-201",
+              clientId: "cli_acme",
+              clientName: "Acme Corp",
+              status: "sent",
+              issueDate: "2026-11-10",
+              currency: "EUR",
+              taxRate: 21,
+              irpfRate: 15,
+              items: [{ description: "Monthly retainer", quantity: 1, unitPrice: 1000 }],
+            },
+            {
+              id: "inv_oct_beta",
+              documentNumber: "F2026-180",
+              clientId: "cli_beta",
+              clientName: "Beta Lab",
+              status: "paid",
+              issueDate: "2026-10-10",
+              currency: "EUR",
+              taxRate: 21,
+              items: [{ description: "Advisory", quantity: 1, unitPrice: 500 }],
+            },
+            {
+              id: "inv_nov_beta",
+              documentNumber: "F2026-205",
+              clientId: "cli_beta",
+              clientName: "Beta Lab",
+              status: "sent",
+              issueDate: "2026-11-12",
+              currency: "EUR",
+              taxRate: 7,
+              items: [{ description: "Advisory", quantity: 1, unitPrice: 500 }],
+            },
+            {
+              id: "inv_dec_beta",
+              documentNumber: "F2026-220",
+              clientId: "cli_beta",
+              clientName: "Beta Lab",
+              status: "draft",
+              issueDate: "2026-12-03",
+              currency: "EUR",
+            },
+          ],
+          total: 4,
+          limit: 100,
+          offset: 0,
+        }),
+        listRecurringInvoices: async () => ({
+          data: [
+            {
+              id: "rec_1",
+              templateName: "Soporte mensual",
+              clientId: "cli_gamma",
+              recipient: "Gamma SA",
+              frequency: "monthly",
+              nextRun: "2026-12-15",
+              status: "active",
+              lineItems: [{ description: "Soporte", quantity: 1, unitPrice: 300 }],
+            },
+          ],
+          total: 1,
+          limit: 25,
+          offset: 0,
+        }),
+        listTimeEntries: async () => ({
+          data: [
+            { id: "te_1", projectId: "proj_norate", projectName: "Proyecto Alpha", hours: 5, billable: true, date: "2026-12-05", description: "Backend API" },
+            { id: "te_2", projectId: "proj_rated", projectName: "Proyecto Rated", hours: 4, hourlyRate: 80, billable: true, date: "2026-12-06", description: "Audit" },
+          ],
+          total: 2,
+          limit: 50,
+          offset: 0,
+        }),
+        getTimeSummary: async () => ({
+          from: "2026-12-01",
+          to: "2026-12-31",
+          totalHours: 9,
+          billableHours: 9,
+          nonBillableHours: 0,
+          groups: [
+            { key: "proj_norate", label: "Proyecto Alpha", totalHours: 5, billableHours: 5, nonBillableHours: 0 },
+            { key: "proj_rated", label: "Proyecto Rated", totalHours: 4, billableHours: 4, nonBillableHours: 0 },
+          ],
+        }),
+        listExpenses: async () => ({
+          data: [
+            { id: "exp_billable", description: "Dominio cliente", amount: 25, currency: "EUR", vendor: "Registrar", shouldBeInvoiced: true, date: "2026-12-04" },
+            { id: "exp_already", description: "Ya facturado", amount: 50, currency: "EUR", shouldBeInvoiced: true, billedInvoiceId: "inv_99", date: "2026-12-04" },
+            { id: "exp_internal", description: "Interno", amount: 12, currency: "EUR", shouldBeInvoiced: false, date: "2026-12-04" },
+          ],
+          total: 3,
+          limit: 50,
+          offset: 0,
+        }),
+        listQuotes: async () => ({
+          data: [
+            { id: "quo_open", documentNumber: "P2026-09", clientId: "cli_delta", clientName: "Delta SL", status: "accepted", total: 1450, currency: "EUR" },
+            { id: "quo_conv", documentNumber: "P2026-08", clientId: "cli_old", clientName: "Old SL", status: "accepted", convertedInvoiceId: "inv_old", total: 900, currency: "EUR" },
+          ],
+          total: 2,
+          limit: 25,
+          offset: 0,
+        }),
+        listSeries: async () => ({
+          data: [{ id: "ser_main", name: "General", prefix: "F2026", pattern: "F2026-{SEQ}", purpose: "ordinary" }],
+        }),
+        getCurrentPeriod: async () => ({
+          fiscalYear: "2026",
+          status: "open",
+          dateRange: { from: "2026-01-01", to: "2026-12-31" },
+        }),
+      },
+      writes,
+    );
+
+    const { client, close } = await connectMcpAppsHost(api, { uiClient: true, clientName: "Antigravity" });
+    try {
+      const res = await client.callTool({
+        name: "review_monthly_billing",
+        arguments: { targetMonth: "2026-12", lookbackMonths: 2, locale: "es" },
+      });
+      assert.notEqual(res.isError, true);
+      const model = res.structuredContent as unknown as MonthlyBillingReviewViewModel;
+      assert.equal(model.surface, "monthly-billing-review");
+      assert.equal(model.state, "ready");
+      assert.equal(model.data.mutationsExecuted, 0);
+      assert.equal(model.data.seriesOptions.length, 1);
+      assert.equal(model.data.periodStatus?.status, "open");
+      assert.deepEqual(model.query, { targetMonth: "2026-12", lookbackMonths: 2 });
+
+      const acme = model.data.rows.find((r) => r.id === "habitual:cli_acme")!;
+      assert.equal(acme.alreadyBilledInTargetMonth, false);
+      assert.equal(acme.taxConsistency, "consistent");
+      assert.equal(acme.recommendedIdempotencyKey, "monthly-2026-12-cli_acme");
+      assert.equal(acme.appUrl, "https://app.frihet.io/invoices/inv_nov_acme");
+
+      const beta = model.data.rows.find((r) => r.id === "habitual:cli_beta")!;
+      assert.equal(beta.alreadyBilledInTargetMonth, true);
+      assert.equal(beta.taxConsistency, "varies_requires_user_choice");
+
+      const rec = model.data.rows.find((r) => r.id === "recurring:rec_1")!;
+      assert.equal(rec.sourceKind, "recurring_template");
+      assert.equal(rec.amount.kind, "value");
+
+      const noRateHours = model.data.rows.find((r) => r.id === "time:proj_norate")!;
+      assert.equal(noRateHours.rateStatus, "requires_user_rate");
+      assert.equal(noRateHours.amount.kind, "missing");
+      assert.equal(noRateHours.amount.amount, null);
+
+      const ratedHours = model.data.rows.find((r) => r.id === "time:proj_rated")!;
+      assert.equal(ratedHours.rateStatus, "stored_rate");
+      assert.equal(ratedHours.amount.kind, "value");
+      assert.equal(ratedHours.amount.amount, 320);
+
+      assert.equal(model.data.rows.some((r) => r.id === "expense:exp_billable"), true);
+      assert.equal(model.data.rows.some((r) => r.id === "expense:exp_already"), false);
+      assert.equal(model.data.rows.some((r) => r.id === "expense:exp_internal"), false);
+
+      assert.equal(model.data.rows.some((r) => r.id === "quote:quo_open"), true);
+      assert.equal(model.data.rows.some((r) => r.id === "quote:quo_conv"), false);
+
+      const detailRes = await client.callTool({
+        name: "review_monthly_billing",
+        arguments: { targetMonth: "2026-12", itemId: "quote:quo_open", locale: "en" },
+      });
+      const detailModel = detailRes.structuredContent as unknown as MonthlyBillingReviewViewModel;
+      assert.equal(detailModel.state, "ready");
+      assert.equal(detailModel.data.detail?.appUrl, "https://app.frihet.io/quotes/quo_open");
+      assert.equal(detailModel.data.detail?.mutationsExecuted, 0);
+
+      const textFallback = formatMonthlyBillingReviewText(model);
+      assert.ok(textFallback.includes("Revisión de facturación mensual"));
+      assert.ok(textFallback.includes("monthly-2026-12-cli_acme"));
+      assert.deepEqual(writes, []);
+    } finally {
+      await close();
+    }
+
+    // Best-effort degradation when optional endpoints reject
+    const partialClient = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { currency: "EUR" } }),
+      listInvoices: async () => ({ data: [], total: 0, limit: 100, offset: 0 }),
+      listRecurringInvoices: async () => { throw new Error("not deployed"); },
+      listTimeEntries: async () => { throw new Error("not deployed"); },
+      getTimeSummary: async () => { throw new Error("not deployed"); },
+      listSeries: async () => { throw new Error("not deployed"); },
+      getCurrentPeriod: async () => { throw new Error("501"); },
+    });
+    const partialModel = await buildMonthlyBillingReview(partialClient, { targetMonth: "2026-12", locale: "en" });
+    assert.equal(partialModel.state, "empty");
+    assert.equal(partialModel.data.mutationsExecuted, 0);
+
+    const notFoundModel = await buildMonthlyBillingReview(api, { targetMonth: "2026-12", itemId: "missing_item", locale: "en" });
+    assert.equal(notFoundModel.state, "error");
+    assert.equal(notFoundModel.error?.code, "not_found");
+  });
+});

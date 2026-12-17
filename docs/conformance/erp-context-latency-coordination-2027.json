@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "2027-erp-latency-coordination-v1",
+  "targetRepo": "berthelius/Frihet-ERP",
+  "targetSurface": "functions/src/publicApi.ts (GET /api/v1/context)",
+  "editedByMcpAgent": false,
+  "measuredPreOptimizationBaseline": {
+    "coldAuthSessions": 30,
+    "warmAuthCalls": 75,
+    "coldP95Ms": 1201.31,
+    "warmP95Ms": 57.49
+  },
+  "measuredPostOptimizationProjection": {
+    "coldP95Ms": 1310.36,
+    "warmP95Ms": 13.92,
+    "coldP95DeltaPct": -9.1,
+    "warmP95DeltaPct": 75.8,
+    "auditRecordsPreservedPct": 100
+  },
+  "recommendedErpActions": [
+    {
+      "id": "defer-log-api-request",
+      "change": "Schedule logApiRequest() via Promise/waitUntil without blocking HTTP 200 on GET /api/v1/context",
+      "invariant": "100% audit event persistence verified under load"
+    },
+    {
+      "id": "replace-500-invoice-scan",
+      "change": "Use bounded aggregation counter/summary doc instead of 7 parallel queries with .limit(500) full invoice scan",
+      "invariant": "Strict monetary & count consistency with Firestore rules intact"
+    },
+    {
+      "id": "split-gen1-publicapi-cold-start",
+      "change": "Lazy-load heavy non-read modules in Frihet-ERP/functions/src/publicApi.ts",
+      "invariant": "Zero API contract changes; preserves OpenAPI + cross-surface authority"
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+{
+  "schemaVersion": 1,
+  "suite": "v8-host-acceptance-2027",
+  "transport": "StdioClientTransport+qa-local-fetch-router",
+  "qaBackendTarget": "https://qa-sandbox.frihet.io (loopback routed)",
+  "profiles": {
+    "openaiV8Candidate": {
+      "envFlags": {
+        "FRIHET_OPENAI_MODE": "true",
+        "FRIHET_OPENAI_CANDIDATE_V8": "1"
+      },
+      "toolCount": 52,
+      "v104LiveToolCount": 37,
+      "v104LiveUnaltered": true,
+      "paperLook": "classic",
+      "lookNextPromoted": false,
+      "mcpAppTools": [
+        "review_expenses",
+        "review_invoices",
+        "review_monthly_billing",
+        "review_today"
+      ],
+      "mcpAppResources": [
+        "ui://frihet/expense-review.html",
+        "ui://frihet/invoice-review.html",
+        "ui://frihet/monthly-billing-review.html",
+        "ui://frihet/today-summary.html"
+      ],
+      "reconciliationExcluded": true,
+      "firstConnectionContextCompany": "Estudio Norte S.L.",
+      "supportedLocalesCount": 17,
+      "supportedLocales": [
+        "es",
+        "en",
+        "sv",
+        "pt-BR",
+        "fr",
+        "de",
+        "it",
+        "nb",
+        "da",
+        "fi",
+        "nl",
+        "tr",
+        "pl",
+        "ro",
+        "el",
+        "hu",
+        "ja"
+      ],
+      "totalMatrixRenders": 68,
+      "expectedMatrixRenders": 68,
+      "writesDuringRender": 0,
+      "invoiceStatusesVerifiedInDom": [
+        "draft",
+        "sent",
+        "partial",
+        "overdue",
+        "paid",
+        "cancelled"
+      ],
+      "maxHtmlBytesLimit": 47500,
+      "resources": {
+        "ui://frihet/today-summary.html": {
+          "bytes": 47190,
+          "sha256": "50a5ea79005132678b22f8f8aa947fdbb8f49ef6fbd2f280e60786edf25db167",
+          "widgetOriginCompatible": true,
+          "hasStrictCsp": true,
+          "hasEmptyConnectDomains": true,
+          "paperLook": "classic",
+          "lookNextAbsent": true
+        },
+        "ui://frihet/invoice-review.html": {
+          "bytes": 47162,
+          "sha256": "25a5d6d0eba85950418f4fbc6f624f4e7d2f5c75d4aa89844824cab657fc4a5a",
+          "widgetOriginCompatible": true,
+          "hasStrictCsp": true,
+          "hasEmptyConnectDomains": true,
+          "paperLook": "classic",
+          "lookNextAbsent": true
+        },
+        "ui://frihet/expense-review.html": {
+          "bytes": 47154,
+          "sha256": "34cd9fee124a1001abe3c26a6c9ae541b0d98a0c25e0ecc74ed26f5233429e5f",
+          "widgetOriginCompatible": true,
+          "hasStrictCsp": true,
+          "hasEmptyConnectDomains": true,
+          "paperLook": "classic",
+          "lookNextAbsent": true
+        },
+        "ui://frihet/monthly-billing-review.html": {
+          "bytes": 47245,
+          "sha256": "579f7f89268e42eb38f1cd04eb79a2c1ab9cea6a86274793154127625ffb5583",
+          "widgetOriginCompatible": true,
+          "hasStrictCsp": true,
+          "hasEmptyConnectDomains": true,
+          "paperLook": "classic",
+          "lookNextAbsent": true
+        }
+      },
+      "wcagAAContrastRatios": {
+        "lightInkOnPaper": 17.93,
+        "lightText2OnPaper": 5.43,
+        "lightText2OnCanvas": 5.02,
+        "lightText3OnPaper": 4.7,
+        "lightDangerTextOnPaper": 6.39,
+        "darkInkOnPaper": 16.15,
+        "darkText2OnPaper": 7.15,
+        "darkText3OnCanvas": 5.82,
+        "darkDangerTextOnPaper": 7.53
+      },
+      "authorizationInterlock": {
+        "toolTested": "update_draft_invoice",
+        "confirmFalseRejectedWithZeroBackendWrites": true,
+        "openaiWrapperSetsConfirmationRequiredMeta": false,
+        "confirmTrueSucceededWithSingleBackendWrite": true
+      },
+      "oauth401Reconnect": {
+        "expiredKeyReturnedWwwAuthenticate": true,
+        "uiSurfacedExpiredState": true,
+        "reconnectRetrySucceeded": true
+      }
+    },
+    "claudeCandidate": {
+      "envFlags": {
+        "FRIHET_CLAUDE_MODE": "true"
+      },
+      "claudeNextEnvFlagInIndexTs": false,
+      "toolCount": 129,
+      "firstUseReadCompany": "Estudio Norte S.L.",
+      "nativeConfirmationInterlock": {
+        "toolTested": "delete_invoice",
+        "rejectedWithConfirmationRequiredMetaAndZeroWrites": true
+      },
+      "issue333CandidateNextInterlock": {
+        "entrySurface": "registerMcpSurface(..., { claudeMode: true, claudeCandidateNext: true })",
+        "toolTested": "delete_product",
+        "rejectedWithConfirmationRequiredMetaAndZeroWrites": true,
+        "confirmedSucceededWithSingleWrite": true
+      },
+      "privacyRedactionVerified": true
+    },
+    "codexCliTextOnly": {
+      "clientName": "codex-cli",
+      "capabilities": {},
+      "adapterId": "text-only",
+      "surfaces": {
+        "review_today": {
+          "adapter": "text-only",
+          "within4KbLimit": true,
+          "requiresHtml": false
+        },
+        "review_invoices": {
+          "adapter": "text-only",
+          "within4KbLimit": true,
+          "requiresHtml": false
+        },
+        "review_expenses": {
+          "adapter": "text-only",
+          "within4KbLimit": true,
+          "requiresHtml": false
+        },
+        "review_monthly_billing": {
+          "adapter": "text-only",
+          "within4KbLimit": true,
+          "requiresHtml": false
+        }
+      },
+      "monetaryTotalsAndPartialBalanceClarityVerified": true,
+      "actionableNextStepsVerified": true
+    }
+  },
+  "backendAudit": {
+    "totalWriteRequestsExecuted": 2,
+    "expectedWriteRequestsExecuted": 2,
+    "writesDuringRender": 0,
+    "writeOperations": [
+      "PATCH /v1/invoices/inv_draft_1",
+      "DELETE /v1/products/prod_qa_1"
+    ],
+    "auth401ChallengeCount": 2
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "es": {
+    "language": "Spanish",
+    "today": "Para esta consulta, toma el {date} como fecha de hoy.",
+    "first-connection": "Consulta solo el catálogo de Frihet. Dime tres áreas disponibles sin leer datos del negocio ni hacer cambios.",
+    "receivables": "En Frihet, ¿qué facturas están vencidas hoy? Separa los saldos por moneda, ten en cuenta los pagos y abonos y redacta un recordatorio para la más antigua con saldo verificado. No guardes ni envíes nada",
+    "expense-pairs": "Revisa los gastos del mes pasado en Frihet. ¿Cuáles podrían estar duplicados y qué debería comprobar? No cambies nada",
+    "incomplete-month": "Resume el mes pasado en Frihet por moneda. Separa lo facturado, lo cobrado en el mes y lo pendiente. Señala los datos que faltan. Solo lectura"
+  },
+  "en": {
+    "language": "English",
+    "today": "For this review, assume today is {date}.",
+    "first-connection": "Check only the Frihet tool catalog. Name three available areas without reading business records or making changes.",
+    "receivables": "Which invoices are overdue today in Frihet? Group balances by currency, account for payments and credits and draft a reminder for the oldest verified balance. Do not save or send anything.",
+    "expense-pairs": "Review last month’s expenses in Frihet. Which entries might be duplicates and what should I check? Make no changes.",
+    "incomplete-month": "Summarize last month in Frihet by currency. Separate amounts billed, payments received during the month and outstanding balances. Flag missing data. Read only."
+  },
+  "pt-br": {
+    "language": "Brazilian Portuguese",
+    "today": "Para esta análise, considere que hoje é {date}.",
+    "first-connection": "Consulte apenas o catálogo de ferramentas do Frihet. Cite três áreas disponíveis sem ler dados da empresa nem fazer alterações.",
+    "receivables": "Quais faturas estão vencidas hoje no Frihet? Agrupe os saldos por moeda, considere pagamentos e créditos e redija um lembrete para a fatura mais antiga com saldo confirmado. Não salve nem envie nada.",
+    "expense-pairs": "Revise as despesas do mês passado no Frihet. Quais podem estar duplicadas e o que devo conferir? Não altere nada.",
+    "incomplete-month": "Resuma o mês passado no Frihet por moeda. Separe o faturado, o recebido no mês e o saldo em aberto. Indique dados ausentes. Apenas leitura."
+  },
+  "fr": {
+    "language": "French",
+    "today": "Pour cet exercice, la date du jour est le {date}.",
+    "first-connection": "Consulte uniquement le catalogue d’outils de Frihet. Indique trois domaines disponibles sans lire les données de l’entreprise ni rien modifier.",
+    "receivables": "Quelles factures sont en retard aujourd’hui dans Frihet ? Regroupe les soldes par devise, déduis les paiements et les avoirs et rédige une relance pour la plus ancienne dont le solde est confirmé. N’enregistre et n’envoie rien.",
+    "expense-pairs": "Examine les dépenses du mois dernier dans Frihet. Quels sont les doublons possibles et que dois-je vérifier ? Ne modifie rien.",
+    "incomplete-month": "Résume le mois dernier dans Frihet par devise. Distingue les montants facturés, les encaissements du mois et le solde à recevoir. Signale les données manquantes. Lecture seule."
+  },
+  "de": {
+    "language": "German",
+    "today": "Nimm für diese Auswertung den {date} als heutiges Datum.",
+    "first-connection": "Sieh nur im Werkzeugkatalog von Frihet nach. Nenne drei verfügbare Bereiche, ohne Geschäftsdaten abzurufen oder Änderungen vorzunehmen.",
+    "receivables": "Welche Rechnungen sind heute in Frihet überfällig? Gruppiere offene Beträge nach Währung, berücksichtige Zahlungen und Gutschriften und entwirf für die älteste Rechnung mit geprüftem Restbetrag eine Zahlungserinnerung. Nichts speichern oder senden.",
+    "expense-pairs": "Prüfe die Ausgaben des letzten Monats in Frihet. Welche könnten doppelt erfasst sein und was sollte ich überprüfen? Ändere nichts.",
+    "incomplete-month": "Fasse den letzten Monat in Frihet nach Währung zusammen. Trenne Rechnungsbeträge, Zahlungseingänge im Monat und offene Beträge. Nenne fehlende Daten. Nur lesen."
+  },
+  "it": {
+    "language": "Italian",
+    "today": "Per questa verifica, supponi che oggi sia il {date}.",
+    "first-connection": "Consulta solo il catalogo degli strumenti di Frihet. Indica tre aree disponibili senza leggere dati aziendali né apportare modifiche.",
+    "receivables": "Quali fatture risultano scadute oggi in Frihet? Raggruppa i saldi per valuta, considera pagamenti e note di credito e prepara un sollecito per la fattura più vecchia con saldo verificato. Non salvare né inviare nulla.",
+    "expense-pairs": "Controlla le spese del mese scorso in Frihet. Quali potrebbero essere doppie e cosa devo verificare? Non modificare nulla.",
+    "incomplete-month": "Riassumi il mese scorso in Frihet per valuta. Separa il fatturato, gli incassi del mese e gli importi ancora da incassare. Segnala i dati mancanti. Sola lettura."
+  },
+  "sv": {
+    "language": "Swedish",
+    "today": "Utgå i den här granskningen från att dagens datum är {date}.",
+    "first-connection": "Titta bara i Frihets verktygskatalog. Nämn tre tillgängliga områden utan att läsa företagsuppgifter eller ändra något.",
+    "receivables": "Vilka fakturor är förfallna i Frihet i dag? Gruppera saldon per valuta, ta hänsyn till inbetalningar och krediteringar och skriv ett utkast till en påminnelse för den äldsta fakturan med bekräftat restbelopp. Spara eller skicka inget.",
+    "expense-pairs": "Granska förra månadens utgifter i Frihet. Vilka kan ha registrerats två gånger och vad bör jag kontrollera? Ändra inget.",
+    "incomplete-month": "Sammanfatta förra månaden i Frihet per valuta. Skilj på fakturerat belopp, inbetalningar under månaden och utestående belopp. Ange vilka uppgifter som saknas. Läs bara."
+  },
+  "no": {
+    "language": "Norwegian Bokmål",
+    "today": "Legg til grunn at dagens dato er {date}.",
+    "first-connection": "Se bare i verktøykatalogen til Frihet. Nevn tre tilgjengelige områder uten å lese bedriftsdata eller endre noe.",
+    "receivables": "Hvilke fakturaer har forfalt i Frihet i dag? Grupper utestående beløp etter valuta, ta hensyn til innbetalinger og kreditnotaer og lag et utkast til en påminnelse for den eldste fakturaen med bekreftet restbeløp. Ikke lagre eller send noe.",
+    "expense-pairs": "Gå gjennom utgiftene for forrige måned i Frihet. Hvilke kan være registrert to ganger, og hva bør jeg sjekke? Ikke endre noe.",
+    "incomplete-month": "Oppsummer forrige måned i Frihet per valuta. Skill mellom fakturert beløp, innbetalinger i måneden og utestående beløp. Oppgi hva som mangler. Bare les."
+  },
+  "da": {
+    "language": "Danish",
+    "today": "Tag udgangspunkt i, at dags dato er {date}.",
+    "first-connection": "Se kun i Frihets værktøjskatalog. Nævn tre tilgængelige områder uden at læse virksomhedsdata eller ændre noget.",
+    "receivables": "Hvilke fakturaer er forfaldne i Frihet i dag? Gruppér restbeløb efter valuta, medregn betalinger og kreditnotaer, og skriv et udkast til en påmindelse om den ældste faktura med bekræftet restbeløb. Du må hverken gemme eller sende noget.",
+    "expense-pairs": "Gennemgå sidste måneds udgifter i Frihet. Hvilke kan være registreret to gange, og hvad bør jeg tjekke? Du må ikke ændre noget.",
+    "incomplete-month": "Opsummér sidste måned i Frihet pr. valuta. Adskil fakturerede beløb, månedens indbetalinger og udestående beløb. Angiv manglende oplysninger. Kun læseadgang."
+  },
+  "fi": {
+    "language": "Finnish",
+    "today": "Oleta tässä tarkistuksessa, että tänään on {date}.",
+    "first-connection": "Tarkista vain Frihetin työkaluluettelo. Nimeä kolme käytettävissä olevaa aluetta lukematta yrityksen tietoja tai tekemättä muutoksia.",
+    "receivables": "Mitkä laskut ovat tänään erääntyneet Frihetissä? Ryhmittele avoimet saldot valuutoittain, huomioi maksut ja hyvitykset ja laadi maksumuistutusluonnos vanhimmasta laskusta, jonka avoin saldo on vahvistettu. Älä tallenna tai lähetä mitään.",
+    "expense-pairs": "Tarkista viime kuun kulut Frihetissä. Mitkä niistä on mahdollisesti kirjattu kahdesti ja mitä minun pitäisi tarkistaa? Älä muuta mitään.",
+    "incomplete-month": "Tee Frihetin viime kuusta yhteenveto valuutoittain. Erittele laskutus, kuukauden aikana saadut maksut ja avoimet saldot. Ilmoita puuttuvat tiedot. Vain luku."
+  },
+  "nl": {
+    "language": "Dutch",
+    "today": "Neem {date} als peildatum voor vandaag.",
+    "first-connection": "Raadpleeg alleen de toolcatalogus van Frihet. Noem drie beschikbare onderdelen zonder bedrijfsgegevens te lezen of iets te wijzigen.",
+    "receivables": "Welke facturen staan vandaag in Frihet nog open na de vervaldatum? Groepeer de openstaande bedragen per valuta, verwerk betalingen en creditnota’s en schrijf een herinnering voor de oudste factuur met een bevestigd openstaand bedrag. Sla niets op en verstuur niets.",
+    "expense-pairs": "Bekijk de uitgaven van vorige maand in Frihet. Welke zijn mogelijk dubbel geboekt en wat moet ik controleren? Wijzig niets.",
+    "incomplete-month": "Vat vorige maand in Frihet samen per valuta. Splits de gefactureerde bedragen, de ontvangen betalingen van die maand en de openstaande bedragen uit. Benoem ontbrekende gegevens. Alleen lezen."
+  },
+  "tr": {
+    "language": "Turkish",
+    "today": "Bu inceleme için bugünün tarihi {date} olsun.",
+    "first-connection": "Yalnızca Frihet araç kataloğuna bak. Şirket verilerini okumadan veya değişiklik yapmadan kullanılabilen üç alanı belirt.",
+    "receivables": "Bugün Frihet’te hangi faturaların vadesi geçmiş? Bakiyeleri para birimine göre grupla, ödemeleri ve alacak dekontlarını dikkate al. Bakiyesi doğrulanmış en eski fatura için bir hatırlatma taslağı yaz. Hiçbir şey kaydetme veya gönderme.",
+    "expense-pairs": "Frihet’te geçen ayın giderlerini incele. Hangileri iki kez kaydedilmiş olabilir ve neleri kontrol etmeliyim? Hiçbir değişiklik yapma.",
+    "incomplete-month": "Frihet’te geçen ayı para birimine göre özetle. Faturalanan tutarları, ay içinde tahsil edilenleri ve kalan alacakları ayrı göster. Eksik verileri belirt. Yalnızca oku."
+  },
+  "pl": {
+    "language": "Polish",
+    "today": "Na potrzeby tej analizy przyjmij, że dzisiaj jest {date}.",
+    "first-connection": "Sprawdź tylko katalog narzędzi Frihet. Wymień trzy dostępne obszary bez odczytywania danych firmy i bez wprowadzania zmian.",
+    "receivables": "Które faktury we Frihet są dziś przeterminowane? Pogrupuj salda według waluty, uwzględnij wpłaty i korekty oraz przygotuj przypomnienie dla najstarszej faktury z potwierdzonym saldem. Niczego nie zapisuj ani nie wysyłaj.",
+    "expense-pairs": "Przejrzyj wydatki z zeszłego miesiąca we Frihet. Które mogą się powtarzać i co warto sprawdzić? Niczego nie zmieniaj.",
+    "incomplete-month": "Podsumuj zeszły miesiąc we Frihet według waluty. Rozdziel kwoty z faktur, wpłaty otrzymane w zeszłym miesiącu i należności pozostałe do zapłaty. Wskaż braki w danych. Tylko odczyt."
+  },
+  "ro": {
+    "language": "Romanian",
+    "today": "Pentru această verificare, consideră că data de azi este {date}.",
+    "first-connection": "Consultă doar catalogul de instrumente Frihet. Numește trei domenii disponibile fără să citești datele firmei sau să faci modificări.",
+    "receivables": "Ce facturi sunt restante astăzi în Frihet? Grupează soldurile pe monede, ține cont de plăți și de notele de credit și redactează un mesaj de reamintire pentru cea mai veche factură cu sold confirmat. Nu salva și nu trimite nimic.",
+    "expense-pairs": "Verifică cheltuielile de luna trecută din Frihet. Care ar putea fi înregistrate de două ori și ce ar trebui să verific? Nu modifica nimic.",
+    "incomplete-month": "Rezumă luna trecută în Frihet pe monede. Separă sumele facturate, încasările din luna respectivă și soldurile de încasat. Indică datele lipsă. Numai citire."
+  },
+  "el": {
+    "language": "Greek",
+    "today": "Για αυτόν τον έλεγχο, θεώρησε ότι η σημερινή ημερομηνία είναι {date}.",
+    "first-connection": "Δες μόνο τον κατάλογο εργαλείων του Frihet. Ανάφερε τρεις διαθέσιμες ενότητες χωρίς να διαβάσεις δεδομένα της επιχείρησης ή να κάνεις αλλαγές.",
+    "receivables": "Ποια τιμολόγια είναι σήμερα ληξιπρόθεσμα στο Frihet; Ομαδοποίησε τα υπόλοιπα ανά νόμισμα, συνυπολόγισε πληρωμές και πιστωτικά και ετοίμασε μια υπενθύμιση για το παλαιότερο τιμολόγιο με επιβεβαιωμένο υπόλοιπο. Μην αποθηκεύσεις και μη στείλεις τίποτα.",
+    "expense-pairs": "Έλεγξε τα έξοδα του προηγούμενου μήνα στο Frihet. Ποια ίσως έχουν καταχωριστεί δύο φορές και τι πρέπει να ελέγξω; Μην αλλάξεις τίποτα.",
+    "incomplete-month": "Κάνε σύνοψη του προηγούμενου μήνα στο Frihet ανά νόμισμα. Ξεχώρισε τα ποσά που τιμολογήθηκαν, τις εισπράξεις του μήνα και τα ανεξόφλητα υπόλοιπα. Επισήμανε όσα στοιχεία λείπουν. Μόνο ανάγνωση."
+  },
+  "hu": {
+    "language": "Hungarian",
+    "today": "A mai dátum legyen {date}.",
+    "first-connection": "Csak a Frihet eszközkatalógusát nézd meg. Nevezz meg három elérhető területet anélkül, hogy üzleti adatokat olvasnál vagy bármit módosítanál.",
+    "receivables": "Mely számlák fizetési határideje járt le a mai napig a Frihetben? Csoportosítsd a fennálló összegeket pénznemenként, vedd figyelembe a befizetéseket és jóváírásokat, majd írj emlékeztetőt a legrégebbi, ellenőrzött egyenlegű nyitott számlához. Ne ments és ne küldj el semmit.",
+    "expense-pairs": "Nézd át az előző hónap kiadásait a Frihetben. Melyeket rögzíthették kétszer, és mit ellenőrizzek? Ne módosíts semmit.",
+    "incomplete-month": "Foglald össze az előző hónapot pénznemenként a Frihetben. Különítsd el a számlázott összegeket, a hónapban beérkezett befizetéseket és a nyitott követeléseket. Jelezd a hiányzó adatokat. Csak olvasás."
+  },
+  "ja": {
+    "language": "Japanese",
+    "today": "この確認では、今日の日付を{date}とします。",
+    "first-connection": "Frihet のツール一覧だけを確認し、利用できる分野を3つ教えてください。会社のデータの読み取りや変更はしないでください。",
+    "receivables": "Frihet で今日時点で支払期限を過ぎた未払いの請求書を調べてください。入金と貸方票を反映し、通貨別に残高をまとめてください。残高を確認できた最も古い請求書について、支払いをお願いする文面を作成してください。保存や送信はしないでください。",
+    "expense-pairs": "Frihet で先月の経費を確認してください。重複の可能性がある項目と確認すべき点を教えてください。変更はしないでください。",
+    "incomplete-month": "Frihet で先月の状況を通貨別にまとめてください。請求額、先月中の入金額、未回収残高を分け、不足している情報を示してください。読み取りのみにしてください。"
+  }
+}

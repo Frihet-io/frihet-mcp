@@ -187,8 +187,10 @@ export function registerExpenseTools(server: McpServer, client: IFrihetClient): 
     {
       title: "Delete Expense",
       description:
-        "Permanently delete an expense by its ID. This action cannot be undone. " +
-        "/ Elimina permanentemente un gasto por su ID. Esta accion no se puede deshacer.",
+        "Permanently delete an unposted expense by its ID. This action cannot be undone. " +
+        "Expenses already posted to the general ledger, carrying a vendor invoice number (booked), billed from a purchase order, linked to an issued invoice, or in a closed period cannot be deleted via API/MCP (returns 409; use the Frihet web app to reverse and delete). " +
+        "/ Elimina permanentemente un gasto no contabilizado por su ID. Esta accion no se puede deshacer. " +
+        "Los gastos ya contabilizados en el libro diario, con numero de factura de proveedor, facturados desde un pedido, vinculados a una factura emitida o en un periodo cerrado no pueden eliminarse por API/MCP (devuelve 409; usa la aplicacion web de Frihet para revertir y eliminar).",
       annotations: DELETE_ANNOTATIONS,
       inputSchema: {
         id: z.string().describe("Expense ID / ID del gasto"),

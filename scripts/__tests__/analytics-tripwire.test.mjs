@@ -176,20 +176,22 @@ describe("anti-defang contract", () => {
       );
     }
     assert.deepEqual(APPROVED_LOCKFILE_HASHES, {
-      "package-lock.json": "25c7329ad057734ed8dbeb5555c5ba10942b1f819039e722e215dd45dfbe0b1e",
-      "workers/remote-mcp/package-lock.json": "a2cc5bf5a695a7c709e040b0fd81cf51ab76bab4c014fe1a9c8f713edde24a88",
+      "package-lock.json": "a82162a30696f17ead3acd9d1d96edbef30cd1ed4ad821841757184d66b58bad",
+      "workers/remote-mcp/package-lock.json": "13d47e01b431c8dff83e31486b7f9ba90dd05f7ab3c183484239f3f06bda855c",
     });
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES[".github/workflows/ci.yml"],
-      "14e63b0783556bbe0bbc8851d8ec91bc0549c2e6720faebea5aa301fbfb5587c",
+      // adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); no analytics sink, no new action
+      "5905d48130cb6633ea8a8f80f56eec12dd267fc7f12610e05910407bbbeb3881",
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],
-      "569ec5327defe360e23831db5ac64c624dec8f074083d0172ab66f2f91e45e13",
+      "05c6e6264087ac45aeaee9b2693fc0e5c759039582945c7fb869432f074f7ed0", // opt-in 1.0.5+ workflows + review_monthly_billing + 3.0.0 wrappers; AST-only, no network sink
     );
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],
-      "c570989bee0e4204bb099ebd9c91b95708eb6c7fb0286c36f8814e519a028c39",
+      // adds a "Try it in Google Colab" paragraph with a static badge link (prose only, no emitter)
+      "888505f121a85686d6ce4cf76dbf48cf8a20c8189aaccec6a0901840faa63116",
     );
     assert.deepEqual(APPROVED_PLATFORM_TELEMETRY, {
       "workers/remote-mcp/wrangler.toml|cloudflare-observability": "enabled",

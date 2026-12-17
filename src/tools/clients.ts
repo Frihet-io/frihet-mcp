@@ -206,9 +206,9 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
       title: "List Clients",
       description:
         "List all clients/customers with optional pagination. " +
-        "Returns contact info, tax IDs, and addresses. " +
+        "Returns contact info and addresses; tax IDs are not included in MCP output. " +
         "/ Lista todos los clientes con paginacion opcional. " +
-        "Devuelve informacion de contacto, NIF/CIF y direcciones.",
+        "Devuelve informacion de contacto y direcciones; el NIF/CIF no se incluye en la salida MCP.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         q: z

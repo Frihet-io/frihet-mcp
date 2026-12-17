@@ -27,6 +27,7 @@
  */
 
 import type { IFrihetClient } from "../client-interface.js";
+import { computeAuthoritativeDocumentBreakdown } from "../fiscal-document-breakdown.js";
 
 export type AmountProvenanceKind =
   | "stored_field"
@@ -256,7 +257,7 @@ export function resolveDocumentAmount(
     (doc.prepayment !== undefined && doc.prepayment !== null && doc.prepayment !== 0) ||
     !isFiniteRateInRange(doc.discountRate, 0, 100) ||
     !isFiniteRateInRange(doc.taxRate, 0, 100) ||
-    !isFiniteRateInRange(doc.irpfRate, 0, 100) ||
+    !isFiniteRateInRange(doc.irpfRate ?? doc.withholdingRate, 0, 100) ||
     !isFiniteRateInRange(doc.equivalenceSurchargeRate, 0, 100)
   ) {
     return {
@@ -269,15 +270,6 @@ export function resolveDocumentAmount(
   }
 
   const items = doc.items as Array<Record<string, unknown>>;
-  const docTaxRate = typeof doc.taxRate === "number" ? doc.taxRate : 0;
-  const docDiscountPct = typeof doc.discountRate === "number" ? doc.discountRate : 0;
-  const docIrpfRate = typeof doc.irpfRate === "number" ? doc.irpfRate : 0;
-  const docSurchargeRate =
-    typeof doc.equivalenceSurchargeRate === "number" ? doc.equivalenceSurchargeRate : 0;
-
-  const baseByRate = new Map<number, number>();
-  let subtotalBeforeDiscount = 0;
-
   for (const item of items) {
     if (
       !item ||
@@ -300,50 +292,25 @@ export function resolveDocumentAmount(
         unavailableCount: 1,
       };
     }
-
-    const effectiveRate = typeof item.taxRate === "number" ? item.taxRate : docTaxRate;
-    const lineDiscountPct = typeof item.discount === "number" ? item.discount : 0;
-    const effectiveUnitPrice = roundCurrency(item.unitPrice * (1 - lineDiscountPct / 100));
-    const lineBase = roundCurrency(item.quantity * effectiveUnitPrice);
-
-    subtotalBeforeDiscount = roundCurrency(subtotalBeforeDiscount + lineBase);
-    baseByRate.set(effectiveRate, roundCurrency((baseByRate.get(effectiveRate) ?? 0) + lineBase));
   }
 
-  const documentDiscount = roundCurrency(subtotalBeforeDiscount * (docDiscountPct / 100));
-  const subtotal = roundCurrency(subtotalBeforeDiscount - documentDiscount);
-
-  if (docDiscountPct > 0 && subtotalBeforeDiscount > 0) {
-    const rates = [...baseByRate.keys()].sort((a, b) => b - a);
-    for (let i = 0; i < rates.length; i++) {
-      const rate = rates[i];
-      const originalBase = baseByRate.get(rate)!;
-      if (i === rates.length - 1) {
-        let otherGroupsTotal = 0;
-        for (let j = 0; j < i; j++) {
-          otherGroupsTotal = roundCurrency(otherGroupsTotal + baseByRate.get(rates[j])!);
-        }
-        baseByRate.set(rate, roundCurrency(subtotal - otherGroupsTotal));
-      } else {
-        const groupDiscount = roundCurrency(originalBase * (docDiscountPct / 100));
-        baseByRate.set(rate, roundCurrency(originalBase - groupDiscount));
-      }
-    }
+  const breakdown = computeAuthoritativeDocumentBreakdown(doc, {
+    defaultCurrency: currency,
+    isPartialProjection: false,
+  });
+  if (breakdown.netTotal === null || breakdown.provenance === "unavailable") {
+    return {
+      amount: null,
+      currency: breakdown.currency,
+      provenance: "unavailable",
+      fieldOrFormula: "unavailable (contradictory or incomplete fiscal fields without stored total)",
+      unavailableCount: 1,
+    };
   }
-
-  let totalTax = 0;
-  for (const [rate, base] of [...baseByRate.entries()].sort((a, b) => b[0] - a[0])) {
-    const tax = roundCurrency(base * (rate / 100));
-    totalTax = roundCurrency(totalTax + tax);
-  }
-
-  const irpf = roundCurrency(subtotal * (docIrpfRate / 100));
-  const surcharge = roundCurrency(subtotal * (docSurchargeRate / 100));
-  const total = roundCurrency(subtotal + totalTax + surcharge - irpf);
 
   return {
-    amount: total,
-    currency,
+    amount: breakdown.netTotal,
+    currency: breakdown.currency,
     provenance: "derived_from_items",
     fieldOrFormula:
       "canonical_invoice_calculation(items[qty*round(unitPrice*(1-lineDiscount))], docDiscountRate, taxRate, equivalenceSurchargeRate, irpfRate)",

@@ -1,0 +1,45 @@
+name: Refresh Context7 Index
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "context7.json"
+      - "README.md"
+      - "package.json"
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: context7-refresh
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    name: Trigger Context7 Re-index
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Refresh Context7 documentation index
+        env:
+          CONTEXT7_API_KEY: ${{ secrets.CONTEXT7_API_KEY }}
+        run: |
+          if [ -z "${CONTEXT7_API_KEY}" ]; then
+            echo "::notice::CONTEXT7_API_KEY not configured; skipping refresh"
+            exit 0
+          fi
+
+          curl --fail-with-body --silent --show-error \
+            -X POST "https://context7.com/api/v1/refresh" \
+            -H "Authorization: Bearer ${CONTEXT7_API_KEY}" \
+            -H "Content-Type: application/json" \
+            -d '{"libraryName": "/frihet-io/frihet-mcp"}'

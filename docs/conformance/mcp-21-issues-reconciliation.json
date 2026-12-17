@@ -1,0 +1,240 @@
+{
+  "schemaVersion": 1,
+  "kind": "frihet-mcp-21-issues-reconciliation",
+  "baselineCommit": "05029ad",
+  "verifiedAtIso": "2026-12-15T20:30:00Z",
+  "summary": {
+    "totalIssues": 21,
+    "totalDraftPrs": 1,
+    "totalItems": 22,
+    "byBucket": {
+      "verified_closable": 7,
+      "implemented_in_main_pending_deploy": 4,
+      "in_megasprint_execution": 2,
+      "external_or_owner_gate": 8,
+      "demand_gated_backlog": 1
+    }
+  },
+  "items": [
+    {
+      "number": 51,
+      "kind": "issue",
+      "title": "Roadmap (demand-gated): SEPA remesas, stock/inventory, CRM pipeline, modelos 111/115/190/349",
+      "bucket": "demand_gated_backlog",
+      "evidenceInMain": "Inspected src/tools/: no SEPA remesas tools, no stock/inventory quantity-on-hand tools (products.ts is catalog CRUD only), no CRM opportunity pipeline beyond clients.ts stage enum, and no modelos 111/115/190/349 tools on 05029ad.",
+      "waveTarget": "backlog",
+      "ownerGateRequired": false,
+      "recommendedAction": "Keep open as demand-gated backlog until corresponding Frihet-ERP public API endpoints and customer demand exist."
+    },
+    {
+      "number": 91,
+      "kind": "issue",
+      "title": "ChatGPT kit: unify developer/legal name (Victor legal vs Viktor brand)",
+      "bucket": "verified_closable",
+      "evidenceInMain": "marketplace/openai/plugin.json, marketplace/openai-1.0.3/plugin.json, marketplace/openai-1.0.4/plugin.json, marketplace/openai-1.0.5/plugin.json, their SUBMISSION.md files, and docs/openai-resubmission-guide.md consistently keep Frihet/Viktor on brand surfaces and accredit VICTOR BERTHELIUS PATO in publication.release_notes and legal links; OpenAI 1.0.4 passed review and is published worldwide.",
+      "waveTarget": "completed",
+      "ownerGateRequired": false,
+      "recommendedAction": "Close #91 citing OpenAI 1.0.4 worldwide publication and verified legal/brand identity split across marketplace/openai* and docs/openai-resubmission-guide.md."
+    },
+    {
+      "number": 92,
+      "kind": "issue",
+      "title": "Glama: remove duplicate legacy listing",
+      "bucket": "external_or_owner_gate",
+      "evidenceInMain": "glama.json in the repository is canonical; the duplicate legacy listing exists only on external glama.ai.",
+      "waveTarget": "external_cleanup",
+      "ownerGateRequired": true,
+      "recommendedAction": "Owner removes or merges the duplicate legacy listing in the glama.ai portal so only the canonical listing remains."
+    },
+    {
+      "number": 93,
+      "kind": "issue",
+      "title": "Demo GIF → real MCP conversation",
+      "bucket": "external_or_owner_gate",
+      "evidenceInMain": "README.md still uses the prior dashboard demo asset; real MCP conversation recording relies on the external frihet-demo-gen pipeline.",
+      "waveTarget": "post_105_polish",
+      "ownerGateRequired": true,
+      "recommendedAction": "Record a real Claude/ChatGPT MCP tool-call session via frihet-demo-gen and replace the README demo GIF."
+    },
+    {
+      "number": 214,
+      "kind": "issue",
+      "title": "Claude Directory: expand from full catalog with provider-specific policy and live evidence",
+      "bucket": "external_or_owner_gate",
+      "evidenceInMain": "Claude Connector (claude.ai/directory/frihet, 132 tools, 2 prompts, 1 resource, hosted sha d6258b42) and Plugin frihet-erp v1.18.0-preview.5 (e18c2ab, 8 skills) are implemented on main (f135db2, marketplace/anthropic/claude-connector-listing.json) and PUBLISHED live; remaining portal plugin icon review and full 132-tool/UI E2E receipts stay open.",
+      "waveTarget": "claude_directory_live_verification",
+      "ownerGateRequired": true,
+      "recommendedAction": "Await Anthropic portal plugin icon review, capture non-PII interactive UI and 132-tool live receipts, and coordinate next candidate #333."
+    },
+    {
+      "number": 253,
+      "kind": "issue",
+      "title": "P0: Frihet MCP — Release Control 1.18.0 (Prepared State, Surface Matrix & Promotion Gates)",
+      "bucket": "verified_closable",
+      "evidenceInMain": "Superseded by package.json/server.json 3.0.1, published OpenAI 1.0.4 and Claude Connector/Plugin releases, and the deterministic 6-track matrix in scripts/prepare-release-train-matrix.mjs, docs/conformance/release-train-105-106-matrix.json, and docs/release-train-105-106-matrix.md.",
+      "waveTarget": "completed",
+      "ownerGateRequired": false,
+      "recommendedAction": "Close #253 as superseded by 3.0.1 and docs/release-train-105-106-matrix.md."
+    },
+    {
+      "number": 261,
+      "kind": "issue",
+      "title": "OpenAPI drift: a published spec no longer matches the API",
+      "bucket": "implemented_in_main_pending_deploy",
+      "evidenceInMain": "workers/remote-mcp/public/openapi.json on 05029ad already holds 94 synced OpenAPI paths, while live mcp.frihet.io still serves 2.0.2-hotfix.1 (87 paths) because full-worker deploy is held by #336 and app.frihet.io/openapi.json awaits a Frihet-ERP frontend deploy.",
+      "waveTarget": "post_336_full_worker_deploy",
+      "ownerGateRequired": true,
+      "recommendedAction": "Keep open until mcp.frihet.io is unblocked (#336) and redeployed with the 94-path spec alongside Frihet-ERP app.frihet.io/openapi.json."
+    },
+    {
+      "number": 273,
+      "kind": "issue",
+      "title": "feat(chatgpt): publish the official ChatGPT plugin 1.0.2 with 4 workflow skills",
+      "bucket": "verified_closable",
+      "evidenceInMain": "Superseded by OpenAI ChatGPT 1.0.4 published worldwide (37 active tools, 4 skills, 17 languages; openai-mcp.frihet.io serving 3.0.1 / 77f7aefeb0e1fb88562408b0a1dcafaae01ba64f); marketplace/openai (1.0.2), marketplace/openai-1.0.3 (1.0.3), and marketplace/openai-1.0.4 (1.0.4) remain preserved in git.",
+      "waveTarget": "completed",
+      "ownerGateRequired": false,
+      "recommendedAction": "Close #273 as superseded by published ChatGPT 1.0.4 worldwide listing (and verify website manifest alignment if needed)."
+    },
+    {
+      "number": 276,
+      "kind": "issue",
+      "title": "published-artifact drift: PUBLISHED_SURFACE_DRIFT, REMOTE_VERSION_DRIFT",
+      "bucket": "implemented_in_main_pending_deploy",
+      "evidenceInMain": "Tracked automatically by .github/workflows/published-drift.yml (scripts/published-artifact-drift.mjs): npm/registry are at 3.0.1 (531526d/68eb970) behind 05029ad commits, and mcp.frihet.io remains at 2.0.2 due to #336 hold.",
+      "waveTarget": "next_npm_release_and_336",
+      "ownerGateRequired": true,
+      "recommendedAction": "Auto-closes on first green published-drift.yml run after cutting the next npm release from main and redeploying mcp.frihet.io (#336)."
+    },
+    {
+      "number": 299,
+      "kind": "issue",
+      "title": "Your skill \"frihet-mcp\" in the 1VR health-check report + design partner invitation",
+      "bucket": "external_or_owner_gate",
+      "evidenceInMain": "Inbound third-party 1VR static scan report (1vr.com/skills/670) noting external documentation URL https://docs.frihet.io/desarrolladores/mcp-server; no defect in 05029ad.",
+      "waveTarget": "triage_or_close",
+      "ownerGateRequired": true,
+      "recommendedAction": "Owner decides whether to respond to the 1VR design-partner invitation or close #299 as informational."
+    },
+    {
+      "number": 311,
+      "kind": "draft_pr",
+      "title": "feat(oauth-worker): sliding key renewal under a 365-day connection cap (L2a)",
+      "bucket": "external_or_owner_gate",
+      "evidenceInMain": "Branch fix/oauth-sliding-renewal (Draft PR #311, 30d idle / 365d cap) is open as draft and not merged on 05029ad.",
+      "waveTarget": "post_owner_gate_oauth_renewal",
+      "ownerGateRequired": true,
+      "recommendedAction": "Obtain owner confirmation on privacy/support/consent retention text and deploy Frihet-ERP oauthApiKey PATCH support before undrafting and merging PR #311."
+    },
+    {
+      "number": 319,
+      "kind": "issue",
+      "title": "perf(redaction): scrubText re-sorts the copies map for every string",
+      "bucket": "verified_closable",
+      "evidenceInMain": "Fixed in commit adfd77e: src/redaction.ts pre-sorts exact and normalized copies once per redactPolicyOutput call via prepareCopies(copies) and passes PreparedCopies into scrubText; pinned by byte-parity and 100-record performance guard in src/__tests__/agent-benchmark-100-ratchet.test.ts.",
+      "waveTarget": "completed",
+      "ownerGateRequired": false,
+      "recommendedAction": "Close #319 referencing commit adfd77e, src/redaction.ts, and src/__tests__/agent-benchmark-100-ratchet.test.ts."
+    },
+    {
+      "number": 321,
+      "kind": "issue",
+      "title": "[OpenAI] expose clientId in create_invoice (requires reviewing contract v6)",
+      "bucket": "verified_closable",
+      "evidenceInMain": "Implemented in v7/1.0.3 (src/openai-v7/openai-v7-profile.ts), published worldwide in 1.0.4 (marketplace/openai-1.0.4/chatgpt-app-submission.json create_invoice exposes clientId, createClientIfMissing, irpfRate, and idempotencyKey), and preserved in 1.0.5+ v8 (src/openai-v8/openai-v8-profile.ts).",
+      "waveTarget": "completed",
+      "ownerGateRequired": false,
+      "recommendedAction": "Close #321 referencing live OpenAI 1.0.4 worldwide publication and src/openai-v7 / src/openai-v8 profiles."
+    },
+    {
+      "number": 330,
+      "kind": "issue",
+      "title": "effect-policy: calibrate interlocks with backend evidence (draft numbering, rejected statuses, recurring run)",
+      "bucket": "external_or_owner_gate",
+      "evidenceInMain": "Partially landed on 05029ad: src/effect-policy.ts relaxes partial/paid/overdue via issuesOrCancels (pinned in src/__tests__/effect-policy.test.ts) and src/tools/invoices.ts + src/tools/intelligence.ts:438 default to provisionalDraft: true. Remaining items in docs/effect-policy.md:34-36 (whether quote status='sent' emails clients, run_recurring_now draftOnly calibration, sync_channel, create_recurring_invoice, resume_recurring_invoice) await Frihet-ERP backend confirmation.",
+      "waveTarget": "post_erp_verification",
+      "ownerGateRequired": true,
+      "recommendedAction": "Confirm Frihet-ERP backend email/schedule behavior for quote status='sent', run_recurring_now, sync_channel, create_recurring_invoice, and resume_recurring_invoice, then update src/effect-policy.ts and close #330."
+    },
+    {
+      "number": 331,
+      "kind": "issue",
+      "title": "discovery: recall on user-phrased queries (~68% top-3) and supplier-bill wrong object",
+      "bucket": "verified_closable",
+      "evidenceInMain": "Fixed in commit adfd77e: src/tool-discovery.ts resolves supplier-bill/fuel-ticket collisions to create_expense without create_invoice or kitchen-ticket leaks, and src/__tests__/agent-benchmark-100-ratchet.test.ts locks >=90% top-3 and >=95% top-5 recall across 100 ES/EN/SV intents with 100% S1/S2 safety invariants.",
+      "waveTarget": "completed",
+      "ownerGateRequired": false,
+      "recommendedAction": "Close #331 referencing commit adfd77e, src/tool-discovery.ts, and src/__tests__/agent-benchmark-100-ratchet.test.ts."
+    },
+    {
+      "number": 333,
+      "kind": "issue",
+      "title": "Claude profile: MCP-side confirm interlocks in the next connector candidate",
+      "bucket": "implemented_in_main_pending_deploy",
+      "evidenceInMain": "Implemented in commit 2a40a52 (src/claude-candidate-contract.ts, src/server-composition.ts, src/__tests__/claude-next-candidate-333.test.ts) behind opt-in claudeCandidateNext: true (disabled by default to preserve preview.5 byte-for-byte parity).",
+      "waveTarget": "claude_preview6_333",
+      "ownerGateRequired": true,
+      "recommendedAction": "Complete ERP ceiling verification and hosted single-identity pilot acceptance, then promote candidate/claude-preview6-333 and close #333."
+    },
+    {
+      "number": 336,
+      "kind": "issue",
+      "title": "mcp.frihet.io (full profile) cannot be redeployed: no dedicated OAuth authority (release contract on hold)",
+      "bucket": "external_or_owner_gate",
+      "evidenceInMain": "workers/remote-mcp/full-oauth-release-contract.json sets status='hold', reason='separate-full-oauth-authority-not-implemented', authorityUrl=null, sharedOpenAiCredentialAllowed=false; enforced fail-closed by release-mcp-npm.yml and prepare-release-train-matrix.mjs.",
+      "waveTarget": "dedicated_full_oauth_authority",
+      "ownerGateRequired": true,
+      "recommendedAction": "Implement dedicated OAuth authority for mcp.frihet.io in Frihet-ERP and workers/remote-mcp, lift full-oauth-release-contract.json hold, and redeploy frihet-remote-mcp."
+    },
+    {
+      "number": 344,
+      "kind": "issue",
+      "title": "Follow-ups after #322: duplicate_invoice numbered draft; create_quote client identity",
+      "bucket": "in_megasprint_execution",
+      "evidenceInMain": "Item 1 is done on 05029ad (src/tools/intelligence.ts:438 sets invoiceData.provisionalDraft = true, tested in src/__tests__/intelligence-duplicate-invoice.test.ts:129). Item 2 is partial: src/tools/quotes.ts:19 accepts optional clientId in quoteOptionalFields, but clientName remains required and createClientIfMissing plus #322 conflict guidance are missing (also Item 3 derived idempotencyKey design note).",
+      "waveTarget": "w1_quotes",
+      "ownerGateRequired": false,
+      "recommendedAction": "Land create_quote clientId-only / createClientIfMissing support, static conflict guidance, and derived idempotencyKey design note in w1_quotes, then close #344."
+    },
+    {
+      "number": 351,
+      "kind": "issue",
+      "title": "MCP Apps: review invoices and reconciliation candidates before taking action",
+      "bucket": "implemented_in_main_pending_deploy",
+      "evidenceInMain": "All 5 SEP-1865 MCP Apps surfaces (invoice-review, reconciliation-review, expense-review, today-summary, monthly-billing-review) are implemented and tested on 05029ad in src/mcp-apps/*.ts, src/__tests__/mcp-apps-surfaces.test.ts, src/__tests__/mcp-apps-host-acceptance-2027.test.ts, and src/__tests__/mcp-apps-polish-11-10.test.ts (commits 71f98f5, b5b5e83, 3249342, 9a41fad, 05029ad).",
+      "waveTarget": "release_105_and_npm_next",
+      "ownerGateRequired": true,
+      "recommendedAction": "Verify live host rendering on npm next release / OpenAI 1.0.5+ rollout (4 OpenAI-safe apps; banking reconciliation excluded from OpenAI scope) and close #351."
+    },
+    {
+      "number": 352,
+      "kind": "issue",
+      "title": "Claude workflow: guide first connection and workspace setup",
+      "bucket": "verified_closable",
+      "evidenceInMain": "Implemented in commit 72c00db (#356): plugins/claude/frihet-erp/skills/frihet-mcp/SKILL.md and plugins/claude/operational/skills/frihet-mcp/SKILL.md add 'Conexión y catálogo' first-setup guidance, plugins/claude/frihet-erp/README.md documents setup, and evals/claude-frihet-erp/first-connection, empty-expenses, and guide-prompts.json cover all 17 ERP languages.",
+      "waveTarget": "completed",
+      "ownerGateRequired": false,
+      "recommendedAction": "Close #352 referencing commit 72c00db (#356)."
+    },
+    {
+      "number": 353,
+      "kind": "issue",
+      "title": "Claude workflow: let users prepare actionable, redacted product feedback",
+      "bucket": "in_megasprint_execution",
+      "evidenceInMain": "plugins/claude/frihet-erp/README.md includes generic support contact links, but no redacted product-feedback workflow or eval scenario exists yet under plugins/claude/ or evals/claude-frihet-erp/ on 05029ad.",
+      "waveTarget": "claude_next_wave",
+      "ownerGateRequired": false,
+      "recommendedAction": "Add redacted product-feedback guidance in Claude plugin skills plus eval coverage under evals/claude-frihet-erp/."
+    },
+    {
+      "number": 354,
+      "kind": "issue",
+      "title": "Claude Directory: verify listing metadata and real first-use examples",
+      "bucket": "external_or_owner_gate",
+      "evidenceInMain": "marketplace/anthropic/claude-connector-listing.json, marketplace/anthropic/SUBMISSION.md, evals/claude-frihet-erp/guide-prompts.json (72c00db), and scripts/__tests__/claude-plugin-package.test.mjs (f135db2) are committed on 05029ad; live verification of the public Anthropic listing metadata, pending portal plugin icon review, and real installed first-use examples remains pending.",
+      "waveTarget": "claude_directory_live_verification",
+      "ownerGateRequired": true,
+      "recommendedAction": "Verify live public directory metadata and approved icon once Anthropic completes portal icon review, execute real installed read-only first-use examples without PII, and close #354."
+    }
+  ]
+}

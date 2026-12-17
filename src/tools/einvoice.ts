@@ -526,10 +526,12 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         "Peppol XML requires explicit senderParticipantId and receiverParticipantId plus a buyer reference or purchase order, which ERP may resolve from stored data. " +
         "This prepares XML only; it does not issue the invoice or send/deliver it over Peppol. " +
         "Returns the generated XML inline with its MIME type and filename. " +
+        "Unlike JSON tool outputs, the returned e-invoice XML payload retains legally required seller/buyer tax IDs and IBANs unredacted. " +
         "\n\n" +
         "/ Exporta una factura como XML de facturacion electronica en el formato especificado. " +
         "Para Facturae con signed=true devuelve XML firmado XAdES para envio a FACe/AEAT. " +
-        "Peppol requiere los identificadores explícitos del emisor y del receptor, y una referencia del comprador o un pedido que también pueden constar en el ERP. Solo prepara XML; no emite ni envía la factura.",
+        "Peppol requiere los identificadores explícitos del emisor y del receptor, y una referencia del comprador o un pedido que también pueden constar en el ERP. Solo prepara XML; no emite ni envía la factura. " +
+        "A diferencia de las respuestas JSON, el XML devuelto conserva sin redaccion los identificadores fiscales e IBAN legalmente obligatorios.",
       // Conservative static classification: signed=true exercises a workspace
       // signing certificate, so the tool cannot truthfully be advertised as a
       // read-only operation even though unsigned generation is side-effect free.
