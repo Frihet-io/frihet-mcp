@@ -15,6 +15,7 @@ import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
 import { z } from "zod";
 import type { IFrihetClient } from "../client-interface.js";
 import {
@@ -71,7 +72,7 @@ async function surface(composition: McpSurfaceComposition) {
   return connect(server);
 }
 
-const ALLOWED_REMOVALS = new Set(["$schema", "minimum", "maximum", "additionalProperties"]);
+const ALLOWED_REMOVALS = new Set(["$schema", "minimum", "maximum", "additionalProperties", "propertyNames", "type"]);
 
 /**
  * Walk raw and compact in lockstep. Every key present in raw but absent in
@@ -102,6 +103,12 @@ function assertOnlyNeutralRemovals(raw: unknown, compact: unknown, path: string,
     if (key === "minimum") assert.equal(value, -Number.MAX_SAFE_INTEGER, `${path}.minimum`);
     if (key === "maximum") assert.equal(value, Number.MAX_SAFE_INTEGER, `${path}.maximum`);
     if (key === "additionalProperties") assert.deepEqual(value, {}, `${path}.additionalProperties`);
+    if (key === "propertyNames") assert.deepEqual(value, { type: "string" }, `${path}.propertyNames`);
+    if (key === "type") {
+      const members = (raw as { enum?: unknown }).enum;
+      assert.equal(value, "string", `${path}.type`);
+      assert.ok(Array.isArray(members) && members.length > 0 && members.every((m) => typeof m === "string"), `${path}.type removed without an all-string enum`);
+    }
   }
   for (const key of Object.keys(c)) assert.ok(key in raw, `${path}.${key}: key added`);
 }
@@ -228,6 +235,125 @@ test("installContextEconomyToolsList throws instead of silently not applying aft
   }
 });
 
+type Schema = Record<string, unknown>;
+const JUNK: unknown[] = [null, 0, 1, -1, 1.5, "", "x", "2026-01-31", true, false, [], [1], {}, { a: "b" }, { "": 1 }];
+const isObj = (v: unknown): v is Schema => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** A plausible instance of the schema (required fields only). */
+function sample(schema: unknown): unknown {
+  if (!isObj(schema)) return {};
+  if (Array.isArray(schema.enum)) return schema.enum[0];
+  if ("const" in schema) return schema.const;
+  if (Array.isArray(schema.anyOf)) return sample(schema.anyOf[0]);
+  const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
+  if (type === "string") return "a";
+  if (type === "integer" || type === "number") return typeof schema.minimum === "number" ? schema.minimum : 1;
+  if (type === "boolean") return true;
+  if (type === "null") return null;
+  if (type === "array") return [];
+  const out: Schema = {};
+  const props = isObj(schema.properties) ? schema.properties : {};
+  for (const name of Array.isArray(schema.required) ? (schema.required as string[]) : []) out[name] = sample(props[name]);
+  return out;
+}
+
+/** Valid-looking and invalid instances around the schema: junk at every depth, enum members, missing/extra keys. */
+function variants(schema: unknown, depth = 0): unknown[] {
+  const out: unknown[] = [sample(schema), ...JUNK];
+  if (!isObj(schema) || depth > 3) return out;
+  if (Array.isArray(schema.enum)) out.push(...schema.enum, "zzz-not-a-member");
+  const base = sample(schema);
+  if (isObj(schema.properties) && isObj(base)) {
+    for (const [name, child] of Object.entries(schema.properties).slice(0, 12)) {
+      for (const v of variants(child, depth + 1).slice(0, 10)) out.push({ ...base, [name]: v });
+    }
+    for (const name of Object.keys(base)) out.push(Object.fromEntries(Object.entries(base).filter(([k]) => k !== name)));
+    out.push({ ...base, __extra: 1 });
+  }
+  if (isObj(schema.additionalProperties)) {
+    for (const v of variants(schema.additionalProperties, depth + 1).slice(0, 8)) out.push({ k: v }, { "": v });
+  }
+  if (isObj(schema.items)) for (const v of variants(schema.items, depth + 1).slice(0, 8)) out.push([v]);
+  return out;
+}
+
+function distinct(values: unknown[], cap: number): unknown[] {
+  const seen = new Map<string, unknown>();
+  for (const v of values) if (seen.size < cap) seen.set(JSON.stringify(v), v);
+  return [...seen.values()];
+}
+
+test("lossless reductions never fire where they would change validation", () => {
+  const validator = new AjvJsonSchemaValidator();
+  const verdicts = (schema: Schema, instances: unknown[]) => {
+    const validate = validator.getValidator(schema as never);
+    return instances.map((i) => validate(i).valid);
+  };
+  const probe = [null, 0, 1, "a", "b", "zzz", true, [], {}, { a: 1 }];
+  const cases: Array<{ name: string; schema: Schema; kept: Schema }> = [
+    { name: "string enum drops its redundant type", schema: { type: "string", enum: ["a", "b"] }, kept: { enum: ["a", "b"] } },
+    // The enum alone would accept 1 here only if `type` were dropped wrongly.
+    { name: "enum with a non-string member keeps type", schema: { type: "string", enum: ["a", 1] }, kept: { type: "string", enum: ["a", 1] } },
+    { name: "non-string type next to a string enum is untouched", schema: { type: "integer", enum: ["a"] }, kept: { type: "integer", enum: ["a"] } },
+    { name: "type array is untouched", schema: { type: ["string", "null"], enum: ["a", null] }, kept: { type: ["string", "null"], enum: ["a", null] } },
+    { name: "type without enum is untouched", schema: { type: "string", minLength: 1 }, kept: { type: "string", minLength: 1 } },
+    { name: "vacuous propertyNames dropped", schema: { type: "object", additionalProperties: { type: "number" }, propertyNames: { type: "string" } }, kept: { type: "object", additionalProperties: { type: "number" } } },
+    { name: "propertyNames with extra keywords stays", schema: { type: "object", propertyNames: { type: "string", maxLength: 3 } }, kept: { type: "object", propertyNames: { type: "string", maxLength: 3 } } },
+    { name: "propertyNames with another type stays", schema: { type: "object", propertyNames: { type: "number" } }, kept: { type: "object", propertyNames: { type: "number" } } },
+    { name: "propertyNames with a pattern stays", schema: { type: "object", propertyNames: { pattern: "^a" } }, kept: { type: "object", propertyNames: { pattern: "^a" } } },
+    { name: "not: {} (rejects everything) stays", schema: { not: {} }, kept: { not: {} } },
+    {
+      name: "properties literally named type/enum/propertyNames stay",
+      schema: { type: "object", properties: { type: { type: "string" }, enum: { type: "array" }, propertyNames: { type: "string", enum: ["x"] } } },
+      kept: { type: "object", properties: { type: { type: "string" }, enum: { type: "array" }, propertyNames: { enum: ["x"] } } },
+    },
+  ];
+  for (const { name, schema, kept } of cases) {
+    const compact = compactJsonSchema(schema) as Schema;
+    assert.deepEqual(compact, kept, name);
+    const instances = [...probe, { type: "x", enum: [1], propertyNames: "y" }, { abc: 1 }, { abcd: 1 }, { "1": 1 }];
+    assert.deepEqual(verdicts(compact, instances), verdicts(schema, instances), `${name}: validator verdicts differ`);
+  }
+});
+
+test("every real tool: before vs after schemas give identical Ajv verdicts on valid and invalid arguments", async () => {
+  const rawServer = new McpServer({ name: "raw", version: "0" });
+  registerAllTools(rawServer, noApi);
+  const raw = await connect(rawServer);
+  const validator = new AjvJsonSchemaValidator();
+  let valid = 0;
+  let invalid = 0;
+  let stringEnumSchemas = 0;
+  let recordSchemas = 0;
+  try {
+    const tools = (await raw.client.listTools()).tools;
+    assert.ok(tools.length > 150);
+    for (const tool of tools) {
+      for (const [field, schema] of [["inputSchema", tool.inputSchema], ["outputSchema", tool.outputSchema]] as const) {
+        if (!schema) continue;
+        const compact = compactJsonSchema(schema) as Schema;
+        const before = validator.getValidator(schema as never);
+        const after = validator.getValidator(compact as never);
+        for (const instance of distinct(variants(schema), 600)) {
+          const b = before(instance).valid;
+          assert.equal(after(instance).valid, b, `${tool.name}.${field}: verdict changed for ${JSON.stringify(instance).slice(0, 200)}`);
+          if (b) valid += 1; else invalid += 1;
+        }
+        const text = JSON.stringify(schema);
+        if (/"type":"string","enum":/u.test(text)) stringEnumSchemas += 1;
+        if (text.includes('"propertyNames":{"type":"string"}')) recordSchemas += 1;
+      }
+    }
+  } finally {
+    await raw.close();
+  }
+  // Not vacuous: both verdicts exercised, and the schemas that carry the removed constructs were probed.
+  assert.ok(valid > 1_000, `only ${valid} valid probes`);
+  assert.ok(invalid > 5_000, `only ${invalid} invalid probes`);
+  assert.ok(stringEnumSchemas > 50, `string-enum schemas probed: ${stringEnumSchemas}`);
+  assert.ok(recordSchemas > 10, `record schemas probed: ${recordSchemas}`);
+});
+
 test("every real tool descriptor differs from the raw SDK output only by neutral removals", async () => {
   const rawServer = new McpServer({ name: "raw", version: "0" });
   registerAllTools(rawServer, noApi);
@@ -265,6 +391,8 @@ test("general surfaces: no DLP-colliding bounds, no dialect boilerplate, no draf
       assert.doesNotMatch(wire, /9007199254740991/u, "±Number.MAX_SAFE_INTEGER collides with card-number DLP detectors");
       assert.doesNotMatch(wire, /json-schema\.org\/draft-07/u);
       assert.doesNotMatch(wire, /"additionalProperties":\{\}/u);
+      assert.doesNotMatch(wire, /"propertyNames":\{"type":"string"\}/u);
+      assert.doesNotMatch(wire, /"type":"string","enum":\[/u);
       assert.doesNotMatch(wire, /"execution":\{"taskSupport":"forbidden"\}/u);
       // Dropping $schema is only neutral while no keyword reads differently
       // between draft-07 and 2020-12. Fail loudly if one ever appears.

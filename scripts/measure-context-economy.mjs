@@ -124,15 +124,18 @@ async function connect(composition, instructions) {
   return { client, close: () => Promise.allSettled([client.close(), server.close()]) };
 }
 
+const TOOL_FIELDS = ["name", "title", "description", "inputSchema", "outputSchema", "annotations", "_meta", "execution"];
+
+/**
+ * Per-field VALUE bytes of one listed tool. `other` = any field not named above;
+ * `structure` = what is left of the descriptor (braces, quotes, key names, commas),
+ * so the fields always sum to the tool's full bytes.
+ */
 function splitTool(tool) {
-  const { description, inputSchema, outputSchema, annotations, _meta, ...rest } = tool;
-  return {
-    description: bytes(description),
-    inputSchema: bytes(inputSchema),
-    outputSchema: bytes(outputSchema),
-    annotationsAndMeta: bytes(annotations) + bytes(_meta),
-    other: bytes(rest),
-  };
+  const split = Object.fromEntries(TOOL_FIELDS.map((f) => [f, bytes(tool[f])]));
+  split.other = Object.entries(tool).filter(([k]) => !TOOL_FIELDS.includes(k)).reduce((n, [, v]) => n + bytes(v), 0);
+  split.structure = bytes(tool) - Object.values(split).reduce((n, v) => n + v, 0);
+  return split;
 }
 
 /** Full result bytes plus the share duplicated between text content and structuredContent. */
@@ -146,11 +149,11 @@ export async function measureSurface(surface) {
   const { client, close } = await connect(surface.composition(), surface.instructions);
   try {
     const { tools } = await client.listTools();
-    const split = { description: 0, inputSchema: 0, outputSchema: 0, annotationsAndMeta: 0, other: 0 };
+    const split = Object.fromEntries([...TOOL_FIELDS, "other", "structure"].map((f) => [f, 0]));
     const perTool = tools.map((tool) => {
       const s = splitTool(tool);
       for (const k of Object.keys(split)) split[k] += s[k];
-      return { name: tool.name, bytes: bytes(tool), ...s };
+      return { ...s, name: tool.name, bytes: bytes(tool) };
     });
     const listBytes = bytes({ tools });
     const instructionsBytes = Buffer.byteLength(client.getInstructions() ?? "", "utf8");
