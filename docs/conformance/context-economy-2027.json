@@ -12,14 +12,14 @@
       "label": "Full local npm stdio (FRIHET_TOOL_MODE unset = full)",
       "host": "npm @frihet/mcp-server default",
       "toolCount": 168,
-      "toolsListBytes": 361118,
-      "toolsListTokensEst": 90280,
+      "toolsListBytes": 365134,
+      "toolsListTokensEst": 91284,
       "bytesByField": {
         "name": 3246,
         "title": 3902,
         "description": 75365,
-        "inputSchema": 94581,
-        "outputSchema": 120878,
+        "inputSchema": 95477,
+        "outputSchema": 123998,
         "annotations": 14984,
         "_meta": 33199,
         "execution": 0,
@@ -29,58 +29,58 @@
       "top15": [
         {
           "name": "permissions_matrix",
-          "bytes": 12700,
+          "bytes": 14332,
           "description": 284,
           "inputSchema": 33,
-          "outputSchema": 11974
+          "outputSchema": 13606
         },
         {
           "name": "create_invoice",
-          "bytes": 7774,
+          "bytes": 7838,
           "description": 2019,
-          "inputSchema": 4579,
+          "inputSchema": 4643,
           "outputSchema": 716
         },
         {
+          "name": "permissions_me",
+          "bytes": 6301,
+          "description": 348,
+          "inputSchema": 33,
+          "outputSchema": 5523
+        },
+        {
           "name": "create_quote",
-          "bytes": 6057,
+          "bytes": 6089,
           "description": 1284,
-          "inputSchema": 3604,
+          "inputSchema": 3636,
           "outputSchema": 747
         },
         {
-          "name": "permissions_me",
-          "bytes": 5805,
-          "description": 348,
-          "inputSchema": 33,
-          "outputSchema": 5027
-        },
-        {
           "name": "update_invoice",
-          "bytes": 5089,
+          "bytes": 5153,
           "description": 501,
-          "inputSchema": 3412,
+          "inputSchema": 3476,
           "outputSchema": 716
         },
         {
           "name": "update_quote",
-          "bytes": 4632,
+          "bytes": 4664,
           "description": 485,
-          "inputSchema": 2978,
+          "inputSchema": 3010,
           "outputSchema": 747
         },
         {
           "name": "einvoice_export",
-          "bytes": 4118,
+          "bytes": 4134,
           "description": 1407,
-          "inputSchema": 1700,
+          "inputSchema": 1716,
           "outputSchema": 606
         },
         {
           "name": "send_einvoice",
-          "bytes": 3825,
+          "bytes": 3857,
           "description": 1848,
-          "inputSchema": 1164,
+          "inputSchema": 1196,
           "outputSchema": 389
         },
         {
@@ -135,22 +135,22 @@
       ],
       "initializeInstructionsBytes": 3154,
       "progressiveDiscovery": false,
-      "coldStartBytes": 364272,
-      "coldStartTokensEst": 91068
+      "coldStartBytes": 368288,
+      "coldStartTokensEst": 92072
     },
     {
       "id": "remote_grouped",
       "label": "Remote grouped discovery remoteMcpSurfaceComposition(false,true,false)",
       "host": "mcp.frihet.io default Worker ([vars] FRIHET_TOOL_MODE=grouped)",
       "toolCount": 171,
-      "toolsListBytes": 316414,
-      "toolsListTokensEst": 79104,
+      "toolsListBytes": 320446,
+      "toolsListTokensEst": 80112,
       "bytesByField": {
         "name": 3293,
         "title": 3949,
         "description": 28209,
-        "inputSchema": 95383,
-        "outputSchema": 121367,
+        "inputSchema": 96295,
+        "outputSchema": 124487,
         "annotations": 15251,
         "_meta": 33732,
         "execution": 0,
@@ -160,44 +160,44 @@
       "top15": [
         {
           "name": "permissions_matrix",
-          "bytes": 12584,
+          "bytes": 14216,
           "description": 168,
           "inputSchema": 33,
-          "outputSchema": 11974
-        },
-        {
-          "name": "create_invoice",
-          "bytes": 5865,
-          "description": 110,
-          "inputSchema": 4579,
-          "outputSchema": 716
+          "outputSchema": 13606
         },
         {
           "name": "permissions_me",
-          "bytes": 5700,
+          "bytes": 6196,
           "description": 243,
           "inputSchema": 33,
-          "outputSchema": 5027
+          "outputSchema": 5523
+        },
+        {
+          "name": "create_invoice",
+          "bytes": 5929,
+          "description": 110,
+          "inputSchema": 4643,
+          "outputSchema": 716
         },
         {
           "name": "create_quote",
-          "bytes": 4901,
+          "bytes": 4933,
           "description": 128,
-          "inputSchema": 3604,
+          "inputSchema": 3636,
           "outputSchema": 747
         },
         {
           "name": "update_invoice",
-          "bytes": 4726,
+          "bytes": 4790,
           "description": 138,
-          "inputSchema": 3412,
+          "inputSchema": 3476,
           "outputSchema": 716
         },
         {
           "name": "update_quote",
-          "bytes": 4281,
+          "bytes": 4313,
           "description": 134,
-          "inputSchema": 2978,
+          "inputSchema": 3010,
           "outputSchema": 747
         },
         {
@@ -359,8 +359,8 @@
         "meanTaskBytes": 7906,
         "meanTaskTokensEst": 1977
       },
-      "coldStartBytes": 316414,
-      "coldStartTokensEst": 79104
+      "coldStartBytes": 320446,
+      "coldStartTokensEst": 80112
     },
     {
       "id": "claude_grouped_remote",
@@ -1025,12 +1025,12 @@
   "current": {
     "full_local": {
       "toolCount": 168,
-      "toolsListBytes": 361118,
+      "toolsListBytes": 365134,
       "initializeInstructionsBytes": 3154
     },
     "remote_grouped": {
       "toolCount": 171,
-      "toolsListBytes": 316414,
+      "toolsListBytes": 320446,
       "initializeInstructionsBytes": 0,
       "meanTaskBytes": 7906,
       "meanSearchDefaultLimitBytes": 26999,

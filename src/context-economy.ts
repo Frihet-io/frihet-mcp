@@ -23,11 +23,10 @@
  *   5. `propertyNames: { type: "string" }` — JSON object keys are always
  *      strings, so the constraint can never fail (Zod emits it for every
  *      `z.record(z.string(), …)`). Any other propertyNames schema is kept.
- *   6. `type: "string"` next to an `enum` whose members are ALL strings: the
- *      enum already restricts the instance to those strings. An enum with any
- *      non-string member keeps its `type`.
- *   (5 and 6 are validator-identical; the differential Ajv test in
- *   context-economy.test.ts runs every real tool schema before vs after.)
+ *   (5 is validator-identical; the differential Ajv test in
+ *   context-economy.test.ts runs every real tool schema before vs after.
+ *   `type: "string"` beside an all-string `enum` is deliberately KEPT: some
+ *   schema -> function-declaration bridges require `type` next to `enum`.)
  *
  * Tool names, descriptions, required/optional fields, enums, annotations and
  * `_meta` are untouched, and so are the handlers (call-time validation still
@@ -83,11 +82,7 @@ export function compactJsonSchema(schema: unknown, root = true): unknown {
   if (Array.isArray(schema)) return schema.map((item) => compactJsonSchema(item, false));
   if (!isRecord(schema)) return schema;
   const out: Record<string, unknown> = {};
-  const stringEnum = Array.isArray(schema.enum)
-    && schema.enum.length > 0
-    && schema.enum.every((member) => typeof member === "string");
   for (const [key, value] of Object.entries(schema)) {
-    if (key === "type" && value === "string" && stringEnum) continue;
     if (key === "propertyNames" && isRecord(value) && Object.keys(value).length === 1 && value.type === "string") continue;
     if (root && key === "$schema" && value === DRAFT_07) continue;
     if (key === "minimum" && value === -Number.MAX_SAFE_INTEGER) continue;

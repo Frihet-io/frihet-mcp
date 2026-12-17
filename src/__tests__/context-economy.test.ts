@@ -72,7 +72,7 @@ async function surface(composition: McpSurfaceComposition) {
   return connect(server);
 }
 
-const ALLOWED_REMOVALS = new Set(["$schema", "minimum", "maximum", "additionalProperties", "propertyNames", "type"]);
+const ALLOWED_REMOVALS = new Set(["$schema", "minimum", "maximum", "additionalProperties", "propertyNames"]);
 
 /**
  * Walk raw and compact in lockstep. Every key present in raw but absent in
@@ -104,11 +104,6 @@ function assertOnlyNeutralRemovals(raw: unknown, compact: unknown, path: string,
     if (key === "maximum") assert.equal(value, Number.MAX_SAFE_INTEGER, `${path}.maximum`);
     if (key === "additionalProperties") assert.deepEqual(value, {}, `${path}.additionalProperties`);
     if (key === "propertyNames") assert.deepEqual(value, { type: "string" }, `${path}.propertyNames`);
-    if (key === "type") {
-      const members = (raw as { enum?: unknown }).enum;
-      assert.equal(value, "string", `${path}.type`);
-      assert.ok(Array.isArray(members) && members.length > 0 && members.every((m) => typeof m === "string"), `${path}.type removed without an all-string enum`);
-    }
   }
   for (const key of Object.keys(c)) assert.ok(key in raw, `${path}.${key}: key added`);
 }
@@ -291,8 +286,8 @@ test("lossless reductions never fire where they would change validation", () => 
   };
   const probe = [null, 0, 1, "a", "b", "zzz", true, [], {}, { a: 1 }];
   const cases: Array<{ name: string; schema: Schema; kept: Schema }> = [
-    { name: "string enum drops its redundant type", schema: { type: "string", enum: ["a", "b"] }, kept: { enum: ["a", "b"] } },
-    // The enum alone would accept 1 here only if `type` were dropped wrongly.
+    // Deliberate: type stays beside an enum (Gemini-style/strict bridges require it).
+    { name: "string enum keeps its type", schema: { type: "string", enum: ["a", "b"] }, kept: { type: "string", enum: ["a", "b"] } },
     { name: "enum with a non-string member keeps type", schema: { type: "string", enum: ["a", 1] }, kept: { type: "string", enum: ["a", 1] } },
     { name: "non-string type next to a string enum is untouched", schema: { type: "integer", enum: ["a"] }, kept: { type: "integer", enum: ["a"] } },
     { name: "type array is untouched", schema: { type: ["string", "null"], enum: ["a", null] }, kept: { type: ["string", "null"], enum: ["a", null] } },
@@ -305,7 +300,7 @@ test("lossless reductions never fire where they would change validation", () => 
     {
       name: "properties literally named type/enum/propertyNames stay",
       schema: { type: "object", properties: { type: { type: "string" }, enum: { type: "array" }, propertyNames: { type: "string", enum: ["x"] } } },
-      kept: { type: "object", properties: { type: { type: "string" }, enum: { type: "array" }, propertyNames: { enum: ["x"] } } },
+      kept: { type: "object", properties: { type: { type: "string" }, enum: { type: "array" }, propertyNames: { type: "string", enum: ["x"] } } },
     },
   ];
   for (const { name, schema, kept } of cases) {
@@ -323,7 +318,6 @@ test("every real tool: before vs after schemas give identical Ajv verdicts on va
   const validator = new AjvJsonSchemaValidator();
   let valid = 0;
   let invalid = 0;
-  let stringEnumSchemas = 0;
   let recordSchemas = 0;
   try {
     const tools = (await raw.client.listTools()).tools;
@@ -340,17 +334,15 @@ test("every real tool: before vs after schemas give identical Ajv verdicts on va
           if (b) valid += 1; else invalid += 1;
         }
         const text = JSON.stringify(schema);
-        if (/"type":"string","enum":/u.test(text)) stringEnumSchemas += 1;
         if (text.includes('"propertyNames":{"type":"string"}')) recordSchemas += 1;
       }
     }
   } finally {
     await raw.close();
   }
-  // Not vacuous: both verdicts exercised, and the schemas that carry the removed constructs were probed.
+  // Not vacuous: both verdicts exercised, and the schemas that carry the removed construct were probed.
   assert.ok(valid > 1_000, `only ${valid} valid probes`);
   assert.ok(invalid > 5_000, `only ${invalid} invalid probes`);
-  assert.ok(stringEnumSchemas > 50, `string-enum schemas probed: ${stringEnumSchemas}`);
   assert.ok(recordSchemas > 10, `record schemas probed: ${recordSchemas}`);
 });
 
@@ -392,7 +384,8 @@ test("general surfaces: no DLP-colliding bounds, no dialect boilerplate, no draf
       assert.doesNotMatch(wire, /json-schema\.org\/draft-07/u);
       assert.doesNotMatch(wire, /"additionalProperties":\{\}/u);
       assert.doesNotMatch(wire, /"propertyNames":\{"type":"string"\}/u);
-      assert.doesNotMatch(wire, /"type":"string","enum":\[/u);
+      // Consumer-safety: enums keep their `type` (function-declaration bridges need it).
+      assert.match(wire, /"type":"string","enum":\[/u);
       assert.doesNotMatch(wire, /"execution":\{"taskSupport":"forbidden"\}/u);
       // Dropping $schema is only neutral while no keyword reads differently
       // between draft-07 and 2020-12. Fail loudly if one ever appears.
