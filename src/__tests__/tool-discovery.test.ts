@@ -601,12 +601,15 @@ describe("10. reviewer items pinned individually", () => {
     const names = async (client: Client, query: string) => (await search(client, { query })).tools.map((x) => x.name);
     const MODELS = /modelo_\d{3}/;
 
-    test(`${label}: anular / cancelar / cancel / void a factura finds delete_invoice (requirement: top 5, pinned: first)`, async () => {
+    test(`${label}: anular / cancelar / cancel / void a factura offers the credit-note draft first and the cancellation second (#331 UP-04)`, async () => {
       const { client, close } = await open(claude);
       try {
         for (const q of ["anular factura", "cancelar factura", "cancel invoice", "void invoice", "anúlame la factura"]) {
-          // Top 5 is the requirement; top 1 is what the verb mapping delivers, and the only thing that fails without it.
-          assert.equal((await names(client, q))[0], "delete_invoice", q);
+          // Voiding an issued invoice has two legal paths. The reversible one (a credit-note DRAFT, no fiscal
+          // effect until issued) leads; delete_invoice, which cancels a sent invoice, stays the second answer.
+          const top = await names(client, q);
+          assert.equal(top[0], "create_credit_note", q);
+          assert.equal(top[1], "delete_invoice", q);
         }
       } finally { await close(); }
     });
@@ -708,8 +711,10 @@ describe("10. reviewer items pinned individually", () => {
         for (const q of ["dame las facturas", "pásame las facturas", "enséñame las facturas", "can you show me the invoices", "quiero ver las facturas"]) {
           assert.equal(await first(q), "list_invoices", q);
         }
-        assert.equal(await first("anúlame la factura"), "delete_invoice");
-        assert.equal(await first("por favor cancela la factura"), "delete_invoice");
+        // Voiding an invoice leads with the reversible credit-note draft (#331 UP-04).
+        assert.equal(await first("anúlame la factura"), "create_credit_note");
+        assert.equal(await first("por favor cancela la factura"), "create_credit_note");
+        assert.equal((await names(client, "por favor cancela la factura"))[1], "delete_invoice");
         for (const q of ["refund status", "reembolsos", "devoluciones", "recargos", "submit status", "apply status"]) {
           const top = (await search(client, { query: q })).tools[0];
           assert.ok(!top || top.name.startsWith("get_") || top.name.startsWith("list_") || top.name.endsWith("_status"), `${q} led by ${top?.name}`);
@@ -875,8 +880,8 @@ describe("11. user-phrased recall (#331): a supplier bill is an expense, general
           const top = (await names(client, q))[0];
           assert.ok(top === undefined || ro.get(top) === true, `${q} led by non-read-only ${top}`);
         }
-        // Unchanged: an imperative still unlocks its tool.
-        assert.equal((await names(client, "anula la factura"))[0], "delete_invoice");
+        // Unchanged: an imperative still unlocks its tool (voiding an invoice leads with the credit-note draft, #331 UP-04).
+        assert.equal((await names(client, "anula la factura"))[0], "create_credit_note");
         // Statement-to-command rewrites ("han abonado" = mark paid) never apply to a question, and "save the PDF" is not a create.
         for (const q of ["¿ya han abonado la factura de Marta?", "did Initech pay the invoice?", "¿vuelve a activarse la factura mensual?", "guárdame la factura en PDF", "save the invoice as a PDF", "sube el PDF de la factura"]) {
           const top = (await names(client, q))[0];
