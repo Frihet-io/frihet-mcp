@@ -15,8 +15,11 @@ import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
 import type { IFrihetClient } from "../client-interface.js";
 import {
+  DRAFT_DEPENDENT_KEYWORDS,
+  DRAFT_DEPENDENT_KEYWORD_PATTERN,
   compactJsonSchema,
   compactToolDescriptor,
   installContextEconomyToolsList,
@@ -165,6 +168,66 @@ test("compactJsonSchema drops only constraint-free constructs", () => {
   );
 });
 
+test("compactJsonSchema walks $defs, definitions, dependentSchemas and dependencies as name -> schema maps", () => {
+  const body = { type: "object", additionalProperties: {}, properties: { n: { type: "integer", minimum: -Number.MAX_SAFE_INTEGER } } };
+  const compactBody = { type: "object", properties: { n: { type: "integer" } } };
+  for (const keyword of ["$defs", "definitions", "dependentSchemas", "dependencies"]) {
+    const compacted = compactJsonSchema({
+      type: "object",
+      [keyword]: {
+        // Entry NAMES equal to keywords are data and must survive; their VALUES are compacted.
+        // An entry NAMED additionalProperties whose schema is {} is a real entry, not the keyword.
+        additionalProperties: {},
+        minimum: body,
+        plain: body,
+      },
+    }) as Record<string, Record<string, unknown>>;
+    assert.deepEqual(
+      compacted[keyword],
+      { additionalProperties: {}, minimum: compactBody, plain: compactBody },
+      `${keyword} must be walked as a map`,
+    );
+  }
+  // dependencies/dependentRequired also carry property-name arrays: untouched.
+  assert.deepEqual(
+    compactJsonSchema({ dependencies: { a: ["b"] }, dependentRequired: { minimum: ["maximum"] } }),
+    { dependencies: { a: ["b"] }, dependentRequired: { minimum: ["maximum"] } },
+  );
+});
+
+test("draft-keyword ratchet pattern covers every dialect-dependent keyword", () => {
+  for (const keyword of [
+    "unevaluatedProperties", "dependentSchemas", "dependentRequired", "minContains", "$anchor", "$dynamicAnchor", "contentSchema",
+    "$ref", "$defs", "definitions", "dependencies", "additionalItems", "prefixItems", "$recursiveRef", "$dynamicRef",
+  ]) {
+    assert.ok((DRAFT_DEPENDENT_KEYWORDS as readonly string[]).includes(keyword), `${keyword} missing from the list`);
+    assert.match(JSON.stringify({ [keyword]: {} }), DRAFT_DEPENDENT_KEYWORD_PATTERN, `${keyword} not detected on the wire`);
+  }
+  // `$` is escaped: "$ref" must not match an unrelated "xref" key, and ordinary keywords stay clean.
+  assert.doesNotMatch(JSON.stringify({ xref: {}, type: "object", properties: { minimum: {} }, items: {} }), DRAFT_DEPENDENT_KEYWORD_PATTERN);
+});
+
+test("installContextEconomyToolsList throws instead of silently not applying after the first registerTool", async () => {
+  const late = new McpServer({ name: "late", version: "0" });
+  registerAllTools(late, noApi);
+  assert.throws(() => installContextEconomyToolsList(late), /before the first registerTool/u);
+  // Same when the SDK handler was bound by a single registration.
+  const one = new McpServer({ name: "one", version: "0" });
+  one.registerTool("t", { description: "d", inputSchema: {} }, async () => ({ content: [] }));
+  assert.throws(() => installContextEconomyToolsList(one), /before the first registerTool/u);
+  // On time: applies, and a repeat call stays a harmless no-op.
+  const early = new McpServer({ name: "early", version: "0" });
+  installContextEconomyToolsList(early);
+  installContextEconomyToolsList(early);
+  early.registerTool("t", { description: "d", inputSchema: { n: z.number().int() } }, async () => ({ content: [] }));
+  const { client, close } = await connect(early);
+  try {
+    assert.doesNotMatch(JSON.stringify((await client.listTools()).tools), /9007199254740991|draft-07/u);
+  } finally {
+    await close();
+  }
+});
+
 test("every real tool descriptor differs from the raw SDK output only by neutral removals", async () => {
   const rawServer = new McpServer({ name: "raw", version: "0" });
   registerAllTools(rawServer, noApi);
@@ -205,7 +268,7 @@ test("general surfaces: no DLP-colliding bounds, no dialect boilerplate, no draf
       assert.doesNotMatch(wire, /"execution":\{"taskSupport":"forbidden"\}/u);
       // Dropping $schema is only neutral while no keyword reads differently
       // between draft-07 and 2020-12. Fail loudly if one ever appears.
-      assert.doesNotMatch(wire, /"(?:\$ref|\$defs|definitions|dependencies|additionalItems|prefixItems|\$recursiveRef|\$dynamicRef)":/u);
+      assert.doesNotMatch(wire, DRAFT_DEPENDENT_KEYWORD_PATTERN);
       assert.doesNotMatch(wire, /"items":\[/u);
     } finally {
       await close();

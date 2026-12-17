@@ -36,6 +36,27 @@ import {
 
 const DRAFT_07 = "http://json-schema.org/draft-07/schema#";
 
+/**
+ * Keywords whose meaning differs between draft-07 and 2020-12 (or exists in only
+ * one of them). Dropping `$schema` is neutral only while none of these reaches
+ * the wire; the ratchet test greps the general surfaces for this pattern.
+ */
+export const DRAFT_DEPENDENT_KEYWORDS = [
+  "$ref", "$defs", "definitions", "dependencies", "additionalItems", "prefixItems",
+  "$recursiveRef", "$dynamicRef", "$recursiveAnchor",
+  "unevaluatedProperties", "unevaluatedItems", "dependentSchemas", "dependentRequired",
+  "minContains", "maxContains", "$anchor", "$dynamicAnchor", "contentSchema",
+] as const;
+export const DRAFT_DEPENDENT_KEYWORD_PATTERN = new RegExp(
+  `"(?:${DRAFT_DEPENDENT_KEYWORDS.map((k) => k.replace(/[$]/gu, "\\$&")).join("|")})":`,
+  "u",
+);
+
+/** Keywords whose value is a map of NAME -> schema: names are data, only the values are schemas. */
+const SCHEMA_MAP_KEYWORDS = new Set([
+  "properties", "patternProperties", "$defs", "definitions", "dependentSchemas", "dependencies",
+]);
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -45,8 +66,10 @@ function isEmptySchema(value: unknown): boolean {
 }
 
 /**
- * Remove constraint-free constructs from a JSON Schema, recursively. Property
- * maps are walked as maps (a property literally named `minimum` is kept).
+ * Remove constraint-free constructs from a JSON Schema, recursively. Schema
+ * maps (properties, patternProperties, $defs, definitions, dependentSchemas,
+ * dependencies) are walked as maps: a name literally equal to a keyword
+ * (`minimum`, `additionalProperties`) is kept.
  */
 export function compactJsonSchema(schema: unknown, root = true): unknown {
   if (Array.isArray(schema)) return schema.map((item) => compactJsonSchema(item, false));
@@ -57,7 +80,7 @@ export function compactJsonSchema(schema: unknown, root = true): unknown {
     if (key === "minimum" && value === -Number.MAX_SAFE_INTEGER) continue;
     if (key === "maximum" && value === Number.MAX_SAFE_INTEGER) continue;
     if (key === "additionalProperties" && isEmptySchema(value)) continue;
-    if ((key === "properties" || key === "patternProperties") && isRecord(value)) {
+    if (SCHEMA_MAP_KEYWORDS.has(key) && isRecord(value)) {
       out[key] = Object.fromEntries(
         Object.entries(value).map(([name, child]) => [name, compactJsonSchema(child, false)]),
       );
@@ -98,7 +121,9 @@ const PATCHED = new WeakSet<object>();
 
 /**
  * Wrap the SDK tools/list handler with {@link compactToolDescriptor}. Must run
- * before the first registerTool (the SDK installs its handler lazily there).
+ * before the first registerTool (the SDK installs its handler lazily there):
+ * afterwards the SDK handler is already bound, the wrapper would never see it
+ * and the projection would silently not apply, so that case throws.
  * Matches the method structurally so the Worker's separate SDK copy works too.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -111,6 +136,15 @@ export function installContextEconomyToolsList(server: any): void {
     || PATCHED.has(protocol)
   ) {
     return;
+  }
+  if (
+    server._toolHandlersInitialized === true
+    || Object.keys(server._registeredTools ?? {}).length > 0
+    || protocol._requestHandlers?.has?.("tools/list") === true
+  ) {
+    throw new Error(
+      "installContextEconomyToolsList must run before the first registerTool: the SDK tools/list handler is already installed and cannot be wrapped",
+    );
   }
   PATCHED.add(protocol);
   const originalSetRequestHandler = protocol.setRequestHandler.bind(protocol);
