@@ -32,32 +32,43 @@
  * parity against the spec of the ERP build that is (or will be) DEPLOYED, pin
  * the canonical to an exact Frihet-ERP commit instead of the live origin:
  *
- *   node scripts/sync-openapi.mjs --erp-sha <sha>                 # regenerate from that SHA
+ *   node scripts/sync-openapi.mjs --erp-sha <sha> --write         # sync the Worker copy from that SHA
+ *   node scripts/sync-openapi.mjs --erp-sha <sha> --out <file>    # dry run into another file
  *   node scripts/sync-openapi.mjs --check --erp-sha <sha> --expect-sha256 <hex>
  *   node scripts/sync-openapi.mjs --check --live --erp-sha <sha>  # also: does api.frihet.io serve it?
- *   (--out <file> redirects the regenerated copy, e.g. for a dry run.)
+ *
+ * <sha> is the full 40-hex commit id. With a pin, --write is the only way to
+ * overwrite the committed Worker copy, and it cannot be combined with --check,
+ * --live, --expect-sha256 or --out.
  *
  * The pinned spec is `functions/src/openapi.json` at <sha>, read with
- * `git -C ${FRIHET_ERP_REPO:-~/Documents/Frihet-ERP} show <sha>:…` (read-only,
- * no fetch) and, if that fails, `gh api repos/berthelius/Frihet-ERP/contents/…`.
+ * `git -C ${FRIHET_ERP_REPO:-~/Documents/Frihet-ERP} show <sha>:…` (no fetch or
+ * checkout; a partial clone may still download the blob) and, if that fails,
+ * `gh api repos/berthelius/Frihet-ERP/contents/…`.
  * `--expect-sha256` hashes the RAW bytes of that file (before any re-format).
  * Without `--erp-sha` nothing below changes: the canonical is the live origin
  * and exit codes stay 0/1/2.
  *
- * Pinned-mode exit codes (first match wins when several apply):
- *   3 pinned spec unreadable (git+gh failed, not JSON, not an OpenAPI document)
- *   4 --expect-sha256 does not match the pinned bytes
- *   5 committed Worker copy (workers/remote-mcp/public/openapi.json) drifted
- *   6 live api.frihet.io (/openapi.json or /v1/openapi.json) drifted from the pin
- *   1 any other failure (other hosts, retired host, credit-note guard)   2 origin unavailable
- *  64 usage error
+ * Pinned-mode exit codes:
+ *   64 usage error
+ *    3 pinned spec unreadable (git+gh failed, not JSON, not an OpenAPI document)
+ *    4 --expect-sha256 does not match the pinned bytes
+ *    1 credit-note guard on the pinned spec
+ *    5 committed Worker copy (workers/remote-mcp/public/openapi.json) drifted
+ *    6 live api.frihet.io (/openapi.json or /v1/openapi.json) drifted from the pin
+ *    1 any other drift (other hosts, retired host)
+ *    2 a live host was unreachable and nothing else failed
+ * 64, 3, 4 and the guard stop the run at once, in that order. The rest are
+ * collected: 5 beats 6, and either beats a plain 1. A 1 does not prove that
+ * api.frihet.io matched: it may be listed as unreachable.
  *
- * `--check` and `--live` need network. Wire them into an audit/cron tier, NOT
+ * `--live`, an unpinned run, and a pinned read that falls back to `gh` need
+ * network. Wire them into an audit/cron tier, NOT
  * into the PR-blocking tier — a required check that depends on a live host
  * turns someone else's outage into a merge block.
  */
 
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, statSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { homedir } from "node:os";
@@ -161,7 +172,7 @@ const EXIT = {
 // `--erp_sha X` or `--expect-sha-256 Y` would silently fall back to the unpinned
 // canonical, or skip the hash assertion, and report green; and `--help` would
 // regenerate (overwrite) the committed Worker copy.
-const BOOLEAN_FLAGS = new Set(["--check", "--live"]);
+const BOOLEAN_FLAGS = new Set(["--check", "--live", "--write"]);
 const VALUE_FLAGS = new Set(["--erp-sha", "--expect-sha256", "--out"]);
 for (let i = 0; i < argv.length; i++) {
   const name = argv[i].split("=")[0];
@@ -188,6 +199,7 @@ function optionValue(name) {
     }
   }
   if (hits.length > 1) usageError(`${name} given more than once`);
+  if (hits[0] === "") usageError(`${name} needs a value`);
   return hits[0];
 }
 
@@ -196,11 +208,14 @@ function usageError(msg) {
   process.exit(EXIT.USAGE);
 }
 
-const ERP_SHA = optionValue("--erp-sha");
+const WRITE = args.has("--write");
+const ERP_SHA = optionValue("--erp-sha")?.toLowerCase();
 const EXPECT_SHA256 = optionValue("--expect-sha256");
 const OUT = optionValue("--out");
-if (ERP_SHA !== undefined && !/^[0-9a-f]{7,40}$/i.test(ERP_SHA)) {
-  usageError(`--erp-sha must be a 7-40 hex-digit commit SHA, got ${JSON.stringify(ERP_SHA)}`);
+// Full id only: `git show` and GitHub's `?ref=` also resolve a branch or tag
+// that happens to be named like an abbreviated SHA.
+if (ERP_SHA !== undefined && !/^[0-9a-f]{40}$/.test(ERP_SHA)) {
+  usageError(`--erp-sha must be a full 40 hex-digit commit SHA, got ${JSON.stringify(ERP_SHA)}`);
 }
 if (EXPECT_SHA256 !== undefined && !/^[0-9a-f]{64}$/i.test(EXPECT_SHA256)) {
   usageError("--expect-sha256 must be 64 hex digits");
@@ -210,6 +225,25 @@ if (EXPECT_SHA256 !== undefined && ERP_SHA === undefined) {
   usageError("--expect-sha256 requires --erp-sha");
 }
 if (OUT !== undefined && CHECK) usageError("--out only applies when regenerating (without --check)");
+if (WRITE) {
+  if (ERP_SHA === undefined) usageError("--write requires --erp-sha (unpinned runs write unless --check)");
+  if (CHECK || LIVE || EXPECT_SHA256 !== undefined || OUT !== undefined) {
+    usageError("--write cannot be combined with --check, --live, --expect-sha256 or --out");
+  }
+} else if (ERP_SHA !== undefined && !CHECK) {
+  // Under a pin, overwriting the committed copy is opt-in: a run that reads like
+  // a check (--live, --expect-sha256) must never rewrite it.
+  if (OUT === undefined) usageError("with --erp-sha pass --check, --out <file> or --write (overwrites the Worker copy)");
+  if (isWorkerCopy(resolve(process.cwd(), OUT))) usageError("--out points at the committed Worker copy; use --write");
+}
+
+/** Same file by identity, so a symlink or a case-variant path does not slip through. */
+function isWorkerCopy(path) {
+  if (path === FULL_ASSET) return true;
+  if (!existsSync(path) || !existsSync(FULL_ASSET)) return false;
+  const [a, b] = [statSync(path), statSync(FULL_ASSET)];
+  return a.dev === b.dev && a.ino === b.ino;
+}
 
 const ERP_SPEC_PATH = "functions/src/openapi.json";
 
@@ -404,7 +438,7 @@ if (CHECK) {
         `${relative(root, FULL_ASSET)} has drifted from canonical` +
           (c ? ` (credit-note responses ${c.responses} vs ${cn.responses})` : "") +
           (PINNED
-            ? ` — regenerate with \`node scripts/sync-openapi.mjs --erp-sha ${ERP_SHA}\``
+            ? ` — regenerate with \`node scripts/sync-openapi.mjs --erp-sha ${ERP_SHA} --write\``
             : " — regenerate with `node scripts/sync-openapi.mjs`"),
       );
       flag(EXIT.COMMITTED_DRIFT);
@@ -496,7 +530,7 @@ if (fail.length) {
     console.error(`\nAlso unreachable (${outages.length}, not counted as drift):`);
     for (const o of outages) console.error(`  - ${o}`);
   }
-  // Unpinned: always 1. Pinned: the lowest specific code (5 before 6), else 1.
+  // Unpinned: always 1. Pinned: 5 if raised, else 6 if raised, else 1.
   process.exit(failCodes.size ? Math.min(...failCodes) : 1);
 }
 if (outages.length) {

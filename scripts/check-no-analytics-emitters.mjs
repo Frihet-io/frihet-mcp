@@ -353,7 +353,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/postinstall.js": "02947d11d324048f69bc92d253d7c41f947aa338d1d6315b1579492689d462e3",
   "scripts/published-artifact-drift.mjs": "ea980ede86aafa9c6b866c11d5921ea91e24934f0d1a0c760480f9c50b38b80b", // adds a read-only GET of https://mcp.frihet.io/health (first-party origin) and --json-out; no telemetry
   "scripts/published-drift-issue.mjs": "ba5b24ab84b5853faf313892c8e328e361133d2495cb147504888ce60756a9cf", // CI-only reporter: GitHub REST issues API with the workflow token; not shipped, no telemetry
-  "scripts/sync-openapi.mjs": "6793a0bd797d62cc68936e0eafdc627d4a956168ea88c0e58dd52806734fbbb3",
+  "scripts/sync-openapi.mjs": "132c87e85f5d588be5528f188d81b53a84103d463b34ffe96345d7b830f4262c",
   "scripts/test-openai-full-compose.mjs": "24b6c922553fedcb6fe9836b768d88b1e10a93d6a6877ebbf2a67551be6b2b79", // directory-readiness: also compares the path-inserted metadata to the snapshot
   "scripts/validate-openai-submission-schema.mjs": "a3fa908a5ea83d6468f2d77345e464f1832845f45677df2627d2eebb423c548a",
   "tsconfig.json": "fee86899bb77179611ed16b73572159d567e76a4717522e567900dbb17ac0804",
