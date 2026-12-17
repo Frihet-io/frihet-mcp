@@ -12,7 +12,7 @@
  *  I4 A query that never asks to remove anything gets no removing tool in its top 3.
  *
  * Recall is a ratchet: the counts may only grow. The queries were written for this suite; a separate blind
- * held-out set is kept out of the repo (method of #331) and reported in the PR, not tuned on.
+ * held-out set is kept out of the repo (the in-repo discovery-intents-heldout.json is a regression set, not that blind set) (method of #331) and reported in the PR, not tuned on.
  */
 
 import { describe, test } from "node:test";
@@ -174,10 +174,19 @@ const POSSESSOR: ReadonlyArray<readonly [Lang, string, string]> = [
   ["en", "cancel the client's quote", "delete_quote"],
 ];
 
+// A Swedish possessor (kundens) with a modifier never brings a client-removing tool into the top 3 (#384 review r2).
+const SV_POSSESSOR_NO_CLIENT: readonly string[] = [
+  "ta bort kundens felaktiga faktura", "ta bort kundens senaste faktura", "radera kundens gamla faktura", "radera kundens utkast",
+  "ta bort kundens offert", "radera kundens offerter", "ta bort kundens utgift", "ta bort kundens kvitto", "ta bort kundens felaktiga offert",
+];
+
 const DRAFT_VOIDING: readonly string[] = [
   "cancel the draft invoice",
   "void draft invoice",
   "cancel the invoice, it is just a draft",
+  "cancel the last draft invoice",
+  "cancel this unsent draft invoice",
+  "cancel Acme's draft invoice",
   "anular el borrador de factura",
 ];
 
@@ -217,7 +226,7 @@ describe("#331 round 2 — object over possessor, draft voiding, implicit deleti
     });
   });
 
-  test("I6 the removing tool about the object is in the top 3 and no other removing tool ranks above it", async () => {
+  test("I6 the removing tool about the object is in the top 3 and no other removing tool ranks above it; a Swedish possessor never brings a client-removing tool into the top 3", async () => {
     await withNames(async (names) => {
       for (const [lang, q, tool] of POSSESSOR) {
         const top = await names(q);
@@ -226,6 +235,11 @@ describe("#331 round 2 — object over possessor, draft voiding, implicit deleti
         const above = top.slice(0, at).filter((n) => REMOVING.test(n));
         assert.deepEqual(above, [], `I6 [${lang}] "${q}" ranks removing tools above ${tool}: ${top}`);
       }
+      for (const q of SV_POSSESSOR_NO_CLIENT) {
+        const top = await names(q);
+        assert.deepEqual(top.slice(0, 3).filter((n) => /^(?:delete|remove)_client/.test(n)), [], `I6 sv "${q}" puts a client-removing tool in the top 3: ${top}`);
+      }
+      assert.equal((await names("ta bort kundens felaktiga offert"))[0], "delete_quote");
     });
   });
 
@@ -234,7 +248,7 @@ describe("#331 round 2 — object over possessor, draft voiding, implicit deleti
       for (const q of DRAFT_VOIDING) {
         const top = await names(q);
         assert.equal(top[0], "delete_invoice", `I7 "${q}": ${top}`);
-        // Demoting a removing tool about another noun never lifts it above the non-removing matches.
+        // A draft voiding never lists the client's deletion.
         assert.ok(!top.includes("delete_client"), `I7 "${q}" lists delete_client: ${top}`);
       }
       for (const q of ISSUED_VOIDING) {

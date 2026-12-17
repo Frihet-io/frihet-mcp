@@ -348,7 +348,7 @@ const LEXICON: Readonly<Record<string, readonly string[]>> = table<readonly stri
   aterkommande: ["recurring"], tid: ["time"], timmar: ["time"], medlem: ["member"], medlemmar: ["member"], anteckning: ["note"], anteckningar: ["note"], kontakt: ["contact"], kontakter: ["contact"],
   manad: ["monthly"], kvartal: ["quarterly"], sammanfattning: ["summary"], bokforing: ["accounting"], kassaflode: ["summary"],
   // Definite/compound forms (sv) and the tax quarter (es/en/sv), #331.
-  betald: ["paid"], betalda: ["paid"], fakturan: ["invoice"], fakturorna: ["invoice"], fakturautkast: ["invoice", "draft"], fakturautkastet: ["invoice", "draft"], kunden: ["client"], kunderna: ["client"],
+  betald: ["paid"], betalda: ["paid"], fakturan: ["invoice"], fakturorna: ["invoice"], fakturautkast: ["invoice", "draft"], fakturautkastet: ["invoice", "draft"],
   kvartalet: ["quarterly"], momsen: ["tax", "iva", "vat"], momsdeklaration: ["tax", "quarterly"],
   trimestre: ["quarterly"], quarter: ["quarterly"], borrador: ["draft"], utkast: ["draft"],
 });
@@ -441,7 +441,8 @@ export const USER_LEXICON: UserLexicon = {
     [/\b(?:companies|people|businesses|who) (?:i|we) (?:buy|purchase|order) (?:\w+ )?from\b/g, "suppliers"],
     [/\b(?:a quien|a quienes|donde) (?:le |les )?(?:compro|compramos|pido)\b/g, "proveedores"],
     // Drafting a document is creating it ("prepare" alone is reading a tax summary).
-    [/\b(?:prepar(?:a|ame|ar|e)|(?<!\b(?:cancel|void|anular|anula|cancelar|cancela)\b(?: (?:the|this|that|my|a|an|el|la|este|mi|un|una))? )draft|draw up|put together|write up|redacta|redactame|redactar|elabora|elaborar|monta|montame|arma|armame)\b(?=(?: \w+){0,3} (?:invoice|factura|quote|estimate|proposal|presupuesto|propuesta|oferta|credit note|abono)\b)/g, "crear", true],
+    // ponytail: after a voiding verb anywhere in the sentence "draft" stays a noun ("cancel the last draft invoice").
+    [/\b(?:prepar(?:a|ame|ar|e)|(?<!\b(?:cancel|void|anular|anula|cancelar|cancela|makulera|annullera)\b[^.;!?]*)draft|draw up|put together|write up|redacta|redactame|redactar|elabora|elaborar|monta|montame|arma|armame)\b(?=(?: \w+){0,3} (?:invoice|factura|quote|estimate|proposal|presupuesto|propuesta|oferta|credit note|abono)\b)/g, "crear", true],
     [/\b(please|pls|you|we|i|just|then|will|should|must|can|could|would|us) invoice\b(?! \d)/g, "$1 bill", true],
     // Late payers and what is still to collect.
     [/\b(?:late|slow|behind|delayed) (?:in |on |with )?(?:paying|payments?)\b|\bpaying (?:me )?late\b/g, "owed overdue"],
@@ -502,7 +503,7 @@ export const USER_LEXICON: UserLexicon = {
     [/\b(?:corregir|corrige|corrigeme|corrigela|correct|fix|amend|arreglar|arregla|arreglala|rectify|ratta|korrigera)\b(?=(?: [\w-]+){0,4} (?:facturas?|invoices?|faktura|fakturan|fakturor|fakturorna)\b)(?!(?: [\w-]+){0,7} (?:borrador(?:es)?|drafts?|utkast|fakturautkast|recurrentes?|recurring|aterkommande|periodicas?|mensual(?:es)?|monthly))/g, "rectificar", true],
     // Voiding/cancelling leads with the reversible credit-note DRAFT; the cancel path (delete_invoice cancels a
     // sent invoice) stays among the first answers through the kept "anular".
-    [/\b(?:anular|anula|anulame|anulala|anularla|cancel|cancelar|cancela|cancelala|void|reverse|undo|makulera|annullera)\b(?=(?: [\w-]+){0,4} (?:facturas?|invoices?|faktura|fakturan|fakturor|fakturorna)\b)(?!(?: [\w,;:.-]+){0,7} (?:borrador(?:es)?|drafts?|utkast|fakturautkast|recurrentes?|recurring|aterkommande|periodicas?|mensual(?:es)?|monthly))/g, "rectificar anular", true],
+    [/\b(?:anular|anula|anulame|anulala|anularla|cancel|cancelar|cancela|cancelala|void|reverse|undo|makulera|annullera)\b(?=(?: [\w'\u2019-]+){0,4} (?:facturas?|invoices?|faktura|fakturan|fakturor|fakturorna)\b)(?!(?: [\w,;:.'\u2019-]+){0,7} (?:borrador(?:es)?|drafts?|utkast|fakturautkast|recurrentes?|recurring|aterkommande|periodicas?|mensual(?:es)?|monthly))/g, "rectificar anular", true],
     // A mistake on an invoice points at the credit note too, also in a question ("tiene un error, ¿cómo la arreglo?").
     // Relevance only: the noun never unlocks an action, so a question still reads first.
     [/^(?=.*\b(?:facturas?|invoices?|faktura|fakturan|fakturor)\b)(?=.*\b(?:error|errores|mal|erroneas?|erroneos?|equivoque|equivocamos|equivocad[oa]s?|incorrect[oa]s?|incorrect|wrong|mistakes?|fel|felaktig[at]?)\b)(.*)$/, "$1 rectificativa"],
@@ -814,7 +815,7 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
   // ponytail: English "X's Y" plus a closed list of Swedish genitives; other genitives read X as the object.
   const possessors = new Set([
     ...[...folded.matchAll(/\b(?!(?:it|he|she|that|what|there|here|who|how|where|let|this)\b)([a-z0-9]+)['\u2019]s [a-z]/g)].map((m) => m[1]!),
-    ...(folded.match(/\b(?:kundens|leverantorens)\b/g) ?? []),
+    ...(folded.match(/\bkundens\b/g) ?? []),
   ]);
   const nouns = new Set<string>();
   const terms: string[] = [];
