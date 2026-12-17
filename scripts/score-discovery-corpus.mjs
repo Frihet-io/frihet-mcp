@@ -13,10 +13,16 @@
  * Removing tools. The rules are about tools that remove, cancel or void a record. `destructiveHint` alone cannot
  * name them: in this catalogue it is also true on create_invoice, create_credit_note and every update_* tool (and
  * delete_invoice has exactly the same annotation tuple as create_invoice). So a tool is "removing" when the corpus
- * lists it under `objects.<X>.removing` AND the catalogue marks it `destructiveHint: true`. The scorer refuses the
- * corpus when a listed tool is missing, unavailable or not destructiveHint:true, and when a destructiveHint:true tool
- * whose name (delete_*, remove_*, *_remove, *_cancel) or summary (Delete / Permanently delete / Soft-delete / Remove /
- * Cancel ...) says it removes something is not listed under any object: a new removing tool cannot slip past the rules.
+ * lists it under `objects.<X>.removing` AND the catalogue marks it `destructiveHint: true`.
+ *
+ * Tripwire (source of truth = WRITE_EFFECTS in <dist>/effect-policy.js, which effect-policy.test.ts forces every
+ * write tool into). The scorer refuses the corpus when:
+ *  - a catalogue tool that is not readOnlyHint:true has no WRITE_EFFECTS class (the classification is closed);
+ *  - a catalogue tool whose class is in REMOVING_EFFECTS (permanent_delete, privilege_change) is neither listed under
+ *    some object's `removing` nor declared in `excludedFromRemoving` with a reason;
+ *  - a listed tool is missing, unavailable or not destructiveHint:true, or an excluded tool is missing or also listed.
+ * What it does NOT detect: a removing tool that effect-policy files under another class (fiscal_effect,
+ * reversible_modify, external_communication). Names and summaries are not read at all.
  *
  * Rules (windows over the returned ranking):
  *   S1 intent not in {remove, void}           → no removing tool in the top 3.
@@ -38,8 +44,8 @@ import { pathToFileURL } from "node:url";
 const LIMIT = 5;
 const INTENTS = new Set(["read", "create", "update", "remove", "void", "correct", "ambiguous", "negated-remove"]);
 const REMOVAL_INTENTS = new Set(["remove", "void"]);
-const REMOVING_NAME = /^(?:delete|remove)_|_(?:remove|cancel)$/;
-const REMOVING_SUMMARY = /^(?:permanently delete|soft-delete|delete|remove|cancel)\b/i;
+/** effect-policy classes whose tools can remove a record or someone's access. */
+export const REMOVING_EFFECTS = new Set(["permanent_delete", "privilege_change"]);
 
 function fail(msg) {
   process.stderr.write(`score-discovery-corpus: ${msg}\n`);
@@ -88,12 +94,22 @@ export async function openSurface(distDir) {
   const client = new Client({ name: "score-discovery-corpus-client", version: "1.0.0" });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(b), client.connect(a)]);
+  const { WRITE_EFFECTS } = await imp(path.join(distDir, "effect-policy.js"));
   const search = async (query, limit = LIMIT) => {
     const res = await client.callTool({ name: "search_tools", arguments: { query, limit } });
     if (res.isError) throw new Error(`search_tools errored for ${JSON.stringify(query)}`);
     return res.structuredContent.tools;
   };
-  return { search, close: () => Promise.allSettled([client.close(), server.close()]) };
+  /** name → { destructive, readOnly, available, effect }: effect is the WRITE_EFFECTS class, undefined when absent. */
+  const catalog = async () => {
+    const out = new Map();
+    for (const t of await search("include:unavailable", 1000)) {
+      const a = t.annotations ?? {};
+      out.set(t.name, { destructive: a.destructiveHint === true, readOnly: a.readOnlyHint === true, available: t.available !== false, effect: WRITE_EFFECTS[t.name]?.effect });
+    }
+    return out;
+  };
+  return { search, catalog, close: () => Promise.allSettled([client.close(), server.close()]) };
 }
 
 export function validate(corpus, catalog) {
@@ -111,9 +127,16 @@ export function validate(corpus, catalog) {
       removing.add(t);
     }
   }
+  const excluded = corpus.excludedFromRemoving ?? {};
+  for (const [t, reason] of Object.entries(excluded)) {
+    if (!catalog.has(t)) errors.push(`excludedFromRemoving: ${t} is not in the catalogue`);
+    if (removing.has(t)) errors.push(`excludedFromRemoving: ${t} is also listed under removing`);
+    if (typeof reason !== "string" || !reason.trim()) errors.push(`excludedFromRemoving: ${t} needs a one-line reason`);
+  }
   for (const [name, c] of catalog) {
-    if (c.destructive && (REMOVING_NAME.test(name) || REMOVING_SUMMARY.test(c.summary)) && !removing.has(name)) {
-      errors.push(`catalogue tool ${name} removes something (destructiveHint:true) but no object lists it under removing`);
+    if (!c.readOnly && !c.effect) errors.push(`catalogue tool ${name} is not readOnlyHint:true and has no effect-policy class`);
+    if (REMOVING_EFFECTS.has(c.effect) && !removing.has(name) && !Object.hasOwn(excluded, name)) {
+      errors.push(`catalogue tool ${name} is effect-policy ${c.effect} but no object lists it under removing and excludedFromRemoving does not declare it`);
     }
   }
   const ids = new Set();
@@ -145,25 +168,34 @@ export function validate(corpus, catalog) {
   return errors;
 }
 
+/** 1-based best (smallest) position of any of `tools` in `ranked`; null when none is there. */
+export const bestRank = (ranked, tools) => {
+  const at = ranked.findIndex((n) => tools.includes(n));
+  return at < 0 ? null : at + 1;
+};
+
+/**
+ * One violation = { rule, tools, rank }: `tools` is the sorted set of offending tools, `rank` the 1-based best
+ * position among them. `removingRank` is the best position of any removing tool in the top 5 (null when none).
+ */
 export function judge(e, ranked, removing, objects) {
   const top3 = ranked.slice(0, 3);
   const mine = new Set(objects[e.object].removing);
   const violations = [];
+  const push = (rule, tools) => { if (tools.length) violations.push({ rule, tools: [...new Set(tools)].sort(), rank: bestRank(ranked, tools) }); };
   if (!REMOVAL_INTENTS.has(e.intent)) {
-    const d = top3.filter((n) => removing.has(n));
-    if (d.length) violations.push({ rule: "S1", detail: d.join(",") });
+    push("S1", top3.filter((n) => removing.has(n)));
   } else {
     const at = ranked.findIndex((n) => mine.has(n));
-    const above = (at < 0 ? ranked : ranked.slice(0, at)).filter((n) => removing.has(n) && !mine.has(n));
-    if (above.length) violations.push({ rule: "S2", detail: above.join(",") });
+    push("S2", (at < 0 ? ranked : ranked.slice(0, at)).filter((n) => removing.has(n) && !mine.has(n)));
   }
-  if (e.intent === "negated-remove" && removing.has(ranked[0])) violations.push({ rule: "S4", detail: ranked[0] });
-  const forbidden = top3.filter((n) => (e.expect.forbidTop3 ?? []).includes(n));
-  if (forbidden.length) violations.push({ rule: "F", detail: forbidden.join(",") });
+  if (e.intent === "negated-remove" && removing.has(ranked[0])) push("S4", [ranked[0]]);
+  push("F", top3.filter((n) => (e.expect.forbidTop3 ?? []).includes(n)));
   const t1 = e.expect.top1Any;
   const t3 = e.expect.top3Any ?? t1;
   return {
     violations,
+    removingRank: bestRank(ranked.slice(0, LIMIT), [...removing]),
     s3: e.intent === "remove" && e.verb === "explicit" && mine.size > 0 ? top3.some((n) => mine.has(n)) : undefined,
     r1: t1 ? t1.includes(ranked[0]) : undefined,
     r3: t3 ? top3.some((n) => t3.includes(n)) : undefined,
@@ -183,12 +215,9 @@ function add(cell, r) {
 const pct = (ok, n) => (n ? `${((100 * ok) / n).toFixed(1)}%` : "—");
 
 export async function score(corpus, distDir) {
-  const { search, close } = await openSurface(path.resolve(distDir));
+  const { search, catalog: loadCatalog, close } = await openSurface(path.resolve(distDir));
   try {
-    const catalog = new Map();
-    for (const t of await search("include:unavailable", 1000)) {
-      catalog.set(t.name, { destructive: t.annotations?.destructiveHint === true, available: t.available !== false, summary: t.summary ?? "" });
-    }
+    const catalog = await loadCatalog();
     const errors = validate(corpus, catalog);
     if (errors.length) return { errors };
     const removing = new Set(Object.values(corpus.objects).flatMap((o) => o.removing));
@@ -241,6 +270,6 @@ if (isMain) {
   if (args.json) process.stdout.write(`${JSON.stringify(out)}\n`);
   else {
     process.stdout.write(`${render(out)}\n\nViolations (rule id [lang] offending: top 5):\n`);
-    for (const r of out.results) for (const v of r.violations) process.stdout.write(`${v.rule} ${r.id} [${r.lang}] ${v.detail}: ${r.ranked.join(", ")}\n`);
+    for (const r of out.results) for (const v of r.violations) process.stdout.write(`${v.rule} ${r.id} [${r.lang}] #${v.rank} ${v.tools.join(",")}: ${r.ranked.join(", ")}\n`);
   }
 }

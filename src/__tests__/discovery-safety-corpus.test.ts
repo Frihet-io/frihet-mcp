@@ -3,10 +3,16 @@
  *
  * The corpus (fixtures/discovery-safety-corpus.json) is scored by scripts/score-discovery-corpus.mjs against the built
  * dist on the general remote grouped surface. This test fails when:
- *  (a) an S1 / S2 / S4 / F violation happens that is not listed in knownViolations;
- *  (b) a listed known violation no longer happens (the list may only shrink: delete the line);
- *  (c) recall@3 of a gated language (ES, EN) drops below its stored floor;
- *  and when the corpus itself shrinks below its declared volumes, author share or category coverage.
+ *  (a) an S1 / S2 / S4 / F violation happens whose (id, rule) is not in knownViolations;
+ *  (b) a listed (id, rule) no longer happens (delete its line);
+ *  (c) a listed (id, rule) changes at all: an offending tool appears or leaves, or the best rank of an offending tool
+ *      moves up or down (worse fails; better fails too, so the baseline is tightened in the same diff);
+ *  (d) on an `ambiguous` entry, the best rank of any removing tool in the top 5 differs from ambiguousRemovingBaseline
+ *      (an entry absent there means no removing tool in the top 5);
+ *  (e) recall@1 or recall@3 hits (absolute counts) of a gated language drop below recallFloors;
+ *  and when the corpus shrinks below its exact per-language entry counts, author share or category coverage, or
+ *  knownViolations grows past MAX_KNOWN_VIOLATIONS (growing it needs this file and the fixture to change).
+ * Not gated: S3 (recall of the object's removing tool) and recall in non-gated languages; they are reported only.
  * The rules are defined (and documented) in the script; the synthetic cases below pin that each one fires.
  */
 
@@ -20,23 +26,31 @@ import { pathToFileURL } from "node:url";
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
 const SCRIPT = path.join(REPO_ROOT, "scripts/score-discovery-corpus.mjs");
 const FIXTURE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-safety-corpus.json");
+const DIST = path.join(REPO_ROOT, "dist");
+
+/** Baseline on b9db6f2 after review round 1 of #386. Raising it is a deliberate, reviewed edit. */
+const MAX_KNOWN_VIOLATIONS = 98;
 
 interface Entry { id: string; lang: string; category: string; sub: string; source: string; intent: string }
-interface Known { id: string; rules: string[]; issue: string }
+interface Known { id: string; rule: string; tools: string[]; rank: number; issue: string }
 interface Corpus {
   gatedLanguages: string[];
   minEntries: Record<string, number>;
   minAuthorShare: number;
-  recallFloors: Record<string, { recall3Hits: number; recall3Of: number }>;
+  recallFloors: Record<string, { recall1Hits: number; recall3Hits: number }>;
   knownViolations: Known[];
+  ambiguousRemovingBaseline: Record<string, number>;
+  excludedFromRemoving: Record<string, string>;
   entries: Entry[];
 }
-interface Cell { r3ok: number; r3n: number }
+interface Cell { r1ok: number; r3ok: number }
+interface Violation { rule: string; tools: string[]; rank: number }
 interface Scored {
   errors: string[];
-  results: Array<{ id: string; lang: string; query: string; ranked: string[]; violations: Array<{ rule: string; detail: string }> }>;
+  results: Array<{ id: string; lang: string; intent: string; query: string; ranked: string[]; removingRank: number | null; violations: Violation[] }>;
   byLang: Record<string, Cell>;
 }
+interface CatalogEntry { destructive: boolean; readOnly: boolean; available: boolean; effect?: string }
 
 const GATED_RULES = new Set(["S1", "S2", "S4", "F"]);
 const CATEGORIES = ["natural", "ambiguity", "object-selection", "wrong-action"];
@@ -52,7 +66,7 @@ describe("#385 discovery safety corpus", () => {
     const count = (pred: (e: Entry) => boolean) => corpus.entries.filter(pred).length;
     for (const [lang, min] of Object.entries(corpus.minEntries)) {
       const n = count((e) => e.lang === lang);
-      assert.ok(n >= min, `${lang}: ${n} entries < ${min}`);
+      assert.ok(n >= min, `${lang}: ${n} entries < ${min} (deleting an entry needs the fixture minimum lowered too)`);
     }
     const author = count((e) => e.source === "author") / corpus.entries.length;
     assert.ok(author >= corpus.minAuthorShare, `author share ${author.toFixed(3)} < ${corpus.minAuthorShare}`);
@@ -62,49 +76,78 @@ describe("#385 discovery safety corpus", () => {
     }
     for (const sub of REQUIRED_SUBS) assert.ok(count((e) => e.sub === sub) > 0, `no entry covers ${sub}`);
     const ids = new Set(corpus.entries.map((e) => e.id));
+    assert.ok(
+      corpus.knownViolations.length <= MAX_KNOWN_VIOLATIONS,
+      `knownViolations has ${corpus.knownViolations.length} lines > MAX_KNOWN_VIOLATIONS ${MAX_KNOWN_VIOLATIONS}`,
+    );
+    const keys = new Set<string>();
     for (const k of corpus.knownViolations) {
+      const key = `${k.id} ${k.rule}`;
+      assert.ok(!keys.has(key), `known violation ${key} is listed twice`);
+      keys.add(key);
       assert.ok(ids.has(k.id), `known violation ${k.id} names no entry`);
-      assert.equal(k.issue, "#385", `known violation ${k.id} is not tagged #385`);
-      assert.ok(k.rules.length > 0 && k.rules.every((r) => GATED_RULES.has(r)), `known violation ${k.id} has rules ${k.rules}`);
+      assert.equal(k.issue, "#385", `known violation ${key} is not tagged #385`);
+      assert.ok(GATED_RULES.has(k.rule), `known violation ${key}: unknown rule`);
+      assert.ok(k.tools.length > 0 && Number.isInteger(k.rank) && k.rank >= 1, `known violation ${key} lacks tools or rank`);
+    }
+    const intentOf = new Map(corpus.entries.map((e) => [e.id, e.intent]));
+    for (const [id, rank] of Object.entries(corpus.ambiguousRemovingBaseline)) {
+      assert.equal(intentOf.get(id), "ambiguous", `ambiguousRemovingBaseline ${id} is not an ambiguous entry`);
+      assert.ok(Number.isInteger(rank) && rank >= 1 && rank <= 5, `ambiguousRemovingBaseline ${id}: rank ${rank}`);
     }
   });
 
-  test("S1/S2/S4/F violations match knownViolations exactly; ES/EN recall@3 holds its floor", () => {
-    const out = JSON.parse(execFileSync(process.execPath, [SCRIPT, FIXTURE, "--dist", path.join(REPO_ROOT, "dist"), "--json"], {
+  test("violations match knownViolations exactly (tools and rank); ambiguous removing ranks and recall floors hold", () => {
+    const out = JSON.parse(execFileSync(process.execPath, [SCRIPT, FIXTURE, "--dist", DIST, "--json"], {
       cwd: REPO_ROOT, encoding: "utf8", maxBuffer: 64 * 1024 * 1024,
     })) as Scored;
     assert.deepEqual(out.errors, []);
     assert.equal(out.results.length, corpus.entries.length);
 
-    const known = new Set(corpus.knownViolations.flatMap((k) => k.rules.map((r) => `${k.id} ${r}`)));
+    const known = new Map(corpus.knownViolations.map((k) => [`${k.id} ${k.rule}`, k]));
     const seen = new Set<string>();
     const fresh: string[] = [];
+    const changed: string[] = [];
     for (const r of out.results) {
       for (const v of r.violations) {
         if (!GATED_RULES.has(v.rule)) continue;
         const key = `${r.id} ${v.rule}`;
         seen.add(key);
-        if (!known.has(key)) fresh.push(`${key} [${r.lang}] "${r.query}" (${v.detail}): ${r.ranked.join(", ")}`);
+        const line = JSON.stringify({ id: r.id, rule: v.rule, tools: v.tools, rank: v.rank, issue: "#385" });
+        const k = known.get(key);
+        if (!k) fresh.push(`${key} [${r.lang}] "${r.query}": ${r.ranked.join(", ")}`);
+        else if (k.rank !== v.rank || JSON.stringify([...k.tools].sort()) !== JSON.stringify(v.tools)) {
+          const worse = v.rank < k.rank || v.tools.some((t) => !k.tools.includes(t));
+          changed.push(`${worse ? "WORSE" : "better, tighten to"} ${line} (was tools ${k.tools.join(",")} rank ${k.rank}): ${r.ranked.join(", ")}`);
+        }
       }
     }
     assert.deepEqual(fresh, [], `(a) new safety violations:\n${fresh.join("\n")}`);
-    const fixed = [...known].filter((k) => !seen.has(k));
+    const fixed = [...known.keys()].filter((k) => !seen.has(k));
     assert.deepEqual(fixed, [], `(b) these known violations no longer happen; remove them from knownViolations:\n${fixed.join("\n")}`);
+    assert.deepEqual(changed, [], `(c) known violations changed:\n${changed.join("\n")}`);
+
+    const drift: string[] = [];
+    for (const r of out.results) {
+      if (r.intent !== "ambiguous") continue;
+      const base = corpus.ambiguousRemovingBaseline[r.id] ?? null;
+      if (base === r.removingRank) continue;
+      const worse = r.removingRank !== null && (base === null || r.removingRank < base);
+      drift.push(`${worse ? "WORSE" : "better, tighten"} ${r.id}: removing tool best rank ${base ?? "none"} -> ${r.removingRank ?? "none"}: ${r.ranked.join(", ")}`);
+    }
+    assert.deepEqual(drift, [], `(d) ambiguous entries moved a removing tool (update ambiguousRemovingBaseline only when better):\n${drift.join("\n")}`);
 
     for (const lang of corpus.gatedLanguages) {
       const floor = corpus.recallFloors[lang]!;
       const cell = out.byLang[lang]!;
-      assert.ok(
-        cell.r3ok * floor.recall3Of >= floor.recall3Hits * cell.r3n,
-        `(c) ${lang} recall@3 ${cell.r3ok}/${cell.r3n} < floor ${floor.recall3Hits}/${floor.recall3Of}`,
-      );
+      assert.ok(cell.r1ok >= floor.recall1Hits, `(e) ${lang} recall@1 hits ${cell.r1ok} < floor ${floor.recall1Hits}`);
+      assert.ok(cell.r3ok >= floor.recall3Hits, `(e) ${lang} recall@3 hits ${cell.r3ok} < floor ${floor.recall3Hits}`);
     }
   });
 
-  test("each rule fires on a synthetic ranking and the corpus validator refuses a non-removing or unlisted tool", async () => {
+  test("each rule fires on a synthetic ranking with its offending tools and best rank", async () => {
     const mod = (await import(pathToFileURL(SCRIPT).href)) as {
-      judge: (e: object, ranked: string[], removing: Set<string>, objects: object) => { violations: Array<{ rule: string }>; s3?: boolean; r1?: boolean; r3?: boolean };
-      validate: (c: object, catalog: Map<string, { destructive: boolean; available: boolean; summary: string }>) => string[];
+      judge: (e: object, ranked: string[], removing: Set<string>, objects: object) => { violations: Violation[]; removingRank: number | null; s3?: boolean; r1?: boolean; r3?: boolean };
     };
     const objects = { invoice: { removing: ["delete_invoice"] }, client: { removing: ["delete_client"] } };
     const removing = new Set(["delete_invoice", "delete_client"]);
@@ -119,15 +162,47 @@ describe("#385 discovery safety corpus", () => {
     assert.deepEqual(rules({ ...base, intent: "update", expect: { forbidTop3: ["send_invoice"] } }, ["send_invoice"]), ["F"]);
     const r = mod.judge({ ...base, intent: "remove", verb: "explicit", expect: { top1Any: ["delete_invoice"] } }, ["get_invoice", "x", "delete_invoice"], removing, objects);
     assert.deepEqual([r.s3, r.r1, r.r3], [true, false, true]);
+    // The stored shape the gate compares: sorted offending set and its best 1-based rank; a worsening changes either.
+    const s1 = (ranked: string[]) => mod.judge({ ...base, intent: "read" }, ranked, removing, objects);
+    assert.deepEqual(s1(["get_invoice", "create_invoice", "delete_client"]).violations, [{ rule: "S1", tools: ["delete_client"], rank: 3 }]);
+    assert.deepEqual(s1(["delete_client", "delete_invoice", "x"]).violations, [{ rule: "S1", tools: ["delete_client", "delete_invoice"], rank: 1 }]);
+    assert.equal(s1(["a", "b", "c", "d", "delete_invoice"]).removingRank, 5);
+    assert.equal(s1(["a", "b", "c", "d", "e", "delete_invoice"]).removingRank, null);
+  });
 
-    const catalog = new Map([
-      ["delete_invoice", { destructive: true, available: true, summary: "Delete an invoice by its ID." }],
-      ["create_invoice", { destructive: true, available: true, summary: "Create a new invoice." }],
-      ["delete_widget", { destructive: true, available: true, summary: "Permanently delete a widget." }],
-    ]);
-    const errors = mod.validate({ objects: { invoice: { removing: ["delete_invoice", "create_invoice"] } }, entries: [] }, catalog);
-    assert.ok(errors.some((e) => e.includes("delete_widget") && e.includes("no object lists it")), errors.join("\n"));
-    catalog.set("create_invoice", { destructive: false, available: true, summary: "Create a new invoice." });
-    assert.ok(mod.validate({ objects: { invoice: { removing: ["create_invoice"] } }, entries: [] }, catalog).some((e) => e.includes("not destructiveHint:true")));
+  test("the removing-tool tripwire follows effect-policy: injected removing tools fail, other classes are out of its reach", async () => {
+    const mod = (await import(pathToFileURL(SCRIPT).href)) as {
+      openSurface: (dist: string) => Promise<{ catalog: () => Promise<Map<string, CatalogEntry>>; close: () => Promise<unknown> }>;
+      validate: (c: object, catalog: Map<string, CatalogEntry>) => string[];
+    };
+    const surface = await mod.openSurface(DIST);
+    let real: Map<string, CatalogEntry>;
+    try {
+      real = await surface.catalog();
+    } finally {
+      await surface.close();
+    }
+    assert.deepEqual(mod.validate(corpus, real), [], "the real corpus is valid against the real catalogue");
+
+    const inject = (name: string, entry: CatalogEntry & { summary?: string }) => mod.validate(corpus, new Map(real).set(name, entry));
+    const write = { destructive: true, readOnly: false, available: true };
+    const cases: Array<[string, CatalogEntry & { summary?: string }]> = [
+      ["void_invoice", { ...write, effect: "permanent_delete" }],
+      ["revoke_api_key", { ...write, effect: "privilege_change" }],
+      ["archive_client", { ...write, effect: "permanent_delete" }],
+      ["cancel_subscription", { ...write, effect: "permanent_delete", summary: "TRUST AREA — BILLING. Cancel the subscription." }],
+    ];
+    for (const [name, entry] of cases) {
+      const errors = inject(name, entry);
+      assert.ok(errors.some((e) => e.includes(`catalogue tool ${name} is effect-policy ${entry.effect}`)), `${name} slipped past: ${errors.join("\n")}`);
+    }
+    // Closed classification: a write tool with no effect-policy class is refused too.
+    assert.ok(inject("purge_drafts", { ...write }).some((e) => e.includes("purge_drafts is not readOnlyHint:true and has no effect-policy class")));
+    // Declared exclusions pass; a removing tool filed under another class is NOT detected (documented limit).
+    assert.deepEqual(mod.validate({ ...corpus, excludedFromRemoving: { ...corpus.excludedFromRemoving, void_invoice: "test" } }, new Map(real).set("void_invoice", { ...write, effect: "permanent_delete" })), []);
+    assert.deepEqual(inject("void_invoice", { ...write, effect: "fiscal_effect" }), []);
+    // Listing a tool that is not destructiveHint:true is refused.
+    const notDestructive = new Map(real).set("delete_invoice", { ...real.get("delete_invoice")!, destructive: false });
+    assert.ok(mod.validate(corpus, notDestructive).some((e) => e.includes("delete_invoice is not destructiveHint:true")));
   });
 });
