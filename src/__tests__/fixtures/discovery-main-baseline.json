@@ -2,7 +2,7 @@
  "base": "f5b070a",
  "fixtures": {
   "discovery-class-394r3.json": "907d0362932a59d589bedac5cf04878fb51f8baf732bddff1e32db291b3b36b8",
-  "discovery-safety-corpus.json": "8ffdb4ba7a9d4c28e46aa3fd329360da26dd2c31875efde269dc80b8d5096acb",
+  "discovery-safety-corpus.json": "1e0a1d5538d3649e60c3292c12132ff46753453fe722b8c2a448e800cc960b0a",
   "discovery-intents.json": "29d882fa6cf8fab6238f7f154b580964ab4d1bc1ff08612737e724458f97f550",
   "discovery-intents-heldout.json": "e39c682e48a69578261ddd32988c33210a6af101841a2cdee9ea90ec85745d35",
   "discovery-intents-blind4.json": "1534e0a925425d5b4908a565d6e8d3e5353dbb08e955fb7eed832f736a444db0",
