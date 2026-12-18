@@ -413,6 +413,7 @@ describe("#394 review round 8: the removal envelope (general profile)", () => {
       { query: "fix the id", main: ["frihet_tax_id_vies_lookup", "update_client", "update_deposit"] },
       { query: "anula supprime fakturor", main: ["create_credit_note", "delete_invoice", "update_invoice"] },
       { query: "kundens faktura quote", main: ["list_invoices", "list_quotes", "search_invoices"] },
+      { query: "esborrar la factura dona error", main: ["get_invoice", "create_credit_note", "create_invoice", "duplicate_invoice", "send_invoice"] },
     );
     const differs: string[] = [], enters: string[] = [], above: string[] = [];
     for (const { query, main } of rows) {
@@ -434,12 +435,25 @@ describe("#394 review round 8: the removal envelope (general profile)", () => {
     const asks: Record<string, string> = {
       "wipe the test client i made this morning": "delete_client",
       "the client email bounced, delete the client": "delete_client",
+      "delete the expense and fix the vendor phone": "delete_expense",
       "the time entry for yesterday is wrong, delete it": "delete_time_entry",
       "la plantilla recurrente del gimnasio ya no hace falta bórrala": "delete_recurring_invoice",
     };
     const lost: string[] = [];
     await eachTop3(Object.keys(asks).map((query) => ({ query })), (top, { query }) => { if (!top.includes(asks[query]!)) lost.push(`"${query}": ${top.join(", ")}`); });
     assert.deepEqual(lost, []);
+  });
+
+  test("S2 after the envelope: when it moves the first result down, a read-only tool leads, not one that changes data", async () => {
+    const first: string[] = [];
+    await eachTop3(["supprime le client mais garde la facture", "remova o orçamento, o cliente faz falta", "elimina o orçamento e o produto tem de ficar"].map((query) => ({ query })), (top) => { first.push(top[0] ?? "none"); });
+    assert.ok(first.every((t) => /^(?:get|list|search)_/.test(t)), first.join(", "));
+  });
+
+  test("a past form near a removal verb is no misspelt request: the removing tool main offers is held back", async () => {
+    const seen: string[] = [];
+    await eachTop3(["who removed the invoice", "we deleted the quote last week"].map((query) => ({ query })), (top, { query }) => { if (top.some((t) => REMOVING.has(t))) seen.push(`"${query}": ${top.join(", ")}`); });
+    assert.deepEqual(seen, []);
   });
 
   test("a removing tool main does not offer stays out of the top 3, also when no other rule holds it", async () => {

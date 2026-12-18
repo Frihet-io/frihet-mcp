@@ -1335,8 +1335,8 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
   // #385 review round 1: a removed part of a document is an update of it, read before the lexicon phrases fold
   // "el telefono del cliente" into "cliente".
   if (intent) full = cardNoun(partRemovalToUpdate(full));
-  // "leave the client alone" keeps a record; "Ana will leave the team, remove her" keeps nothing. Neither is an absence.
-  if (intent) full = full.replace(/\b(will )?leave (?=(?:the|a|an|this|that|my|our|his|her|their|everything|everyone|all)\b)/g, (_m, will?: string) => will ?? "keep ");
+  // "leave the client alone" keeps a record; it is no absence.
+  if (intent) full = full.replace(/\bleave (?=(?:the|a|an|this|that|my|our|his|her|their|everything|everyone|all)\b)/g, "keep ");
   const phrase = (p: readonly [RegExp, string, boolean?, RegExp?]) => { if (!(p[2] && isQuestion)) full = full.replace((intent && p[3]) || p[0], p[1]); };
   for (const p of lexicon.phrases) if (!intent || p !== VOID_REWRITE) phrase(p);
   for (const p of PHRASES) phrase(p);
@@ -1474,7 +1474,7 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
       const run: string[] = [];
       for (let j = i + 1; j < tokens.length && !STOPWORDS.has(tokens[j]!) && !PARTICLES.has(tokens[j]!) && !familyWords.has(declitic(tokens[j]!, familyWords)); j++) run.push(tokens[j]!);
       const stop = tokens.findIndex((w, j) => j > i && STOPWORDS.has(w)), phrase = tokens.slice(i + 1, stop < 0 ? undefined : stop);
-      if (isRemovalWord(tokens[i - 1] ?? "") && phrase.some(isDomainWord) && new RegExp(`^${PART_NOUN}$`).test(phrase[phrase.length - 1]!)) part = true;
+      if (isRemovalWord(tokens[i - 1] ?? "") && new RegExp(`^${PART_NOUN}$`).test(phrase[phrase.length - 1]!)) part = true;
       run.filter((w) => isDomainWord(w) || w === "test").forEach((w, k, all) => (k < all.length - 1 ? modifiers : heads).add(w));
     }
     heads.forEach((w) => modifiers.delete(w)); // "the EXPENSE receipt never came, delete the expense"
