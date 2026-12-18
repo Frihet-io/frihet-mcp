@@ -269,7 +269,7 @@
       "progressiveDiscovery": true,
       "discovery": {
         "listToolGroupsBytes": 4128,
-        "meanSearchDefaultLimitBytes": 26999,
+        "meanSearchDefaultLimitBytes": 26760,
         "tasks": [
           {
             "id": "T1",
@@ -293,17 +293,17 @@
             "query": "crea un cliente nuevo",
             "topHit": "create_client",
             "searchBytes": {
-              "total": 5550,
-              "content": 2924,
-              "structuredContent": 2593
+              "total": 5860,
+              "content": 3083,
+              "structuredContent": 2744
             },
             "describeBytes": {
               "total": 1750,
               "content": 902,
               "structuredContent": 815
             },
-            "taskBytes": 7300,
-            "searchDefaultLimitBytes": 28804
+            "taskBytes": 7610,
+            "searchDefaultLimitBytes": 29780
           },
           {
             "id": "T3",
@@ -327,38 +327,38 @@
             "query": "list my recent expenses",
             "topHit": "list_expenses",
             "searchBytes": {
-              "total": 5754,
-              "content": 3032,
-              "structuredContent": 2689
+              "total": 6064,
+              "content": 3191,
+              "structuredContent": 2840
             },
             "describeBytes": {
               "total": 1526,
               "content": 792,
               "structuredContent": 701
             },
-            "taskBytes": 7280,
-            "searchDefaultLimitBytes": 25078
+            "taskBytes": 7590,
+            "searchDefaultLimitBytes": 22446
           },
           {
             "id": "T5",
             "query": "concilia el banco con facturas",
             "topHit": "match_transaction_to_invoice",
             "searchBytes": {
-              "total": 6376,
-              "content": 3344,
-              "structuredContent": 2999
+              "total": 6686,
+              "content": 3503,
+              "structuredContent": 3150
             },
             "describeBytes": {
               "total": 2082,
               "content": 1067,
               "structuredContent": 982
             },
-            "taskBytes": 8458,
-            "searchDefaultLimitBytes": 29270
+            "taskBytes": 8768,
+            "searchDefaultLimitBytes": 29732
           }
         ],
-        "meanTaskBytes": 7906,
-        "meanTaskTokensEst": 1977
+        "meanTaskBytes": 8092,
+        "meanTaskTokensEst": 2023
       },
       "coldStartBytes": 320446,
       "coldStartTokensEst": 80112
@@ -1033,8 +1033,8 @@
       "toolCount": 171,
       "toolsListBytes": 320446,
       "initializeInstructionsBytes": 0,
-      "meanTaskBytes": 7906,
-      "meanSearchDefaultLimitBytes": 26999,
+      "meanTaskBytes": 8092,
+      "meanSearchDefaultLimitBytes": 26760,
       "listToolGroupsBytes": 4128
     },
     "claude_grouped_remote": {
