@@ -426,7 +426,7 @@ describe("#394 review round 8: the removal envelope (general profile)", () => {
       });
     }
     // The same bound with the diagnostic suffix search_tools itself suggests ("add include:unavailable to the query").
-    const suffixed = [...rows.slice(-2000).map((r) => r.query), "quem mexeu na fatura ontem", "aggiorna la fattura con il nuovo indirizzo", "auf keinen Fall den Kunden löschen",
+    const suffixed = [...rows.filter((_, i) => i % 4 === 0).map((r) => r.query), "quem mexeu na fatura ontem", "aggiorna la fattura con il nuovo indirizzo", "auf keinen Fall den Kunden löschen",
       "kopiera produkten och skicka till Nora", "crea un pressupost per al forn"].filter((q) => !q.includes("include:")).map((q) => `${q} include:unavailable`);
     for (const query of suffixed) {
       const parsed = parseQuery(query);
@@ -435,6 +435,14 @@ describe("#394 review round 8: the removal envelope (general profile)", () => {
         if (REMOVING.has(name) && (base.indexOf(name) < 0 || base.indexOf(name) > i)) above.push(`"${query}": ${name} #${i + 1}, main #${base.indexOf(name) + 1}`);
       });
     }
+    // The exact name of a tool finds what main finds first (#394 delta review, M2: update_team_member_role was #4).
+    const named = index.map(({ name }) => name).filter((name) => {
+      const parsed = parseQuery(name);
+      return searchIndex(index, parsed).hits[0]?.item.name !== searchIndex(index, parsed.scored!).hits[0]?.item.name;
+    });
+    assert.deepEqual(named, [], "typing the exact name of a tool gives another first result than main");
+    // The suffix is read wherever it is, also right before a final imperative with its clitic (M3).
+    for (const query of ["modelo 200 está mal include:unavailable bórralo", "include:unavailable modelo 200", "modelo 200 está mal bórralo include:unavailable"]) assert.equal(parseQuery(query).diagnostic, true, query);
     assert.ok(rows.length > 6500, `${rows.length} rows`);
     assert.deepEqual(enters, [], "a removing tool in the base top 3 that main's top 3 lacks");
     assert.deepEqual(differs, [], "base and main differ");
