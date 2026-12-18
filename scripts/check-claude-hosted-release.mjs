@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { unstable_readConfig } from "../workers/remote-mcp/node_modules/wrangler/wrangler-dist/cli.js";
 import { CLAUDE_ERP_RECEIPT_KIND, verifyClaudeErpSourceRelease } from "./verify-claude-erp-source-release.mjs";
@@ -209,7 +209,7 @@ export async function verifyErpCeilingDeployed(receipt, erpRoot, contractRoutes,
   assert.deepEqual(erpCeilingRoutes(source.ceilingSource), contractRoutes, "Rebuilt ERP ceiling routes differ from the Claude contract fixture");
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const { config, sharedNamespaceIds } = readClaudeConfiguration();
   const sourceOnly = process.argv.includes("--source-only");
   assertClaudeWorkerIsolation(config, sharedNamespaceIds, sourceOnly);

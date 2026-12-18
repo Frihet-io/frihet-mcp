@@ -4,7 +4,7 @@
 // directly (npm run probe:destinations); importing it does nothing. It is not a
 // runtime sink: nothing in dist/ or the published package uses it, and it sends only
 // unauthenticated GETs with a neutral User-Agent. See docs/distribution/destination-matrix.md.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const UA = "frihet-probe/1";
@@ -47,7 +47,7 @@ export async function probe() {
   return rows;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   console.log(`# probed ${new Date().toISOString()} (UA ${UA}); snapshot, not live truth`);
   console.log(formatTable(await probe()));
 }
