@@ -1149,8 +1149,9 @@ describe("discovery cost is bounded on adversarial input (#394 review round 3, H
     adversarial: rep("don't, please, make them not keep the invoice and leave the client alone, no. do not. echarle un ojo; nunca borres ni anules la factura que no "),
   };
   const MAX_GROWTH = 10;
-  /** Below this the growth is not judged: timer and GC noise dominate, and nothing is slow. */
-  const NOISE_MS = 15;
+  /** Below this the growth is not judged. A loaded machine can slow one size and not the other; the cubic
+   * loop this test is for takes seconds at 4 KB. */
+  const NOISE_MS = 100;
   const CEILING_MS = 1000;
   test(`every pattern: 4x the input costs under ${MAX_GROWTH}x (best of several runs), and under ${CEILING_MS} ms`, async (t) => {
     const { client, close } = await open(false);
