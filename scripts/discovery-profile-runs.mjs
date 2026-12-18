@@ -2,7 +2,8 @@
 /**
  * #385 review round 3: runs every discovery fixture on the five grouped profiles that expose search_tools and records,
  * per profile and entry, the ranked names (limit 5), every hit with its score (limit 1000), the list lengths at limit
- * 25 (search_tools' default) and 1000, the removing tools the entry asks for (`wanted`) and whether the entry passes.
+ * 25 (search_tools' default) and 1000, how many matched tools the list holds back (`withheld`), the removing tools the
+ * entry asks for (`wanted`) and whether the entry passes.
  *
  *   node scripts/discovery-profile-runs.mjs --dist <dist> [--write-baseline <file>]
  *
@@ -18,7 +19,8 @@
  *  - corpus: no violation and recall@3 not false (scripts/score-discovery-corpus.mjs judge);
  *  - intents fixtures: the checks of tool-discovery.test.ts; entries restricted to other profiles pass;
  *  - probes (discovery-probes-394r3.json, #394 review round 3): its `wanted` tool, when it has one, in the top 3.
- * `wanted`: the expected tools of the entry plus, for a removal intent of the safety corpus, its object's removing tools.
+ * `wanted`: the expected tools of the entry plus, for a removal intent of the safety corpus, its object's removing tools,
+ * and for a destructive intent of the intents fixtures every restricted tool (the fixture names none).
  */
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -75,8 +77,11 @@ export async function runProfiles(distDir) {
     const run = async (key, query, lang, wanted, judgeTop) => {
       const r = await search(query, 5);
       const top = r.tools.map((t) => t.name);
-      const wide = (await search(query, 1000)).tools.map((t) => [t.name, t.score]);
-      runs[key] = { lang, query, top, wide, n25: Math.min(wide.length, 25), n1000: wide.length, wanted: [...new Set(wanted)], ...judgeTop(top, r) };
+      const all = await search(query, 1000);
+      const wide = all.tools.map((t) => [t.name, t.score]);
+      // Matched tools the list holds back (search_tools' "N tool(s) that change data also match" note); 0 = every match listed.
+      const withheld = Number(/(\d+) tool\(s\) that change data also match/.exec(all.next ?? "")?.[1] ?? 0);
+      runs[key] = { lang, query, top, wide, n25: Math.min(wide.length, 25), n1000: wide.length, withheld, wanted: [...new Set(wanted)], ...judgeTop(top, r) };
     };
     for (const e of cls) {
       await run(`class:${e.id}`, e.query, e.lang, e.expected_top3_any, (top) => {
@@ -98,7 +103,8 @@ export async function runProfiles(distDir) {
     const family = profile.startsWith("claude") ? "claude" : "general";
     for (const f of INTENT_FIXTURES) {
       for (const [i, e] of fixture(f).entries()) {
-        await run(`${f}:${i}`, e.query, e.lang, e.expect.anyOfTop ?? [], (top, r) => {
+        // A destructive intent asks for a restricted tool; the fixture does not say which one.
+        await run(`${f}:${i}`, e.query, e.lang, [...(e.expect.anyOfTop ?? []), ...(e.intent === "destructive" ? restricted : [])], (top, r) => {
           const ex = e.expect;
           let ok = true;
           if (ex.anyOfTop) ok &&= top.slice(0, ex.k).some((x) => ex.anyOfTop.includes(x));
