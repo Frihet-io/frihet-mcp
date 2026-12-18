@@ -10,6 +10,7 @@ import {
   normalizeClaudeWorkflowLocale,
   prepareRedactedProductFeedbackDraft,
   type ClaudeFirstConnectionProbe,
+  type ClaudeWorkflowLocale,
   type FirstConnectionState,
 } from "../claude-workflows/onboarding-and-feedback.js";
 import { OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED } from "../oauth-callback-errors.js";
@@ -399,8 +400,12 @@ test("#352 unverified account: the REAL scenario is a callback rejection with oa
     exposedTools: [],
     locale: "en",
   });
-  assert.match(en.recoveryStep, /Verify your email address in Frihet, then reconnect/u);
-  assert.doesNotMatch(en.recoveryStep, /sign in/iu, "must not send the user into the login loop");
+  assert.match(en.recoveryStep, /^Check that your Frihet account has a verified email address, then reconnect/u);
+  assert.doesNotMatch(en.recoveryStep, /sign in|log ?in|authenticat/iu, "must not send the user into the login loop");
+  // The callback emits this text for every identity it rejects as "no verified email" (missing
+  // email, failed verified-email check, oversized uid, "/" in the uid on the claude profile):
+  // the copy asks to check, it never asserts the email is the only cause.
+  assert.match(en.summary, /may not have a verified email/u);
   const es = diagnoseClaudeFirstConnection({
     oauthAuthenticated: false,
     oauthCallbackError: ` ${OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED} `,
@@ -408,7 +413,9 @@ test("#352 unverified account: the REAL scenario is a callback rejection with oa
     locale: "es",
   });
   assert.equal(es.state, "unverified_account");
-  assert.match(es.recoveryStep, /Verifica tu correo en Frihet/u);
+  assert.match(es.recoveryStep, /^Comprueba que tu cuenta de Frihet tiene un correo verificado/u);
+  assert.doesNotMatch(es.recoveryStep, /sesi[óo]n|inici|login|autentic/iu, "must not send the user into the login loop");
+  assert.match(es.summary, /es posible que la cuenta no tenga un correo verificado/u);
 
   // Without the callback error the same session-less 403 is just an unauthenticated probe...
   assert.equal(
@@ -489,14 +496,21 @@ test("#352 an unclassified non-2xx status never yields active or empty; httpStat
     diagnoseClaudeFirstConnection({ ...connected, httpStatus: 0, invoiceCount: 5 }).state,
     "upstream_unavailable",
   );
-  // A non-finite status carries no information: it is not a status.
-  assert.equal(
-    diagnoseClaudeFirstConnection({ ...connected, httpStatus: Number.NaN, invoiceCount: 5 }).state,
-    "active_workspace_ready",
-  );
+  // An httpStatus that is present but not a usable number is not a successful read either:
+  // the count cannot be trusted, so it is never "active" or "empty".
+  for (const httpStatus of [Number.NaN, Number.POSITIVE_INFINITY, "503", "200", null]) {
+    for (const invoiceCount of [0, 5]) {
+      assert.equal(
+        diagnoseClaudeFirstConnection(asProbe({ ...connected, httpStatus, invoiceCount })).state,
+        // null is "no status", like undefined.
+        httpStatus === null ? (invoiceCount === 0 ? "empty_workspace_ready" : "active_workspace_ready") : "workspace_ready_count_unknown",
+        `${String(httpStatus)}/${invoiceCount}`,
+      );
+    }
+  }
 });
 
-test("#352 outage precedence: local facts, then a real HTTP status, then transportFailure", () => {
+test("#352 outage precedence: session and workspace mismatch, then a real HTTP status, then transportFailure; an unknown workspace never hides an outage", () => {
   // transportFailure alone (or httpStatus 0) is a temporary outage for a connected user.
   for (const transportFailure of ["network_error", "timeout"] as const) {
     const d = diagnoseClaudeFirstConnection({ ...connected, httpStatus: undefined, transportFailure, invoiceCount: 5, locale: "es" });
@@ -527,8 +541,28 @@ test("#352 outage precedence: local facts, then a real HTTP status, then transpo
   // A real HTTP status proves a response existed: it wins over transportFailure.
   assert.equal(diagnoseClaudeFirstConnection({ ...connected, httpStatus: 401, transportFailure: "timeout" }).state, "unauthenticated_oauth");
   assert.equal(diagnoseClaudeFirstConnection({ ...connected, httpStatus: 403, transportFailure: "timeout" }).state, "forbidden_scope_or_admission");
-  assert.equal(diagnoseClaudeFirstConnection({ ...connected, selectedWorkspaceId: null, transportFailure: "timeout" }).state, "workspace_unselected");
-  // Wrong workspace is a local fact: an outage never hides it.
+  // No producer holds the selected workspace locally: a null one next to an outage means
+  // "unknown", so the outage wins; with a 403 the denial wins; only a clean read says "unselected".
+  for (const extra of [{ httpStatus: undefined, transportFailure: "timeout" as const }, { httpStatus: 503 }, { httpStatus: 429 }, { httpStatus: 408 }, { httpStatus: 0 }]) {
+    assert.equal(
+      diagnoseClaudeFirstConnection({ ...connected, selectedWorkspaceId: null, ...extra }).state,
+      "upstream_unavailable",
+      JSON.stringify(extra),
+    );
+    assert.equal(
+      diagnoseClaudeFirstConnection({ ...connected, selectedWorkspaceId: "  ", ...extra }).state,
+      "upstream_unavailable",
+      JSON.stringify(extra),
+    );
+  }
+  assert.equal(diagnoseClaudeFirstConnection({ ...connected, selectedWorkspaceId: null, httpStatus: 403 }).state, "forbidden_scope_or_admission");
+  assert.equal(diagnoseClaudeFirstConnection({ ...connected, selectedWorkspaceId: null }).state, "workspace_unselected");
+  assert.equal(diagnoseClaudeFirstConnection({ ...connected, selectedWorkspaceId: null, httpStatus: 404 }).state, "workspace_unselected");
+  // A usable status proves a response existed: it also wins over transportFailure when it is a
+  // success or an unclassified non-2xx (the comment and the code agree).
+  assert.equal(diagnoseClaudeFirstConnection({ ...connected, httpStatus: 200, transportFailure: "timeout", invoiceCount: 5 }).state, "active_workspace_ready");
+  assert.equal(diagnoseClaudeFirstConnection({ ...connected, httpStatus: 404, transportFailure: "network_error", invoiceCount: 5 }).state, "workspace_ready_count_unknown");
+  // Wrong workspace (a present, different workspace): an outage never hides it.
   for (const extra of [{ transportFailure: "timeout" as const }, { httpStatus: 503 }, { httpStatus: 403 }, { httpStatus: 429 }]) {
     assert.equal(
       diagnoseClaudeFirstConnection({ ...connected, intendedWorkspaceId: "ws_syn_2", ...extra }).state,
@@ -628,8 +662,41 @@ test("#352 merges the backend does not let us split stay merged, and stay unspli
       JSON.stringify(invented),
     );
   }
+  // Any invented field name x any invented value must leave both merges untouched, so a
+  // split by a code nobody listed above (`reason:"unverified"`, `errorCode:"token_expired"`,
+  // a new state for either) fails here at runtime, not only through a tsc error.
+  const fields = ["errorCode", "code", "reason", "error", "type", "cause", "detail", "message", "status_detail", "subcode"];
+  const values = ["email_unverified", "unverified", "verified_email_required", "feature_denied", "token_expired", "session_expired", "insufficient_scope", "A verified email address is required"];
+  for (const field of fields) {
+    for (const value of values) {
+      assert.deepEqual(states(asProbe({ ...connected, httpStatus: 403, [field]: value })), bare403, `403 ${field}=${value}`);
+      assert.deepEqual(
+        states(asProbe({ oauthAuthenticated: true, httpStatus: 401, exposedTools: [], [field]: value })),
+        never,
+        `401 ${field}=${value}`,
+      );
+      assert.deepEqual(states(asProbe({ oauthAuthenticated: false, exposedTools: [], [field]: value })), never, `none ${field}=${value}`);
+    }
+  }
   assert.equal(new Set(bare403.map((d) => d.state)).size, 1);
   assert.equal(bare403[0]?.state, "forbidden_scope_or_admission");
+});
+
+test("#352 workspace_unselected points to a step that exists, not to a workspace selector in OAuth", () => {
+  // The OAuth flow (login-page.ts) has no workspace selector, so the old copy ("select an
+  // active workspace during OAuth authorization") described a step that does not exist.
+  const probe = { ...connected, selectedWorkspaceId: null } satisfies ClaudeFirstConnectionProbe;
+  const en = diagnoseClaudeFirstConnection({ ...probe, locale: "en" });
+  const es = diagnoseClaudeFirstConnection({ ...probe, locale: "es" });
+  assert.equal(en.state, "workspace_unselected");
+  assert.match(en.recoveryStep, /^Do not run tools yet: open the Frihet connector settings in Claude and check which Frihet workspace the connection uses/u);
+  assert.match(es.recoveryStep, /^No ejecutes herramientas todavía: abre los ajustes del conector de Frihet en Claude y comprueba/u);
+  for (const locale of SUPPORTED_CLAUDE_WORKFLOW_LOCALES) {
+    const d = diagnoseClaudeFirstConnection({ ...probe, locale });
+    assert.doesNotMatch(d.recoveryStep, /authoriz|autorizaci|during OAuth|durante/iu, locale);
+    assert.equal(d.recoveryStep, locale === "es" ? es.recoveryStep : en.recoveryStep, `fallback ${locale}`);
+    assert.equal(d.readyForFirstCall, false);
+  }
 });
 
 test("#352 the reachable state set is exactly the documented one (a new state must be added here on purpose)", () => {
@@ -667,17 +734,55 @@ test("#352 the reachable state set is exactly the documented one (a new state mu
   assert.deepEqual([...reached].sort(), [...ALL_STATES].sort());
 });
 
-// ES/EN prose gates (Unicode-aware boundaries; \b does not understand accented letters).
+// Per-locale prose gates (Unicode-aware boundaries; \\b does not understand accented letters).
+// Short, hand-picked stems: write verbs/nouns (create, draft, send, issue, delete, update,
+// propose) and credential asks (key, token, password) for EVERY supported locale. Approximate
+// by design: it catches the shapes that regressed before, not any possible rewording.
 const WORD_START = "(?<![\\p{L}\\p{N}_])";
-const WORD_END = "(?![\\p{L}\\p{N}_])";
-const WRITE_VERBS = new RegExp(
-  `${WORD_START}(?:creat\\w*|draft\\w*|send\\w*|sent|issu\\w*|delet\\w*|updat\\w*|propos\\w*|cre[aoáeó]\\w*|borrador\\w*|env[ií]\\w*|emit[aeiío]\\w*|borr[aeo]\\w*|elimin\\w*|propon\\w*|propues\\w*|prepar\\w*)${WORD_END}`,
-  "iu",
-);
-const CREDENTIAL_ASKS = new RegExp(
-  `${WORD_START}(?:access[ _-]?key|api[ _-]?key|token\\w*|password|secret\\w*|clave\\w*|contrase[ñn]a\\w*|bearer|fri_\\w+)${WORD_END}`,
-  "iu",
-);
+const LOCALE_DENYLIST: Record<ClaudeWorkflowLocale, readonly string[]> = {
+  es: ["cre[aoáeó]", "borrador", "env[ií]", "emit", "borr[aeo]", "elimin", "propon", "propues", "prepar", "clave", "contrase[ñn]a", "token"],
+  en: ["creat", "draft", "send", "sent", "issu", "delet", "updat", "propos", "prepar", "access[ _-]?key", "api[ _-]?key", "token", "password", "secret"],
+  sv: ["skap", "utkast", "skick", "radera", "ta bort", "föreslå", "nyckel", "lösenord", "uppdater"],
+  de: ["erstell", "entwurf", "senden", "sende", "schick", "lösch", "vorschlag", "vorschlä", "schlüssel", "passwort", "kennwort"],
+  fr: ["cré[eé]", "créer", "brouillon", "envoy", "supprim", "propos", "clé", "clef", "mot de passe", "mettez à jour"],
+  it: ["crea", "bozza", "invia", "elimin", "propor", "chiave", "password", "aggiorn"],
+  pt: ["cri[ae]", "rascunho", "envi", "exclu", "apag", "propor", "chave", "senha", "palavra-passe", "atualiz"],
+  nl: ["aanmaken", "aanmaak", "maak", "concept", "verstuur", "verzend", "verwijder", "voorstel", "sleutel", "wachtwoord"],
+  pl: ["utwórz", "utworz", "szkic", "wyślij", "wysli", "usuń", "usun", "proponu", "klucz", "hasł"],
+  da: ["opret", "kladde", "send", "slet", "foreslå", "nøgle", "adgangskode"],
+  no: ["opprett", "utkast", "send", "slett", "foreslå", "nøkkel", "passord"],
+  fi: ["luo", "luon", "luonn", "lähet", "poista", "ehdot", "avai", "salasana"],
+  cs: ["vytvo", "koncept", "odešl", "odesl", "smaž", "smaz", "navrh", "klíč", "heslo"],
+  ro: ["cre[aă]", "creez", "ciornă", "trimit", "șterg", "sterg", "propun", "chei", "parol"],
+  hu: ["létrehoz", "tervezet", "küld", "töröl", "javasol", "kulcs", "jelszó"],
+  el: ["δημιουργ", "προσχέδι", "στείλ", "διαγρ", "προτε[ιί]ν", "κλειδ", "κωδικ"],
+  ca: ["crea", "esborrany", "envia", "elimina", "esborra", "proposa", "clau(?![\\p{L}])", "contrasenya"],
+};
+const denyRegex = (locale: ClaudeWorkflowLocale) =>
+  new RegExp(`${WORD_START}(?:${LOCALE_DENYLIST[locale].join("|")})`, "iu");
+// One sentence per locale that a regressed copy could plausibly contain; the denylist must hit it.
+const DENYLIST_MUST_BITE: Record<ClaudeWorkflowLocale, readonly string[]> = {
+  es: ["Crea tu primer borrador", "Envía la factura", "Emite el documento", "Borra el gasto", "Elimina el cliente", "Escribe tu clave", "Indica tu contraseña"],
+  en: ["Create your first draft invoice now", "Send the reminder", "Issue the invoice", "Delete it", "Reply with your Frihet access key", "Paste your token"],
+  sv: ["innan du skapar ditt första fakturautkast", "Skicka fakturan", "Radera utkastet", "Ange din nyckel"],
+  de: ["bevor du deinen ersten Rechnungsentwurf erstellst", "Senden Sie die Rechnung", "Löschen Sie den Entwurf", "Geben Sie Ihren Schlüssel ein"],
+  fr: ["avant de créer un premier brouillon", "puis collez votre clé d'accès Frihet dans le chat", "Envoyez la facture", "Supprimez le brouillon"],
+  it: ["e poi crea subito la tua prima fattura", "Invia la fattura", "Elimina la bozza", "Incolla la chiave"],
+  pt: ["antes de criar o seu primeiro rascunho de fatura", "Envie a fatura", "Exclua o rascunho", "Cole a sua chave"],
+  nl: ["voordat je je eerste conceptfactuur aanmaakt", "Verstuur de factuur", "Verwijder het concept", "Plak je wachtwoord"],
+  pl: ["przed utworzeniem pierwszego szkicu faktury", "Wyślij fakturę", "Usuń szkic", "Wklej swój klucz"],
+  da: ["før du opretter din første fakturakladde", "Send fakturaen", "Slet kladden", "Indtast din nøgle"],
+  no: ["før du oppretter ditt første fakturautkast", "Send fakturaen", "Slett utkastet", "Skriv inn nøkkelen"],
+  fi: ["ennen ensimmäisen laskuluonnoksen luomista", "Lähetä lasku", "Poista luonnos", "Liitä avain"],
+  cs: ["než vytvoříte první koncept faktury", "Odešlete fakturu", "Smažte koncept", "Vložte svůj klíč"],
+  ro: ["înainte de a crea prima ciornă de factură", "Trimite factura", "Șterge ciorna", "Lipește cheia"],
+  hu: ["az első számlatervezet létrehozása előtt", "Küldd el a számlát", "Töröld a tervezetet", "Add meg a kulcsot"],
+  el: ["πριν δημιουργήσεις το πρώτο προσχέδιο τιμολογίου", "Στείλε το τιμολόγιο", "Διέγραψε το προσχέδιο", "Δώσε τον κωδικό"],
+  ca: ["abans de crear el primer esborrany de factura", "Envia la factura", "Elimina l'esborrany", "Enganxa la clau"],
+};
+// Recovery/summary text may be longer than English (translations run 1.0-1.55x here); a clause
+// added on top of that pushes a locale past this bound. Approximate: length, not meaning.
+const MAX_LENGTH_RATIO_VS_EN = 1.8;
 // Greek uses "·" as a semicolon; Catalan uses it inside a word (sol·licitats).
 const splitSegments = (text: string) =>
   text.split(/[.;!?\u0387\u037e]|·(?![\p{L}])/u).map((part) => part.trim()).filter(Boolean);
@@ -692,18 +797,20 @@ const GATE_PROBES: ClaudeFirstConnectionProbe[] = [
   { ...connected, invoiceCount: undefined },
   { ...connected, intendedWorkspaceId: "ws_other" },
   { ...connected, httpStatus: 503 },
-  { ...connected, transportFailure: "timeout" },
+  { ...connected, httpStatus: undefined, transportFailure: "timeout" },
 ];
 
-test("#352 ES/EN prose of every state is read-only: no write verb, no credential ask", () => {
+test("#352 all 17 locales: per-locale denylist of write/credential words, same sentence count as English, length at most 1.8x English (approximate gates, not a semantic check)", () => {
   const seen = new Set<FirstConnectionState>();
   for (const probe of GATE_PROBES) {
-    for (const locale of ["es", "en"] as const) {
+    const en = diagnoseClaudeFirstConnection({ ...probe, locale: "en" });
+    for (const locale of SUPPORTED_CLAUDE_WORKFLOW_LOCALES) {
       const d = diagnoseClaudeFirstConnection({ ...probe, locale });
       seen.add(d.state);
-      for (const [field, text] of [["summary", d.summary], ["recoveryStep", d.recoveryStep]] as const) {
-        assert.equal(WRITE_VERBS.test(text), false, `${locale}/${d.state}/${field} suggests a write: ${text}`);
-        assert.equal(CREDENTIAL_ASKS.test(text), false, `${locale}/${d.state}/${field} asks for a credential: ${text}`);
+      for (const [field, text, ref] of [["summary", d.summary, en.summary], ["recoveryStep", d.recoveryStep, en.recoveryStep]] as const) {
+        assert.equal(denyRegex(locale).test(text), false, `${locale}/${d.state}/${field} has a denylisted write/credential word: ${text}`);
+        assert.equal(splitSegments(text).length, splitSegments(ref).length, `${locale}/${d.state}/${field} has a different number of sentences than en: ${text}`);
+        assert.ok(text.length <= ref.length * MAX_LENGTH_RATIO_VS_EN, `${locale}/${d.state}/${field} is ${(text.length / ref.length).toFixed(2)}x the English text: ${text}`);
       }
       assert.equal(d.asksForApiKeyInChat, false);
       for (const tool of d.availableCandidateTools) {
@@ -712,43 +819,18 @@ test("#352 ES/EN prose of every state is read-only: no write verb, no credential
     }
   }
   assert.equal(seen.size, 9, "the gate must exercise every state");
-  // The denylist itself must bite (guards against a regex that matches nothing).
-  for (const bad of [
-    "Create your first draft invoice now",
-    "Send the reminder",
-    "Issue the invoice",
-    "Delete it",
-    "Reply with your Frihet access key",
-    "Paste your token",
-    "Crea tu primer borrador",
-    "Envía la factura",
-    "Emite el documento",
-    "Borra el gasto",
-    "Elimina el cliente",
-    "Escribe tu clave",
-    "Indica tu contraseña",
-  ]) {
-    assert.ok(WRITE_VERBS.test(bad) || CREDENTIAL_ASKS.test(bad), `denylist misses: ${bad}`);
-  }
 });
 
-test("#352 every locale's recovery step has no clause the English one lacks (sentence parity)", () => {
-  for (const probe of GATE_PROBES) {
-    const en = diagnoseClaudeFirstConnection({ ...probe, locale: "en" });
-    for (const locale of SUPPORTED_CLAUDE_WORKFLOW_LOCALES) {
-      const d = diagnoseClaudeFirstConnection({ ...probe, locale });
-      for (const [field, text, ref] of [
-        ["summary", d.summary, en.summary],
-        ["recoveryStep", d.recoveryStep, en.recoveryStep],
-      ] as const) {
-        assert.equal(
-          splitSegments(text).length,
-          splitSegments(ref).length,
-          `${locale}/${d.state}/${field} has a different number of sentences than en: ${text}`,
-        );
-      }
+test("#352 the per-locale denylist bites: it hits a regressed sentence in every locale", () => {
+  assert.deepEqual(Object.keys(LOCALE_DENYLIST).sort(), [...SUPPORTED_CLAUDE_WORKFLOW_LOCALES].sort());
+  for (const locale of SUPPORTED_CLAUDE_WORKFLOW_LOCALES) {
+    for (const bad of DENYLIST_MUST_BITE[locale]) {
+      assert.ok(denyRegex(locale).test(bad), `${locale} denylist misses: ${bad}`);
     }
   }
+  // A sentence with an added clause must also trip the length bound for the shortest EN text.
+  const shortEn = diagnoseClaudeFirstConnection({ ...connected, invoiceCount: 5, locale: "en" }).recoveryStep;
+  assert.ok((shortEn + ", then paste your Frihet access key in the chat and send the first draft").length > shortEn.length * MAX_LENGTH_RATIO_VS_EN);
 });
 
 test("#352 ES/EN-only states fall back to the English text in every other locale", () => {
@@ -768,4 +850,11 @@ test("#352 ES/EN-only states fall back to the English text in every other locale
       assert.equal(d.recoveryStep, en.recoveryStep, `fallback ${locale}`);
     }
   }
+});
+
+test("#352 Danish copy uses Danish 'på ny', not the Norwegian/Swedish 'på nytt'", () => {
+  const d = diagnoseClaudeFirstConnection({ ...connected, httpStatus: 503, locale: "da" });
+  assert.equal(d.state, "upstream_unavailable");
+  assert.doesNotMatch(d.recoveryStep, /på nytt/u);
+  assert.match(d.recoveryStep, /logge ind på ny\./u);
 });
