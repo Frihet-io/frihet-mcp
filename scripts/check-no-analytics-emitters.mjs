@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "7515f593cd59eb832c5b165b6c732b317701b922b828c6f9dd1a01b4bb90517c", // merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
+  "package.json": "0a9af0158b04a32ea1d3a2a7a7bc3a48082f2c68bb19eca4df01e02f71e3db28", // merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -324,7 +324,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/__tests__/claude-oauth-provider.test.mjs": "38574a639ea001da69eff795d3d9c7a22959c355a0430e6b0065328ed6e30447", // isolated Claude build and release boundary
   "scripts/check-openai-public-surface.mjs": "034c7afb5132bf8eb0cb087de8dbd1bcfd1b102a5ee4dfd038811318b137a2f6", // #341: compare descriptor auth.scopes against requested FRIHET_CONNECTOR_SCOPE rather than authorizationServer.scopes_supported (no new network sink or probe)
   "scripts/__tests__/openai-public-surface.test.mjs": "62be72268be10c00da2b5b01efd1b1dc9a59e56444c1a5be0a0bab445b4c4d7c", // #341: fixture and regression for descriptor auth.scopes vs FRIHET_CONNECTOR_SCOPE
-  ".github/workflows/ci.yml": "5905d48130cb6633ea8a8f80f56eec12dd267fc7f12610e05910407bbbeb3881", // 3.0.1 release: pre-install lockfile pin for package-lock.json follows the 3.0.1 root version (adbacd06 -> a82162a3); no network sink, no new action. Earlier: adds one local step running scripts/check-colab-notebooks.mjs and scripts/run-colab-notebooks.mjs (static notebook gate; headless execution of the demo notebook against the local build in a throwaway venv, pip install from PyPI with exact pins); no analytics sink, no new GitHub action. Earlier: 3.0.0 release: pre-install lockfile pin for package-lock.json follows the 3.0.0 root version (d61731b7 -> adbacd06); the rest of the file is the check:test-counts step already approved; no network sink, no new action
+  ".github/workflows/ci.yml": "885617a5ff4e67abdb973ac69af45abcd28662623c50c5283be08b3eb5a35f36", // #393: adds the offline canary:mcp:check step (3.0.1 release: pre-install lockfile pin for package-lock.json follows the 3.0.1 root version, adbacd06 -> a82162a3); no network sink, no new action. Earlier: adds one local step running scripts/check-colab-notebooks.mjs and scripts/run-colab-notebooks.mjs (static notebook gate; headless execution of the demo notebook against the local build in a throwaway venv, pip install from PyPI with exact pins); no analytics sink, no new GitHub action. Earlier: 3.0.0 release: pre-install lockfile pin for package-lock.json follows the 3.0.0 root version (d61731b7 -> adbacd06); the rest of the file is the check:test-counts step already approved; no network sink, no new action
   "scripts/__tests__/conformance-phase0.test.mjs": "8d297ffab31b3420fbc00d2386f6f090088c958d08e4d7d7973342e1fb5b626b",
   "scripts/__tests__/conformance-provenance.test.mjs": "c12334f25dca21d4c8133a4e9c1bcbf569335b854dbfab4f73683e964cddd8ec",
   "scripts/__tests__/openai-worker-review-wire.test.mjs": "83e0ef30c411c938dfc4ca0ff08cbdc067f470cd93a1111763f3934d77f7ebd5",
@@ -333,7 +333,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/analytics-tripwire.sh": "ddc434ddb44b7e7c9cb55f935d3b64c2b7e4e299fe7da1398f107e020068defd",
   "scripts/assert-publish-anchor.mjs": "3f256bb41969b75db8cb4be5cd5758a15b604f67b4770997f1ba57d22d951230",
   "scripts/audit-mcp-refs.mjs": "05c6e6264087ac45aeaee9b2693fc0e5c759039582945c7fb869432f074f7ed0", // accepts opt-in 1.0.5+ workflow registrations in openai-105/openai-expansion-105.js and review_monthly_billing in mcp-apps/register.js; AST-only, no network sink
-  "scripts/canary-mcp.mjs": "85dc19431bbd2677c944645b67e1132922c286cdb37a6332aa716a6512225243",
+  "scripts/canary-mcp.mjs": "678396a72e7b453e374080cb134429904efd35b67884c2a76988db20740010fb", // #393: --check lists every drifting tool, not only the first
   "scripts/check-openai-worker-topology.mjs": "9faa435df74bda80ef9a1ecf52d322e7604f3d751c67f6ecab4213643e98172f",
   "scripts/check-openai-review-descriptor.mjs": "494acb06357f8ce080cb755b96d40b4959811223271b6d1419448e4fa76065cd",
   "scripts/conformance/applicability.json": "a561dcb009c695cd3d5287aaa1aef6f0c43518b38a377c6ed5770b1f4d68eb25",
