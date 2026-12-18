@@ -28,8 +28,8 @@ const SCRIPT = path.join(REPO_ROOT, "scripts/score-discovery-corpus.mjs");
 const FIXTURE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-safety-corpus.json");
 const DIST = path.join(REPO_ROOT, "dist");
 
-/** 98 on b9db6f2 (review round 1 of #386); 3 after the #385 ranker fix. Raising it is a deliberate, reviewed edit. */
-const MAX_KNOWN_VIOLATIONS = 3;
+/** 98 on b9db6f2 (review round 1 of #386); 3 after the #385 ranker fix; 2 after its review round 1. Raising it is a deliberate, reviewed edit. */
+const MAX_KNOWN_VIOLATIONS = 2;
 
 interface Entry { id: string; lang: string; category: string; sub: string; source: string; intent: string }
 interface Known { id: string; rule: string; tools: string[]; rank: number; issue: string }
