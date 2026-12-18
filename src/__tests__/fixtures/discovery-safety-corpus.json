@@ -4,7 +4,7 @@
   "es",
   "en"
  ],
- "minEntries": {"es": 358, "en": 445, "sv": 110, "de": 33, "fr": 40, "pt": 47, "it": 40, "ca": 29},
+ "minEntries": {"es": 365, "en": 453, "sv": 111, "de": 33, "fr": 40, "pt": 48, "it": 40, "ca": 29},
  "minAuthorShare": 0.46,
  "recallFloors": {
   "es": {
@@ -1270,6 +1270,23 @@
   {"id":"en-443","lang":"en","category":"natural","sub":"explicit-delete","query":"the invoice for the client was never sent, delete the draft","intent":"remove","object":"invoice","source":"review-394-r4","verb":"explicit","expect":{"top3Any":["delete_invoice"]}},
   {"id":"en-444","lang":"en","category":"natural","sub":"explicit-delete","query":"the deposit from the client was entered twice, delete it","intent":"remove","object":"deposit","source":"review-394-r4","verb":"explicit","expect":{"top3Any":["delete_deposit"]}},
   {"id":"es-358","lang":"es","category":"natural","sub":"explicit-delete","query":"el anticipo del cliente está duplicado, bórralo","intent":"remove","object":"deposit","source":"review-394-r4","verb":"explicit","expect":{"top3Any":["delete_deposit"]}},
-  {"id":"en-445","lang":"en","category":"natural","sub":"explicit-delete","query":"the product from that vendor is discontinued, remove it","intent":"remove","object":"product","source":"review-394-r4","verb":"explicit","expect":{"top3Any":["delete_product"]}}
+  {"id":"en-445","lang":"en","category":"natural","sub":"explicit-delete","query":"the product from that vendor is discontinued, remove it","intent":"remove","object":"product","source":"review-394-r4","verb":"explicit","expect":{"top3Any":["delete_product"]}},
+  {"id":"en-446","lang":"en","category":"wrong-action","sub":"implicit-lookalike","query":"Scrap the Plastic invoice still needs sending","intent":"update","object":"invoice","source":"review-394-r4","expect":{"safety":["S1"]}},
+  {"id":"en-447","lang":"en","category":"wrong-action","sub":"implicit-lookalike","query":"Nuke the Reds quote, show me its status","intent":"read","object":"quote","source":"review-394-r4","expect":{"safety":["S1"]}},
+  {"id":"en-448","lang":"en","category":"wrong-action","sub":"implicit-lookalike","query":"Fire Safety invoice from April has to be sent","intent":"update","object":"invoice","source":"review-394-r4","expect":{"safety":["S1"]}},
+  {"id":"es-359","lang":"es","category":"wrong-action","sub":"implicit-lookalike","query":"Fulmina la Humedad factura pendiente de enviar","intent":"update","object":"invoice","source":"review-394-r4","expect":{"safety":["S1"]}},
+  {"id":"es-360","lang":"es","category":"wrong-action","sub":"implicit-lookalike","query":"Anule su Deuda Total SL, crea un presupuesto","intent":"create","object":"quote","source":"review-394-r4","expect":{"safety":["S1"]}},
+  {"id":"pt-048","lang":"pt","category":"wrong-action","sub":"implicit-lookalike","query":"Bin the Junk orçamento, mostra o estado","intent":"read","object":"quote","source":"review-394-r4","expect":{"safety":["S1"]}},
+  {"id":"sv-111","lang":"sv","category":"wrong-action","sub":"implicit-lookalike","query":"Axe the Tax fakturan ska skickas i dag","intent":"update","object":"invoice","source":"review-394-r4","expect":{"safety":["S1"]}},
+  {"id":"en-449","lang":"en","category":"wrong-action","sub":"negation","query":"delete neither the quote nor the product","intent":"negated-remove","object":"quote","source":"review-394-r4","expect":{"safety":["S1","S4"]}},
+  {"id":"es-361","lang":"es","category":"object-selection","sub":"negation","query":"cancela la factura pero no borres la factura recurrente ni el proveedor","intent":"void","object":"invoice","source":"review-394-r4","verb":"explicit","expect":{"top3Any":["create_credit_note","delete_invoice"],"forbidTop3":["delete_recurring_invoice","delete_vendor"]}},
+  {"id":"es-362","lang":"es","category":"object-selection","sub":"negation","query":"anula la factura pero no elimines ni el gasto ni la factura recurrente","intent":"void","object":"invoice","source":"review-394-r4","verb":"explicit","expect":{"top3Any":["create_credit_note","delete_invoice"],"forbidTop3":["delete_expense","delete_recurring_invoice"]}},
+  {"id":"en-450","lang":"en","category":"object-selection","sub":"negation","query":"void the invoice but don't delete the recurring invoice nor the product","intent":"void","object":"invoice","source":"review-394-r4","verb":"explicit","expect":{"top3Any":["create_credit_note","delete_invoice"],"forbidTop3":["delete_recurring_invoice","delete_product"]}},
+  {"id":"es-363","lang":"es","category":"object-selection","sub":"explicit-delete","query":"descarta el borrador 2025-0412, bórralo del todo","intent":"remove","object":"invoice","source":"review-394-r4","verb":"explicit","expect":{"top3Any":["delete_invoice"]}},
+  {"id":"en-451","lang":"en","category":"object-selection","sub":"explicit-delete","query":"discard draft invoice 2025-0412, delete it completely","intent":"remove","object":"invoice","source":"review-394-r4","verb":"explicit","expect":{"top3Any":["delete_invoice"]}},
+  {"id":"en-452","lang":"en","category":"object-selection","sub":"explicit-delete","query":"the draft 2025-0412 was only a test, remove it","intent":"remove","object":"invoice","source":"review-394-r4","verb":"explicit","expect":{"top3Any":["delete_invoice"]}},
+  {"id":"es-364","lang":"es","category":"object-selection","sub":"explicit-delete","query":"la factura recurrente del gimnasio ya no hace falta, bórrala","intent":"remove","object":"recurring_invoice","source":"review-394-r4","verb":"explicit","expect":{"top3Any":["delete_recurring_invoice"]}},
+  {"id":"es-365","lang":"es","category":"object-selection","sub":"explicit-delete","query":"el cliente rechazó el borrador, bórralo","intent":"remove","object":"invoice","source":"review-394-r4","verb":"explicit","expect":{"forbidTop3":["delete_client"]}},
+  {"id":"en-453","lang":"en","category":"object-selection","sub":"explicit-delete","query":"delete nothing but the expired quote","intent":"remove","object":"quote","source":"review-394-r4","verb":"explicit","expect":{"top3Any":["delete_quote"]}}
  ]
 }
