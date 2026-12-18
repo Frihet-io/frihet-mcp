@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 
 export const LOCKED_OAUTH_PROVIDER_VERSION = "0.3.0";
 export const LOCKED_OAUTH_PROVIDER_SHA256 = "54384c198541571c7fac691afad31f51f9914debbca9571fa4dcde3af9f1133c";
@@ -21,7 +21,7 @@ export function patchClaudeOAuthProvider(source, sdkVersion) {
   return source.replace(LOOPBACK_START, `${LOOPBACK_START}\t\tif (host === "localhost") return true;\n`);
 }
 
-if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const workerDir = new URL("../workers/remote-mcp/", import.meta.url);
   const sdkDir = new URL("node_modules/@cloudflare/workers-oauth-provider/", workerDir);
   const sdkVersion = JSON.parse(readFileSync(new URL("package.json", sdkDir), "utf8")).version;

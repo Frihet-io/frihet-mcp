@@ -11,7 +11,7 @@
 //     read-only set is read from the built server (tools/list readOnlyHint, minus
 //     dist/effect-policy.js WRITE_EFFECTS), never hardcoded here.
 // Needs dist/ for the read-only set (npm run build).
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -247,7 +247,7 @@ export async function checkRepo(root = ROOT, toolSets = undefined) {
   return problems;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const problems = await checkRepo();
   if (problems.length > 0) {
     console.error(`colab notebook gate FAILED (${problems.length}):\n${problems.map((m) => `  - ${m}`).join("\n")}`);
