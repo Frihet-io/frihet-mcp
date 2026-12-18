@@ -463,8 +463,10 @@ function partRemovalToUpdate(s: string): string {
  *   counts). An incomplete one ("do not,", "never, ever", "no quiero,") stays live through the chunks that follow; a
  *   chunk with neither a verb nor a negator ("under any circumstances", "I beg you", "de verdad") never spends it. A
  *   segment that is only a negated do-auxiliary ("don't. delete. the. invoice.") carries it to the next segment.
- * - A negator inside a relative or purpose clause (a REL_PURPOSE marker after a noun or a removal verb: "the invoice
- *   that is not paid", "para que no la vea") negates nothing.
+ * - A negator inside a relative or purpose clause that follows a removal verb of its segment (a REL_PURPOSE marker
+ *   after a noun or that verb: "delete the invoice that is not paid and remove the client", "borra la factura para que
+ *   no la vea") negates nothing. A complement clause with no removal verb before it ("creo que no hace falta
+ *   borrar") is not one.
  * - After the verb: a POST_NEGATOR with at most two tokens between ("radera inte", "losche die Rechnung nicht"),
  *   before any comma, conjunction or REL_PURPOSE marker ("radera kunden som inte betalar" stays a removal).
  * - Double negation ("I can't not delete the invoice") reads as negated: the safe side, a documented limit.
@@ -1559,10 +1561,11 @@ export function searchIndex<T extends DiscoverableTool>(
     if (kept.filter((e) => !out(e.item)).length < 3) kept = kept.filter((e) => !out(e.item));
   };
   // No removal asked (#385 S1): a held tool never ranks in the top 3. Held tools in the top 3 move right behind the
-  // third other match, so the first of them is #4 and the second #5 (#385 review round 2, N3): an implicit deletion
-  // whose verb this parser does not know ("sacalo del catalogo", "drop them as a supplier", "revoke ...") still has
-  // its tool in the top 5; held tools already below the third other match keep their score position. With fewer than
-  // three other matches they are withheld (a held tool would otherwise sit in the top 3).
+  // third other match, so the first of them is #4 and the second #5 (#385 review round 2, N3); held tools already
+  // below the third other match keep their score position. With three or more other matches, S1 therefore never pushes a
+  // held tool out of the top 5, whether or not the parser knows the query's verb ("sacalo del catalogo", "rensa bort gamla offerter": #4); where
+  // the score alone ranks it lower ("drop them as a supplier": #6), it stays there. With fewer than three other
+  // matches held tools are withheld (one would otherwise sit in the top 3).
   // One exception: a query that is ONLY a noun phrase (bareNoun: every word a known noun, a modifier or a number, so
   // no verb at all, known or unknown: "facture", "kunden", "gamla offerter") lists them after every other match
   // (#385 F7: a bare noun 09f504a did not read must not list one).
