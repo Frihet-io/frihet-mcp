@@ -592,8 +592,8 @@ describe("expense-review & today-summary surfaces (#351 Slice 3)", () => {
         { id: "i3", documentNumber: "F-3", clientName: "Beta", status: "draft", total: 10 },
       ], 40),
       listQuotes: page([{ id: "q1", documentNumber: "Q-1", clientName: "Acme", status: "draft", total: 5 }]),
-      listExpenses: page([{ id: "e1", description: "Taxi", amount: 12, date: "2026-11-03" }]),
-      listClients: page([{ id: "c1", name: "Acme" }]),
+      listExpenses: page([{ id: "e1", description: "Taxi", amount: 12, date: "2026-11-03" }, { id: "e2", description: "Bus", vendor: "", amount: 3, date: "2026-11-04" }]),
+      listClients: page([{ id: "c1", name: "Acme (sin proveedor)" }]),
       listClientActivities: page([{ id: "a1", type: "call", title: "Renewal" }]),
     });
     const nowIso = "2026-11-15T09:00:00Z";
@@ -601,7 +601,7 @@ describe("expense-review & today-summary surfaces (#351 Slice 3)", () => {
     const categories = ["overdue_invoice", "draft_invoice", "expense_review", "client_followup", "plan_quota"];
     assert.deepEqual(brief.priorities.map((p) => p.category), categories);
 
-    const spanish = /factura|borrador|gasto|vencid|proveedor|categor[ií]a|deducib|cuota|seguimiento|última|cobertura|importe|cliente|fact\.|pres\.|revisar|inspeccionar|comprobar|evitar|(?<!\p{L})(?:de|el|los|saldos?)(?!\p{L})/iu;
+    const spanish = /factura|borrador|gasto|vencid|(?<!Acme \(sin )proveedor|categor[ií]a|deducib|cuota|seguimiento|última|cobertura|importe|cliente|fact\.|pres\.|revisar|inspeccionar|comprobar|evitar|(?<!\p{L})(?:de|el|los|saldos?)(?!\p{L})/iu;
     const all = async (locale: "es" | "en" | "sv" | "fr" | "ja") => {
       const list = await buildTodaySummary(api, { locale, nowIso });
       const details = await Promise.all(list.data.rows.map((r) => buildTodaySummary(api, { locale, nowIso, itemId: r.id })));
@@ -618,6 +618,15 @@ describe("expense-review & today-summary surfaces (#351 Slice 3)", () => {
       for (const fact of ["F-1", "F-2", "F-3", "Taxi", "Renewal", "9/10", "3/40"]) assert.ok(text.includes(fact), `${locale}: lost ${fact}`);
       if (locale === "sv") assert.notEqual(list.data.rows[0]!.title, en.list.data.rows[0]!.title);
       else assert.equal(list.data.rows[0]!.title, en.list.data.rows[0]!.title);
+    }
+    const starts = { en: ["2 issued invoices", "1 draft invoice ", "2 expenses", "Activity logged with Acme (sin proveedor)", "Monthly quota at 90%"], sv: ["2 förfallna", "1 fakturautkast", "2 utgifter", "Registrerad aktivitet med Acme (sin proveedor)", "Månadskvoten förbrukad till 90 %"] };
+    const ask = { en: "Ask for confirmation before you", sv: "Be om bekräftelse innan du" };
+    for (const locale of ["en", "sv"] as const) {
+      const { list, details, text } = await all(locale);
+      list.data.rows.forEach((r, i) => assert.ok(r.title.startsWith(starts[locale][i]!), `${locale}: ${r.title}`));
+      // log_client_activity and update_expense do not ask by themselves in MCP Apps mode: the text tells the caller to ask.
+      for (const i of [0, 2, 3]) assert.ok(details[i]!.data.detail!.fields.some((f) => f.value.includes(ask[locale])), `${locale}: ${categories[i]} does not say to ask for confirmation`);
+      assert.ok(!text.includes("()"), `${locale}: empty placeholder`);
     }
     // Spanish keeps the brief's own words, which get_daily_operational_brief also returns.
     const es = await all("es");
