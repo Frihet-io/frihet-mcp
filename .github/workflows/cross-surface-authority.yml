@@ -9,23 +9,24 @@ on:
 #
 # Reads `workers/remote-mcp/public/openapi.json` (committed by sync-openapi.mjs
 # after the live canonical was verified) and `scripts/cross-surface-authority.
-# required.json` (the MCP consumer's required subset), and asserts that every
-# required operationId is still present, every required security shape is still
-# intact, every required response code is still served, and every required
-# query/path/header/body parameter is still declared.
+# required.json` (every operation of that projection, as last reviewed), and
+# asserts that every pinned operationId is still at its method and path, every
+# pinned credential is still accepted, every pinned response code is still
+# served, every pinned query/path/header/body name is still declared, and a
+# request that was enough is still enough. A top-level body keyword that the gate
+# does not interpret is drift until someone reviews it. Annotations, the types
+# of the fields and nested content are not compared.
 #
 # This gate is FAIL-CLOSED on every drift category — it does NOT call the
 # network, and it does NOT have a graceful-skip path. A missing source
-# projection, missing required contract, malformed JSON, or any drift category
-# exits 1 with concrete diagnostics. The previous contract-fetch.mjs (live
+# projection, missing required contract or malformed JSON exits 2, and any drift
+# category exits 1, with concrete diagnostics. The previous contract-fetch.mjs (live
 # fetch + graceful skip) was replaced because a CI gate that turns green when
 # the network is down is observation, not authority.
 #
-# The committed `scripts/cross-surface-authority.required.json` is the single
-# source of truth for "what MCP consumers depend on." A producer (Frihet-ERP)
-# PR that breaks a required contract element will fail this gate. Update the
-# required contract in the same PR that intentionally changes the MCP consumer
-# surface.
+# It runs on PRs of this repo. A sync of the projection that breaks a pinned
+# element fails here until the PR also runs `--update`, so the reviewer sees the
+# break in the diff of `scripts/cross-surface-authority.required.json`.
 #
 # `@frihet/mcp-server` is published from this repo; the gate is also wired
 # into `prepublishOnly` so a broken contract cannot ship.
@@ -52,8 +53,10 @@ jobs:
       - name: Run cross-surface authority gate
         # Exit codes:
         #   0 = OK
-        #   1 = DRIFT (operation removed, security weakened, schema narrowed,
-        #              response code lost)
+        #   1 = DRIFT (operation removed or moved, credential no longer
+        #              accepted or now optional, request input lost or newly
+        #              demanded, new uninterpreted body keyword, response code
+        #              lost, operation unreadable)
         #   2 = UNAVAILABLE (source projection missing/malformed, required
         #                    contract missing/malformed) — fail-closed
         run: node scripts/cross-surface-authority.mjs --check

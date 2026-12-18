@@ -49,6 +49,7 @@ import {
   TODAY_SUMMARY_RESOURCE_URI,
   type TodaySummaryViewModel,
 } from "../mcp-apps/today-summary.js";
+import { generateDailyOperationalBrief } from "../workflows/daily-operational-brief.js";
 import { classifyMcpAppClientError } from "../mcp-apps/view-model.js";
 import { auditMcpAppWidgetOriginReadiness } from "../mcp-apps/widget-origin.js";
 import { localMcpSurfaceComposition, registerMcpSurface } from "../server-composition.js";
@@ -579,6 +580,105 @@ describe("expense-review & today-summary surfaces (#351 Slice 3)", () => {
     assert.equal(direct.state, "error");
     assert.equal(direct.error?.code, "not_found");
     assert.deepEqual(writes, []);
+  });
+
+  test("today-summary says every priority, reason, next step and known unknown in the requested language", async () => {
+    const page = (data: Array<Record<string, unknown>>, total = data.length) => async () => ({ data, total, limit: 20, offset: 0 });
+    const api = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { name: "Acme Ltd", currency: "EUR" }, plan: { name: "free", invoices: { used: 12, limit: 999 }, expenses: { used: 4, limit: 5 }, aiMessages: { used: 3, limit: 30 } } }),
+      listInvoices: page([
+        { id: "i1", documentNumber: "F-1", clientName: "Acme", status: "overdue", dueDate: "2026-11-01", total: 100 },
+        { id: "i2", documentNumber: "F-2", status: "sent", dueDate: "2026-11-02", total: 50 },
+        { id: "i3", documentNumber: "F-3", clientName: "Beta", status: "draft", total: 10 },
+      ], 40),
+      listQuotes: page([{ id: "q1", documentNumber: "Q-1", clientName: "Acme", status: "draft", total: 5 }]),
+      listExpenses: page([{ id: "e1", description: "Taxi", amount: 12, date: "2026-11-03" }, { id: "e2", description: "Bus", vendor: "", amount: 3, date: "2026-11-04" }]),
+      listClients: page([{ id: "c1", name: "Acme (sin proveedor)" }]),
+      listClientActivities: page([{ id: "a1", type: "call", title: "Renewal" }]),
+    });
+    const nowIso = "2026-11-15T09:00:00Z";
+    const brief = await generateDailyOperationalBrief(api, { asOfDate: "2026-11-15", pageLimit: 20 });
+    const categories = ["overdue_invoice", "draft_invoice", "expense_review", "client_followup", "plan_quota"];
+    assert.deepEqual(brief.priorities.map((p) => p.category), categories);
+
+    const spanish = /factura|borrador|gasto|vencid|(?<!Acme \(sin )proveedor|categor[ií]a|deducib|cuota|seguimiento|última|cobertura|importe|cliente|fact\.|pres\.|revisar|inspeccionar|comprobar|evitar|(?<!\p{L})(?:de|el|los|(?<!avstämt )saldos?)(?!\p{L})/iu;
+    const all = async (locale: "es" | "en" | "sv" | "fr" | "ja") => {
+      const list = await buildTodaySummary(api, { locale, nowIso });
+      const details = await Promise.all(list.data.rows.map((r) => buildTodaySummary(api, { locale, nowIso, itemId: r.id })));
+      return { list, details, text: [list, ...details].map((m) => JSON.stringify(m.data) + formatTodaySummaryText(m)).join("\n") };
+    };
+    const en = await all("en");
+    for (const locale of ["en", "sv", "fr", "ja"] as const) {
+      const { list, details, text } = await all(locale);
+      assert.deepEqual(list.data.rows.map((r) => r.category), categories);
+      assert.equal(details.length, categories.length);
+      assert.equal(list.data.knownUnknowns.length, brief.knownUnknowns.length, `${locale}: an unknown is missing`);
+      // Swedish writes "kategori" and "leverantör"; the pattern only has the Spanish forms. "Saldo" is also Swedish.
+      assert.equal(spanish.exec(text)?.[0], undefined, `${locale}: Spanish text left: ${text.slice(Math.max(0, (spanish.exec(text)?.index ?? 0) - 40), (spanish.exec(text)?.index ?? 0) + 60)}`);
+      for (const fact of ["F-1", "F-2", "F-3", "Taxi", "Renewal", "4/5", "3/40"]) assert.ok(text.includes(fact), `${locale}: lost ${fact}`);
+      if (locale === "sv") assert.notEqual(list.data.rows[0]!.title, en.list.data.rows[0]!.title);
+      else assert.equal(list.data.rows[0]!.title, en.list.data.rows[0]!.title);
+    }
+    const starts = { en: ["2 issued invoices", "1 draft invoice ", "2 expenses", "Activity logged with Acme (sin proveedor)", "Monthly quota at 80% · expense scans: 4/5"], sv: ["2 förfallna", "1 fakturautkast", "2 utgifter", "Registrerad aktivitet med Acme (sin proveedor)", "Månadskvoten förbrukad till 80 % · utgiftsskanningar: 4/5"] };
+    const priority = { en: ["high", "medium", "low"], sv: ["hög", "medel", "låg"], es: ["alta", "media", "baja"] };
+    for (const locale of ["en", "sv", "es"] as const) {
+      const { list, details } = await all(locale);
+      details.forEach((m, i) => {
+        assert.equal(m.data.detail!.fields[0]!.value, list.data.rows[i]!.cells.priority, `${locale}: the detail and the table name the priority differently`);
+        assert.ok(priority[locale].includes(m.data.detail!.fields[0]!.value), `${locale}: ${m.data.detail!.fields[0]!.value}`);
+      });
+    }
+    const quotas = {
+      en: ["invoices: 9/10", "expense scans: 4/5", "AI messages: 30/30", "Leave what is not urgent until the monthly quota renews."],
+      sv: ["fakturor: 9/10", "utgiftsskanningar: 4/5", "AI-meddelanden: 30/30", "Vänta med det som inte är brådskande tills månadskvoten förnyas."],
+    };
+    const allQuotas = makeReadOnlyGuardClient({ getBusinessContext: async () => ({ plan: { name: "free", invoices: { used: 9, limit: 10 }, expenses: { used: 4, limit: 5 }, aiMessages: { used: 30, limit: 30 } } }) });
+    for (const locale of ["en", "sv"] as const) {
+      const rows = (await buildTodaySummary(allQuotas, { locale, nowIso })).data.rows.filter((r) => r.category === "plan_quota");
+      const detail = JSON.stringify((await buildTodaySummary(allQuotas, { locale, nowIso, itemId: rows[1]!.id })).data.detail);
+      const [advice] = quotas[locale].slice(-1);
+      rows.forEach((r, i) => assert.ok(r.title.endsWith(quotas[locale][i]!), `${locale}: ${r.title}`));
+      assert.equal(rows.length, 3);
+      assert.ok(detail.includes(advice!), `${locale}: ${detail}`);
+    }
+    const ask = { en: "Ask for confirmation before you", sv: "Be om bekräftelse innan du" };
+    for (const locale of ["en", "sv"] as const) {
+      const { list, details, text } = await all(locale);
+      list.data.rows.forEach((r, i) => assert.ok(r.title.startsWith(starts[locale][i]!), `${locale}: ${r.title}`));
+      // log_client_activity and update_expense do not ask by themselves in MCP Apps mode: the text tells the caller to ask.
+      for (const i of [0, 2, 3]) assert.ok(details[i]!.data.detail!.fields.some((f) => f.value.includes(ask[locale])), `${locale}: ${categories[i]} does not say to ask for confirmation`);
+      assert.ok(!text.includes("()"), `${locale}: empty placeholder`);
+    }
+    // Spanish keeps the brief's own words, which get_daily_operational_brief also returns.
+    const es = await all("es");
+    es.details.forEach((m, i) => {
+      assert.equal(m.data.detail!.heading, brief.priorities[i]!.title);
+      assert.ok(m.data.detail!.fields.some((f) => f.value.slice(0, 60) === brief.priorities[i]!.why.slice(0, 60)));
+      assert.ok(m.data.detail!.fields.some((f) => f.value.slice(0, 60) === brief.priorities[i]!.suggestedNextAction.description.slice(0, 60)));
+    });
+    assert.equal(es.list.data.knownUnknowns[0]!.slice(0, 60), brief.knownUnknowns[0]!.slice(0, 60));
+  });
+
+  test("today-summary agrees with one record in Swedish, and names the gaps with a noun", async () => {
+    const page = (data: Array<Record<string, unknown>>) => async () => ({ data, total: data.length, limit: 20, offset: 0 });
+    const api = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { name: "Acme AB", currency: "SEK" } }),
+      listInvoices: page([
+        { id: "i1", documentNumber: "F-1", clientName: "Acme", status: "overdue", dueDate: "2026-11-01", total: 100 },
+        { id: "i2", documentNumber: "F-2", clientName: "Beta", status: "draft", total: 10 },
+      ]),
+      listQuotes: page([]),
+      listExpenses: page([{ id: "e1", description: "Taxi", amount: 12, date: "2026-11-03" }]),
+      listClients: page([]),
+    });
+    const nowIso = "2026-11-15T09:00:00Z";
+    const list = await buildTodaySummary(api, { locale: "sv", nowIso });
+    const details = await Promise.all(list.data.rows.map((r) => buildTodaySummary(api, { locale: "sv", nowIso, itemId: r.id })));
+    const text = [list, ...details].map((m) => JSON.stringify(m.data) + formatTodaySummaryText(m)).join("\n");
+    for (const right of ["1 förfallen · ", "1 utgift att granska", "1 postreferens · ", "kända luckor", "Förfallodag före 2026-11-15", "varken utfärdats eller skickats"]) assert.ok(text.includes(right), `missing: ${right}`);
+    // Plural forms next to a 1, "unknown" without its noun, and a limitation called a border.
+    const wrong = /(?<![\d.,])1 (?:förfallna|utgifter|postreferenser)|\((?:a|er|ar)\)|postref\.|okända(?! \p{L})|okända ·|gräns(?:er)?(?!\p{L})|utgångna|varken utfärdade/iu;
+    assert.equal(wrong.exec(text)?.[0], undefined, text.slice(Math.max(0, (wrong.exec(text)?.index ?? 0) - 60), (wrong.exec(text)?.index ?? 0) + 60));
   });
 });
 

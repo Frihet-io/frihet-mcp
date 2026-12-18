@@ -83,6 +83,9 @@ export interface BriefDocumentSummary {
   amount: ProvenancedAmount;
 }
 
+/** The monthly quotas of `plan` in get_business_context. `expenses` counts scanned receipts, not expense records. */
+const PLAN_QUOTAS = { invoices: "facturas", expenses: "escaneos de gastos", aiMessages: "mensajes de IA" };
+
 export interface BriefPriorityItem {
   priority: "high" | "medium" | "low";
   category:
@@ -437,8 +440,8 @@ export async function generateDailyOperationalBrief(
   ]);
 
   const defaultCurrency =
-    typeof (businessContext?.company as Record<string, unknown> | undefined)?.currency === "string"
-      ? String((businessContext.company as Record<string, unknown>).currency)
+    typeof (businessContext?.business as Record<string, unknown> | undefined)?.currency === "string"
+      ? String((businessContext.business as Record<string, unknown>).currency)
       : "EUR";
 
   const clientsToInspect = clientsPage.data.slice(0, maxActivityClients);
@@ -710,30 +713,25 @@ export async function generateDailyOperationalBrief(
     }
   }
 
-  // 5. Plan quota alerts from get_business_context
-  const planObj = businessContext?.plan as Record<string, unknown> | undefined;
-  const usageObj = planObj?.usage as Record<string, Record<string, number>> | undefined;
-  if (usageObj) {
-    for (const [quotaKey, quotaVal] of Object.entries(usageObj)) {
-      const used = typeof quotaVal?.used === "number" ? quotaVal.used : 0;
-      const limit = typeof quotaVal?.limit === "number" ? quotaVal.limit : 0;
-      if (limit > 0 && used / limit >= 0.8) {
-        priorities.push({
-          priority: "low",
-          category: "plan_quota",
-          title: `Cuota mensual de ${quotaKey} al ${Math.round((used / limit) * 100)}% (${used}/${limit})`,
-          why: `El uso mensual reportado en get_business_context para '${quotaKey}' es ${used} de ${limit}.`,
-          recordRefs: [{ type: "plan_quota", id: quotaKey, label: `${quotaKey}: ${used}/${limit}` }],
-          suggestedNextAction: {
-            description:
-              "Evitar creaciones de prueba innecesarias que consuman cuota mensual antes de cerrar el periodo.",
-            recommendedTool: "get_business_context",
-            requiresConfirmation: false,
-            autoExecuted: false,
-          },
-        });
-      }
-    }
+  // 5. Plan quota alerts from get_business_context. A plan without a limit sends "unlimited".
+  const plan = businessContext?.plan as Record<string, { used?: unknown; limit?: unknown } | null> | undefined;
+  for (const [quotaKey, quotaName] of Object.entries(PLAN_QUOTAS)) {
+    const { used, limit } = plan?.[quotaKey] ?? {};
+    if (typeof used !== "number" || typeof limit !== "number" || !(limit > 0 && used / limit >= 0.8)) continue;
+    priorities.push({
+      priority: "low",
+      category: "plan_quota",
+      title: `Cuota mensual de ${quotaName} al ${Math.round((used / limit) * 100)}% (${used}/${limit})`,
+      why: `El uso mensual reportado en get_business_context para ${quotaName} es ${used} de ${limit}.`,
+      recordRefs: [{ type: "plan_quota", id: quotaKey, label: `${quotaName}: ${used}/${limit}` }],
+      suggestedNextAction: {
+        description:
+          "Dejar lo que no sea urgente para cuando se renueve la cuota mensual.",
+        recommendedTool: "get_business_context",
+        requiresConfirmation: false,
+        autoExecuted: false,
+      },
+    });
   }
 
   // Known unknowns ("esto es lo que no puedo determinar")
@@ -920,14 +918,13 @@ export function buildScenario1CompleteWorkspaceClient(callLog: string[]): Pick<
     getBusinessContext: async () => {
       callLog.push("get_business_context");
       return {
-        company: { name: "Estudio Atlántico SL", currency: "EUR", taxRegime: "iva" },
+        business: { name: "Estudio Atlántico SL", currency: "EUR", taxRegime: "iva" },
         monthlySummary: { invoiced: 1347, expenses: 153.5 },
         plan: {
-          tier: "free",
-          usage: {
-            invoices: { used: 3, limit: 10 },
-            expenses: { used: 4, limit: 5 },
-          },
+          name: "free",
+          invoices: { used: 3, limit: 999 },
+          expenses: { used: 4, limit: 5 },
+          aiMessages: { used: 2, limit: 30 },
         },
       };
     },
@@ -1094,8 +1091,8 @@ export function buildScenario2PartialCoverageClient(callLog: string[]): Pick<
     getBusinessContext: async () => {
       callLog.push("get_business_context");
       return {
-        company: { name: "Distribuciones Insulares SL", currency: "EUR" },
-        plan: { tier: "pro", usage: { invoices: { used: 47, limit: 500 } } },
+        business: { name: "Distribuciones Insulares SL", currency: "EUR" },
+        plan: { name: "pro", invoices: { used: 47, limit: "unlimited" }, expenses: { used: 6, limit: 50 }, aiMessages: { used: 10, limit: 100 } },
       };
     },
     listInvoices: async () => {
