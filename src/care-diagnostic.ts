@@ -6,18 +6,23 @@
  * changing anything. Contract: docs/care-diagnostic-contract.md.
  *
  * NOT registered as an MCP tool on any profile. Pure library: no logging, no
- * `node:*` import, Worker-compatible.
+ * `node:*` import, Worker-compatible. It is compiled into dist/, so it ships in the
+ * npm tarball and can be deep-imported; nothing in the package imports it.
  *
  * Guarantees (each pinned by src/__tests__/care-diagnostic.test.ts):
  * - Read-only by type: the client parameter is `Pick<IFrihetClient, CareReadMethod>`,
  *   and every method in that set backs an MCP tool advertised `readOnlyHint: true`
  *   (`CARE_DIAGNOSTIC_READS`).
- * - Consent and session company are re-read before EVERY read and once more before
- *   answering; any change stops the diagnosis and no further data is read.
- * - The output is built only from the static tables below. No string from a record
- *   (notes, names, amounts, ids) is ever copied into it.
+ * - One network attempt per read: the client must report `maxRetries === 0`
+ *   (FrihetClientOptions.maxRetries), otherwise the diagnosis stops before reading.
+ *   So consent and company, re-read before EVERY read and once more before
+ *   answering, are checked before every request that goes on the wire.
+ * - The output is built only from copies of the static tables below. No string from
+ *   a record (notes, names, emails, amounts, ids) is ever copied into it.
  * - A cause is `verified` only when the record data proves the condition; anything
  *   the public API cannot observe is `unknown` with a human route — never a guess.
+ *   Every record field read is pinned as exposed by the ERP public API in
+ *   src/__tests__/fixtures/care-diagnostic-exposed-fields.json.
  */
 
 import type { IFrihetClient } from "./client-interface.js";
@@ -43,6 +48,15 @@ export interface CareConsent {
 export interface CareDiagnosticInput {
   /** Live read of the session's company. Re-read before every data read. */
   readonly sessionCompanyId: () => string | undefined;
+  /**
+   * The company whose API credential the integrator used to build `client`.
+   * INTEGRATOR PRECONDITION, not verifiable here: the public API exposes no company
+   * identity (ERP functions/src/publicApi.ts `GET /v1/context` returns a business
+   * name and tax id, no id), so the library can only compare this declared value
+   * with the session and the consent. A client built with another company's key
+   * would read that company's data.
+   */
+  readonly clientCompanyId: string;
   readonly caseRef: CareCaseRef;
   /** Live read of the consent object. `undefined` = withdrawn. Re-read before every data read. */
   readonly consent: () => CareConsent | undefined;
@@ -55,13 +69,15 @@ export const CARE_DIAGNOSTIC_READS = {
 } as const;
 
 export type CareReadMethod = keyof typeof CARE_DIAGNOSTIC_READS;
-export type CareReadClient = Pick<IFrihetClient, CareReadMethod>;
+/** `maxRetries` must be 0 at run time (`new FrihetClient(key, url, { maxRetries: 0 })`). */
+export type CareReadClient = Pick<IFrihetClient, CareReadMethod> & { readonly maxRetries: number };
 
 // ---------------------------------------------------------------- output
 
 export type CareCauseCode =
   // invoice_correction_blocked
   | "original_not_eligible"
+  | "original_is_simplified"
   | "complete_invoice_declaration_missing"
   | "correction_series_missing"
   | "activation_not_observable"
@@ -86,14 +102,15 @@ export type CareStopReason =
 
 export type CareNextStepCode =
   | "review_original_invoice"
+  | "choose_issued_original_contact_support"
   | "request_fiscal_review_keep_draft"
-  | "configure_correction_series"
+  | "configure_series_and_contact_support"
   | "keep_draft_contact_support"
   | "keep_record_do_not_reimport"
   | "retry_later"
   | "general_help";
 
-export type CareHumanRouteCode = "workspace_admin" | "frihet_support";
+export type CareHumanRouteCode = "frihet_support";
 
 export interface CareCopy {
   readonly es: string;
@@ -115,6 +132,10 @@ const CAUSE_COPY: Readonly<Record<CareCauseCode, CareCopy>> = {
   original_not_eligible: {
     es: "Esta factura no puede rectificarse: no es una factura original emitida y vigente.",
     en: "This invoice can't be corrected: it isn't an original issued invoice that is still in force.",
+  },
+  original_is_simplified: {
+    es: "La factura original es simplificada, y este tipo de rectificación solo admite facturas completas.",
+    en: "The original is a simplified invoice, and this kind of correction only accepts complete invoices.",
   },
   complete_invoice_declaration_missing: {
     es: "La factura original no quedó registrada como factura completa al emitirse, y la rectificación la necesita.",
@@ -162,18 +183,33 @@ const CAUSE_COPY: Readonly<Record<CareCauseCode, CareCopy>> = {
   },
 };
 
+/**
+ * Issuing a correction is refused first of all when it is not switched on for the
+ * workspace (ERP rectificativaNumberingAuthority.ts:153, RECTIFICATION_NOT_ACTIVATED),
+ * and that switch is not readable through the public API. Every next step that leads
+ * to issuing a correction says so and hands over to support.
+ */
+const ACTIVATION_UNVERIFIABLE: CareCopy = {
+  es: " No podemos comprobar desde aquí si la emisión de rectificativas está activada en tu espacio, y es lo primero que se comprueba al emitirla: escribe a soporte antes de reintentar.",
+  en: " We can't check from here whether issuing corrections is switched on for your workspace, and that is checked first when you issue one: contact support before you try again.",
+};
+
 const NEXT_STEP_COPY: Readonly<Record<CareNextStepCode, CareCopy>> = {
   review_original_invoice: {
-    es: "Comprueba que estás rectificando la factura original emitida. Un borrador se edita directamente, sin rectificativa.",
-    en: "Check that you're correcting the original issued invoice. A draft can be edited directly, without a correction.",
+    es: "Es un borrador: edítalo directamente, sin rectificativa.",
+    en: "It's a draft: edit it directly, without a correction.",
+  },
+  choose_issued_original_contact_support: {
+    es: "Comprueba que estás rectificando la factura original emitida y vigente." + ACTIVATION_UNVERIFIABLE.es,
+    en: "Check that you're correcting the original issued invoice that is still in force." + ACTIVATION_UNVERIFIABLE.en,
   },
   request_fiscal_review_keep_draft: {
-    es: "Conserva tu borrador y pide una revisión fiscal. No crees otro para reintentar.",
-    en: "Keep your draft and ask for a fiscal review. There's no need to create another one to retry.",
+    es: "Conserva tu borrador y pide una revisión fiscal. No crees otro para reintentar." + ACTIVATION_UNVERIFIABLE.es,
+    en: "Keep your draft and ask for a fiscal review. There's no need to create another one to retry." + ACTIVATION_UNVERIFIABLE.en,
   },
-  configure_correction_series: {
-    es: "Configura una serie de rectificativas para facturas completas en Ajustes → Facturación y selecciónala.",
-    en: "Set up a correction series for complete invoices in Settings → Billing, then select it.",
+  configure_series_and_contact_support: {
+    es: "Quien gestiona la facturación puede configurar una serie de rectificativas para facturas completas en Ajustes → Facturación. Puede no bastar." + ACTIVATION_UNVERIFIABLE.es,
+    en: "Whoever manages billing can set up a correction series for complete invoices in Settings → Billing. That may not be enough." + ACTIVATION_UNVERIFIABLE.en,
   },
   keep_draft_contact_support: {
     es: "Conserva tu borrador tal como está y escribe a soporte. No crees otro para reintentar.",
@@ -194,10 +230,6 @@ const NEXT_STEP_COPY: Readonly<Record<CareNextStepCode, CareCopy>> = {
 };
 
 const ROUTE_COPY: Readonly<Record<CareHumanRouteCode, CareCopy>> = {
-  workspace_admin: {
-    es: "La persona que gestiona los ajustes de facturación de tu empresa.",
-    en: "Whoever manages your company's billing settings.",
-  },
   frihet_support: {
     es: "Soporte de Frihet, desde la ayuda de la aplicación.",
     en: "Frihet support, from the in-app help.",
@@ -240,8 +272,9 @@ function answer(
   step: CareNextStepCode,
   route: CareHumanRouteCode,
 ): CareDiagnosis {
+  // Copies, never the table objects: a caller mutating its output must not change the next one.
   return {
-    cause: { status, code, explanation: CAUSE_COPY[code] },
+    cause: { status, code, explanation: { ...CAUSE_COPY[code] } },
     availableVersion,
     nextSafeStep: { code: step, ...NEXT_STEP_COPY[step] },
     humanRoute: { code: route, ...ROUTE_COPY[route] },
@@ -262,7 +295,10 @@ function guard(input: CareDiagnosticInput, startCompanyId: string): CareStopReas
   const consent = input.consent();
   if (!consent || consent.status !== "granted") return "consent_revoked";
   const session = input.sessionCompanyId();
-  if (session !== startCompanyId || consent.companyId !== startCompanyId) return "company_switched";
+  // Each one against the company at start: switching session and consent together is still a switch.
+  if (session !== startCompanyId || consent.companyId !== startCompanyId || input.clientCompanyId !== startCompanyId) {
+    return "company_switched";
+  }
   if (consent.caseRef?.kind !== input.caseRef.kind || consent.caseRef?.documentId !== input.caseRef.documentId) {
     return "consent_out_of_scope";
   }
@@ -292,12 +328,15 @@ export async function runCareDiagnostic(client: CareReadClient, input: CareDiagn
   if (!caseRef || !CASE_KINDS.has(caseRef.kind) || typeof caseRef.documentId !== "string" || !DOCUMENT_ID.test(caseRef.documentId)) {
     return stop("case_invalid");
   }
+  // A retrying client would send requests the guard never sees (FrihetClient retries 429s inside
+  // one call). Refuse it before reading anything.
+  if (client?.maxRetries !== 0) return stop("backend_unavailable");
   const startCompanyId = input.sessionCompanyId();
   if (typeof startCompanyId !== "string" || startCompanyId.trim() === "") return stop("session_expired");
   const initial = guard(input, startCompanyId);
   if (initial) return stop(initial);
 
-  /** Every read goes through here: guard first, then the read, mapping stop-class errors. */
+  /** Every read goes through here: guard first, then ONE request, mapping stop-class errors. */
   const read = async <T>(fn: () => Promise<T>): Promise<T> => {
     const reason = guard(input, startCompanyId);
     if (reason) throw new Stop(reason);
@@ -334,12 +373,19 @@ const record = (value: unknown): Row =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Row) : {};
 const filled = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
 
+/** GET /invoices/{id}. A record for another id than the consented one is never diagnosed. */
+async function readInvoice(client: CareReadClient, read: Read, invoiceId: string): Promise<Row> {
+  const invoice = record(await read(() => client.getInvoice(invoiceId)));
+  if (invoice.id !== invoiceId) throw new Stop("case_invalid");
+  return invoice;
+}
+
 // ---------------------------------------------------------------- case 1: correction blocked
 
 /**
- * Mirror of Frihet-ERP `apps/erp/shared/rectificativaAuthorityContract.ts`
- * `hasCompleteInvoiceNatureProof` (origin/main). The proof is written at issuance
- * when the "I declare this document is a complete invoice" checkbox was ticked.
+ * Mirror of Frihet-ERP `apps/erp/shared/rectificativaAuthorityContract.ts:127`
+ * `hasCompleteInvoiceNatureProof`. The proof is written at issuance when the
+ * "I declare this document is a complete invoice" checkbox was ticked.
  */
 function hasCompleteInvoiceNatureProof(invoice: Row): boolean {
   const proof = record(invoice.documentNatureFinal);
@@ -354,29 +400,33 @@ function hasCompleteInvoiceNatureProof(invoice: Row): boolean {
   );
 }
 
-
+/**
+ * Server order (ERP functions/src/rectificativaNumberingAuthority.ts `issueDifferenceRectificativa`):
+ * activation :153 (unobservable) → … → original invalid :182 → nature :185 → issuer :197 → jurisdiction
+ * :199 → … → series :308. Only a draft original is answered without the activation caveat: a draft is
+ * edited, no correction is issued. Every other finding is a verified condition the server refuses on,
+ * but never "the whole answer": `availableVersion` stays unknown and the route is support.
+ */
 async function diagnoseCorrectionBlocked(client: CareReadClient, read: Read, invoiceId: string): Promise<CareDiagnosis> {
-  const invoice = record(await read(() => client.getInvoice(invoiceId)));
+  const invoice = await readInvoice(client, read, invoiceId);
   if (!filled(invoice.status)) return answer("unknown", "not_evaluable", "unknown", "keep_draft_contact_support", "frihet_support");
 
-  // Server: RECTIFICATION_ORIGINAL_INVALID (functions/src/rectificativaNumberingAuthority.ts).
-  if (
-    invoice.status === "draft" ||
-    invoice.status === "cancelled" ||
-    invoice.rectificativa != null ||
-    invoice.source === "pos" ||
-    invoice.type === "pos_receipt"
-  ) {
+  if (invoice.status === "draft") {
     return answer("verified", "original_not_eligible", "current", "review_original_invoice", "frihet_support");
   }
-  // Server: RECTIFICATION_ORIGINAL_NATURE_REQUIRED. The checkbox lives on the issuance form;
-  // it cannot be ticked after the fact, so the safe step is a fiscal review.
+  // RECTIFICATION_ORIGINAL_INVALID (:179-182), the conditions readable from the original itself.
+  if (invoice.status === "cancelled" || invoice.rectificativa != null || invoice.source === "pos" || invoice.type === "pos_receipt") {
+    return answer("verified", "original_not_eligible", "unknown", "choose_issued_original_contact_support", "frihet_support");
+  }
+  // :184-185 — DOCUMENT_NATURE_UNSUPPORTED for a simplified original, else RECTIFICATION_ORIGINAL_NATURE_REQUIRED.
+  // The checkbox lives on the issuance form; it cannot be ticked after the fact.
   if (!hasCompleteInvoiceNatureProof(invoice)) {
-    return answer("verified", "complete_invoice_declaration_missing", "unknown", "request_fiscal_review_keep_draft", "frihet_support");
+    return invoice.documentNature === "simplified"
+      ? answer("verified", "original_is_simplified", "unknown", "keep_draft_contact_support", "frihet_support")
+      : answer("verified", "complete_invoice_declaration_missing", "unknown", "request_fiscal_review_keep_draft", "frihet_support");
   }
 
-  // ERP dialog (RectificativaCreationDialog.tsx): a series with purpose "rectificativa" and
-  // documentFamily "complete" must exist. Server: RECTIFICATION_SERIES_REQUIRED.
+  // RECTIFICATION_SERIES_REQUIRED (:304-308); same filter as RectificativaCreationDialog.tsx:249-251.
   const series = await read(() => client.listSeries());
   const rows = Array.isArray(series?.data) ? series.data : null;
   if (rows === null) return answer("unknown", "not_evaluable", "unknown", "keep_draft_contact_support", "frihet_support");
@@ -385,76 +435,168 @@ async function diagnoseCorrectionBlocked(client: CareReadClient, read: Read, inv
     return entry.purpose === "rectificativa" && entry.documentFamily === "complete";
   });
   if (!hasCorrectionSeries) {
-    return answer("verified", "correction_series_missing", "current", "configure_correction_series", "workspace_admin");
+    return answer("verified", "correction_series_missing", "unknown", "configure_series_and_contact_support", "frihet_support");
   }
 
-  // Remaining server gate: users/{uid}/featureFlags/difference_rectificative_v1 (Admin-only,
-  // RECTIFICATION_NOT_ACTIVATED). Not readable through the public API, so we never claim it.
+  // Activation (users/{uid}/featureFlags/difference_rectificative_v1, Admin-only) and the issuer /
+  // jurisdiction / payment-state gates need data this contract does not read: never claimed.
   return answer("unknown", "activation_not_observable", "unknown", "keep_draft_contact_support", "frihet_support");
 }
 
 // ---------------------------------------------------------------- case 2: imported history
 
-/** Frihet-ERP `apps/erp/shared/historicalImportBatchContract.ts` HistoricalImportSourceSystem. */
+/** Frihet-ERP `apps/erp/shared/historicalImportBatchContract.ts:34` HistoricalImportSourceSystem. */
 const IMPORT_SOURCE_SYSTEMS: ReadonlySet<string> = new Set(["csv", "holded", "google_sheets"]);
-/** Frihet-ERP `apps/erp/lib/accounting/receivableOpenAmount.ts` INVOICE_STATUSES. */
+/** Frihet-ERP `apps/erp/lib/accounting/receivableOpenAmount.ts:133` INVOICE_STATUSES. */
 const INVOICE_STATUSES: ReadonlySet<string> = new Set(["draft", "sent", "partial", "paid", "overdue", "cancelled"]);
-/** Frihet-ERP `legacyPaymentSettlement.ts` SETTLEMENT_TOLERANCE (0.01) in cents. */
+/** receivableOpenAmount.ts:144 POS_SETTLED_METHODS. */
+const POS_SETTLED_METHODS: ReadonlySet<string> = new Set(["cash", "card", "card_external", "stripe_terminal"]);
+/** receivableOpenAmount.ts:145 KITCHEN_SETTLED_METHODS. */
+const KITCHEN_SETTLED_METHODS: ReadonlySet<string> = new Set(["cash", "card"]);
+/** `apps/erp/lib/accounting/legacyPaymentSettlement.ts:37` SETTLEMENT_TOLERANCE (0.01) in cents. */
 const TOLERANCE_CENTS = 1;
+const ISO_CURRENCY = /^[A-Z]{3}$/u;
 
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
+const absent = (value: unknown): boolean => value === undefined || value === null;
+const percentage = (value: unknown): boolean => finite(value) && value >= 0 && value <= 100;
+const optionalPercentage = (value: unknown): boolean => absent(value) || percentage(value);
+const optionalMoney = (value: unknown): boolean => absent(value) || finite(value);
 const cents = (value: number): number => Math.round(value * 100);
 
+/** receivableOpenAmount.ts:250 hasOnlyCreditLines (R5a), condition for condition. */
+function hasOnlyCreditLines(doc: Row): boolean {
+  const items = doc.items;
+  if (!Array.isArray(items) || items.length === 0) return false;
+  let anyNegative = false;
+  for (const raw of items) {
+    const item = record(raw);
+    if (raw !== item || !finite(item.quantity) || !finite(item.unitPrice)) return false;
+    if (!optionalPercentage(item.taxRate) || !optionalPercentage(item.discount)) return false;
+    const line = item.quantity * item.unitPrice;
+    if (line > 0) return false;
+    if (line < 0) anyNegative = true;
+  }
+  if (!anyNegative) return false;
+  if (!optionalPercentage(doc.taxRate) || !optionalPercentage(doc.irpfRate ?? doc.withholdingRate)) return false;
+  if (!optionalPercentage(doc.discountRate) || !optionalPercentage(doc.equivalenceSurchargeRate)) return false;
+  if (!absent(doc.pricesIncludeTax) && typeof doc.pricesIncludeTax !== "boolean") return false;
+  if (!absent(doc.compoundTaxes)) {
+    if (!Array.isArray(doc.compoundTaxes)) return false;
+    for (const tax of doc.compoundTaxes) if (record(tax) !== tax || !percentage(record(tax).rate)) return false;
+  }
+  return true;
+}
+
+/** receivableOpenAmount.ts:196 hasSoundCalculationInput (R5), condition for condition. */
+function hasSoundCalculationInput(doc: Row): boolean {
+  const items = doc.items;
+  if (!Array.isArray(items) || items.length === 0) return false;
+  if (!percentage(doc.taxRate) || !optionalPercentage(doc.irpfRate ?? doc.withholdingRate)) return false;
+  if (!optionalPercentage(doc.discountRate) || !optionalPercentage(doc.equivalenceSurchargeRate)) return false;
+  if (!absent(doc.pricesIncludeTax) && typeof doc.pricesIncludeTax !== "boolean") return false;
+  for (const raw of items) {
+    const item = record(raw);
+    if (raw !== item || !finite(item.quantity) || !finite(item.unitPrice)) return false;
+    if (!optionalPercentage(item.taxRate) || !optionalPercentage(item.discount)) return false;
+  }
+  if (!absent(doc.compoundTaxes)) {
+    if (!Array.isArray(doc.compoundTaxes)) return false;
+    for (const raw of doc.compoundTaxes) {
+      const tax = record(raw);
+      if (
+        raw !== tax ||
+        !filled(tax.name) ||
+        !percentage(tax.rate) ||
+        !finite(tax.order) ||
+        !Number.isInteger(tax.order) ||
+        tax.order < 0 ||
+        typeof tax.isCompound !== "boolean"
+      ) {
+        return false;
+      }
+    }
+  }
+  return optionalMoney(doc.prepayment) && optionalMoney(doc.amountPaid) && optionalMoney(doc.outstandingAmount);
+}
+
 /**
- * Status/balance consistency, a subset of ERP `invoiceReceivable` (receivableOpenAmount.ts).
- * Mirrors R1, R2, R4, R6–R14 (R-numbers as in that file).
- * ponytail: gross = the stored `total`; the ERP recomputes it from the lines, and R3 (POS till)
- * and R5 (line-level input checks) are not mirrored. Out of scope here (contract doc, "Excluded").
- * Returns true (inconsistent), false (consistent) or null (cannot tell).
+ * Status/balance consistency against ERP `invoiceReceivable` (receivableOpenAmount.ts:321), whose rules
+ * R1–R14 run in order and the first match wins. Every rule that makes a record "not a receivable" or
+ * "UNKNOWN" is mirrored BEFORE any inconsistency is reported: R1, R2, R3 (:348, POS refund credit
+ * notes — every `type: 'credit_note'` — and till-settled POS / kitchen documents), R4 (:354), R5a/R5
+ * (:357, credit-lines-only, zero-line cache, sound input, currency). Then R7–R13 decide.
+ * ponytail: R6's gross is the engine recomputation from the lines (legacyPaymentSettlement.ts:185);
+ * here it is the stored `total`. Inputs are R5-sound by then, but a stored total that disagrees with
+ * its lines is not detected (contract doc, "Deliberately excluded"). A non-zero `prepayment` is
+ * refused (null) because whether `total` is net or gross of it is not established here.
+ * Returns true (inconsistent), false (not a receivable or consistent) or null (cannot tell).
  */
 function balanceInconsistent(invoice: Row): boolean | null {
   const status = invoice.status as string;
-  if (status === "draft" || status === "cancelled") return false; // R1: not a receivable
-  if (record(invoice.rectificativa).tipo === "S") return false; // R2: substitution formal zero
-  if (invoice.paymentAuthorityVersion !== undefined && invoice.paymentAuthorityVersion !== null) return null; // R4
+  if (status === "draft" || status === "cancelled") return false; // R1
+  if (record(invoice.rectificativa).tipo === "S") return false; // R2
+  // R3: a POS refund credit note (:235), then the till (:275).
+  if (invoice.type === "credit_note" || (invoice.source === "pos" && filled(invoice.originalSaleId))) return false;
+  const method = typeof invoice.paymentMethod === "string" ? invoice.paymentMethod : "";
+  if (invoice.source === "pos" || invoice.type === "pos_receipt") {
+    return invoice.source === "pos" && invoice.type === "pos_receipt" && POS_SETTLED_METHODS.has(method) ? false : null;
+  }
+  if (invoice.source === "kitchen") return KITCHEN_SETTLED_METHODS.has(method) ? false : null;
+  if (!absent(invoice.paymentAuthorityVersion)) return null; // R4
+  // R5a, then R5.
+  if (!absent(invoice.items) && !Array.isArray(invoice.items)) return null;
+  if (hasOnlyCreditLines(invoice)) return false;
+  const items = Array.isArray(invoice.items) ? invoice.items : [];
+  const allZero = items.every((raw) => {
+    const item = record(raw);
+    return (finite(item.quantity) ? item.quantity : 0) * (finite(item.unitPrice) ? item.unitPrice : 0) === 0;
+  });
+  if (allZero && (!absent(invoice.amountPaid) || !absent(invoice.outstandingAmount))) return null; // zero_line_legacy_total
+  if (!hasSoundCalculationInput(invoice)) return null;
+  // The workspace default currency (used when the invoice has none) is not read here: absent = cannot tell.
+  if (typeof invoice.currency !== "string" || !ISO_CURRENCY.test(invoice.currency.trim().toUpperCase())) return null;
+  if (!absent(invoice.prepayment) && invoice.prepayment !== 0) return null;
+  // R6 (stored total, see above)
   if (!finite(invoice.total)) return null;
   const gross = cents(invoice.total);
-  if (gross < 0) return false; // R6: negative total (credit) is not a receivable
-  const basis: unknown = invoice.amountPaid ?? invoice.prepayment ?? 0;
-  if (!finite(basis) || basis < 0) return true; // R7 invalid_paid_basis
+  if (gross < 0) return false;
+  // R7: paidBasis (legacyPaymentSettlement.ts:120) = amountPaid ?? prepayment ?? 0; prepayment is 0 or absent here.
+  const basis: unknown = invoice.amountPaid ?? 0;
+  if (!finite(basis) || basis < 0) return true; // invalid_paid_basis
   const paid = cents(basis);
-  if (finite(invoice.amountPaid) && finite(invoice.prepayment) && cents(invoice.amountPaid) < cents(invoice.prepayment) - TOLERANCE_CENTS) {
-    return null; // R8 paid_basis_below_prepayment
-  }
+  // R8 cannot fire: prepayment is 0 or absent.
   const deposits = invoice.depositSettlements;
-  if (deposits !== undefined && deposits !== null && !(Array.isArray(deposits) && deposits.length === 0)) return null; // R9
-  if (paid > gross + TOLERANCE_CENTS) return true; // overpaid
-  if (status === "paid" && paid < gross - TOLERANCE_CENTS) return true; // paid_by_status_amount_unrecorded
+  if (!absent(deposits) && !(Array.isArray(deposits) && deposits.length === 0)) return null; // R9
+  if (paid > gross + TOLERANCE_CENTS) return true; // R10 overpaid
+  if (status === "paid" && paid < gross - TOLERANCE_CENTS) return true; // R11 paid_by_status_amount_unrecorded
   if ((status === "sent" || status === "overdue") && finite(invoice.amountPaid) && paid > 0 && paid >= gross - TOLERANCE_CENTS) {
-    return true; // reopened_with_full_paid_basis
+    return true; // R12 reopened_with_full_paid_basis
   }
-  if (status === "partial" && paid <= 0) return true; // partial_without_paid_amount
-  const open = status === "paid" ? 0 : Math.max(0, gross - paid);
-  if (invoice.outstandingAmount !== undefined && invoice.outstandingAmount !== null) {
-    if (!finite(invoice.outstandingAmount)) return true; // corrupt cache
-    if (Math.abs(cents(invoice.outstandingAmount) - open) > TOLERANCE_CENTS) return true; // cacheDisagrees
+  if (status === "partial" && paid <= 0) return true; // R13 partial_without_paid_amount
+  const open = status === "paid" ? 0 : Math.max(0, gross - paid); // R14
+  if (finite(invoice.outstandingAmount) && Math.abs(cents(invoice.outstandingAmount) - open) > TOLERANCE_CENTS) {
+    return true; // cacheDisagrees
   }
   return false;
 }
 
 async function diagnoseImportedHistory(client: CareReadClient, read: Read, invoiceId: string): Promise<CareDiagnosis> {
-  const invoice = record(await read(() => client.getInvoice(invoiceId)));
+  const invoice = await readInvoice(client, read, invoiceId);
   const importedAtSet = filled(invoice.importedAt);
   const sourceSet = filled(invoice.source);
 
-  // ERP getHistoricalImportIssuanceIssue → IMPORTED_INVOICE_PROVENANCE_UNRESOLVED.
+  // historicalImportBatchContract.ts:45 getHistoricalImportIssuanceIssue → IMPORTED_INVOICE_PROVENANCE_UNRESOLVED.
+  // The ERP rule needs `importedAt` to be a string; the API turns a Timestamp into one too (publicApi.ts:685).
+  // The finding stated here (imported, no source recorded) holds either way.
   if (!sourceSet && importedAtSet && invoice.documentNumberFinal !== true) {
     return answer("verified", "import_source_identity_missing", "unknown", "keep_record_do_not_reimport", "frihet_support");
   }
   const imported = invoice.source === "historical_import" || importedAtSet;
   if (!imported) return answer("unknown", "no_import_finding", "unknown", "general_help", "frihet_support");
 
-  if (invoice.source === "historical_import" && !(typeof invoice.sourceSystem === "string" && IMPORT_SOURCE_SYSTEMS.has(invoice.sourceSystem))) {
+  // Only a source system that is present and outside the ERP type; an absent one is not a finding.
+  if (invoice.source === "historical_import" && filled(invoice.sourceSystem) && !IMPORT_SOURCE_SYSTEMS.has(invoice.sourceSystem as string)) {
     return answer("verified", "import_source_system_unknown", "unknown", "keep_record_do_not_reimport", "frihet_support");
   }
   if (typeof invoice.status !== "string" || !INVOICE_STATUSES.has(invoice.status)) {

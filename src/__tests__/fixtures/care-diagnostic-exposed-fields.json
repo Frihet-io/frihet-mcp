@@ -1,0 +1,72 @@
+{
+  "purpose": "Fields the Frihet ERP public API returns on the two reads the Care diagnostic makes (src/care-diagnostic.ts). A field not listed here can never be evidence. Pinned by src/__tests__/care-diagnostic.test.ts ('exposed fields').",
+  "erpRepo": "Frihet-io/Frihet-ERP",
+  "erpSha": "f89a5c973e6aa388916169e47027508b39bdcf7e",
+  "invoice": {
+    "route": "GET /v1/invoices/{id}",
+    "projection": "stored_document",
+    "evidence": [
+      "functions/src/publicApi.ts:8594-8613 — GET with a resource id calls getResource and answers { data: singleResult } (no ?fields= is sent by the client)",
+      "functions/src/publicApi.ts:8980-8981 — getResource returns serializeFirestore({ id: doc.id, ...data }) passed through invoiceApiFields: every stored field, no allowlist",
+      "functions/src/publicApi.ts:1056-1059 — invoiceApiFields rewrites only paymentUrl",
+      "functions/src/publicApi.ts:685 serializeFirestore — Timestamps become ISO strings; every key of plain objects and arrays is kept",
+      "functions/src/publicApi.ts:8845 — response boundary: serializeFirestore(result) again, nothing removed",
+      "src/client.ts getInvoice — requestUnwrapped returns body.data"
+    ],
+    "rewritten": [
+      "paymentUrl"
+    ],
+    "typeErased": {
+      "importedAt": "A stored Timestamp and a stored ISO string both arrive as an ISO string (publicApi.ts:685). Every ERP invoice writer at erpSha stores a string (apps/erp/services/dataImportService.ts:1271 and :1408, const now = new Date().toISOString()). The diagnostic only states 'imported, no source recorded', which holds for both types."
+    },
+    "idCaveat": "publicApi.ts:8980 spreads the stored data after id, so a stored `id` field wins over doc.id. The diagnostic stops unless the returned id equals the consented document id.",
+    "fields": {
+      "id": "publicApi.ts:8980 { id: doc.id, ...data }",
+      "status": "apps/erp/lib/accounting/receivableOpenAmount.ts:340; functions/src/rectificativaNumberingAuthority.ts:179",
+      "rectificativa": "receivableOpenAmount.ts:346; rectificativaNumberingAuthority.ts:180",
+      "source": "receivableOpenAmount.ts:237,279,284; rectificativaNumberingAuthority.ts:180; apps/erp/shared/historicalImportBatchContract.ts:48,51",
+      "type": "receivableOpenAmount.ts:236,279; rectificativaNumberingAuthority.ts:180",
+      "originalSaleId": "receivableOpenAmount.ts:237",
+      "paymentMethod": "receivableOpenAmount.ts:276",
+      "documentNature": "apps/erp/shared/rectificativaAuthorityContract.ts:130; rectificativaNumberingAuthority.ts:185",
+      "documentNumberFinal": "rectificativaAuthorityContract.ts:131; historicalImportBatchContract.ts:54",
+      "documentNumber": "rectificativaAuthorityContract.ts:132,136",
+      "documentNatureFinal": "rectificativaAuthorityContract.ts:128",
+      "importedAt": "historicalImportBatchContract.ts:52-53",
+      "sourceSystem": "historicalImportBatchContract.ts:34 (type only; no ERP gate reads it)",
+      "paymentAuthorityVersion": "receivableOpenAmount.ts:355",
+      "items": "receivableOpenAmount.ts:197,251,358,360",
+      "taxRate": "receivableOpenAmount.ts:199,262",
+      "irpfRate": "receivableOpenAmount.ts:200,263",
+      "withholdingRate": "receivableOpenAmount.ts:200,263",
+      "discountRate": "receivableOpenAmount.ts:201,264",
+      "equivalenceSurchargeRate": "receivableOpenAmount.ts:202,265",
+      "pricesIncludeTax": "receivableOpenAmount.ts:203,266",
+      "compoundTaxes": "receivableOpenAmount.ts:208,267",
+      "currency": "receivableOpenAmount.ts:323",
+      "total": "stored total, read instead of the engine recomputation of legacyPaymentSettlement.ts:185 (declared exclusion)",
+      "amountPaid": "receivableOpenAmount.ts:225,360,380; legacyPaymentSettlement.ts:121",
+      "prepayment": "receivableOpenAmount.ts:225,381; legacyPaymentSettlement.ts:121",
+      "outstandingAmount": "receivableOpenAmount.ts:225,360,397",
+      "depositSettlements": "receivableOpenAmount.ts:388"
+    }
+  },
+  "series": {
+    "route": "GET /v1/series",
+    "projection": "allowlist",
+    "evidence": [
+      "functions/src/publicApi.ts:3802-3816 — each row is { id, name, pattern, prefix, purpose, documentFamily } from summarizeWorkspaceSeries",
+      "functions/src/numberingCore.ts:1063-1078 — one row per stored series with an id (first of a duplicated id); no stored series → one default row",
+      "functions/src/numberingCore.ts:1097-1098 — purpose defaults to 'ordinary'; documentFamily only when stored",
+      "functions/src/rectificativaNumberingAuthority.ts:304-308 — the server also needs a unique id, so an id-less or duplicated stored series that this listing drops is refused there too"
+    ],
+    "fields": [
+      "id",
+      "name",
+      "pattern",
+      "prefix",
+      "purpose",
+      "documentFamily"
+    ]
+  }
+}
