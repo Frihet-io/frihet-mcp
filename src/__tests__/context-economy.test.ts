@@ -15,8 +15,12 @@ import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
+import { z } from "zod";
 import type { IFrihetClient } from "../client-interface.js";
 import {
+  DRAFT_DEPENDENT_KEYWORDS,
+  DRAFT_DEPENDENT_KEYWORD_PATTERN,
   compactJsonSchema,
   compactToolDescriptor,
   installContextEconomyToolsList,
@@ -68,7 +72,7 @@ async function surface(composition: McpSurfaceComposition) {
   return connect(server);
 }
 
-const ALLOWED_REMOVALS = new Set(["$schema", "minimum", "maximum", "additionalProperties"]);
+const ALLOWED_REMOVALS = new Set(["$schema", "minimum", "maximum", "additionalProperties", "propertyNames"]);
 
 /**
  * Walk raw and compact in lockstep. Every key present in raw but absent in
@@ -99,6 +103,7 @@ function assertOnlyNeutralRemovals(raw: unknown, compact: unknown, path: string,
     if (key === "minimum") assert.equal(value, -Number.MAX_SAFE_INTEGER, `${path}.minimum`);
     if (key === "maximum") assert.equal(value, Number.MAX_SAFE_INTEGER, `${path}.maximum`);
     if (key === "additionalProperties") assert.deepEqual(value, {}, `${path}.additionalProperties`);
+    if (key === "propertyNames") assert.deepEqual(value, { type: "string" }, `${path}.propertyNames`);
   }
   for (const key of Object.keys(c)) assert.ok(key in raw, `${path}.${key}: key added`);
 }
@@ -165,7 +170,185 @@ test("compactJsonSchema drops only constraint-free constructs", () => {
   );
 });
 
-test("every real tool descriptor differs from the raw SDK output only by neutral removals", async () => {
+test("compactJsonSchema walks $defs, definitions, dependentSchemas and dependencies as name -> schema maps", () => {
+  const body = { type: "object", additionalProperties: {}, properties: { n: { type: "integer", minimum: -Number.MAX_SAFE_INTEGER } } };
+  const compactBody = { type: "object", properties: { n: { type: "integer" } } };
+  for (const keyword of ["$defs", "definitions", "dependentSchemas", "dependencies"]) {
+    const compacted = compactJsonSchema({
+      type: "object",
+      [keyword]: {
+        // Entry NAMES equal to keywords are data and must survive; their VALUES are compacted.
+        // An entry NAMED additionalProperties whose schema is {} is a real entry, not the keyword.
+        additionalProperties: {},
+        minimum: body,
+        plain: body,
+      },
+    }) as Record<string, Record<string, unknown>>;
+    assert.deepEqual(
+      compacted[keyword],
+      { additionalProperties: {}, minimum: compactBody, plain: compactBody },
+      `${keyword} must be walked as a map`,
+    );
+  }
+  // dependencies/dependentRequired also carry property-name arrays: untouched.
+  assert.deepEqual(
+    compactJsonSchema({ dependencies: { a: ["b"] }, dependentRequired: { minimum: ["maximum"] } }),
+    { dependencies: { a: ["b"] }, dependentRequired: { minimum: ["maximum"] } },
+  );
+});
+
+test("draft-keyword ratchet pattern matches each listed keyword and tuple-form items", () => {
+  for (const keyword of [
+    "unevaluatedProperties", "dependentSchemas", "dependentRequired", "minContains", "$anchor", "$dynamicAnchor", "contentSchema",
+    "$ref", "$defs", "definitions", "dependencies", "additionalItems", "prefixItems", "$recursiveRef", "$dynamicRef",
+  ]) {
+    assert.ok((DRAFT_DEPENDENT_KEYWORDS as readonly string[]).includes(keyword), `${keyword} missing from the list`);
+    assert.match(JSON.stringify({ [keyword]: {} }), DRAFT_DEPENDENT_KEYWORD_PATTERN, `${keyword} not detected on the wire`);
+  }
+  // `$` is escaped: "$ref" must not match an unrelated "xref" key, and ordinary keywords stay clean.
+  assert.doesNotMatch(JSON.stringify({ xref: {}, type: "object", properties: { minimum: {} }, items: {} }), DRAFT_DEPENDENT_KEYWORD_PATTERN);
+  assert.match(JSON.stringify({ type: "array", items: [{ type: "string" }] }), DRAFT_DEPENDENT_KEYWORD_PATTERN);
+  assert.match(JSON.stringify({ $id: "#anchor" }), DRAFT_DEPENDENT_KEYWORD_PATTERN);
+});
+
+test("installContextEconomyToolsList throws instead of silently not applying after the first registerTool", async () => {
+  const late = new McpServer({ name: "late", version: "0" });
+  registerAllTools(late, noApi);
+  assert.throws(() => installContextEconomyToolsList(late), /before the first registerTool/u);
+  // Same when the SDK handler was bound by a single registration.
+  const one = new McpServer({ name: "one", version: "0" });
+  one.registerTool("t", { description: "d", inputSchema: {} }, async () => ({ content: [] }));
+  assert.throws(() => installContextEconomyToolsList(one), /before the first registerTool/u);
+  // On time: applies, and a repeat call stays a harmless no-op.
+  const early = new McpServer({ name: "early", version: "0" });
+  installContextEconomyToolsList(early);
+  installContextEconomyToolsList(early);
+  early.registerTool("t", { description: "d", inputSchema: { n: z.number().int() } }, async () => ({ content: [] }));
+  const { client, close } = await connect(early);
+  try {
+    assert.doesNotMatch(JSON.stringify((await client.listTools()).tools), /9007199254740991|draft-07/u);
+  } finally {
+    await close();
+  }
+});
+
+type Schema = Record<string, unknown>;
+const JUNK: unknown[] = [null, 0, 1, -1, 1.5, "", "x", "2026-01-31", true, false, [], [1], {}, { a: "b" }, { "": 1 }];
+const isObj = (v: unknown): v is Schema => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** A plausible instance of the schema (required fields only). */
+function sample(schema: unknown): unknown {
+  if (!isObj(schema)) return {};
+  if (Array.isArray(schema.enum)) return schema.enum[0];
+  if ("const" in schema) return schema.const;
+  if (Array.isArray(schema.anyOf)) return sample(schema.anyOf[0]);
+  const type = Array.isArray(schema.type) ? schema.type[0] : schema.type;
+  if (type === "string") return "a";
+  if (type === "integer" || type === "number") return typeof schema.minimum === "number" ? schema.minimum : 1;
+  if (type === "boolean") return true;
+  if (type === "null") return null;
+  if (type === "array") return [];
+  const out: Schema = {};
+  const props = isObj(schema.properties) ? schema.properties : {};
+  for (const name of Array.isArray(schema.required) ? (schema.required as string[]) : []) out[name] = sample(props[name]);
+  return out;
+}
+
+/** Valid-looking and invalid instances around the schema: junk at every depth, enum members, missing/extra keys. */
+function variants(schema: unknown, depth = 0): unknown[] {
+  const out: unknown[] = [sample(schema), ...JUNK];
+  if (!isObj(schema) || depth > 3) return out;
+  if (Array.isArray(schema.enum)) out.push(...schema.enum, "zzz-not-a-member");
+  const base = sample(schema);
+  if (isObj(schema.properties) && isObj(base)) {
+    for (const [name, child] of Object.entries(schema.properties).slice(0, 12)) {
+      for (const v of variants(child, depth + 1).slice(0, 10)) out.push({ ...base, [name]: v });
+    }
+    for (const name of Object.keys(base)) out.push(Object.fromEntries(Object.entries(base).filter(([k]) => k !== name)));
+    out.push({ ...base, __extra: 1 });
+  }
+  if (isObj(schema.additionalProperties)) {
+    for (const v of variants(schema.additionalProperties, depth + 1).slice(0, 8)) out.push({ k: v }, { "": v });
+  }
+  if (isObj(schema.items)) for (const v of variants(schema.items, depth + 1).slice(0, 8)) out.push([v]);
+  return out;
+}
+
+function distinct(values: unknown[], cap: number): unknown[] {
+  const seen = new Map<string, unknown>();
+  for (const v of values) if (seen.size < cap) seen.set(JSON.stringify(v), v);
+  return [...seen.values()];
+}
+
+test("lossless reductions never fire where they would change validation", () => {
+  const validator = new AjvJsonSchemaValidator();
+  const verdicts = (schema: Schema, instances: unknown[]) => {
+    const validate = validator.getValidator(schema as never);
+    return instances.map((i) => validate(i).valid);
+  };
+  const probe = [null, 0, 1, "a", "b", "zzz", true, [], {}, { a: 1 }];
+  const cases: Array<{ name: string; schema: Schema; kept: Schema }> = [
+    // Deliberate: type stays beside an enum (Gemini-style/strict bridges require it).
+    { name: "string enum keeps its type", schema: { type: "string", enum: ["a", "b"] }, kept: { type: "string", enum: ["a", "b"] } },
+    { name: "enum with a non-string member keeps type", schema: { type: "string", enum: ["a", 1] }, kept: { type: "string", enum: ["a", 1] } },
+    { name: "non-string type next to a string enum is untouched", schema: { type: "integer", enum: ["a"] }, kept: { type: "integer", enum: ["a"] } },
+    { name: "type array is untouched", schema: { type: ["string", "null"], enum: ["a", null] }, kept: { type: ["string", "null"], enum: ["a", null] } },
+    { name: "type without enum is untouched", schema: { type: "string", minLength: 1 }, kept: { type: "string", minLength: 1 } },
+    { name: "vacuous propertyNames dropped", schema: { type: "object", additionalProperties: { type: "number" }, propertyNames: { type: "string" } }, kept: { type: "object", additionalProperties: { type: "number" } } },
+    { name: "propertyNames with extra keywords stays", schema: { type: "object", propertyNames: { type: "string", maxLength: 3 } }, kept: { type: "object", propertyNames: { type: "string", maxLength: 3 } } },
+    { name: "propertyNames with another type stays", schema: { type: "object", propertyNames: { type: "number" } }, kept: { type: "object", propertyNames: { type: "number" } } },
+    { name: "propertyNames with a pattern stays", schema: { type: "object", propertyNames: { pattern: "^a" } }, kept: { type: "object", propertyNames: { pattern: "^a" } } },
+    { name: "not: {} (rejects everything) stays", schema: { not: {} }, kept: { not: {} } },
+    {
+      name: "properties literally named type/enum/propertyNames stay",
+      schema: { type: "object", properties: { type: { type: "string" }, enum: { type: "array" }, propertyNames: { type: "string", enum: ["x"] } } },
+      kept: { type: "object", properties: { type: { type: "string" }, enum: { type: "array" }, propertyNames: { type: "string", enum: ["x"] } } },
+    },
+  ];
+  for (const { name, schema, kept } of cases) {
+    const compact = compactJsonSchema(schema) as Schema;
+    assert.deepEqual(compact, kept, name);
+    const instances = [...probe, { type: "x", enum: [1], propertyNames: "y" }, { abc: 1 }, { abcd: 1 }, { "1": 1 }];
+    assert.deepEqual(verdicts(compact, instances), verdicts(schema, instances), `${name}: validator verdicts differ`);
+  }
+});
+
+test("every registerAllTools tool: before vs after schemas give identical draft-07 Ajv verdicts on probe arguments", async () => {
+  const rawServer = new McpServer({ name: "raw", version: "0" });
+  registerAllTools(rawServer, noApi);
+  const raw = await connect(rawServer);
+  const validator = new AjvJsonSchemaValidator();
+  let valid = 0;
+  let invalid = 0;
+  let recordSchemas = 0;
+  try {
+    const tools = (await raw.client.listTools()).tools;
+    assert.ok(tools.length > 150);
+    for (const tool of tools) {
+      for (const [field, schema] of [["inputSchema", tool.inputSchema], ["outputSchema", tool.outputSchema]] as const) {
+        if (!schema) continue;
+        const compact = compactJsonSchema(schema) as Schema;
+        const before = validator.getValidator(schema as never);
+        const after = validator.getValidator(compact as never);
+        for (const instance of distinct(variants(schema), 600)) {
+          const b = before(instance).valid;
+          assert.equal(after(instance).valid, b, `${tool.name}.${field}: verdict changed for ${JSON.stringify(instance).slice(0, 200)}`);
+          if (b) valid += 1; else invalid += 1;
+        }
+        const text = JSON.stringify(schema);
+        if (text.includes('"propertyNames":{"type":"string"}')) recordSchemas += 1;
+      }
+    }
+  } finally {
+    await raw.close();
+  }
+  // Not vacuous: both verdicts exercised, and the schemas that carry the removed construct were probed.
+  assert.ok(valid > 1_000, `only ${valid} valid probes`);
+  assert.ok(invalid > 5_000, `only ${invalid} invalid probes`);
+  assert.ok(recordSchemas > 10, `record schemas probed: ${recordSchemas}`);
+});
+
+test("every registerAllTools descriptor differs from the raw SDK output only by neutral removals", async () => {
   const rawServer = new McpServer({ name: "raw", version: "0" });
   registerAllTools(rawServer, noApi);
   const compactServer = new McpServer({ name: "compact", version: "0" });
@@ -195,18 +378,24 @@ test("every real tool descriptor differs from the raw SDK output only by neutral
 });
 
 test("general surfaces: no DLP-colliding bounds, no dialect boilerplate, no draft-dependent keywords", async () => {
-  for (const composition of [localMcpSurfaceComposition(false, false, false), remoteMcpSurfaceComposition(false, true, false)]) {
+  for (const composition of [
+    localMcpSurfaceComposition(false, false, false),
+    remoteMcpSurfaceComposition(false, true, false),
+    localMcpSurfaceComposition(false, false, false, false, false, { mcpAppsMode: true }),
+  ]) {
     const { client, close } = await surface(composition);
     try {
       const wire = JSON.stringify((await client.listTools()).tools);
       assert.doesNotMatch(wire, /9007199254740991/u, "±Number.MAX_SAFE_INTEGER collides with card-number DLP detectors");
       assert.doesNotMatch(wire, /json-schema\.org\/draft-07/u);
       assert.doesNotMatch(wire, /"additionalProperties":\{\}/u);
+      assert.doesNotMatch(wire, /"propertyNames":\{"type":"string"\}/u);
+      // Consumer-safety: enums keep their `type` (function-declaration bridges need it).
+      assert.match(wire, /"type":"string","enum":\[/u);
       assert.doesNotMatch(wire, /"execution":\{"taskSupport":"forbidden"\}/u);
       // Dropping $schema is only neutral while no keyword reads differently
-      // between draft-07 and 2020-12. Fail loudly if one ever appears.
-      assert.doesNotMatch(wire, /"(?:\$ref|\$defs|definitions|dependencies|additionalItems|prefixItems|\$recursiveRef|\$dynamicRef)":/u);
-      assert.doesNotMatch(wire, /"items":\[/u);
+      // between draft-07 and 2020-12. Fail if a listed one (or tuple items) appears.
+      assert.doesNotMatch(wire, DRAFT_DEPENDENT_KEYWORD_PATTERN);
     } finally {
       await close();
     }

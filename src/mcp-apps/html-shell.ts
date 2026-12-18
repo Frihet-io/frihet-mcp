@@ -112,7 +112,7 @@ html,body{overflow-x:clip}
 body{margin:0;padding:16px;background:var(--bg-canvas);color:var(--text-primary);font-family:var(--font-sans);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
 .app-shell{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 .app-header,.metric-card,.status-banner,.table-wrapper{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-hairline);border-radius:var(--radius-md)}
-.detail-panel{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-strong);border-radius:var(--radius-lg)}
+.detail-panel{background:var(--bg-surface);color:var(--text-primary);border:1px solid var(--border-strong);border-radius:var(--radius-lg);padding:12px 16px}
 .detail-title-row{display:flex;align-items:center;gap:8px}
 .scirc{flex-shrink:0;vertical-align:middle}
 .badge{display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border-radius:var(--radius-sm);font-size:11px;font-weight:600;white-space:nowrap;background:var(--badge-neutral-bg);color:var(--badge-neutral-fg);border:1px solid var(--border-hairline)}
@@ -121,7 +121,6 @@ body{margin:0;padding:16px;background:var(--bg-canvas);color:var(--text-primary)
 .badge.bad{background:var(--badge-bad-bg);color:var(--badge-bad-fg);border-color:currentColor}
 .empty-state{padding:28px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
 .empty-title{margin:0;font-size:14px;font-weight:600;color:var(--text-primary)}
-.detail-panel{padding:12px 16px}
 .app-header{padding:12px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
 .brand-row{display:flex;align-items:center;gap:12px;min-width:0}
 .brand-mark{width:28px;height:28px;border-radius:50%;background:var(--border-strong);color:var(--bg-surface);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0}
@@ -198,26 +197,26 @@ tbody td{padding:8px 12px;vertical-align:top;font-size:13px}
 (function(){
 "use strict";
 var CFG=${embeddedConfig};
-var loc=CFG.initialLocale,curM=null,selI=-1,chkR=Object.create(null),stF="",clF="",srQ="",rpcN=1,pendingRequests=Object.create(null),brOk=false,lastTr=null,lastId="";
+var loc=CFG.initialLocale,curM=null,selI=-1,chkR=Object.create(null),stF="",clF="",srQ="",rpcN=1,pendingRequests=Object.create(null),brOk=false,lastTr=null,lastId="",gen=0,selId,curK="",seen=Object.create(null),cx=0;
 var D_KEYS=["invoiceId","transactionId","expenseId","itemId"],INV_ST=["","draft","sent","partial","overdue","paid","cancelled"];
 var COPY={
-es:{ld:"Esperando datos autorizados de Frihet…",rf:"Actualizar",at:"Adjuntar al contexto",pv:"Anterior",nx:"Siguiente",cl:"Cerrar detalle",nr:"No hay registros que coincidan con el filtro actual.",ro:"Vista de solo lectura · ninguna acción ejecuta escrituras automáticamente.",dt:"MODO DEMO (fixtures sintéticos)",lt:"API LIVE AUTORIZADA",st:"DATOS DESACTUALIZADOS",ft:"ESTADO FRESCO",ms:"Sin dato",un:"No disponible",cn:"Consulta cancelada por el usuario o el cliente.",ad:"Selección adjuntada al contexto de la conversación (solo lectura).",fb:"Preparar en chat",fs:"Solicitud enviada al chat para revisión antes de confirmar.",re:"No se pudo completar la petición al servidor MCP.",fa:"Todas",fd:"Borrador",fn:"Enviada",fP:"Pago parcial",fo:"Vencida",fp:"Cobrada",fc:"Anulada",fD:"Posibles duplicados",fR:"Sin justificante",sr:"Seleccionar fila",sa:"Seleccionar página",oa:"Abrir en Frihet",ol:"El cliente no permite abrir enlaces externos. URL segura: ",sp:"Buscar…",sP:"Recibiendo entrada…",sI:"Entrada lista",sc:"seleccionadas",cs:"Limpiar selección",rs:"Restablecer filtros",fT:"Sin resultados con los filtros actuales",fB:"Prueba a limpiar la búsqueda o restablecer los filtros activos.",wT:"No hay registros en este espacio de trabajo",wB:"Cuando existan datos autorizados aparecerán aquí en modo de solo lectura."},
-en:{ld:"Waiting for authorized Frihet data…",rf:"Refresh",at:"Attach to context",pv:"Previous",nx:"Next",cl:"Close detail",nr:"No records match the current filter.",ro:"Read-only review surface · rendering and navigation perform zero writes.",dt:"DEMO MODE (synthetic fixtures)",lt:"AUTHORIZED LIVE API",st:"STALE SNAPSHOT",ft:"FRESH STATE",ms:"Missing",un:"Unavailable",cn:"Tool call cancelled by client or operator.",ad:"Selection attached to conversation context (read-only).",fb:"Prepare in chat",fs:"Follow-up prompt sent to chat for explicit confirmation.",re:"Unable to complete the MCP server request.",fa:"All",fd:"Draft",fn:"Sent",fP:"Partial",fo:"Overdue",fp:"Paid",fc:"Cancelled",fD:"Possible duplicates",fR:"Without receipt",sr:"Select row",sa:"Select page",oa:"Open in Frihet",ol:"Host declined opening external link. Safe URL: ",sp:"Search…",sP:"Streaming input…",sI:"Input ready",sc:"selected",cs:"Clear selection",rs:"Reset filters",fT:"No results match the current filters",fB:"Try clearing the search or resetting the active filters.",wT:"No records in this workspace yet",wB:"Authorized records will appear here in read-only mode once available."},
-sv:{ld:"Väntar på auktoriserad data från Frihet…",rf:"Uppdatera",at:"Bifoga till kontext",pv:"Föregående",nx:"Nästa",cl:"Stäng detalj",nr:"Inga poster matchar aktuellt filter.",ro:"Skrivskyddad vy · visning och navigering utför inga ändringar.",dt:"DEMOLÄGE (syntetiska data)",lt:"AUKTORISERAT LIVE-API",st:"INAKTUELL ÖGONBLICKSBILD",ft:"AKTUELL STATUS",ms:"Saknas",un:"Ej tillgänglig",cn:"Verktygsanrop avbrutet av användare eller klient.",ad:"Urval bifogat i konversationskontexten (skrivskyddat).",fb:"Förbered i chatt",fs:"Uppföljningsfråga skickad till chatten för bekräftelse.",re:"Det gick inte att slutföra anropet till MCP-servern.",fa:"Alla",fd:"Utkast",fn:"Skickad",fP:"Delbetald",fo:"Förfallen",fp:"Betald",fc:"Makulerad",fD:"Möjliga dubbletter",fR:"Utan kvitto",sr:"Välj rad",sa:"Välj sida",oa:"Öppna i Frihet",ol:"Klienten nekade extern länk. Säker URL: ",sp:"Sök…",sP:"Strömmar indata…",sI:"Indata klar",sc:"valda",cs:"Rensa urval",rs:"Återställ filter",fT:"Inga resultat matchar aktuella filter",fB:"Försök rensa sökningen eller återställa aktiva filter.",wT:"Inga poster i arbetsytan ännu",wB:"Auktoriserade poster visas här i skrivskyddat läge när de finns."},
-"pt-BR":{rf:"Atualizar",at:"Anexar ao contexto",fb:"Preparar no chat",pv:"Anterior",nx:"Próxima",ms:"Ausente",un:"Indisponível",fd:"Rascunho",fn:"Enviada",fP:"Parcial",fo:"Vencida",fp:"Paga",fc:"Anulada"},
-fr:{rf:"Actualiser",at:"Joindre au contexte",fb:"Préparer dans le chat",pv:"Précédent",nx:"Suivant",ms:"Manquant",un:"Indisponible",fd:"Brouillon",fn:"Envoyée",fP:"Partiel",fo:"En retard",fp:"Payée",fc:"Annulée"},
-de:{rf:"Aktualisieren",at:"Zum Kontext hinzufügen",fb:"Im Chat vorbereiten",pv:"Zurück",nx:"Weiter",ms:"Fehlend",un:"Nicht verfügbar",fd:"Entwurf",fn:"Gesendet",fP:"Teilbezahlt",fo:"Überfällig",fp:"Bezahlt",fc:"Storniert"},
-it:{rf:"Aggiorna",at:"Allega al contesto",fb:"Prepara in chat",pv:"Precedente",nx:"Successivo",ms:"Mancante",un:"Non disponibile",fd:"Bozza",fn:"Inviata",fP:"Parziale",fo:"Scaduta",fp:"Pagata",fc:"Annullata"},
-nb:{rf:"Oppdater",at:"Legg ved kontekst",fb:"Forbered i chat",pv:"Forrige",nx:"Neste",ms:"Mangler",un:"Utilgjengelig",fd:"Utkast",fn:"Sendt",fP:"Delbetalt",fo:"Forfalt",fp:"Betalt",fc:"Annullert"},
-da:{rf:"Opdater",at:"Vedhæft til kontekst",fb:"Forbered i chat",pv:"Forrige",nx:"Næste",ms:"Mangler",un:"Ikke tilgængelig",fd:"Kladde",fn:"Sendt",fP:"Delvist",fo:"Forfalden",fp:"Betalt",fc:"Annulleret"},
-fi:{rf:"Päivitä",at:"Liitä kontekstiin",fb:"Valmistele chatissa",pv:"Edellinen",nx:"Seuraava",ms:"Puuttuu",un:"Ei saatavilla",fd:"Luonnos",fn:"Lähetetty",fP:"Osittain",fo:"Erääntynyt",fp:"Maksettu",fc:"Peruutettu"},
-nl:{rf:"Vernieuwen",at:"Aan context toevoegen",fb:"In chat voorbereiden",pv:"Vorige",nx:"Volgende",ms:"Ontbreekt",un:"Niet beschikbaar",fd:"Concept",fn:"Verzonden",fP:"Deels",fo:"Vervallen",fp:"Betaald",fc:"Geannuleerd"},
-tr:{rf:"Yenile",at:"Bağlama ekle",fb:"Sohbette hazırla",pv:"Önceki",nx:"Sonraki",ms:"Eksik",un:"Kullanılamıyor",fd:"Taslak",fn:"Gönderildi",fP:"Kısmi",fo:"Gecikmiş",fp:"Ödendi",fc:"\\u0130ptal"},
-pl:{rf:"Odśwież",at:"Dołącz do kontekstu",fb:"Przygotuj na czacie",pv:"Poprzednia",nx:"Następna",ms:"Brak",un:"Niedostępne",fd:"Szkic",fn:"Wysłana",fP:"Częściowo",fo:"Zaległa",fp:"Opłacona",fc:"Anulowana"},
-ro:{rf:"Actualizează",at:"Atașează la context",fb:"Pregătește în chat",pv:"Înapoi",nx:"Înainte",ms:"Lipsă",un:"Indisponibil",fd:"Ciornă",fn:"Trimisă",fP:"Parțial",fo:"Restantă",fp:"Plătită",fc:"Anulată"},
-el:{rf:"Ανανέωση",at:"Προσθήκη στο πλαίσιο",fb:"Προετοιμασία στη συνομιλία",pv:"Προηγούμενη",nx:"Επόμενη",ms:"Λείπει",un:"Μη διαθέσιμο",fd:"Πρόχειρο",fn:"Απεσταλμένο",fP:"Μερική",fo:"Ληξιπρόθεσμο",fp:"Εξοφλημένο",fc:"Ακυρωμένο"},
-hu:{rf:"Frissítés",at:"Csatolás kontextushoz",fb:"Előkészítés chaten",pv:"Előző",nx:"Következő",ms:"Hiányzik",un:"Nem elérhető",fd:"Piszkozat",fn:"Elküldve",fP:"Részben",fo:"Lejárt",fp:"Fizetve",fc:"Sztornózva"},
-ja:{rf:"更新",at:"コンテキストに添付",fb:"チャットで準備",pv:"前へ",nx:"次へ",ms:"未入力",un:"利用不可",fd:"下書き",fn:"送信済み",fP:"一部入金",fo:"期限切れ",fp:"入金済み",fc:"取消済み"}
+es:{ld:"Esperando datos autorizados de Frihet…",rf:"Actualizar",at:"Adjuntar al contexto",pv:"Anterior",nx:"Siguiente",cl:"Cerrar detalle",nr:"No hay registros que coincidan con el filtro actual.",ro:"Vista de solo lectura · ninguna acción ejecuta escrituras automáticamente.",dt:"MODO DEMO (fixtures sintéticos)",lt:"API LIVE AUTORIZADA",st:"DATOS DESACTUALIZADOS",ft:"ESTADO FRESCO",cn:"Consulta cancelada por el usuario o el cliente.",ad:"Selección adjuntada al contexto de la conversación (solo lectura).",fb:"Preparar en chat",fs:"Solicitud enviada al chat para revisión antes de confirmar.",re:"No se pudo completar la petición al servidor MCP.",fa:"Todas",fd:"Borrador",fn:"Enviada",fP:"Pago parcial",fo:"Vencida",fp:"Cobrada",fc:"Anulada",fD:"Posibles duplicados",fR:"Sin justificante",sr:"Seleccionar fila",sa:"Seleccionar página",oa:"Abrir en Frihet",ol:"El cliente no permite abrir enlaces externos. URL segura: ",sp:"Buscar…",sP:"Recibiendo entrada…",sI:"Entrada lista",sc:"seleccionadas",nh:"sin mostrar",cs:"Limpiar selección",rs:"Restablecer filtros",fT:"Sin resultados con los filtros actuales",fB:"Prueba a limpiar la búsqueda o restablecer los filtros activos.",wT:"No hay registros en este espacio de trabajo",wB:"Cuando existan datos autorizados aparecerán aquí en modo de solo lectura."},
+en:{ld:"Waiting for authorized Frihet data…",rf:"Refresh",at:"Attach to context",pv:"Previous",nx:"Next",cl:"Close detail",nr:"No records match the current filter.",ro:"Read-only review surface · rendering and navigation perform zero writes.",dt:"DEMO MODE (synthetic fixtures)",lt:"AUTHORIZED LIVE API",st:"STALE SNAPSHOT",ft:"FRESH STATE",cn:"Tool call cancelled by client or operator.",ad:"Selection attached to conversation context (read-only).",fb:"Prepare in chat",fs:"Follow-up prompt sent to chat for explicit confirmation.",re:"Unable to complete the MCP server request.",fa:"All",fd:"Draft",fn:"Sent",fP:"Partial",fo:"Overdue",fp:"Paid",fc:"Cancelled",fD:"Possible duplicates",fR:"Without receipt",sr:"Select row",sa:"Select page",oa:"Open in Frihet",ol:"Host declined opening external link. Safe URL: ",sp:"Search…",sP:"Streaming input…",sI:"Input ready",sc:"selected",nh:"not shown",cs:"Clear selection",rs:"Reset filters",fT:"No results match the current filters",fB:"Try clearing the search or resetting the active filters.",wT:"No records in this workspace yet",wB:"Authorized records will appear here in read-only mode once available."},
+sv:{ld:"Väntar på auktoriserad data från Frihet…",rf:"Uppdatera",at:"Bifoga till kontext",pv:"Föregående",nx:"Nästa",cl:"Stäng detalj",nr:"Inga poster matchar aktuellt filter.",ro:"Skrivskyddad vy · visning och navigering utför inga ändringar.",dt:"DEMOLÄGE (syntetiska data)",lt:"AUKTORISERAT LIVE-API",st:"INAKTUELL ÖGONBLICKSBILD",ft:"AKTUELL STATUS",cn:"Verktygsanrop avbrutet av användare eller klient.",ad:"Urval bifogat i konversationskontexten (skrivskyddat).",fb:"Förbered i chatt",fs:"Uppföljningsfråga skickad till chatten för bekräftelse.",re:"Det gick inte att slutföra anropet till MCP-servern.",fa:"Alla",fd:"Utkast",fn:"Skickad",fP:"Delbetald",fo:"Förfallen",fp:"Betald",fc:"Makulerad",fD:"Möjliga dubbletter",fR:"Utan kvitto",sr:"Välj rad",sa:"Välj sida",oa:"Öppna i Frihet",ol:"Klienten nekade extern länk. Säker URL: ",sp:"Sök…",sP:"Strömmar indata…",sI:"Indata klar",sc:"valda",nh:"visas ej",cs:"Rensa urval",rs:"Återställ filter",fT:"Inga resultat matchar aktuella filter",fB:"Försök rensa sökningen eller återställa aktiva filter.",wT:"Inga poster i arbetsytan ännu",wB:"Auktoriserade poster visas här i skrivskyddat läge när de finns."},
+"pt-BR":{rf:"Atualizar",at:"Anexar ao contexto",fb:"Preparar no chat",pv:"Anterior",nx:"Próxima",fd:"Rascunho",fn:"Enviada",fP:"Parcial",fo:"Vencida",fp:"Paga",fc:"Anulada"},
+fr:{rf:"Actualiser",at:"Joindre au contexte",fb:"Préparer dans le chat",pv:"Précédent",nx:"Suivant",fd:"Brouillon",fn:"Envoyée",fP:"Partiel",fo:"En retard",fp:"Payée",fc:"Annulée"},
+de:{rf:"Aktualisieren",at:"Zum Kontext hinzufügen",fb:"Im Chat vorbereiten",pv:"Zurück",nx:"Weiter",fd:"Entwurf",fn:"Gesendet",fP:"Teilbezahlt",fo:"Überfällig",fp:"Bezahlt",fc:"Storniert"},
+it:{rf:"Aggiorna",at:"Allega al contesto",fb:"Prepara in chat",pv:"Precedente",nx:"Successivo",fd:"Bozza",fn:"Inviata",fP:"Parziale",fo:"Scaduta",fp:"Pagata",fc:"Annullata"},
+nb:{rf:"Oppdater",at:"Legg ved kontekst",fb:"Forbered i chat",pv:"Forrige",nx:"Neste",fd:"Utkast",fn:"Sendt",fP:"Delbetalt",fo:"Forfalt",fp:"Betalt",fc:"Annullert"},
+da:{rf:"Opdater",at:"Vedhæft til kontekst",fb:"Forbered i chat",pv:"Forrige",nx:"Næste",fd:"Kladde",fn:"Sendt",fP:"Delvist",fo:"Forfalden",fp:"Betalt",fc:"Annulleret"},
+fi:{rf:"Päivitä",at:"Liitä kontekstiin",fb:"Valmistele chatissa",pv:"Edellinen",nx:"Seuraava",fd:"Luonnos",fn:"Lähetetty",fP:"Osittain",fo:"Erääntynyt",fp:"Maksettu",fc:"Peruutettu"},
+nl:{rf:"Vernieuwen",at:"Aan context toevoegen",fb:"In chat voorbereiden",pv:"Vorige",nx:"Volgende",fd:"Concept",fn:"Verzonden",fP:"Deels",fo:"Vervallen",fp:"Betaald",fc:"Geannuleerd"},
+tr:{rf:"Yenile",at:"Bağlama ekle",fb:"Sohbette hazırla",pv:"Önceki",nx:"Sonraki",fd:"Taslak",fn:"Gönderildi",fP:"Kısmi",fo:"Gecikmiş",fp:"Ödendi",fc:"\\u0130ptal"},
+pl:{rf:"Odśwież",at:"Dołącz do kontekstu",fb:"Przygotuj na czacie",pv:"Poprzednia",nx:"Następna",fd:"Szkic",fn:"Wysłana",fP:"Częściowo",fo:"Zaległa",fp:"Opłacona",fc:"Anulowana"},
+ro:{rf:"Actualizează",at:"Atașează la context",fb:"Pregătește în chat",pv:"Înapoi",nx:"Înainte",fd:"Ciornă",fn:"Trimisă",fP:"Parțial",fo:"Restantă",fp:"Plătită",fc:"Anulată"},
+el:{rf:"Ανανέωση",at:"Προσθήκη στο πλαίσιο",fb:"Προετοιμασία στη συνομιλία",pv:"Προηγούμενη",nx:"Επόμενη",fd:"Πρόχειρο",fn:"Απεσταλμένο",fP:"Μερική",fo:"Ληξιπρόθεσμο",fp:"Εξοφλημένο",fc:"Ακυρωμένο"},
+hu:{rf:"Frissítés",at:"Csatolás kontextushoz",fb:"Előkészítés chaten",pv:"Előző",nx:"Következő",fd:"Piszkozat",fn:"Elküldve",fP:"Részben",fo:"Lejárt",fp:"Fizetve",fc:"Sztornózva"},
+ja:{rf:"更新",at:"コンテキストに添付",fb:"チャットで準備",pv:"前へ",nx:"次へ",fd:"下書き",fn:"送信済み",fP:"一部入金",fo:"期限切れ",fp:"入金済み",fc:"取消済み"}
 };
 function G(id){return document.getElementById(id);}function T(k){return(COPY[loc]&&COPY[loc][k])||(loc==="es"?COPY.es[k]:COPY.en[k])||COPY.es[k]||k;}function escapeText(v){return String(v==null?"":v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;");}var E=escapeText;function on(el,ev,fn){if(el&&typeof el.addEventListener==="function")el.addEventListener(ev,fn);}function sa(el,k,v){if(el&&typeof el.setAttribute==="function")el.setAttribute(k,v);}function ra(el,k){if(el&&typeof el.removeAttribute==="function")el.removeAttribute(k);}
 function sb(el,busy){
@@ -265,9 +264,18 @@ function vArgs(strip,extra){
   return bArgs(a,strip);
 }
 function cTool(args,el){
-  sb(el,true);
-  return rpc("tools/call",{name:CFG.toolName,arguments:args}).then(onRes).catch(function(){rErr();}).finally(function(){sb(el,false);});
+  var g=++gen;sb(el,true);
+  return rpc("tools/call",{name:CFG.toolName,arguments:args}).then(function(r){if(g===gen)onRes(r);}).catch(function(){g===gen&&rErr();}).finally(function(){sb(el,false);});
 }
+function sy(m,R){
+var d=m.data||{},p=m.pagination||{},K=JSON.stringify([m.query,p.offset,p.limit]),v=Object.create(null);
+if(selI>=0)selI=R.map(function(r){return r&&r.id;}).indexOf(selId);
+curK=K;
+if(m.error)return;
+(d.rows||[]).forEach(function(r){if(r)v[r.id]=r;});
+Object.keys(chkR).forEach(function(k){if(v[k]){chkR[k]=rLbl(v[k]);if(!d.detail||!seen[k])seen[k]=K;}else if(seen[k]===K)delete chkR[k];});
+}
+function ck(id,r){chkR[id]=rLbl(r);seen[id]=curK;}
 function hCtx(ctx){
   if(!ctx||typeof ctx!=="object")return;
   if(ctx.theme==="dark"||ctx.theme==="light")sa(document.documentElement,"data-theme",ctx.theme);
@@ -448,14 +456,15 @@ function uBtns(){
   var sIn=G("search-input"),bRef=G("btn-refresh"),bOpen=G("btn-open-app"),bFol=G("btn-followup"),bAtt=G("btn-attach"),bPrev=G("btn-prev"),bNext=G("btn-next"),chip=G("selection-chip"),bClr=G("btn-clear-selection");
   if(sIn)sIn.placeholder=T("sp");
   bRef.textContent=T("rf");
-  var cnt=cIds().length;
-  if(chip){chip.hidden=cnt===0;chip.textContent=cnt>0?cnt+" "+T("sc"):"";}
+  var cnt=cIds().length,hid=cnt,rows=fRows((curM&&curM.data&&curM.data.rows)||[]);
+  rows.forEach(function(r){if(r&&chkR[r.id])hid--;});
+  if(chip){chip.hidden=cnt===0;chip.textContent=cnt>0?cnt+" "+T("sc")+(hid?" · "+hid+" "+T("nh"):""):"";}
   if(bClr){bClr.hidden=cnt===0;bClr.textContent=T("cs");}
   if(bOpen){bOpen.textContent=T("oa");bOpen.disabled=!(brOk&&Boolean(rUrl()));}
   if(bFol)bFol.textContent=cnt>0?T("fb")+" ("+cnt+")":T("fb");
   bAtt.textContent=cnt>0?T("at")+" ("+cnt+")":T("at");
   bPrev.textContent=T("pv");bNext.textContent=T("nx");
-  var rows=fRows((curM&&curM.data&&curM.data.rows)||[]),hasSel=selI>=0&&selI < rows.length;
+  var hasSel=selI>=0&&selI < rows.length;
   var canAct=Boolean(brOk&&(cnt>0||hasSel||(curM&&curM.data&&curM.data.detail)));
   if(bFol)bFol.disabled=!canAct;
   bAtt.disabled=!canAct;
@@ -467,7 +476,7 @@ function uBtns(){
 }
 function sRow(idx,remote){
   var rows=fRows((curM&&curM.data&&curM.data.rows)||[]);if(idx < 0||idx>=rows.length)return;
-  selI=idx;
+  selI=idx;selId=rows[idx].id;
   var trs=document.querySelectorAll("#table-region tbody tr");
   for(var i=0;i < trs.length;i++)sa(trs[i],"aria-selected",i===idx?"true":"false");
   if(trs[idx]){lastTr=trs[idx];lastId=rows[idx].id||"";}
@@ -502,6 +511,7 @@ function rVM(model){
   var data=model.data||{};
   rCards(Array.isArray(data.cards)?data.cards:[]);
   var cols=Array.isArray(data.columns)?data.columns:[],rows=fRows(Array.isArray(data.rows)?data.rows:[]),reg=G("table-region");
+  sy(model,rows);
   if(rows.length===0){
     if(model.error)reg.innerHTML="";
     else if(stF||clF||String(srQ||"").trim()){
@@ -515,7 +525,7 @@ function rVM(model){
     var th='<th scope="col" class="row-check-col"><input type="checkbox" class="row-check" id="check-all-rows" aria-label="'+E(T("sa"))+'" /></th>'+cols.map(function(c){return '<th scope="col"'+(c.numeric?' class="num"':'')+'>'+E(c.label)+'</th>';}).join("");
     var bd=rows.map(function(r,idx){
       var rId=r&&typeof r.id==="string"?r.id:"";
-      if(rId&&chkR[rId])chkR[rId]=rLbl(r);
+      
       var cc='<td class="row-check-col"><input type="checkbox" class="row-check" data-check-index="'+idx+'"'+(rId&&chkR[rId]?" checked":"")+' aria-label="'+E(T("sr"))+' '+E(rId||String(idx+1))+'" /></td>';
       var prRatio=(r&&typeof r.paidRatio==="number"&&isFinite(r.paidRatio))?r.paidRatio:((r&&r.total&&r.total.kind==="value"&&r.total.amount>0&&r.paidAmount&&r.paidAmount.kind==="value"&&r.paidAmount.amount>0&&r.paidAmount.amount < r.total.amount)?(r.paidAmount.amount/r.total.amount):null);
       var cs=cols.map(function(c){
@@ -535,13 +545,13 @@ function rVM(model){
       if(!bx)return;
       bx.checked=typeof fv==="boolean"?fv:!bx.checked;
       var r=rows[rIdx],rId=r&&typeof r.id==="string"?r.id:"";
-      if(rId){if(bx.checked)chkR[rId]=rLbl(r);else delete chkR[rId];}
+      if(rId){if(bx.checked)ck(rId,r);else delete chkR[rId];}
       syncAll();uBtns();perWS();
     }
     syncAll();
     on(chkAll,"click",function(ev){ev.stopPropagation();});
     on(chkAll,"change",function(){
-      for(var k=0;k < rows.length;k++){var r=rows[k],id=r&&typeof r.id==="string"?r.id:"";if(id){if(chkAll.checked)chkR[id]=rLbl(r);else delete chkR[id];}}
+      for(var k=0;k < rows.length;k++){var r=rows[k],id=r&&typeof r.id==="string"?r.id:"";if(id){if(chkAll.checked)ck(id,r);else delete chkR[id];}}
 for(var m=0;m < boxes.length;m++)boxes[m].checked=chkAll.checked;
 syncAll();uBtns();perWS();
 });
@@ -589,7 +599,7 @@ on(window,"keydown",function(ev){
         if(typeof ev.preventDefault==="function")ev.preventDefault();
         bxs[idx].checked=!bxs[idx].checked;
         var rows=fRows((curM&&curM.data&&curM.data.rows)||[]),r=rows[idx],id=r&&typeof r.id==="string"?r.id:"";
-        if(id){if(bxs[idx].checked)chkR[id]=rLbl(r);else delete chkR[id];}
+        if(id){if(bxs[idx].checked)ck(id,r);else delete chkR[id];}
         uBtns();perWS();
       }
     }
@@ -618,7 +628,7 @@ on(G("btn-next"),"click",function(){
   cTool(bArgs({locale:loc,offset:curM.pagination.offset+curM.pagination.limit,limit:curM.pagination.limit},true),G("btn-next"));
 });
 function bSum(){
-  var ids=cIds(),rows=fRows((curM&&curM.data&&curM.data.rows)||[]),sel=selI>=0&&selI < rows.length?rows[selI]:null,det=curM&&curM.data&&curM.data.detail;
+  var ids=cIds().filter(function(i){return seen[i];}),rows=fRows((curM&&curM.data&&curM.data.rows)||[]),sel=selI>=0&&selI < rows.length?rows[selI]:null,det=curM&&curM.data&&curM.data.detail;
   if(ids.length>0)return "Selected "+ids.length+" record(s) on "+CFG.surface+" (read-only): "+ids.map(function(id){return chkR[id];}).join("; ");
   if(det)return "Selected record: "+det.heading+" (surface="+CFG.surface+", read-only)";
   if(sel)return "Selected row id="+sel.id+" (surface="+CFG.surface+", read-only)";
@@ -654,6 +664,7 @@ on(window,"message",function(event){
   if(msg.method==="ping"&&msg.id!==undefined){postHost({jsonrpc:"2.0",id:msg.id,result:{}});return;}
   if(msg.method==="ui/notifications/host-context-changed"){hCtx(msg.params);return;}
   if(msg.method==="ui/notifications/tool-input-partial"||msg.method==="ui/notifications/tool-input"){
+    if(msg.method==="ui/notifications/tool-input"){gen++;cx=0;}
     if(curM===null){
       var b=G("status-banner");
       if(b){
@@ -667,8 +678,8 @@ on(window,"message",function(event){
     }
     return;
   }
-  if(msg.method==="ui/notifications/tool-result"){onRes(msg.params);return;}
-  if(msg.method==="ui/notifications/tool-cancelled"){sn("warn",T("cn"));return;}
+  if(msg.method==="ui/notifications/tool-result"){if(!cx){gen++;onRes(msg.params);}return;}
+  if(msg.method==="ui/notifications/tool-cancelled"){gen++;cx=1;sn("warn",T("cn"));return;}
 });
 hydWS();
 G("status-banner").textContent=T("ld");

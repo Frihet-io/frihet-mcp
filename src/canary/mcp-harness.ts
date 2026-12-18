@@ -653,16 +653,39 @@ export function assertMcpBaseline(
     throw new Error(`Prompt count drift: actual ${actual.summary.prompts} !== expected ${expected.summary.prompts}`);
   }
 
-  const toolNameSet = new Set<string>();
-  for (const tool of actual.tools) {
-    if (toolNameSet.has(tool.name)) {
-      throw new Error(`Duplicate tool detected in baseline: ${tool.name}`);
+  for (const [side, report] of [["actual", actual], ["expected", expected]] as const) {
+    const seen = new Set<string>();
+    for (const tool of report.tools) {
+      if (seen.has(tool.name)) {
+        throw new Error(`Duplicate tool detected in ${side} baseline: ${tool.name}`);
+      }
+      seen.add(tool.name);
     }
-    toolNameSet.add(tool.name);
+  }
+
+  // A baseline that lost a tool entry but kept its summary counter must not pass.
+  if (expected.tools.length !== expected.summary.totalTools) {
+    throw new Error(`Baseline inconsistent: tools.length ${expected.tools.length} !== summary.totalTools ${expected.summary.totalTools}`);
+  }
+
+  for (const kind of ["resources", "prompts"] as const) {
+    const exp = new Set(expected[kind]);
+    const act = new Set(actual[kind]);
+    const missing = [...exp].filter((n) => !act.has(n));
+    const extra = [...act].filter((n) => !exp.has(n));
+    if (missing.length > 0 || extra.length > 0) {
+      throw new Error(`${kind} drift: missing [${missing.join(", ")}], extra [${extra.join(", ")}]`);
+    }
   }
 
   const actualTools = new Map(actual.tools.map((t) => [t.name, t]));
   const expectedTools = new Map(expected.tools.map((t) => [t.name, t]));
+
+  for (const name of actualTools.keys()) {
+    if (!expectedTools.has(name)) {
+      throw new Error(`Extra tool in actual, absent from baseline: ${name}`);
+    }
+  }
 
   for (const [name, exp] of expectedTools.entries()) {
     const act = actualTools.get(name);
