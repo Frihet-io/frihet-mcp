@@ -28,6 +28,8 @@ export type FirstConnectionState =
   | "workspace_unselected"
   | "empty_workspace_ready"
   | "active_workspace_ready"
+  | "workspace_ready_count_unknown"
+  | "workspace_mismatch"
   | "upstream_unavailable";
 
 export const FIRST_UTILITY_READ_ONLY_TOOL_PRIORITY = [
@@ -43,8 +45,21 @@ export type RecommendedFirstUtilityTool =
 export interface ClaudeFirstConnectionProbe {
   readonly oauthAuthenticated: boolean;
   readonly httpStatus?: number;
+  /**
+   * The probe got no HTTP response at all (DNS/connection failure or timeout).
+   * Any non-nullish value is treated as a temporary outage: with no response,
+   * nothing else about the connection is known.
+   */
+  readonly transportFailure?: "network_error" | "timeout";
   readonly selectedWorkspaceId?: string | null;
+  /**
+   * Workspace the user meant to connect. When present and different from
+   * `selectedWorkspaceId` the diagnosis is `workspace_mismatch`. Identifiers are
+   * only compared, never echoed into the diagnosis.
+   */
+  readonly intendedWorkspaceId?: string | null;
   readonly exposedTools: readonly string[];
+  /** Absent, negative, fractional or non-finite counts mean "unknown", never empty or active. */
   readonly invoiceCount?: number;
   readonly locale?: string;
 }
@@ -57,12 +72,58 @@ export interface ClaudeFirstConnectionDiagnosis {
   readonly authMethod: "oauth";
   readonly recommendedFirstTool: RecommendedFirstUtilityTool | null;
   readonly availableCandidateTools: readonly RecommendedFirstUtilityTool[];
-  readonly workspaceStatus: "unselected" | "empty" | "active" | "unknown";
+  readonly workspaceStatus: "unselected" | "mismatch" | "empty" | "active" | "unknown";
   readonly summary: string;
   readonly recoveryStep: string;
 }
 
-type LocaleDictionary = Record<FirstConnectionState, string>;
+// #352 states added after the 17-locale dictionaries shipped. Only es/en carry copy
+// for them; every other locale falls back to the English text (see `copyFor`).
+type ExtendedState = "workspace_ready_count_unknown" | "workspace_mismatch";
+type LocaleDictionary = Record<Exclude<FirstConnectionState, ExtendedState>, string>;
+type ExtendedDictionary = Record<ExtendedState, string>;
+
+const EXTENDED_STATE_SUMMARY: Record<"es" | "en", ExtendedDictionary> = {
+  es: {
+    workspace_ready_count_unknown:
+      "Tu espacio de trabajo de Frihet está conectado, pero no se pudo comprobar si tiene facturas; no se asume ni vacío ni activo.",
+    workspace_mismatch:
+      "La conexión apunta a un espacio de trabajo de Frihet distinto del que querías usar.",
+  },
+  en: {
+    workspace_ready_count_unknown:
+      "Your Frihet workspace is connected, but whether it has invoices could not be checked; it is treated as neither empty nor active.",
+    workspace_mismatch:
+      "The connection points at a different Frihet workspace than the one you intended to use.",
+  },
+};
+
+const EXTENDED_STATE_RECOVERY: Record<"es" | "en", ExtendedDictionary> = {
+  es: {
+    workspace_ready_count_unknown:
+      "Ejecuta una consulta de solo lectura del contexto de la empresa para ver el estado real antes de proponer ningún cambio.",
+    workspace_mismatch:
+      "No ejecutes herramientas todavía: abre los ajustes del conector de Frihet en Claude y elige el espacio de trabajo correcto; nunca pegues credenciales en el chat.",
+  },
+  en: {
+    workspace_ready_count_unknown:
+      "Run a read-only company-context check to see the real state before proposing any change.",
+    workspace_mismatch:
+      "Do not run tools yet: open the Frihet connector settings in Claude and pick the intended workspace; never paste credentials in the chat.",
+  },
+};
+
+function copyFor(
+  base: Record<ClaudeWorkflowLocale, LocaleDictionary>,
+  extended: Record<"es" | "en", ExtendedDictionary>,
+  locale: ClaudeWorkflowLocale,
+  state: FirstConnectionState,
+): string {
+  if (state === "workspace_ready_count_unknown" || state === "workspace_mismatch") {
+    return extended[locale === "es" ? "es" : "en"][state];
+  }
+  return base[locale][state];
+}
 
 const SUPPORTED_LOCALE_SET: ReadonlySet<string> = new Set(
   SUPPORTED_CLAUDE_WORKFLOW_LOCALES,
@@ -558,9 +619,18 @@ export function normalizeClaudeWorkflowLocale(locale?: string): ClaudeWorkflowLo
   return SUPPORTED_LOCALE_SET.has(base) ? (base as ClaudeWorkflowLocale) : "en";
 }
 
+function trimmedId(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
 function classifyFirstConnectionState(
   probe: ClaudeFirstConnectionProbe,
 ): FirstConnectionState {
+  // No HTTP response at all (network error / timeout): nothing else is known.
+  if (probe.transportFailure !== undefined && probe.transportFailure !== null) {
+    return "upstream_unavailable";
+  }
+
   const status = probe.httpStatus;
   if (
     typeof status === "number" &&
@@ -570,31 +640,35 @@ function classifyFirstConnectionState(
     return "upstream_unavailable";
   }
 
+  // Missing connection vs expired session: the backend gives no discriminator
+  // (the 401 challenge is `error="invalid_token"`, "Missing or invalid access
+  // token", for both), so they stay one state with one recovery.
   if (!probe.oauthAuthenticated || status === 401) {
     return "unauthenticated_oauth";
   }
 
+  // Unverified email vs denied feature: the only backend signals are prose
+  // (`{error:"A verified email address is required"}` on the OAuth callback; tool
+  // 403s are logged as a code-less "forbidden"), not a stable code. One state.
   if (status === 403) {
     return "forbidden_scope_or_admission";
   }
 
-  const workspaceId =
-    typeof probe.selectedWorkspaceId === "string"
-      ? probe.selectedWorkspaceId.trim()
-      : "";
+  const workspaceId = trimmedId(probe.selectedWorkspaceId);
   if (!workspaceId) {
     return "workspace_unselected";
   }
 
-  if (
-    typeof probe.invoiceCount === "number" &&
-    Number.isFinite(probe.invoiceCount) &&
-    probe.invoiceCount <= 0
-  ) {
-    return "empty_workspace_ready";
+  const intendedId = trimmedId(probe.intendedWorkspaceId);
+  if (intendedId && intendedId !== workspaceId) {
+    return "workspace_mismatch";
   }
 
-  return "active_workspace_ready";
+  const count = probe.invoiceCount;
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 0) {
+    return "workspace_ready_count_unknown";
+  }
+  return count === 0 ? "empty_workspace_ready" : "active_workspace_ready";
 }
 
 export function diagnoseClaudeFirstConnection(
@@ -603,7 +677,9 @@ export function diagnoseClaudeFirstConnection(
   const locale = normalizeClaudeWorkflowLocale(probe.locale);
   const state = classifyFirstConnectionState(probe);
   const readyForFirstCall =
-    state === "empty_workspace_ready" || state === "active_workspace_ready";
+    state === "empty_workspace_ready" ||
+    state === "active_workspace_ready" ||
+    state === "workspace_ready_count_unknown";
 
   const exposedSet = new Set(
     Array.isArray(probe.exposedTools)
@@ -624,11 +700,13 @@ export function diagnoseClaudeFirstConnection(
   const workspaceStatus: ClaudeFirstConnectionDiagnosis["workspaceStatus"] =
     state === "workspace_unselected"
       ? "unselected"
-      : state === "empty_workspace_ready"
-        ? "empty"
-        : state === "active_workspace_ready"
-          ? "active"
-          : "unknown";
+      : state === "workspace_mismatch"
+        ? "mismatch"
+        : state === "empty_workspace_ready"
+          ? "empty"
+          : state === "active_workspace_ready"
+            ? "active"
+            : "unknown";
 
   return {
     state,
@@ -639,8 +717,8 @@ export function diagnoseClaudeFirstConnection(
     recommendedFirstTool,
     availableCandidateTools,
     workspaceStatus,
-    summary: CLAUDE_WORKFLOW_COPY[locale][state],
-    recoveryStep: CLAUDE_RECOVERY_STEPS[locale][state],
+    summary: copyFor(CLAUDE_WORKFLOW_COPY, EXTENDED_STATE_SUMMARY, locale, state),
+    recoveryStep: copyFor(CLAUDE_RECOVERY_STEPS, EXTENDED_STATE_RECOVERY, locale, state),
   };
 }
 
