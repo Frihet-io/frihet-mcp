@@ -102,10 +102,7 @@ export const OAUTH_PROVIDER_REVIEW_OPTIONS = {
   // not an authorization boundary.
   scopesSupported: [...OPENAI_REVIEW_OAUTH_SCOPES],
   accessTokenTTL: 3600,
-  // Absolute connection cap (365 d), equal to the Worker's code-exchange
-  // callback value (OAUTH_GRANT_ABSOLUTE_CAP_SECONDS; pinned by a test). The
-  // 30-day idle clock is the renewable backend key, not the grant.
-  refreshTokenTTL: 31_536_000,
+  refreshTokenTTL: 2592000,
   allowPlainPKCE: false,
   resourceMetadata: {
     resource: OPENAI_REVIEW_ORIGIN,

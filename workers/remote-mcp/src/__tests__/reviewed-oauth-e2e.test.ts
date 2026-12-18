@@ -31,10 +31,9 @@ import {
 import { OAuthStateStore } from "../oauth-state-store.ts";
 import {
   OAUTH_GRANT_ABSOLUTE_CAP_SECONDS,
-  renewOAuthApiKeyBestEffort,
-  shouldRenewOAuthApiKey,
+  slideOAuthApiKey,
 } from "../oauth-provisioning.ts";
-import { OAuthTokenFamilyExchange } from "../oauth-token-family.ts";
+import { isOAuthAccessTokenFamilyActive, OAuthTokenFamilyExchange } from "../oauth-token-family.ts";
 
 const PROVIDER_IMPORT_LINE = 'import { WorkerEntrypoint } from "cloudflare:workers";';
 
@@ -220,7 +219,7 @@ type CallbackFactory = (
   options: { props: unknown; grantType?: string },
 ) => Promise<Record<string, unknown>>;
 
-async function harness(callbackFactory?: CallbackFactory) {
+async function harness(callbackFactory?: CallbackFactory, slidingRenewal = false) {
   const { OAuthProvider, getOAuthApi } = await loadLockedProvider();
   const kv = new FakeKv();
   const namespace = new FakeDurableObjectNamespace();
@@ -262,6 +261,7 @@ async function harness(callbackFactory?: CallbackFactory) {
       namespace as unknown as DurableObjectNamespace,
       kv as unknown as KVNamespace,
       OPENAI_REVIEW_OAUTH_RESOURCES,
+      slidingRenewal,
     );
     assert.ok(exchange, "token family guard must engage");
     let settlement: Awaited<ReturnType<OAuthTokenFamilyExchange["settle"]>>;
@@ -364,7 +364,14 @@ async function harness(callbackFactory?: CallbackFactory) {
     return buildOpenAIUserInfo(await helpers.unwrapToken(accessToken));
   }
 
-  return { authorize, token, callMcp, userInfo, kv };
+  /** Durable token-family status as the MCP route sees it. */
+  const familyActive = (accessToken: string) => isOAuthAccessTokenFamilyActive(
+    namespace as unknown as DurableObjectNamespace,
+    new Request(`${OPENAI_REVIEW_ORIGIN}/mcp`, { headers: { Authorization: `Bearer ${accessToken}` } }),
+    USER_ID,
+  );
+
+  return { authorize, token, callMcp, userInfo, kv, familyActive };
 }
 
 for (const resource of OPENAI_REVIEW_OAUTH_RESOURCES) {
@@ -431,10 +438,11 @@ test("a /token resource outside the authorized grant is refused without issuing 
 });
 
 // ---------------------------------------------------------------------------
-// Sliding renewal (W1-W3). The callback below mirrors index.ts
-// createGuardedOpenAIProvider: validate -> reserve -> (refresh only) best-effort
-// renew -> result with refreshTokenTTL ONLY on the code exchange. The renewal
-// leaf itself (renewOAuthApiKeyBestEffort) is the production function.
+// Sliding renewal (W1-W3), flag OAUTH_SLIDING_RENEWAL ON. The callback below
+// mirrors index.ts createGuardedOpenAIProvider: validate (expired key: tombstone
+// the family) -> reserve -> (refresh only) slideOAuthApiKey -> result with
+// refreshTokenTTL ONLY on the code exchange. The renewal step itself
+// (slideOAuthApiKey, with its back-off) is the production function.
 // ---------------------------------------------------------------------------
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -457,24 +465,21 @@ function slidingCallback(
   return async (exchange, options) => {
     const props = options.props as Record<string, unknown> & { apiKeyExpiresAt: string };
     // validateReviewedTokenExchange: an expired/near-expiry key is refused
-    // BEFORE reserve (no lease, no revocation).
+    // BEFORE reserve (no lease); flag ON tombstones the family for cleanup.
     if (Date.parse(props.apiKeyExpiresAt) - Date.now() <= 60_000) {
+      if (options.grantType === "refresh_token" && exchange) await exchange.revoke().catch(() => undefined);
       throw new Error("Reviewed OAuth credential lifetime is invalid");
     }
     if (exchange) await exchange.reserve(options as never, BINDING);
     let nextProps = props;
     let ttl = 3600;
-    if (
-      options.grantType === "refresh_token"
-      && exchange
-      && shouldRenewOAuthApiKey(props.apiKeyExpiresAt, exchange.grantExpiryMs)
-    ) {
-      const renewed = await renewOAuthApiKeyBestEffort(
+    if (options.grantType === "refresh_token" && exchange) {
+      nextProps = await slideOAuthApiKey(
         { FRIHET_OAUTH_API_KEY: SERVICE_SECRET, FRIHET_API_BASE: "https://api.frihet.io" },
         BINDING,
-        props.apiKeyExpiresAt,
+        props,
+        exchange.grantExpiryMs,
       );
-      if (renewed) nextProps = { ...props, apiKeyExpiresAt: renewed };
     }
     ttl = Math.min(3600, Math.floor((Date.parse(nextProps.apiKeyExpiresAt) - Date.now()) / 1000) - 60);
     return {
@@ -519,7 +524,7 @@ test("sliding window: refreshing daily for 45 days stays valid and renews the ke
   let now = t0;
   context.mock.method(Date, "now", () => now);
   const calls: AuthorityCall[] = [];
-  const h = await harness(slidingCallback(context, okRenewal, calls));
+  const h = await harness(slidingCallback(context, okRenewal, calls), true);
   const { clientId, first } = await exchangeCode(h);
   let refreshToken = first.body.refresh_token;
   for (let day = 1; day <= 45; day += 1) {
@@ -536,18 +541,24 @@ test("sliding window: refreshing daily for 45 days stays valid and renews the ke
   assert.equal(api.status, 200, "the connection still works at day 45");
 });
 
-test("sliding window: more than 30 days idle fails because the key expired, with no renewal and no revocation call", async (context) => {
+test("sliding window: more than 30 days idle fails because the key expired, never renews, and tombstones the family", async (context) => {
   const t0 = Date.now();
   let now = t0;
   context.mock.method(Date, "now", () => now);
   const calls: AuthorityCall[] = [];
-  const h = await harness(slidingCallback(context, okRenewal, calls));
+  const h = await harness(slidingCallback(context, okRenewal, calls), true);
   const { clientId, first } = await exchangeCode(h);
   now = t0 + 31 * DAY_MS;
+  assert.equal(await h.familyActive(String(first.body.access_token)), true, "the 365-day family outlives the key");
   const idle = await h.token(refreshForm(clientId, first.body.refresh_token));
-  assert.notEqual(idle.settlement.response.status, 200);
-  assert.equal(idle.settlement.revokeGrant, false, "fails before reserve: no lease, no revocation");
-  assert.equal(calls.length, 0, "an expired key is never resurrected, and nothing (renew or DELETE) was called");
+  assert.equal(idle.settlement.response.status, 400);
+  assert.equal(idle.body.error, "invalid_grant");
+  assert.equal(calls.length, 0, "an expired key is never resurrected (no PATCH); cleanup runs later from the DO outbox");
+  assert.equal(
+    await h.familyActive(String(first.body.access_token)),
+    false,
+    "the dead connection's family is tombstoned; its outbox revokes the grant and key",
+  );
 });
 
 for (const [label, authority] of [
@@ -570,7 +581,7 @@ for (const [label, authority] of [
     let now = t0;
     context.mock.method(Date, "now", () => now);
     const calls: AuthorityCall[] = [];
-    const h = await harness(slidingCallback(context, authority, calls));
+    const h = await harness(slidingCallback(context, authority, calls), true);
     const { clientId, first } = await exchangeCode(h);
     now = t0 + 2 * DAY_MS;
     const result = await h.token(refreshForm(clientId, first.body.refresh_token));
@@ -590,7 +601,7 @@ test("a replayed refresh token never reaches the renewal authority and still rev
   let now = t0;
   context.mock.method(Date, "now", () => now);
   const calls: AuthorityCall[] = [];
-  const h = await harness(slidingCallback(context, okRenewal, calls));
+  const h = await harness(slidingCallback(context, okRenewal, calls), true);
   const { clientId, first } = await exchangeCode(h);
   now = t0 + 2 * DAY_MS; // key now below the renewal threshold
   const spent = first.body.refresh_token;
@@ -625,7 +636,7 @@ test("library 0.3.0 pins: a refresh that returns refreshTokenTTL is invalid_requ
   assert.equal(refused.settlement.response.status, 400);
 
   // Right shape: grant expiry is the cap, set once at the code exchange.
-  const good = await harness(slidingCallback(context, okRenewal, []));
+  const good = await harness(slidingCallback(context, okRenewal, []), true);
   await exchangeCode(good);
   const grants = [...good.kv.values].filter(([key]) => key.startsWith("grant:"));
   assert.equal(grants.length, 1);

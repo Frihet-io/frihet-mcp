@@ -5,6 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import { boundOAuthProfile, resolveWorkerAccessProfile } from "../oauth-profile.ts";
 import { claudePublicSurface } from "../claude-public-surface.ts";
+import { isOAuthSlidingRenewalEnabled } from "../oauth-sliding-renewal.ts";
 import { resolveToolMode } from "../../../../src/tool-exposure.ts";
 
 // index.ts cannot be imported here — it pulls Cloudflare/OAuth/DO bindings the
@@ -81,6 +82,8 @@ function publicWorkerRequest(pathname, method, mode = "true", origin = "https://
     OPENAI_CSP: "default-src 'none'",
     OPENAI_SUPPORT_HTML: "<main>reviewed support fixture</main>",
     OPENAI_PRIVACY_HTML: "<main>reviewed privacy fixture</main>",
+    OPENAI_PRIVACY_HTML_SLIDING: "<main>reviewed privacy sliding fixture</main>",
+    isOAuthSlidingRenewalEnabled,
     LLMS_FULL_TXT: fullReference,
     isMcpRouteConfusion: () => false,
     isOpenApiLookalikePath: () => false,
@@ -295,11 +298,6 @@ test("Claude public routes use their own descriptor and fail closed before provi
     assert.equal((await request(path, "POST")).status, 405, path);
   }
   assert.match(await (await request("/privacy")).text(), /Anthropic receives the MCP tool inputs and results/u);
-  for (const path of ["/privacy", "/support"]) {
-    const html = await (await request(path)).text();
-    assert.match(html, /Access expires after about 30 days without use, and no later than 365 days after you connect/u, path);
-    assert.doesNotMatch(html, /expire within 30 days/u, path);
-  }
   for (const path of ["/openapi.json", "/agents.json", "/llms-full.txt", "/releases.json", "/favicon.ico", "/privacy/other", "/api/v1/invoices"]) {
     for (const method of ["GET", "HEAD", "OPTIONS", "POST"]) {
       assert.equal((await request(path, method)).status, 404, `${method} ${path}`);

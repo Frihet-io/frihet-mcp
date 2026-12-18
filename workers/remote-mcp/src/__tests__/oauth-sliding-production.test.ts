@@ -52,15 +52,19 @@ const props = (keyRemainingMs: number) => ({
   oauthAudience: `${CLAUDE_ORIGIN}/mcp`,
 });
 
-/** Builds the real guarded provider for one /token request and returns its callback. */
-async function guardedCallback(
+/** `sliding: null` = OAUTH_SLIDING_RENEWAL absent from env; omitted = "true". */
+type GuardedOptions = { sliding?: string | null; doPaths?: string[] };
+
+function tokenEnv(
   grantType: "refresh_token" | "authorization_code",
   grant: { expiresAt?: number },
-  begin: Record<string, unknown> = { outcome: "started", leaseId: CORRELATION },
-): Promise<Callback> {
-  const hash = await sha256(CREDENTIAL);
+  hash: string,
+  begin: Record<string, unknown>,
+  { sliding = "true", doPaths = [] }: GuardedOptions,
+) {
   let begins = 0;
-  const env = {
+  return {
+    ...(sliding === null ? {} : { OAUTH_SLIDING_RENEWAL: sliding }),
     FRIHET_OPENAI_MODE: "false",
     FRIHET_CLAUDE_MODE: "true",
     FRIHET_API_BASE: "https://api.frihet.io/v1",
@@ -80,6 +84,8 @@ async function guardedCallback(
       get: () => ({
         fetch: async (url: string) => {
           const path = new URL(url).pathname;
+          doPaths.push(path);
+          if (path === "/token-family/revoke") return Response.json({ outcome: "revoked" });
           if (path === "/token-family/begin") {
             // First begin of a brand-new family is "missing" (code exchange).
             if (grantType === "authorization_code" && ++begins === 1) return Response.json({ outcome: "missing" });
@@ -90,14 +96,28 @@ async function guardedCallback(
       }),
     },
   };
+}
+
+function tokenRequest(grantType: "refresh_token" | "authorization_code"): Request {
   const form = new URLSearchParams({
     grant_type: grantType, client_id: "synthetic-client", resource: `${CLAUDE_ORIGIN}/mcp`,
     ...(grantType === "refresh_token" ? { refresh_token: CREDENTIAL } : {
       code: CREDENTIAL, redirect_uri: "https://claude.ai/api/mcp/auth_callback", code_verifier: "v".repeat(64),
     }),
   });
+  return new Request(`${CLAUDE_ORIGIN}/token`, { method: "POST", body: form });
+}
+
+/** Builds the real guarded provider for one /token request and returns its callback. */
+async function guardedCallback(
+  grantType: "refresh_token" | "authorization_code",
+  grant: { expiresAt?: number },
+  begin: Record<string, unknown> = { outcome: "started", leaseId: CORRELATION },
+  guarded: GuardedOptions = {},
+): Promise<Callback> {
+  const env = tokenEnv(grantType, grant, await sha256(CREDENTIAL), begin, guarded);
   const response = await production.default.fetch(
-    new Request(`${CLAUDE_ORIGIN}/token`, { method: "POST", body: form }),
+    tokenRequest(grantType),
     env,
     { waitUntil() {}, passThroughOnException() {} },
   );
@@ -180,18 +200,25 @@ for (const [label, answer, expectLog] of [
   ["a timeout", async () => { throw new DOMException("t", "TimeoutError"); }, /"reason":"TimeoutError"/u],
   ["an unparseable 200", async () => new Response("<html>", { status: 200 }), /"reason":"SyntaxError"/u],
 ] as const) {
-  test(`production refresh survives ${label}: current props returned, no throw, observable log without secrets`, async (context) => {
+  test(`production refresh survives ${label}: current key kept, 24 h back-off persisted, no throw, observable log without secrets`, async (context) => {
+    const now = Date.now();
+    context.mock.method(Date, "now", () => now);
     const logged = context.mock.method(console, "error", () => {});
     const calls = mockAuthority(context, answer);
     const callback = await guardedCallback("refresh_token", { expiresAt: grantSecs(300) });
     const options = exchangeOptions("refresh_token", 20 * DAY_MS);
-    const result = await callback(options) as { newProps: { apiKeyExpiresAt: string } };
+    const result = await callback(options) as {
+      newProps: { apiKeyExpiresAt: string; renewalBackoffUntil?: number };
+      accessTokenProps: { renewalBackoffUntil?: number };
+    };
     assert.equal(calls.length, 1);
     assert.equal(result.newProps.apiKeyExpiresAt, options.props.apiKeyExpiresAt);
+    assert.equal(result.newProps.renewalBackoffUntil, now + DAY_MS, "transient: retry in 24 h, not on the next refresh");
+    assert.equal(result.accessTokenProps.renewalBackoffUntil, result.newProps.renewalBackoffUntil);
     assert.equal("refreshTokenTTL" in result, false);
     const lines = logged.mock.calls.map((call) => String(call.arguments[0])).filter((line) => line.includes("oauth-renewal"));
     assert.equal(lines.length, 1, lines.join("\n"));
-    assert.match(lines[0], /"outcome":"failed"/u);
+    assert.match(lines[0], /"outcome":"transient"/u);
     assert.match(lines[0], expectLog);
     assert.ok(!lines[0].includes(KEY_ID) && !lines[0].includes("c".repeat(40)) && !lines[0].includes("fri_"), "no key id, secret or credential");
   });
@@ -210,4 +237,99 @@ test("production replayed refresh is rejected before any renewal", async (contex
   const callback = await guardedCallback("refresh_token", { expiresAt: grantSecs(300) }, { outcome: "replay" });
   await assert.rejects(async () => callback(exchangeOptions("refresh_token", 20 * DAY_MS)));
   assert.equal(calls.length, 0, "a replay never reaches the authority");
+});
+
+test("production refresh: a 409 rejection backs off for the rest of that key's life", async (context) => {
+  context.mock.method(console, "error", () => {});
+  const calls = mockAuthority(context, async () => Response.json({ code: "OAUTH_KEY_NOT_RENEWABLE" }, { status: 409 }));
+  const callback = await guardedCallback("refresh_token", { expiresAt: grantSecs(300) });
+  const options = exchangeOptions("refresh_token", 20 * DAY_MS);
+  const result = await callback(options) as { newProps: { apiKeyExpiresAt: string; renewalBackoffUntil?: number } };
+  assert.equal(calls.length, 1);
+  assert.equal(result.newProps.renewalBackoffUntil, Date.parse(options.props.apiKeyExpiresAt));
+});
+
+test("production refresh honours a persisted back-off: no PATCH, props untouched", async (context) => {
+  const calls = mockAuthority(context, renewedBody(30));
+  const callback = await guardedCallback("refresh_token", { expiresAt: grantSecs(300) });
+  const options = exchangeOptions("refresh_token", 20 * DAY_MS);
+  const backedOff = { ...options, props: { ...options.props, renewalBackoffUntil: Date.now() + DAY_MS } };
+  const result = await callback(backedOff) as { newProps: Record<string, unknown> };
+  assert.equal(calls.length, 0);
+  assert.deepEqual(result.newProps, backedOff.props);
+});
+
+for (const sliding of [null, "false", "0", "yes"]) {
+  test(`flag OFF (${String(sliding)}): refresh never calls the authority and code exchange keeps the key-bound grant`, async (context) => {
+    const calls = mockAuthority(context, renewedBody(30));
+    const refresh = await guardedCallback("refresh_token", { expiresAt: grantSecs(300) }, undefined, { sliding });
+    const options = exchangeOptions("refresh_token", 20 * DAY_MS);
+    const result = await refresh(options) as { newProps: Record<string, unknown>; accessTokenTTL: number };
+    assert.equal(calls.length, 0, "no PATCH with the flag off");
+    assert.deepEqual(result.newProps, options.props, "props byte-identical: no back-off field");
+    assert.equal("refreshTokenTTL" in result, false);
+
+    const code = await guardedCallback("authorization_code", {}, undefined, { sliding });
+    const keyRemainingMs = 30 * DAY_MS - 5 * 60_000;
+    const exchanged = await code(exchangeOptions("authorization_code", keyRemainingMs)) as { refreshTokenTTL?: number };
+    const expected = Math.floor(keyRemainingMs / 1000) - 60;
+    assert.ok(
+      exchanged.refreshTokenTTL !== undefined && Math.abs(exchanged.refreshTokenTTL - expected) <= 1,
+      `main lifetime: grant ends with its key (${exchanged.refreshTokenTTL} vs ${expected})`,
+    );
+    assert.equal(calls.length, 0);
+  });
+}
+
+for (const [sliding, revokes] of [["true", true], [null, false]] as const) {
+  test(`expired key, flag ${sliding ?? "OFF"}: the refresh is refused before reserve${revokes ? " and the family is tombstoned for cleanup" : " and nothing is revoked (main)"}`, async (context) => {
+    const calls = mockAuthority(context, renewedBody(30));
+    const doPaths: string[] = [];
+    const callback = await guardedCallback("refresh_token", { expiresAt: grantSecs(300) }, undefined, { sliding, doPaths });
+    doPaths.length = 0;
+    await assert.rejects(async () => callback(exchangeOptions("refresh_token", 30_000)), /credential lifetime is invalid/u);
+    assert.equal(calls.length, 0, "never renews a dead key");
+    assert.equal(doPaths.includes("/token-family/begin"), false, "no lease");
+    assert.equal(doPaths.includes("/token-family/revoke"), revokes);
+  });
+}
+
+for (const sliding of ["true", null]) {
+  test(`LOW-3: once the key has expired the client gets a clean 400 invalid_grant re-auth signal (flag ${sliding ?? "OFF"})`, async (context) => {
+    mockAuthority(context, renewedBody(30));
+    const doPaths: string[] = [];
+    const env = tokenEnv("refresh_token", { expiresAt: grantSecs(300) }, await sha256(CREDENTIAL), { outcome: "started", leaseId: CORRELATION }, { sliding, doPaths });
+    const hooks = globalThis as unknown as { __recordedOAuthProviderFetch?: (options: Recorded) => Promise<Response> };
+    hooks.__recordedOAuthProviderFetch = async (options) => {
+      await options.tokenExchangeCallback!(exchangeOptions("refresh_token", 30_000));
+      return new Response(null, { status: 204 });
+    };
+    try {
+      const response = await production.default.fetch(tokenRequest("refresh_token"), env, { waitUntil() {}, passThroughOnException() {} });
+      assert.equal(response.status, 400, "never a 5xx that clients retry in a loop");
+      assert.deepEqual(await response.json(), {
+        error: "invalid_grant",
+        error_description: "OAuth token rotation failed closed; reconnect Frihet.",
+      });
+      assert.equal(response.headers.get("Cache-Control"), "no-store");
+      assert.equal(doPaths.includes("/token-family/revoke"), sliding === "true");
+    } finally {
+      delete hooks.__recordedOAuthProviderFetch;
+    }
+  });
+}
+
+test("pre-flag connection: a grant that ends with its key is never renewed, and dies at its original horizon with the same re-auth signal", async (context) => {
+  // A grant made with the flag OFF expires ~60 s before its key (main's
+  // refreshTokenTTL = key lifetime). Turning the flag on does not extend it:
+  // the gate needs the grant to cover 31 days. The user reconnects once, within
+  // 30 days of their original connection, and the NEW grant is renewable.
+  const calls = mockAuthority(context, renewedBody(30));
+  for (const keyRemainingDays of [20, 5, 1]) {
+    const callback = await guardedCallback("refresh_token", { expiresAt: grantSecs(keyRemainingDays) - 60 });
+    const options = exchangeOptions("refresh_token", keyRemainingDays * DAY_MS);
+    const result = await callback(options) as { newProps: Record<string, unknown> };
+    assert.deepEqual(result.newProps, options.props, `${keyRemainingDays} d left: no renewal, no back-off`);
+  }
+  assert.equal(calls.length, 0);
 });

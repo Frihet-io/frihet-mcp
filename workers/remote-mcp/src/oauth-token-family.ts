@@ -8,10 +8,12 @@ import type {
   OAuthTokenKind,
 } from "./oauth-state-store.js";
 
-// Absolute connection cap (see OAUTH_GRANT_ABSOLUTE_CAP_SECONDS). The code
-// exchange grant has no expiresAt yet, so a new family falls back to it; the
-// state store bounds init to <= 366 days. Idle expiry is the sliding ERP key.
-const REFRESH_TOKEN_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+// Flag OAUTH_SLIDING_RENEWAL ON: the absolute connection cap (see
+// OAUTH_GRANT_ABSOLUTE_CAP_SECONDS). The code exchange grant has no expiresAt
+// yet, so a new family falls back to it; the state store bounds init to
+// <= 366 days. Idle expiry is the sliding ERP key.
+const SLIDING_REFRESH_TOKEN_TTL_MS = 365 * 24 * 60 * 60 * 1000;
 const MAX_TOKEN_RESPONSE_BYTES = 16 * 1024;
 const INTERNAL_ORIGIN = "https://oauth-state.internal";
 const REVIEWED_SCOPE = OPENAI_REVIEW_OAUTH_SCOPES.join(" ");
@@ -327,13 +329,13 @@ function isSha256(value: unknown): value is string {
   return typeof value === "string" && /^[a-f0-9]{64}$/u.test(value);
 }
 
-function expiryFromGrant(record: OAuthGrantRecord | null): number {
+function expiryFromGrant(record: OAuthGrantRecord | null, fallbackTtlMs: number): number {
   const expiresAt = record?.expiresAt;
   if (typeof expiresAt === "number" && Number.isSafeInteger(expiresAt)) {
     const millis = expiresAt * 1000;
     if (millis > Date.now()) return millis;
   }
-  return Date.now() + REFRESH_TOKEN_TTL_MS;
+  return Date.now() + fallbackTtlMs;
 }
 
 /**
@@ -358,6 +360,8 @@ export class OAuthTokenFamilyExchange {
   /** Grant resource read in reserve(); settle() requires the response to echo it. */
   private grantResource?: unknown;
   private grantExpiresAtMs?: number;
+  /** New-family expiry when the grant has none yet (code exchange). */
+  private readonly familyFallbackTtlMs: number;
 
   private constructor(
     kind: OAuthTokenKind,
@@ -365,7 +369,9 @@ export class OAuthTokenFamilyExchange {
     namespace: DurableObjectNamespace,
     oauthKv: KVNamespace,
     acceptedResources: readonly string[],
+    slidingRenewal: boolean,
   ) {
+    this.familyFallbackTtlMs = slidingRenewal ? SLIDING_REFRESH_TOKEN_TTL_MS : REFRESH_TOKEN_TTL_MS;
     this.kind = kind;
     this.credential = credential;
     this.namespace = namespace;
@@ -380,15 +386,21 @@ export class OAuthTokenFamilyExchange {
    * (OPENAI_REVIEW_OAUTH_RESOURCES, passed in by index.ts so this module keeps
    * no value imports). A missing or empty set throws instead of returning
    * undefined, because undefined would let the provider answer unguarded.
+   * `slidingRenewal` (flag OAUTH_SLIDING_RENEWAL, required so no caller can
+   * forget it) selects the new-family fallback: 30 days OFF, 365 days ON.
    */
   static fromForm(
     form: URLSearchParams,
     namespace: DurableObjectNamespace,
     oauthKv: KVNamespace,
     acceptedResources: readonly string[],
+    slidingRenewal: boolean,
   ): OAuthTokenFamilyExchange | undefined {
     if (!Array.isArray(acceptedResources) || acceptedResources.length === 0) {
       throw new TypeError("OAuth token family requires the reviewed resource set");
+    }
+    if (typeof slidingRenewal !== "boolean") {
+      throw new TypeError("OAuth token family requires the sliding-renewal flag");
     }
     const grantType = form.get("grant_type");
     const kind = grantType === "authorization_code"
@@ -401,7 +413,7 @@ export class OAuthTokenFamilyExchange {
     if (!raw) return undefined;
     const credential = parseStructuredOAuthCredential(raw);
     return credential
-      ? new OAuthTokenFamilyExchange(kind, credential, namespace, oauthKv, acceptedResources)
+      ? new OAuthTokenFamilyExchange(kind, credential, namespace, oauthKv, acceptedResources, slidingRenewal)
       : undefined;
   }
 
@@ -465,7 +477,7 @@ export class OAuthTokenFamilyExchange {
     this.storedApiKeyBinding = apiKeyBinding;
     if (check.outcome === "missing") {
       await initializeOAuthTokenFamily(this.namespace, this.credential.userId, this.credential.grantId, {
-        currentKind: this.kind, currentHash: familyHash, expiresAtMs: expiryFromGrant(grant), apiKeyBinding,
+        currentKind: this.kind, currentHash: familyHash, expiresAtMs: expiryFromGrant(grant, this.familyFallbackTtlMs), apiKeyBinding,
       });
     }
     const revokedBinding = await this.revoke();
@@ -531,7 +543,7 @@ export class OAuthTokenFamilyExchange {
           {
             currentKind: this.kind,
             currentHash: familyHash,
-            expiresAtMs: expiryFromGrant(grant),
+            expiresAtMs: expiryFromGrant(grant, this.familyFallbackTtlMs),
             apiKeyBinding,
           },
         );
@@ -551,7 +563,7 @@ export class OAuthTokenFamilyExchange {
           {
             currentKind: this.kind,
             currentHash: familyHash,
-            expiresAtMs: expiryFromGrant(grant),
+            expiresAtMs: expiryFromGrant(grant, this.familyFallbackTtlMs),
             apiKeyBinding,
           },
         );
@@ -572,7 +584,7 @@ export class OAuthTokenFamilyExchange {
           {
             currentKind: this.kind,
             currentHash: familyHash,
-            expiresAtMs: expiryFromGrant(grant),
+            expiresAtMs: expiryFromGrant(grant, this.familyFallbackTtlMs),
             apiKeyBinding,
           },
         );

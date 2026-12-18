@@ -1164,12 +1164,50 @@ test("token family supersede rejects another identity and malformed bodies witho
   assert.equal(state.storage.values.has("oauth_token_family_cleanup"), false);
 });
 
-test("grant replacement: a retried commit keeps the outbox past 31 days (sliding keys renew), and the 366-day horizon ends it without another hand-off", async (context) => {
+test("grant replacement: a retried commit keeps the outbox, and the horizon ends it without another hand-off", async (context) => {
   const t0 = 1_800_000_000_000;
   let now = t0;
   context.mock.method(Date, "now", () => now);
   let handOffs = 0;
   const { store, state } = makeStore({
+    cleanupAuthorities: {
+      ...SUCCESSFUL_CLEANUP,
+      async supersedeGrant(): Promise<boolean> {
+        handOffs += 1;
+        return false;
+      },
+    },
+  });
+  const logged = context.mock.method(console, "error", () => {});
+  assert.equal(await putState(store, "{}"), 204);
+  const reserved = await stateJson(store, "/reserve");
+  await stateJson(store, "/attempt", { leaseId: reserved.leaseId, uid: "firebase-user", reconciled: [] });
+  const commit = { leaseId: reserved.leaseId, replacedGrantIds: ["a".repeat(16), "a".repeat(16)] };
+  assert.equal((await stateJson(store, "/commit", commit)).outcome, "committed");
+  await store.alarm();
+  const afterOneAttempt = state.storage.values.get("oauth_grant_replacement");
+  assert.deepEqual((afterOneAttempt as { grantIds: string[] }).grantIds, ["a".repeat(16)], "deduplicated");
+  assert.equal((await stateJson(store, "/commit", commit)).outcome, "committed");
+  assert.deepEqual(state.storage.values.get("oauth_grant_replacement"), afterOneAttempt);
+
+  now = t0 + 31 * 24 * 60 * 60 * 1000;
+  await store.alarm();
+  assert.equal(handOffs, 1, "no hand-off past the horizon");
+  assert.equal(state.storage.values.has("oauth_grant_replacement"), false);
+  const lines = logged.mock.calls.map((call) => String(call.arguments[0]));
+  assert.ok(lines.some((line) => line.includes("\"outcome\":\"abandoned\"")), lines.join("\n"));
+  assert.ok(lines.every((line) => !line.includes("a".repeat(16)) && !line.includes("firebase-user")));
+  await store.alarm();
+  assert.equal(state.storage.values.size, 0);
+});
+
+test("flag ON: grant replacement keeps the outbox past 31 days (sliding keys renew), and the 365-day horizon ends it without another hand-off", async (context) => {
+  const t0 = 1_800_000_000_000;
+  let now = t0;
+  context.mock.method(Date, "now", () => now);
+  let handOffs = 0;
+  const { store, state } = makeStore({
+    env: { OAUTH_SLIDING_RENEWAL: "true" } as never,
     cleanupAuthorities: {
       ...SUCCESSFUL_CLEANUP,
       async supersedeGrant(): Promise<boolean> {
@@ -1200,9 +1238,12 @@ test("grant replacement: a retried commit keeps the outbox past 31 days (sliding
   await store.alarm();
   assert.equal(handOffs, 3, "and at day 200");
 
-  now = t0 + 366 * 24 * 60 * 60 * 1000;
+  now = t0 + 365 * 24 * 60 * 60 * 1000 - 1;
   await store.alarm();
-  assert.equal(handOffs, 3, "no hand-off past the absolute-cap horizon");
+  assert.equal(handOffs, 4, "still retried just before the 365-day horizon");
+  now = t0 + 365 * 24 * 60 * 60 * 1000;
+  await store.alarm();
+  assert.equal(handOffs, 4, "no hand-off at or past the absolute-cap horizon");
   assert.equal(state.storage.values.has("oauth_grant_replacement"), false);
   const lines = logged.mock.calls.map((call) => String(call.arguments[0]));
   assert.ok(lines.some((line) => line.includes("\"outcome\":\"abandoned\"")), lines.join("\n"));

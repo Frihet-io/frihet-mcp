@@ -25,6 +25,7 @@ import {
 } from "./oauth-provisioning.js";
 import { resolveOAuthApiKeyUrl } from "./api-url.js";
 import { getLoginPage } from "./login-page.js";
+import { servedLoginPage } from "./oauth-sliding-renewal.js";
 import {
   armOAuthStateAttempt,
   commitOAuthState,
@@ -328,16 +329,15 @@ app.get("/authorize", async (c) => {
   const stateKey = crypto.randomUUID();
   await storeOAuthState(c.env.OAUTH_STATE, stateKey, JSON.stringify(oauthReq));
 
-  return c.html(
-    getLoginPage({
-      stateKey,
-      clientId: oauthReq.clientId,
-      firebaseProjectId: c.env.FIREBASE_PROJECT_ID,
-      accessProfile,
-      clientName: clientInfo?.clientName,
-      redirectUri: oauthReq.redirectUri,
-    }),
-  );
+  const loginPage = getLoginPage({
+    stateKey,
+    clientId: oauthReq.clientId,
+    firebaseProjectId: c.env.FIREBASE_PROJECT_ID,
+    accessProfile,
+    clientName: clientInfo?.clientName,
+    redirectUri: oauthReq.redirectUri,
+  });
+  return c.html(servedLoginPage(loginPage, accessProfile, c.env));
 });
 
 // ---------------------------------------------------------------------------

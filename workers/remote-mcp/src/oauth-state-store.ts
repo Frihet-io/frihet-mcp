@@ -34,6 +34,7 @@
 
 import type { OAuthProviderOptions } from "@cloudflare/workers-oauth-provider";
 import { resolveWorkerAccessProfile, type WorkerAccessProfile } from "./oauth-profile.js";
+import { isOAuthSlidingRenewalEnabled } from "./oauth-sliding-renewal.js";
 
 const STATE_STORAGE_KEY = "oauth_request";
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -45,10 +46,12 @@ const STATE_MAX_ATTEMPTS = 5;
 // Candidate OAuth keys expire after 30 days; past that horizon an unproven
 // attempt can no longer hold an active credential.
 const STATE_RECONCILE_HORIZON_MS = 31 * 24 * 60 * 60 * 1000;
-// A replaced grant can keep refreshing, and each refresh renews its key's idle
-// window, until the absolute connection cap (365 days). Only past that can it
-// hold no active credential, so its supersede hand-off is retried until then.
-const GRANT_REPLACEMENT_HORIZON_MS = 366 * 24 * 60 * 60 * 1000;
+// Flag OAUTH_SLIDING_RENEWAL ON: a replaced grant can keep refreshing, and each
+// refresh renews its key's idle window, until the absolute connection cap of
+// 365 days from its own authorization, which precedes this commit. Past that it
+// holds no active credential, so its supersede hand-off is retried until then.
+// OFF: STATE_RECONCILE_HORIZON_MS (keys are never renewed).
+const SLIDING_GRANT_REPLACEMENT_HORIZON_MS = 365 * 24 * 60 * 60 * 1000;
 const TOKEN_FAMILY_STORAGE_KEY = "oauth_token_family";
 const TOKEN_FAMILY_SPENT_PREFIX = "oauth_token_spent:";
 const TOKEN_FAMILY_INFLIGHT_TTL_MS = 60 * 1000;
@@ -166,6 +169,7 @@ type OAuthStateStoreEnv = {
   FRIHET_CLAUDE_MODE?: string;
   FRIHET_OAUTH_API_KEY?: string;
   FRIHET_CLAUDE_OAUTH_API_KEY?: string;
+  OAUTH_SLIDING_RENEWAL?: string;
 };
 
 export type OAuthCleanupAuthorities = {
@@ -787,8 +791,9 @@ export class OAuthStateStore {
    * armed before any external I/O, and only unacknowledged grants are kept.
    */
   private async processGrantReplacement(intent: GrantReplacementIntent): Promise<void> {
-    // Replaced grants may keep renewing their key (sliding idle window) until
-    // the absolute 365-day cap; past this horizon they hold no active credential.
+    // Replaced grants hold keys that expire within the horizon set at commit
+    // (renewable up to the 365-day cap with the flag ON, 30 days OFF); past it
+    // they can hold no active credential.
     if (Date.now() >= intent.notAfterMs) {
       logOAuthStateEvent({
         outcome: "abandoned",
@@ -1027,7 +1032,9 @@ export class OAuthStateStore {
               userId,
               grantIds: [...new Set(replacedGrantIds)],
               attempt: 0,
-              notAfterMs: now + GRANT_REPLACEMENT_HORIZON_MS,
+              notAfterMs: now + (isOAuthSlidingRenewalEnabled(this.env)
+                ? SLIDING_GRANT_REPLACEMENT_HORIZON_MS
+                : STATE_RECONCILE_HORIZON_MS),
             };
             await transaction.put(GRANT_REPLACEMENT_STORAGE_KEY, intent);
             // Pre-arm with the commit: a crash right after it can never leave

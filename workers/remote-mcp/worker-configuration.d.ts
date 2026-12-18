@@ -15,6 +15,8 @@ interface Env {
   FRIHET_CLAUDE_QA_UIDS?: string;
   /** Set to "grouped" to activate progressive-disclosure tool exposure (default "full" = unchanged) */
   FRIHET_TOOL_MODE?: string;
+  /** "true"/"1" turns on sliding OAuth key renewal and its copy; absent = pre-renewal behaviour. See src/oauth-sliding-renewal.ts. */
+  OAUTH_SLIDING_RENEWAL?: string;
   /** Langfuse observability — self-hosted at https://langfuse.frihet.io */
   LANGFUSE_PUBLIC_KEY?: string;
   LANGFUSE_SECRET_KEY?: string;
