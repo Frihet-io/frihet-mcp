@@ -57,7 +57,7 @@
  * unless the query carries `include:unavailable`.
  */
 
-import { WRITE_EFFECTS } from "./effect-policy.js";
+import { WRITE_EFFECTS } from "./write-effects.js";
 
 export interface DiscoverableTool {
   name: string;
