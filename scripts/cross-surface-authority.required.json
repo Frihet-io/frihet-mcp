@@ -2,7 +2,7 @@
   "consumer": "frihet-mcp",
   "pinnedProjection": {
     "source": "workers/remote-mcp/public/openapi.json",
-    "fingerprint": "8365f514ea02d7044cd6ec18e25f6326f0c08367f6912cddb81c4ae27c9f43fe",
+    "fingerprint": "d043377f2ed7e6a26fb58e0ad96d83e8fc3e15a91a7450614352da6df3b9ac20",
     "openapiVersion": "3.1.0",
     "infoVersion": "2026-03-18",
     "rootSecurity": [
@@ -10,7 +10,7 @@
         "ApiKeyAuth": []
       }
     ],
-    "frozenAt": "2026-12-12"
+    "frozenAt": "2026-12-18"
   },
   "required": [
     {
@@ -85,6 +85,19 @@
         "401",
         "403",
         "404",
+        "429"
+      ]
+    },
+    {
+      "operationId": "closePosCashSession",
+      "method": "POST",
+      "path": "/v1/pos/cash-sessions/{id}/close",
+      "security": "required",
+      "responseCodes": [
+        "200",
+        "400",
+        "401",
+        "403",
         "429"
       ]
     },
@@ -270,48 +283,9 @@
       ]
     },
     {
-      "operationId": "createPosCashSessions",
-      "method": "POST",
-      "path": "/v1/pos/cash_sessions",
-      "security": "required",
-      "responseCodes": [
-        "201",
-        "400",
-        "401",
-        "403",
-        "429"
-      ]
-    },
-    {
-      "operationId": "createPosProducts",
-      "method": "POST",
-      "path": "/v1/pos/products",
-      "security": "required",
-      "responseCodes": [
-        "201",
-        "400",
-        "401",
-        "403",
-        "429"
-      ]
-    },
-    {
       "operationId": "createPosSales",
       "method": "POST",
       "path": "/v1/pos/sales",
-      "security": "required",
-      "responseCodes": [
-        "201",
-        "400",
-        "401",
-        "403",
-        "429"
-      ]
-    },
-    {
-      "operationId": "createPosTerminals",
-      "method": "POST",
-      "path": "/v1/pos/terminals",
       "security": "required",
       "responseCodes": [
         "201",
@@ -504,58 +478,6 @@
         "409",
         "429",
         "500"
-      ]
-    },
-    {
-      "operationId": "deletePosCashSessions",
-      "method": "DELETE",
-      "path": "/v1/pos/cash_sessions/{id}",
-      "security": "required",
-      "responseCodes": [
-        "204",
-        "401",
-        "403",
-        "404",
-        "429"
-      ]
-    },
-    {
-      "operationId": "deletePosProducts",
-      "method": "DELETE",
-      "path": "/v1/pos/products/{id}",
-      "security": "required",
-      "responseCodes": [
-        "204",
-        "401",
-        "403",
-        "404",
-        "429"
-      ]
-    },
-    {
-      "operationId": "deletePosSales",
-      "method": "DELETE",
-      "path": "/v1/pos/sales/{id}",
-      "security": "required",
-      "responseCodes": [
-        "204",
-        "401",
-        "403",
-        "404",
-        "429"
-      ]
-    },
-    {
-      "operationId": "deletePosTerminals",
-      "method": "DELETE",
-      "path": "/v1/pos/terminals/{id}",
-      "security": "required",
-      "responseCodes": [
-        "204",
-        "401",
-        "403",
-        "404",
-        "429"
       ]
     },
     {
@@ -879,45 +801,9 @@
       ]
     },
     {
-      "operationId": "getPosCashSessions",
-      "method": "GET",
-      "path": "/v1/pos/cash_sessions/{id}",
-      "security": "required",
-      "responseCodes": [
-        "200",
-        "401",
-        "404",
-        "429"
-      ]
-    },
-    {
-      "operationId": "getPosProducts",
-      "method": "GET",
-      "path": "/v1/pos/products/{id}",
-      "security": "required",
-      "responseCodes": [
-        "200",
-        "401",
-        "404",
-        "429"
-      ]
-    },
-    {
       "operationId": "getPosSales",
       "method": "GET",
       "path": "/v1/pos/sales/{id}",
-      "security": "required",
-      "responseCodes": [
-        "200",
-        "401",
-        "404",
-        "429"
-      ]
-    },
-    {
-      "operationId": "getPosTerminals",
-      "method": "GET",
-      "path": "/v1/pos/terminals/{id}",
       "security": "required",
       "responseCodes": [
         "200",
@@ -1333,28 +1219,6 @@
       ]
     },
     {
-      "operationId": "listPosCashSessions",
-      "method": "GET",
-      "path": "/v1/pos/cash_sessions",
-      "security": "required",
-      "responseCodes": [
-        "200",
-        "401",
-        "429"
-      ]
-    },
-    {
-      "operationId": "listPosProducts",
-      "method": "GET",
-      "path": "/v1/pos/products",
-      "security": "required",
-      "responseCodes": [
-        "200",
-        "401",
-        "429"
-      ]
-    },
-    {
       "operationId": "listPosSales",
       "method": "GET",
       "path": "/v1/pos/sales",
@@ -1700,6 +1564,19 @@
       ]
     },
     {
+      "operationId": "refundPosSale",
+      "method": "POST",
+      "path": "/v1/pos/sales/{id}/refund",
+      "security": "required",
+      "responseCodes": [
+        "200",
+        "400",
+        "401",
+        "403",
+        "429"
+      ]
+    },
+    {
       "operationId": "removeTeamMember",
       "method": "DELETE",
       "path": "/v1/team/members/{memberId}",
@@ -1964,62 +1841,6 @@
       "operationId": "updateKitchenTickets",
       "method": "PATCH",
       "path": "/v1/kitchen/tickets/{id}",
-      "security": "required",
-      "responseCodes": [
-        "200",
-        "400",
-        "401",
-        "403",
-        "404",
-        "429"
-      ]
-    },
-    {
-      "operationId": "updatePosCashSessions",
-      "method": "PATCH",
-      "path": "/v1/pos/cash_sessions/{id}",
-      "security": "required",
-      "responseCodes": [
-        "200",
-        "400",
-        "401",
-        "403",
-        "404",
-        "429"
-      ]
-    },
-    {
-      "operationId": "updatePosProducts",
-      "method": "PATCH",
-      "path": "/v1/pos/products/{id}",
-      "security": "required",
-      "responseCodes": [
-        "200",
-        "400",
-        "401",
-        "403",
-        "404",
-        "429"
-      ]
-    },
-    {
-      "operationId": "updatePosSales",
-      "method": "PATCH",
-      "path": "/v1/pos/sales/{id}",
-      "security": "required",
-      "responseCodes": [
-        "200",
-        "400",
-        "401",
-        "403",
-        "404",
-        "429"
-      ]
-    },
-    {
-      "operationId": "updatePosTerminals",
-      "method": "PATCH",
-      "path": "/v1/pos/terminals/{id}",
       "security": "required",
       "responseCodes": [
         "200",

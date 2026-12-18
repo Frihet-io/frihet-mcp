@@ -114,6 +114,9 @@ const DIVERGENT_ENDPOINTS = [
   '/summaries/monthly',
   '/summaries/quarterly',
   '/taxes/quarterly',
+  // #261 / #387: retired by the POS family router in the ERP spec at f89a5c973 (404 on the live API).
+  '/pos/products',
+  '/pos/cash_sessions',
 ];
 
 const filesToInspectForEndpoints = [
