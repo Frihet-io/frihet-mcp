@@ -882,6 +882,48 @@ test("--update refuses to pin what it cannot read (exit 2)", () => {
   assert.equal(readFileSync(join(tree, "scripts/cross-surface-authority.required.json"), "utf8"), REAL_REQUIRED);
 });
 
+/* Three keywords reject a field depending on what is written around them. None is in the committed spec today. */
+const text = { type: "string" };
+const CONTEXT = [
+  ["a field moves out of reach of an additionalProperties schema", 1,
+    { type: "object", additionalProperties: text, properties: { qty: { type: "number" } } },
+    { type: "object", additionalProperties: text, allOf: [{ properties: { qty: { type: "number" } } }] }],
+  ["a closed body loses its patternProperties", 1,
+    { type: "object", additionalProperties: false, properties: { a: text }, patternProperties: { "^x_": text } },
+    { type: "object", additionalProperties: false, properties: { a: text } }],
+  ["with unevaluatedProperties, a field moves to one of two alternatives", 1,
+    { type: "object", unevaluatedProperties: false, properties: { a: text, b: text }, anyOf: [{ required: ["a"] }, { required: ["b"] }] },
+    { type: "object", unevaluatedProperties: false, properties: { a: text }, anyOf: [{ required: ["a"] }, { required: ["b"], properties: { b: text } }] }],
+  ["with unevaluatedProperties, a field moves to one alternative behind a $ref", 1,
+    { type: "object", unevaluatedProperties: false, properties: { a: text, b: text }, anyOf: [{ required: ["a"] }, { $ref: "#/components/schemas/Branch" }] },
+    { type: "object", unevaluatedProperties: false, properties: { a: text }, anyOf: [{ required: ["a"] }, { $ref: "#/components/schemas/Branch" }] },
+    { required: ["b"] }, { required: ["b"], properties: { b: text } }],
+  ["only annotations change next to the three keywords", 0,
+    { type: "object", additionalProperties: text, patternProperties: { "^x_": text }, unevaluatedProperties: false, properties: { title: text, b: text } },
+    { type: "object", description: "new", "x-note": 1, additionalProperties: text, patternProperties: { "^x_": text }, unevaluatedProperties: false, properties: { b: { ...text, description: "new" }, title: text } }],
+  ["an additionalProperties schema that points to itself is readable", 0,
+    { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch" } },
+    { type: "object", title: "new", additionalProperties: { $ref: "#/components/schemas/Branch" } },
+    { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch" } }, { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch" } }],
+  ["an additionalProperties schema is dropped", 0,
+    { type: "object", additionalProperties: text, properties: { a: text } },
+    { type: "object", properties: { a: text } }],
+];
+for (const [name, status, before, after, branchBefore = {}, branchAfter = {}] of CONTEXT) {
+  test(`context-dependent keywords: ${name} → exit ${status}`, () => {
+    const projection = (schema, Branch) => JSON.stringify({
+      openapi: "3.1.0", info: { title: "t", version: "1" }, components: { schemas: { Branch } },
+      paths: { "/v1/things": { post: { operationId: "createThing", requestBody: { content: { "application/json": { schema } } }, responses: { 200: { description: "ok" } } } } },
+    });
+    const tree = buildTree({ projection: projection(before, branchBefore) });
+    assert.equal(runInTree(tree, "--update").status, 0);
+    assert.equal(runInTree(tree).status, 0);
+    writeFileSync(join(tree, "workers/remote-mcp/public/openapi.json"), projection(after, branchAfter));
+    const r = runInTree(tree);
+    assert.equal(r.status, status, r.stdout + r.stderr);
+  });
+}
+
 /** Removes a property name from every schema, at any depth. */
 function dropEverywhere(node, name) {
   if (!node || typeof node !== "object") return;

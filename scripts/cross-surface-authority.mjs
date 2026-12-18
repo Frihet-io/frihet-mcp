@@ -230,6 +230,18 @@ const NEUTRAL = [
   "title", "description", "default", "example", "examples", "deprecated", "readOnly", "writeOnly", "externalDocs", "xml",
   "$comment", "$schema", "$anchor", "$defs", "definitions", "format", "items",
 ];
+/** Uninterpreted keywords whose effect depends on what is written around them: pinned with the whole node (`layout`). */
+const CONTEXTUAL = ["additionalProperties", "patternProperties", "unevaluatedProperties"];
+
+/** A node without annotations, with the names of its properties instead of their schemas, and its `$ref` and parts read too. */
+function layout(node, root) {
+  if (!node || typeof node !== "object") return node;
+  return Object.fromEntries(Object.entries(node).filter(([key]) => !NEUTRAL.includes(key) && !key.startsWith("x-")).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, value]) => {
+    if (key === "properties") return [key, Object.keys(value).sort()];
+    if (key === "$ref") return [key, layout(resolveRef(value, root), root)];
+    return [key, ["allOf", "oneOf", "anyOf"].includes(key) ? value.map((part) => layout(part, root)) : value];
+  }));
+}
 
 /**
  * Reads the top level of an object schema:
@@ -238,7 +250,8 @@ const NEUTRAL = [
  *     so it also rejects the fields that other parts declare;
  *   - sufficient: every minimal set of names that is enough. `required: [items]`
  *     plus `anyOf: [{required: [a]}, {required: [b]}]` gives [["a", "items"], ["b", "items"]];
- *   - constraints: the keywords it does not interpret, with their place and value.
+ *   - constraints: the keywords it does not interpret, with their place and value
+ *     (the `CONTEXTUAL` ones, with the node around them).
  * In OpenAPI 3.1 the keys next to a `$ref` count, so the target is one more
  * part, like the ones in `allOf`.
  */
@@ -259,7 +272,9 @@ function objectShape(schema, root, place = "body", refs = []) {
     if (READ.includes(key) || NEUTRAL.includes(key) || key.startsWith("x-")) continue;
     if (key === "type" && [value].flat().includes("object")) continue;
     if (key === "additionalProperties" && value === true) continue;
-    constraints.push(`${place}.${key}: ${JSON.stringify(value)}`);
+    // A closed part (`additionalProperties: false`) is compared by its names, in `closures`.
+    const contextual = CONTEXTUAL.includes(key) && !(key === "additionalProperties" && value === false);
+    constraints.push(`${place}.${key}: ${JSON.stringify(contextual ? layout(schema, root) : value)}`);
   }
 
   const parts = [];
@@ -603,8 +618,9 @@ function detectSchemaDrift(opId, shape, pinned) {
       if (i >= 0) reviewed.splice(i, 1); // the same keyword twice is a new constraint
       else fail(`has a constraint this gate does not interpret: ${constraint.slice(0, 200)}. Review it, then run --update`);
     }
-    // Losing a constraint is harmless, except the type: a list is not an object.
-    for (const lost of reviewed.filter((c) => /^[^:]*\.type: /.test(c))) fail(`no longer has ${lost}`);
+    // A lost constraint lets more through, with two exceptions: without its type a body may be a list, and without
+    // patternProperties a closed body rejects the fields that matched.
+    for (const lost of reviewed.filter((c) => /^[^:]*\.(type|patternProperties): /.test(c))) fail(`no longer has ${lost.slice(0, 200)}`);
   }
   for (const had of pinned.sufficientBodies ?? []) {
     if (!shape.sufficientBodies.some((asked) => within(asked, had))) {
