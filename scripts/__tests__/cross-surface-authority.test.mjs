@@ -650,3 +650,78 @@ function fingerprintOf(doc) {
     .update(JSON.stringify(sorted(doc)))
     .digest("hex");
 }
+
+/* ── The committed contract against mutations of the committed projection (#399) ── */
+
+const REAL_PROJECTION = readFileSync("workers/remote-mcp/public/openapi.json", "utf8");
+const REAL_REQUIRED = readFileSync("scripts/cross-surface-authority.required.json", "utf8");
+
+function checkMutated(mutate) {
+  const projection = JSON.parse(REAL_PROJECTION);
+  const byId = new Map();
+  for (const item of Object.values(projection.paths)) {
+    for (const op of Object.values(item)) if (op?.operationId) byId.set(op.operationId, op);
+  }
+  mutate(projection, (id) => {
+    assert.ok(byId.has(id), `the projection has no ${id}`);
+    return byId.get(id);
+  });
+  return runInTree(buildTree({ projection: JSON.stringify(projection), requiredJson: REAL_REQUIRED }));
+}
+const jsonBody = (op) => op.requestBody.content["application/json"];
+
+test("committed contract: every operation pins its request names, its mandatory inputs and its security schemes", () => {
+  for (const entry of JSON.parse(REAL_REQUIRED).required) {
+    assert.ok(Array.isArray(entry.request?.mandatory), `${entry.operationId} pins no mandatory inputs`);
+    for (const key of ["requiredQueryParams", "requiredPathParams", "requiredHeaders", "requiredBodyFields"]) {
+      assert.ok(Array.isArray(entry.request[key]), `${entry.operationId} pins no ${key}`);
+    }
+    assert.ok(Array.isArray(entry.effectiveSecuritySchemes), `${entry.operationId} pins no security schemes`);
+  }
+});
+
+const BREAKING = [
+  ["an inline body field is removed", "SCHEMA", (_d, op) => { delete jsonBody(op("refundPosSale")).schema.properties.amountCents; }],
+  ["a body becomes empty", "SCHEMA", (_d, op) => { jsonBody(op("createClient")).schema = { type: "object" }; }],
+  ["a body disappears", "SCHEMA", (_d, op) => { delete op("createClient").requestBody; }],
+  ["a body asks for one more field", "SCHEMA", (_d, op) => { const b = jsonBody(op("refundPosSale")).schema; b.required = [...(b.required ?? []), "brandNewField"]; b.properties.brandNewField = { type: "string" }; }],
+  ["a field behind $ref and allOf is removed", "SCHEMA", (d) => { dropEverywhere(d.components.schemas, "notes"); }],
+  ["an optional query parameter becomes mandatory", "SCHEMA", (d) => { d.components.parameters.Limit.required = true; }],
+  ["a shared $ref parameter is renamed", "SCHEMA", (d) => { d.components.parameters.Cursor.name = "pageToken"; }],
+  ["the root switches from ApiKey to OAuth", "SECURITY", (d) => { d.security = [{ OAuth2: [] }]; }],
+  ["one operation switches from ApiKey to OAuth", "SECURITY", (_d, op) => { op("listInvoices").security = [{ OAuth2: [] }]; }],
+  ["OAuth is demanded on top of ApiKey", "SECURITY", (_d, op) => { op("listInvoices").security = [{ ApiKeyAuth: [], OAuth2: [] }]; }],
+  ["a key needs a new scope", "SECURITY", (_d, op) => { op("listInvoices").security = [{ ApiKeyAuth: ["invoices:read"] }]; }],
+];
+for (const [name, category, mutate] of BREAKING) {
+  test(`committed contract: ${name} → exit 1`, () => {
+    const r = checkMutated(mutate);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, new RegExp(`\\[${category}\\]`));
+  });
+}
+
+const BENIGN = [
+  ["nothing", () => {}],
+  ["a new optional body field", (_d, op) => { jsonBody(op("refundPosSale")).schema.properties.brandNewField = { type: "string" }; }],
+  ["a new optional query parameter", (_d, op) => { op("listInvoices").parameters.push({ name: "brandNew", in: "query", schema: { type: "string" } }); }],
+  ["a mandatory field becomes optional", (d) => { for (const schema of Object.values(d.components.schemas)) delete schema.required; }],
+  ["OAuth is accepted as an alternative to ApiKey", (_d, op) => { op("listInvoices").security = [{ ApiKeyAuth: [] }, { OAuth2: [] }]; }],
+  ["an inherited security is written out", (d, op) => { op("createClient").security = d.security; }],
+  ["a $ref body is written inline", (d, op) => { const b = jsonBody(op("createClient")); b.schema = d.components.schemas[b.schema.$ref.split("/").pop()]; }],
+  ["a new operation", (d) => { d.paths["/v1/brand-new"] = { get: { operationId: "brandNew", responses: { 200: { description: "ok" } } } }; }],
+];
+for (const [name, mutate] of BENIGN) {
+  test(`committed contract: ${name} → exit 0`, () => {
+    const r = checkMutated(mutate);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  });
+}
+
+/** Removes a property name from every schema, at any depth. */
+function dropEverywhere(node, name) {
+  if (!node || typeof node !== "object") return;
+  if (node.properties) delete node.properties[name];
+  if (Array.isArray(node.required)) node.required = node.required.filter((n) => n !== name);
+  for (const child of Object.values(node)) dropEverywhere(child, name);
+}
