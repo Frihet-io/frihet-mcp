@@ -4,7 +4,7 @@
  *
  * Usage:
  *   node scripts/canary-mcp.mjs              # Run canary checks & print table
- *   node scripts/canary-mcp.mjs --check      # Compare against committed baseline snapshot (exit 1 on drift)
+ *   node scripts/canary-mcp.mjs --check      # Compare against committed baseline (exit 1 on drift in tool set, inputSchema, annotations, resource/prompt names, counters, status; NOT descriptions, titles, capabilityMeta)
  *   node scripts/canary-mcp.mjs --snapshot   # Regenerate golden baseline snapshot file
  */
 
@@ -25,7 +25,9 @@ const SNAPSHOT_PATH = path.join(REPO_ROOT, "artifacts", "mcp-v2-baseline.json");
 
 /**
  * Path-level diff of two JSON values, so a red check names every drifting
- * tool and property instead of only the first one assertMcpBaseline throws on.
+ * tool inputSchema/annotations property instead of only the first one
+ * assertMcpBaseline throws on. Counters, contractVersion, overallStatus and
+ * checkMatrix drift are NOT listed here: only the first failure is printed.
  */
 function diffJson(expected, actual, at, out) {
   if (JSON.stringify(expected) === JSON.stringify(actual)) return;
@@ -94,7 +96,7 @@ async function main() {
     try {
       assertMcpBaseline(report, baseline);
       console.log(`[canary:mcp:check] PASS — Verified against MCP SDK golden baseline`);
-      console.log(`[canary:mcp:check] ${report.summary.totalTools} tools, ${report.summary.resources} resources, ${report.summary.prompts} prompts match exact contract`);
+      console.log(`[canary:mcp:check] ${report.summary.totalTools} tools, ${report.summary.resources} resources, ${report.summary.prompts} prompts match the baseline (tool names, inputSchema, annotations; resource and prompt names)`);
       process.exit(0);
     } catch (err) {
       console.error(`[canary:mcp:check] FAIL — MCP SDK baseline contract drift detected:`);

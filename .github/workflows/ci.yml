@@ -128,7 +128,9 @@ jobs:
       # client/server over an in-memory transport with the demo client: no
       # network, no secrets. Any tool inputSchema/annotation change must be
       # re-snapshotted in the same PR (`npm run canary:mcp:snapshot`); a red
-      # run lists every drifting tool and property.
+      # run lists every drifting tool's inputSchema/annotations property, but
+      # only the first failure for counters, contractVersion, overallStatus and
+      # checkMatrix. Not compared: descriptions, titles, capabilityMeta.
       - name: MCP golden baseline (tool schema drift)
         run: npm run canary:mcp:check
 
