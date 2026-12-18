@@ -98,9 +98,6 @@ const ALLOWED_LOSSES: Record<string, string> = {
   "general probe:c2-26": "\"mantem o cliente mas apaga a nota\": 'apaga' is not a removal verb (the pt-012 collision); main had delete_client_note at #3 by score, head holds it at #4",
   "claude_remote probe:c2-26": "\"mantem o cliente mas apaga a nota\": 'apaga' is not a removal verb (the pt-012 collision); main had delete_client_note at #3 by score, head holds it at #4",
   "claude_local probe:c2-26": "\"mantem o cliente mas apaga a nota\": 'apaga' is not a removal verb (the pt-012 collision); main had delete_client_note at #3 by score, head holds it at #4",
-  "general probe:c7-03": "\"borar la factura\": a misspelt verb is no removal (typo repair is for terms of six letters or more), so delete_invoice is held at #4; main had it at #3 by score",
-  "claude_remote probe:c7-03": "\"borar la factura\": a misspelt verb is no removal (typo repair is for terms of six letters or more), so delete_invoice is held at #4; main had it at #3 by score",
-  "claude_local probe:c7-03": "\"borar la factura\": a misspelt verb is no removal (typo repair is for terms of six letters or more), so delete_invoice is held at #4; main had it at #3 by score",
 };
 /** (k) misses that also happen at the round-3 head 08dc46f, with the reason (profile key, fixture key). */
 const ALLOWED_N3_MISSES: Record<string, string> = {
