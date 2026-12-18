@@ -24,11 +24,12 @@
  *      only the ones the MCP client calls, with: method and path, accepted
  *      credentials, response codes, the names the request accepts (parameters
  *      and top-level JSON body fields), what it demands, and every top-level
- *      body keyword the gate does not interpret (`additionalProperties`,
- *      `minProperties`, `not`…), kept as it is written.
- *      NOT compared: types, formats and nested fields, parameter schemas,
- *      response bodies, `servers`, and whether a `oneOf` rejects two branches
- *      sent together.
+ *      body keyword the gate does not interpret (`minProperties`, `not`…),
+ *      kept as it is written.
+ *      NOT compared: annotations (the NEUTRAL list below, `readOnly` among
+ *      them, and `x-` keys), the types, formats and nested content of each
+ *      field, parameter schemas, response bodies, `servers`, and whether a
+ *      `oneOf` rejects two branches sent together.
  *
  *   4. FAIL-CLOSED. No graceful skip in `--check`. A missing or unparseable
  *      file exits 2. A missing operation, a credential that stops working, a
@@ -56,8 +57,9 @@
  *   0  OK — required contract matches the projection (within the
  *          consumer-specific subset)
  *   1  DRIFT — operation removed or moved, credential no longer accepted,
- *              request input lost or newly demanded, response code lost,
- *              operation unreadable. New operations are listed and exit 0;
+ *              or now optional, request input lost or newly demanded, new
+ *              uninterpreted body keyword, response code lost, operation
+ *              unreadable. New operations are listed and exit 0;
  *              other additions exit 0 and only change the fingerprint.
  *              `--diff` prints the same findings and always exits 0.
  *   2  UNAVAILABLE — required files missing or unparseable, a path item that
@@ -116,10 +118,11 @@ function indexByOperationId(doc) {
         stop(`path ${path} mixes a $ref with its own content: OpenAPI does not say which one wins.`);
       }
       try {
-        pathItem = deref(written, doc);
+        pathItem = resolveRef(written.$ref, doc);
       } catch (err) {
         stop(`path ${path} cannot be read: ${err.message}`);
       }
+      if (pathItem.$ref !== undefined) stop(`path ${path} points to another $ref: the gate follows only one.`);
     }
     if (!pathItem || typeof pathItem !== "object") continue;
     for (const [method, op] of Object.entries(pathItem)) {
@@ -225,12 +228,14 @@ function minimalOptions(options) {
 const READ = ["$ref", "required", "properties", "allOf", "oneOf", "anyOf"];
 const NEUTRAL = [
   "title", "description", "default", "example", "examples", "deprecated", "readOnly", "writeOnly", "externalDocs", "xml",
-  "$comment", "$id", "$schema", "$anchor", "$defs", "definitions", "discriminator", "format", "items",
+  "$comment", "$schema", "$anchor", "$defs", "definitions", "format", "items",
 ];
 
 /**
  * Reads the top level of an object schema:
- *   - names: what it declares or demands;
+ *   - names: what it declares or demands, minus what a closed part rejects.
+ *     `additionalProperties: false` sees only the `properties` written next to it,
+ *     so it also rejects the fields that other parts declare;
  *   - sufficient: every minimal set of names that is enough. `required: [items]`
  *     plus `anyOf: [{required: [a]}, {required: [b]}]` gives [["a", "items"], ["b", "items"]];
  *   - constraints: the keywords it does not interpret, with their place and value.
@@ -238,12 +243,13 @@ const NEUTRAL = [
  * part, like the ones in `allOf`.
  */
 function objectShape(schema, root, place = "body", refs = []) {
-  if (schema === undefined || schema === true) return { names: [], sufficient: [[]], constraints: [] };
+  if (schema === undefined || schema === true) return { names: [], closures: [], sufficient: [[]], constraints: [] };
   if (schema === false) throw new Error(`${place} accepts nothing`);
   expect(schema, "object", place);
   const properties = expect(schema.properties, "object", `${place}.properties`) ?? {};
   const required = [...new Set(expect(schema.required, "array", `${place}.required`) ?? [])].sort();
   const names = new Set([...Object.keys(properties), ...required]);
+  const closures = schema.additionalProperties === false ? [Object.keys(properties)] : [];
   const constraints = [];
   for (const [name, value] of Object.entries(properties)) {
     if (value === false) constraints.push(`${place}.properties.${name}: false`);
@@ -267,8 +273,11 @@ function objectShape(schema, root, place = "body", refs = []) {
   for (const key of ["oneOf", "anyOf"]) {
     const branches = expect(schema[key], "array", `${place}.${key}`)?.map((b, i) => objectShape(b, root, `${place}.${key}[${i}]`, refs));
     if (!branches) continue;
+    if (branches.length === 0) throw new Error(`${place}.${key} is empty`);
+    const accepted = branches.flatMap((b) => b.names);
     parts.push({
-      names: branches.flatMap((b) => b.names),
+      names: accepted,
+      closures: branches.every((b) => b.closures.length > 0) ? [accepted] : [],
       sufficient: branches.flatMap((b) => b.sufficient),
       constraints: branches.flatMap((b) => b.constraints),
     });
@@ -276,10 +285,11 @@ function objectShape(schema, root, place = "body", refs = []) {
   let sufficient = [required];
   for (const part of parts) {
     for (const n of part.names) names.add(n);
+    closures.push(...part.closures);
     constraints.push(...part.constraints);
     sufficient = minimalOptions(sufficient.flatMap((a) => part.sufficient.map((b) => [...new Set([...a, ...b])].sort())));
   }
-  return { names: [...names], sufficient, constraints };
+  return { names: [...names].filter((n) => closures.every((c) => c.includes(n))), closures, sufficient, constraints };
 }
 
 /** What a request accepts and what it demands. This is the `request` block of the contract. */
@@ -585,13 +595,16 @@ function detectSchemaDrift(opId, shape, pinned) {
   for (const want of wantBody) {
     if (!shape.requiredBodyFields.includes(want)) fail(`body field "${want}" is missing`);
   }
-  if (pinned.otherConstraints) {
+  // An operation that had no JSON body had no body to constrain.
+  if (pinned.otherConstraints && pinned.sufficientBodies) {
     const reviewed = [...pinned.otherConstraints];
     for (const constraint of shape.otherConstraints) {
       const i = reviewed.indexOf(constraint);
       if (i >= 0) reviewed.splice(i, 1); // the same keyword twice is a new constraint
       else fail(`has a constraint this gate does not interpret: ${constraint.slice(0, 200)}. Review it, then run --update`);
     }
+    // Losing a constraint is harmless, except the type: a list is not an object.
+    for (const lost of reviewed.filter((c) => /^[^:]*\.type: /.test(c))) fail(`no longer has ${lost}`);
   }
   for (const had of pinned.sufficientBodies ?? []) {
     if (!shape.sufficientBodies.some((asked) => within(asked, had))) {
