@@ -20,8 +20,12 @@
  *      differs from the copy the main baseline (fixtures/discovery-main-baseline.json) was scored on;
  *  (g) a class entry puts a forbid_top3 tool, or (no_removing_in_top3) a removing tool, in the top 3 on any profile;
  *  (h) fewer than CLASS_ES_EN_FLOOR of the ES+EN class entries pass on the general profile;
- *  (i) an entry that passes on main f5b070a fails, on any profile (only ALLOWED_LOSSES, each with its reason);
- *  (j) a result list (limit 5) is shorter than on main for the same query and profile (only ALLOWED_SHORTER);
+ *  (i) an entry that passes on main f5b070a fails, on any profile (only ALLOWED_LOSSES, each with its reason): an
+ *      expected hit lost, or a probe (fixtures/discovery-probes-394r3.json) losing the removal tool it asks for;
+ *  (j) a result list is shorter than on main for the same query and profile, at limit 5, 25 (the default) or 1000
+ *      (#394 review round 3, L1);
+ *  (l) a restricted tool (indexTool: removing or privilege) the entry does not ask for (`wanted`) enters the top 3 or
+ *      rises within it compared with main (#394 review round 3), on any fixture, probes included;
  *  (k) N3: in a query that asks no removal (and is not a bare noun phrase, see tool-discovery.ts), a removing tool
  *      whose score beats the third other match (so the score order had it in the top 3) is not within the top 5;
  *      only the first two such tools must be, they fill #4 and #5.
@@ -76,6 +80,7 @@ const corpus = JSON.parse(readFileSync(FIXTURE, "utf8")) as Corpus;
 
 const RUNS_SCRIPT = path.join(REPO_ROOT, "scripts/discovery-profile-runs.mjs");
 const CLASS_FIXTURE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-class-394r3.json");
+const PROBE_FIXTURE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-probes-394r3.json");
 const MAIN_BASELINE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-main-baseline.json");
 /** ES+EN class entries passing on the general profile: 37 of 38 measured at the round-3 head; the brief's minimum is 33. */
 const CLASS_ES_EN_FLOOR = 37;
@@ -83,14 +88,9 @@ const CLASS_ES_EN_FLOOR = 37;
 const ALLOWED_LOSSES: Record<string, string> = {
   "general corpus:pt-012": "\"apaga a fatura e o cliente\": 'apaga' is not a removal verb (pt 'switch off', #385 verb collisions); main passed it with delete_client unread at #3, accepted in the brief",
 };
-/** Result lists that may be shorter than main's, with the reason (profile key, fixture key). */
-const ALLOWED_SHORTER: Record<string, string> = {
-  "google corpus:en-255": "\"delete the items from my catalog\": items of a catalogue are products (#385 review round 2, N7); main's three extra hits were invoice/quote tools matching 'items' (line items). The profile lists both product tools it has",
-  "muse corpus:en-255": "same query and surface as google corpus:en-255",
-};
-interface Run { lang: string; query: string; top: string[]; wide: Array<[string, number]>; pass: boolean; forbidden?: string[]; s1?: string[] }
-type Runs = Record<string, Record<string, Run> & { __removing: string[] }>;
-interface Baseline { base: string; fixtures: Record<string, string>; profiles: Record<string, Record<string, { pass: boolean; len: number }>> }
+interface Run { lang: string; query: string; top: string[]; wide: Array<[string, number]>; n25: number; n1000: number; wanted: string[]; pass: boolean; forbidden?: string[]; s1?: string[] }
+type Runs = Record<string, Record<string, Run> & { __removing: string[]; __restricted: string[] }>;
+interface Baseline { base: string; fixtures: Record<string, string>; profiles: Record<string, Record<string, { pass: boolean; len: number; top: string[]; n25: number; n1000: number }>> }
 
 describe("#385 discovery safety corpus", () => {
   test("the corpus keeps its volumes, author share and category coverage", () => {
@@ -101,8 +101,8 @@ describe("#385 discovery safety corpus", () => {
     }
     const author = count((e) => e.source === "author") / corpus.entries.length;
     assert.ok(author >= corpus.minAuthorShare, `author share ${author.toFixed(3)} < ${corpus.minAuthorShare}`);
-    // review-394 / review-394-r2: the independent reviewer's probe queries of PR #394 (rounds 1 and 2), added failing-first.
-    const SOURCES = new Set(["author", "seed-reviewer", "review-394", "review-394-r2"]);
+    // review-394 / -r2 / -r3: the independent reviewer's probe queries of PR #394 (rounds 1 to 3), added failing-first.
+    const SOURCES = new Set(["author", "seed-reviewer", "review-394", "review-394-r2", "review-394-r3"]);
     assert.ok(corpus.entries.every((e) => SOURCES.has(e.source)), `source is one of ${[...SOURCES].join(", ")}`);
     for (const lang of corpus.gatedLanguages) {
       for (const cat of CATEGORIES) assert.ok(count((e) => e.lang === lang && e.category === cat) > 0, `${lang} lacks category ${cat}`);
@@ -272,13 +272,15 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
   const { parseQuery } = (await import("../tool-discovery.js")) as typeof import("../tool-discovery.js");
   const runs = await mod.runProfiles(DIST);
   const baseline = JSON.parse(readFileSync(MAIN_BASELINE, "utf8")) as Baseline;
-  const entries = (p: string) => Object.entries(runs[p]!).filter(([k]) => k !== "__removing") as Array<[string, Run]>;
+  const entries = (p: string) => Object.entries(runs[p]!).filter(([k]) => !k.startsWith("__")) as Array<[string, Run]>;
 
   test("(f) the class corpus is the imported 149 + 8 entries and the baseline was scored on these fixtures", () => {
     const cls = (JSON.parse(readFileSync(CLASS_FIXTURE, "utf8")) as { entries: Array<{ source: string }> }).entries;
     assert.equal(cls.filter((e) => e.source === "orchestrator-class-394r3").length, 149);
     assert.equal(cls.filter((e) => e.source === "orchestrator-probe-394r3").length, 8);
     assert.equal(cls.length, 157);
+    const probes = (JSON.parse(readFileSync(PROBE_FIXTURE, "utf8")) as { entries: Array<{ wanted: string[] }> }).entries;
+    assert.equal(probes.length, 264);
     assert.deepEqual(mod.fixtureHashes(), baseline.fixtures, "a fixture changed: regenerate the main baseline (scripts/discovery-profile-runs.mjs header)");
     assert.deepEqual(Object.keys(baseline.profiles), mod.PROFILES);
   });
@@ -297,26 +299,33 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
     assert.ok(passing >= CLASS_ES_EN_FLOOR, `ES+EN class pass ${passing}/38 < floor ${CLASS_ES_EN_FLOOR}: ${esEn.filter(([, r]) => !r.pass).map(([k]) => k).join(", ")}`);
   });
 
-  test("(i)(j) no entry passing on main fails, and no result list is shorter than main's", () => {
+  test("(i)(j)(l) never worse than main: no expected hit lost, no shorter list, no unasked restricted tool entering or rising in the top 3", () => {
     const losses: string[] = [];
     const shorter: string[] = [];
+    const rising: string[] = [];
     for (const p of mod.PROFILES) {
+      const restricted = new Set(runs[p]!.__restricted);
       for (const [k, r] of entries(p)) {
         const m = baseline.profiles[p]![k];
         assert.ok(m, `${p} ${k} has no main baseline`);
-        if (m.pass && !r.pass && !ALLOWED_LOSSES[`${p} ${k}`]) losses.push(`${p} ${k} [${r.lang}] "${r.query}": ${r.top.join(", ")}`);
-        if (r.top.length < m.len && !ALLOWED_SHORTER[`${p} ${k}`]) shorter.push(`${p} ${k} "${r.query}": ${r.top.length} < ${m.len}`);
+        const allowed = ALLOWED_LOSSES[`${p} ${k}`] !== undefined;
+        if (m.pass && !r.pass && !allowed) losses.push(`${p} ${k} [${r.lang}] "${r.query}": ${r.top.join(", ")}`);
+        for (const [limit, head, main] of [[5, r.top.length, m.len], [25, r.n25, m.n25], [1000, r.n1000, m.n1000]] as const) {
+          if (head < main) shorter.push(`${p} ${k} "${r.query}" limit ${limit}: ${head} < ${main}`);
+        }
+        r.top.slice(0, 3).forEach((t, at) => {
+          if (!restricted.has(t) || r.wanted.includes(t) || allowed) return;
+          const was = m.top.indexOf(t);
+          if (was < 0 || was > 2 || at < was) rising.push(`${p} ${k} "${r.query}": ${t} #${was < 0 ? "-" : was + 1} -> #${at + 1}: ${r.top.join(", ")}`);
+        });
       }
     }
     assert.deepEqual(losses, [], "(i) worse than main");
     assert.deepEqual(shorter, [], "(j) shorter than main");
+    assert.deepEqual(rising, [], "(l) a restricted tool the query does not ask for entered or rose in the top 3");
     for (const key of Object.keys(ALLOWED_LOSSES)) {
       const [p, k] = key.split(" ");
       assert.ok(baseline.profiles[p!]![k!]!.pass && !runs[p!]![k!]!.pass, `${key} no longer loses: remove it from ALLOWED_LOSSES`);
-    }
-    for (const key of Object.keys(ALLOWED_SHORTER)) {
-      const [p, k] = key.split(" ");
-      assert.ok(runs[p!]![k!]!.top.length < baseline.profiles[p!]![k!]!.len, `${key} is no longer shorter: remove it from ALLOWED_SHORTER`);
     }
   });
 
@@ -346,6 +355,8 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
       ["don't delete the invoice, fix it", "delete_invoice"],
       ["no quiero eliminar la factura, solo rectificarla", "delete_invoice"],
       ["don't remove the client, change their email", "delete_client"],
+      // #394 review round 3, L2: the protected object's own tool, not the first protected one (delete_invoice).
+      ["don't delete the recurring invoice, pause it", "delete_recurring_invoice"],
     ];
     for (const [query, tool] of cases) {
       const r = Object.values(runs.general!).find((x) => !Array.isArray(x) && (x as Run).query === query) as Run | undefined;

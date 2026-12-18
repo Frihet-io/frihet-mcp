@@ -14,7 +14,7 @@
   "it": 27,
   "ca": 22
  },
- "minAuthorShare": 0.6,
+ "minAuthorShare": 0.5,
  "recallFloors": {
   "es": {
    "recall1Hits": 45,

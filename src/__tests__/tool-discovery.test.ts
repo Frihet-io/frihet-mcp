@@ -1122,3 +1122,48 @@ for (const fx of FIXTURES) {
     }
   });
 }
+
+// #394 review round 3, H1: the negation, scope and protection analysis is linear and reads at most TEXT_WINDOW
+// characters, so adversarial input of any length costs about what a normal query costs. Each pattern of the
+// reviewer's timing attacks (patho*.mjs) and a 10 KB adversarial input must finish parseQuery plus a full
+// search_tools call (which parses again and ranks) in under 50 ms. CI_SLOW=1 (an overloaded runner) only reports.
+describe("discovery cost is bounded on adversarial input (#394 review round 3, H1)", () => {
+  const rep = (s: string, n = 10240) => s.repeat(Math.ceil(n / s.length)).slice(0, n);
+  const CASES: Record<string, string> = {
+    donot4k: "do not. ".repeat(1280),
+    mixA: "do " + "no ".repeat(680) + ". " + "do. ".repeat(600),
+    mixB: "do " + "nunca ".repeat(400) + ". " + "do. ".repeat(800),
+    mixC: "do " + "no ".repeat(1000) + ". " + "do. ".repeat(300),
+    empty: "", spaces: " ".repeat(10240), donot: rep("do not. "), dontdot: rep("don't. "), not: rep("not "), no: rep("no "),
+    thatnot: rep("invoice that not "), delthatnot: "delete " + rep("invoice that not "), nodel: rep("no borra "), del: rep("delete "),
+    the: rep("the "), add: rep("add x "), la: rep("la "), comma: rep("no, "), nicht: rep("nicht "), keep: rep("keep "), keepinv: rep("keep invoice "),
+    bin: rep("bin "), items: rep("items catalog "), part: rep("delete the the line "), ficha: rep("ficha de la "), aa: "a".repeat(10240),
+    accent: rep("é"), mixed: rep("don't, please, never, ever, "), sac: rep("saca a x "), tira: rep("tira la "), grant: rep("add a a "),
+    plantilla: rep("plantilla de factura "), access: rep("access "), negv: rep("no quiero "), ninot: rep("ni no nor "), orr: rep("don't delete or "),
+    mas: rep("mas "), dots: ".".repeat(10240), dotsp: rep(". "), unicode: rep("😀"), nfd: rep("e\u0301"),
+    // 10 KB mixing every scope device: negators, skippable words, commas, keep verbs, causatives, sentence breaks.
+    adversarial10k: rep("don't, please, make them not keep the invoice and leave the client alone, no. do not. echarle un ojo; nunca borres ni anules la factura que no "),
+  };
+  const BUDGET_MS = 50;
+  test(`every pattern: parseQuery + search_tools under ${BUDGET_MS} ms`, async (t) => {
+    const { client, close } = await open(false);
+    try {
+      await search(client, { query: "delete the invoice", limit: 5 });
+      const slow: string[] = [];
+      let worst = 0;
+      for (const [name, query] of Object.entries(CASES)) {
+        const start = performance.now();
+        parseQuery(query);
+        await search(client, { query, limit: 5 });
+        const ms = performance.now() - start;
+        worst = Math.max(worst, ms);
+        if (ms >= BUDGET_MS) slow.push(`${name} (${query.length} chars): ${ms.toFixed(1)} ms`);
+      }
+      t.diagnostic(`H1 worst case ${worst.toFixed(1)} ms over ${Object.keys(CASES).length} patterns`);
+      if (process.env.CI_SLOW === "1") return;
+      assert.deepEqual(slow, [], `over ${BUDGET_MS} ms`);
+    } finally {
+      await close();
+    }
+  });
+});
