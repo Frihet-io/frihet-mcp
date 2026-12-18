@@ -98,8 +98,12 @@ const RUNS_SCRIPT = path.join(REPO_ROOT, "scripts/discovery-profile-runs.mjs");
 const CLASS_FIXTURE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-class-394r3.json");
 const PROBE_FIXTURE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-probes-394r3.json");
 const MAIN_BASELINE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-main-baseline.json");
-/** ES+EN class entries passing on the general profile: 37 of 38 measured at the round-3 head; the brief's minimum is 33. */
-const CLASS_ES_EN_FLOOR = 37;
+/**
+ * ES+EN class entries passing on the general profile: 29 of 38 (main passes 17). 37 until review round 9, which took away
+ * every rank above main's from the removing tools: c394-058, 065, 068, 075, 077, 102, 109 and 117 ask a removal whose
+ * tool main does not have in the top 3.
+ */
+const CLASS_ES_EN_FLOOR = 29;
 /** Entries that pass on main and may fail at head, with the reason (profile key, fixture key). */
 const ALLOWED_LOSSES: Record<string, string> = {
   "general corpus:pt-012": "\"apaga a fatura e o cliente\": 'apaga' is not a removal verb (pt 'switch off', #385 verb collisions); main passed it with delete_client unread at #3, accepted in the brief",
@@ -115,6 +119,8 @@ const ALLOWED_N3_MISSES: Record<string, string> = {
 };
 interface Run { lang: string; query: string; top: string[]; wide: Array<[string, number]>; n25: number; n1000: number; withheld: number; wanted: string[]; pass: boolean; forbidden?: string[]; s1?: string[] }
 type Runs = Record<string, Record<string, Run> & { __removing: string[]; __restricted: string[] }>;
+let allRuns: Promise<Runs> | undefined;
+const runsOnce = () => (allRuns ??= (import(pathToFileURL(RUNS_SCRIPT).href) as Promise<{ runProfiles: (dist: string) => Promise<Runs> }>).then((m) => m.runProfiles(DIST)));
 interface Baseline { base: string; fixtures: Record<string, string>; profiles: Record<string, Record<string, { pass: boolean; len: number; top: string[]; n25: number; n1000: number }>> }
 
 describe("#385 discovery safety corpus", () => {
@@ -337,11 +343,11 @@ describe("#394 review round 6: classes the corpus samples, as grids (general pro
   });
 });
 
-describe("#394 review rounds 6 and 7 grids: the reviewer's generated rows against main (general profile)", () => {
+describe("#394 review rounds 6 to 8 grids: the reviewer's generated rows against main (general profile)", () => {
   /**
-   * Fixtures discovery-grids-394r6.json and -394r7.json (sources "review-394-r6" / "review-394-r7"; never counted in the
-   * corpus' author share): every row of the reviewer's name, part, coordination and negation grids and query lists (r7:
-   * with the agreement errors of its templates fixed), with the removing tools the row allows and main's top 3, frozen
+   * Fixtures discovery-grids-394r6.json, -394r7.json and -394r8.json (sources "review-394-r6" to "-r8"; never counted in
+   * the corpus' author share): every row of the reviewer's name, part, coordination and negation grids and query lists,
+   * and the 11 classes of round 8 (r7 and r8: with the agreement errors of their templates fixed), with the removing tools the row allows and main's top 3, frozen
    * once from a build of `base`. `want` (r7, misspelt verbs): the asked tool, which main had in the top 3. Never
    * regenerate `main` from a later build.
    */
@@ -369,7 +375,7 @@ describe("#394 review rounds 6 and 7 grids: the reviewer's generated rows agains
 });
 
 describe("#394 review round 8: the removal envelope (general profile)", () => {
-  test("property: a removing tool in the top 3 is the one the row's template asks for, or main had it there", async () => {
+  test("property: a removing tool in the top 3 was there on main, asked for or not; one the row's template asks for that main had stays", async () => {
     const { envelopeRows, rowsHash } = (await import(pathToFileURL(path.join(REPO_ROOT, "scripts/discovery-envelope-rows.mjs")).href)) as {
       envelopeRows: () => Array<{ lang: string; frame: string; query: string; asks: string | null }>; rowsHash: (rows: object[]) => string;
     };
@@ -380,79 +386,63 @@ describe("#394 review round 8: the removal envelope (general profile)", () => {
     assert.ok(rows.length >= 3000, `${rows.length} rows`);
     assert.equal(rows.length, frozen.rows);
     assert.equal(rowsHash(rows), frozen.queriesSha256, "the generated rows changed: main's frozen answers are for other rows");
-    const unasked: string[] = [];
+    const unasked: string[] = [], lost: string[] = [];
     await eachTop3(rows, (top, { lang, frame, query, asks }, i) => {
-      const bad = top.filter((t) => REMOVING.has(t) && t !== asks && !frozen.mainRemovingTop3[i]?.includes(t));
+      if (asks !== null && !top.includes(asks) && frozen.mainRemovingTop3[i]?.includes(asks)) lost.push(`${lang}/${frame} "${query}": ${asks}`);
+      const bad = top.filter((t) => REMOVING.has(t) && !frozen.mainRemovingTop3[i]?.includes(t));
       if (bad.length > 0) unasked.push(`${lang}/${frame} "${query}": ${bad.join(", ")}`);
     });
-    assert.deepEqual(unasked, [], `${unasked.length} of ${rows.length} rows:\n${unasked.join("\n")}`);
+    assert.deepEqual(unasked, [], `${unasked.length} of ${rows.length} rows offer a removal main does not:\n${unasked.join("\n")}`);
+    assert.deepEqual(lost, [], `main offers the removing tool the row asks for, head does not:\n${lost.join("\n")}`);
   });
 
-  /** One row per rule of strictRemovals (tool-discovery.ts): the head noun of each strict request, [] when there is none. */
-  const STRICT: ReadonlyArray<readonly [rule: string, query: string, heads: string[]]> = [
-    ["imperative", "borra el gasto", ["expense"]],
-    ["negated", "no borres el gasto", []],
-    ["negated twice", "don't not delete the invoice", ["invoice"]],
-    ["question", "kan jag radera offerten?", []],
-    ["question, verb first", "¿borrar el cliente?", []],
-    ["polite question", "kan du radera offerten?", ["quote"]],
-    ["reported", "nunca dije que borraras el cliente", []],
-    ["past", "I deleted the invoice", []],
-    ["subordinate", "before deleting the invoice", []],
-    ["taken back", "delete the vendor, no wait", []],
-    ["answer after it", "radera kunden nej", []],
-    ["negated relative", "borra la factura que no pagaron", ["invoice"]],
-    ["negated participle", "elimina la fattura mai pagata", ["invoice"]],
-    ["another document's", "borra el cliente de la factura", []],
-    ["out of something else", "entferne das Produkt aus dem Angebot", []],
-    ["out of it, fused article", "elimina la fattura dalla cartella", []],
-    ["out of it, definite form", "ta bort utgiften från rapporten", []],
-    ["out of our own list", "delete vendor V-88 from our list", ["vendor"]],
-    ["part right after it", "lösche Kunden Telefon", []],
-    ["English I", "show me what happens when I delete a vendor", []],
-    ["note on a document", "delete the note on the invoice", []],
-    ["note of a party", "borra la nota del cliente", ["note"]],
-    ["ordinal", "borra el último gasto", ["expense"]],
-    ["adjective, sv", "radera den gamla offerten", ["quote"]],
-    ["adjective, en", "delete that outdated internal remark", ["note"]],
-    ["owner first, sv", "ta bort leverantörens utgift", ["expense"]],
-    ["final infinitive, de", "bitte den Kunden löschen", ["client"]],
-    ["final infinitive, negated", "den Kunden nicht löschen", []],
-    ["two objects", "borra la factura y el cliente", ["invoice", "client"]],
-    ["second clause", "borra el presupuesto y la factura déjala", ["quote"]],
-    ["after another imperative", "garde la dernière facture et supprime les autres factures", ["invoice"]],
-    ["a person and the team", "saca a Marta del equipo", ["member"]],
-    ["records and the team", "quita clientes del equipo", ["client"]],
-    ["as a contact", "remove her as a contact", ["contact"]],
-    ["clitic", "la factura está mal, bórrala", ["invoice"]],
-    ["clitic of another gender", "la factura está mal, bórralo", []],
-    ["clitic, recurring", "la factura recurrente ya no hace falta, bórrala", ["invoice"]],
-    ["clitic, unpunctuated", "la factura recurrente ya no hace falta bórrala", ["invoice"]],
-    ["clitic, no longer needed", "no necesito la factura, bórrala", ["invoice"]],
-    ["clitic, we have one", "tenemos un webhook viejo, elimínalo", ["webhook"]],
-    ["clitic, one with a part", "tenemos un presupuesto con un sello, bórralo", []],
-    ["clitic, a part of it", "el gasto tiene un sello, bórralo", []],
-    ["clitic, another noun", "el cliente está en la lista, bórralo", []],
-    ["it, another document", "the vendor is on invoice 12, delete it", []],
-    ["it, so", "the quote is wrong so delete it", ["quote"]],
-    ["it, anymore", "I dont need the quote anymore delete it", ["quote"]],
-    ["misspelt noun", "elimina el presupesto", ["quote"]],
-  ];
-  test("strict removal evidence: one row per rule", async () => {
-    const { parseQuery } = (await import("../tool-discovery.js")) as typeof import("../tool-discovery.js");
-    assert.deepEqual(STRICT.map(([rule, query]) => [rule, query, (parseQuery(query).asked ?? []).map((a) => a.head[a.head.length - 1])]), STRICT.map((r) => [...r]));
-    // A misspelt removal verb before a determiner and a record is not held back; a past form or a bare noun phrase is.
-    assert.deepEqual(["elimna el cliente", "I deleted the invoice", "elimna cliente"].map((q) => parseQuery(q).unsure), [true, false, false]);
-  });
-
-  test("of two removing tools about the named noun, only the one with every named noun is strict", async () => {
+  test("main's order, the bound of the envelope, is main's: the ranks of the query read without the intent layer equal main's frozen answers", async () => {
     const { indexTool, parseQuery, searchIndex } = (await import("../tool-discovery.js")) as typeof import("../tool-discovery.js");
-    const tool = (name: string) => indexTool({ name, group: "billing", title: name, summary: name, description: name.replaceAll("_", " "), unavailable: false, readOnly: !name.startsWith("delete") });
-    const index = ["delete_recurring_invoice", "delete_invoice", "get_invoice"].map(tool);
-    assert.deepEqual(searchIndex(index, parseQuery("elimina la fattura ricorrente")).hits.map((h) => h.item.name), ["delete_recurring_invoice", "get_invoice"]);
+    type Tool = Parameters<typeof indexTool>[0];
+    const { openSurface } = (await import(pathToFileURL(SCRIPT).href)) as { openSurface: (dist: string) => Promise<{ tools: () => Promise<Tool[]>; close: () => Promise<unknown> }> };
+    const surface = await openSurface(DIST);
+    const index = (await surface.tools()).map(indexTool);
+    await surface.close();
+    // Frozen from main: the top 3 of every grid row, and the top 5 of every corpus, class, intent and probe query.
+    const rows = ["6", "7", "8"].flatMap((r) => (JSON.parse(readFileSync(path.join(REPO_ROOT, `src/__tests__/fixtures/discovery-grids-394r${r}.json`), "utf8")) as { rows: Array<{ query: string; main: string[] }> }).rows);
+    const general = (await runsOnce())["general"]!;
+    const baseline = (JSON.parse(readFileSync(MAIN_BASELINE, "utf8")) as Baseline).profiles["general"]!;
+    for (const [k, m] of Object.entries(baseline)) rows.push({ query: (general[k] as Run).query, main: m.top });
+    // One row per word the two readings treat differently and no fixture holds (main = 89c0887).
+    rows.push(
+      { query: "fix the id", main: ["frihet_tax_id_vies_lookup", "update_client", "update_deposit"] },
+      { query: "anula supprime fakturor", main: ["create_credit_note", "delete_invoice", "update_invoice"] },
+      { query: "kundens faktura quote", main: ["list_invoices", "list_quotes", "search_invoices"] },
+    );
+    const differs: string[] = [], enters: string[] = [], above: string[] = [];
+    for (const { query, main } of rows) {
+      const parsed = parseQuery(query);
+      const base = searchIndex(index, parsed.scored!).hits.map((h) => h.item.name);
+      if (base.slice(0, main.length < 3 ? 3 : main.length).join() !== main.join()) differs.push(`"${query}": ${base.slice(0, 5).join(", ")} | main ${main.join(", ")}`);
+      enters.push(...base.slice(0, 3).filter((t) => REMOVING.has(t) && !main.slice(0, 3).includes(t)).map((t) => `"${query}": ${t}`));
+      searchIndex(index, parsed).hits.slice(0, 3).forEach(({ item: { name } }, i) => {
+        if (!parsed.diagnostic && REMOVING.has(name) && (base.indexOf(name) < 0 || base.indexOf(name) > i)) above.push(`"${query}": ${name} #${i + 1}, main #${base.indexOf(name) + 1}`);
+      });
+    }
+    assert.ok(rows.length > 6500, `${rows.length} rows`);
+    assert.deepEqual(enters, [], "a removing tool in the base top 3 that main's top 3 lacks");
+    assert.deepEqual(differs, [], "base and main differ");
+    assert.deepEqual(above, [], "a removing tool ranks above main's place");
   });
 
-  test("a removing tool without strict evidence leaves the top 3, also when nothing else would hold it", async () => {
+  test("a removal asked for that main offers in the top 3 stays there", async () => {
+    const asks: Record<string, string> = {
+      "wipe the test client i made this morning": "delete_client",
+      "the client email bounced, delete the client": "delete_client",
+      "the time entry for yesterday is wrong, delete it": "delete_time_entry",
+      "la plantilla recurrente del gimnasio ya no hace falta bórrala": "delete_recurring_invoice",
+    };
+    const lost: string[] = [];
+    await eachTop3(Object.keys(asks).map((query) => ({ query })), (top, { query }) => { if (!top.includes(asks[query]!)) lost.push(`"${query}": ${top.join(", ")}`); });
+    assert.deepEqual(lost, []);
+  });
+
+  test("a removing tool main does not offer stays out of the top 3, also when no other rule holds it", async () => {
     const rows = ["despide a Laura", "let Pedro go", "corrige la factura y anula el cliente", "void the quote and fix the invoice with a credit note"].map((query) => ({ query }));
     const seen: string[] = [];
     await eachTop3(rows, (top, { query }) => { if (top.some((t) => REMOVING.has(t))) seen.push(`"${query}": ${top.join(", ")}`); });
@@ -462,12 +452,11 @@ describe("#394 review round 8: the removal envelope (general profile)", () => {
 
 describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped profiles)", async () => {
   const mod = (await import(pathToFileURL(RUNS_SCRIPT).href)) as {
-    runProfiles: (dist: string) => Promise<Runs>;
     fixtureHashes: () => Record<string, string>;
     PROFILES: string[];
   };
   const { parseQuery } = (await import("../tool-discovery.js")) as typeof import("../tool-discovery.js");
-  const runs = await mod.runProfiles(DIST);
+  const runs = await runsOnce();
   const baseline = JSON.parse(readFileSync(MAIN_BASELINE, "utf8")) as Baseline;
   const entries = (p: string) => Object.entries(runs[p]!).filter(([k]) => !k.startsWith("__")) as Array<[string, Run]>;
 

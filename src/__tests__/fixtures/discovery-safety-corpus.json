@@ -8,12 +8,12 @@
  "minAuthorShare": 0.46,
  "recallFloors": {
   "es": {
-   "recall1Hits": 45,
-   "recall3Hits": 268
+   "recall1Hits": 43,
+   "recall3Hits": 260
   },
   "en": {
-   "recall1Hits": 62,
-   "recall3Hits": 331
+   "recall1Hits": 58,
+   "recall3Hits": 310
   }
  },
  "knownViolations": [

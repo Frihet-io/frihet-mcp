@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * #394 review round 8: the rows of the envelope property test (discovery-safety-corpus.test.ts). A removing tool may be
- * in head's top 3 only when the row asks for that removal or main already had it there. The oracle is the TEMPLATE: each
- * frame says which tool it asks to remove, if any, and never looks at the ranker.
+ * in head's top 3 only when main already had it there (round 9: also when the row asks for that removal), and one the row
+ * asks for that main had there must stay. The TEMPLATE says which tool a row asks to remove, if any; it never looks at
+ * the ranker.
  *
  * envelopeRows(seed, perLanguage) crosses object nouns, parts (one word and several), names that contain a removal word
  * and frames (request, request by pronoun, question, report, negation, next clause, mention before, part, part by
