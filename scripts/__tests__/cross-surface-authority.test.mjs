@@ -676,6 +676,12 @@ function behindRef(d, path, extra = {}) {
   d.components.pathItems = { Moved: { ...d.paths[path], ...extra } };
   d.paths[path] = { $ref: "#/components/pathItems/Moved" };
 }
+/** The closed body (`additionalProperties: false`) of an operation, behind its `$ref`. */
+function closedTarget(d, op) {
+  const t = target(d, op);
+  assert.equal(t.additionalProperties, false);
+  return t;
+}
 /** The schema a body points to, and the list of alternatives ("clientId or clientName") inside it. */
 const target = (d, op) => d.components.schemas[jsonBody(op).schema.$ref.split("/").pop()];
 function alternatives(node) {
@@ -731,11 +737,36 @@ const BREAKING = [
   ["an operation also accepts calls without a key", "SECURITY", (_d, op) => { op("listInvoices").security = [{}, { ApiKeyAuth: [] }]; }],
   ["a composed body is closed", "SCHEMA", (d, op) => { target(d, op("createInvoice")).additionalProperties = false; }],
   ["a body is closed next to its $ref", "SCHEMA", (_d, op) => { jsonBody(op("createClient")).schema.additionalProperties = false; }],
-  ["a closed body is closed again next to its $ref", "SCHEMA", (_d, op) => {
-    const schema = jsonBody(op("convertQuote")).schema;
-    assert.equal(schema.additionalProperties, false);
-    jsonBody(op("convertQuote")).schema = { allOf: [schema], additionalProperties: false };
+  ["a closed body is closed again next to its $ref", "SCHEMA", (d, op) => { closedTarget(d, op("updateRecurringInvoice")); jsonBody(op("updateRecurringInvoice")).schema.additionalProperties = false; }],
+  ["the closing keyword moves from the target to the $ref", "SCHEMA", (d, op) => { delete closedTarget(d, op("updateRecurringInvoice")).additionalProperties; jsonBody(op("updateRecurringInvoice")).schema.additionalProperties = false; }],
+  ["the fields of a closed body move to a shared part", "SCHEMA", (d, op) => {
+    const t = closedTarget(d, op("updateRecurringInvoice"));
+    d.components.schemas.Shared = { type: "object", properties: t.properties };
+    delete t.properties;
+    t.allOf = [{ $ref: "#/components/schemas/Shared" }];
   }],
+  ["one field of a closed body moves to another part", "SCHEMA", (d, op) => {
+    const t = closedTarget(d, op("inviteTeamMember"));
+    t.allOf = [{ type: "object", properties: { email: t.properties.email } }];
+    delete t.properties.email;
+  }],
+  ["a closed body demands a field it no longer declares", "SCHEMA", (d, op) => {
+    const t = closedTarget(d, op("updateTeamMemberRole"));
+    assert.ok(t.required.includes("role") && t.properties.role);
+    delete t.properties.role;
+  }],
+  ["a reviewed keyword is written twice", "SCHEMA", (d, op) => {
+    assert.equal(target(d, op("updateRecurringInvoice")).minProperties, 1);
+    jsonBody(op("updateRecurringInvoice")).schema.minProperties = 1;
+  }],
+  ["one alternative gets a keyword the gate does not interpret", "SCHEMA", (d, op) => { alternatives(target(d, op("createInvoice")))[0].minProperties = 9; }],
+  ["a list body becomes an object", "SCHEMA", (_d, op) => {
+    const schema = jsonBody(op("batchCreate")).schema;
+    assert.equal(schema.type, "array");
+    jsonBody(op("batchCreate")).schema = { ...schema, type: "object" };
+  }],
+  ["a body gets a discriminator", "SCHEMA", (d, op) => { target(d, op("createClient")).discriminator = { propertyName: "kind" }; }],
+  ["a list of alternatives is empty", "UNREADABLE", (d, op) => { target(d, op("createClient")).oneOf = []; }],
   ["a field is forbidden next to the part that declares it", "SCHEMA", (d, op) => { target(d, op("createInvoice")).properties = { notes: false }; }],
   ["a mandatory field is forbidden", "SCHEMA", (d, op) => { target(d, op("createClient")).properties.name = false; }],
   ["an empty body is no longer enough", "SCHEMA", (d, op) => { jsonBody(op("patchInvoice")).schema = { allOf: [jsonBody(op("patchInvoice")).schema], minProperties: 1 }; }],
@@ -786,6 +817,11 @@ const BENIGN = [
     assert.equal(schema.additionalProperties, false);
     delete schema.additionalProperties;
   }],
+  ["a closed body accepts one more field", (d, op) => { closedTarget(d, op("inviteTeamMember")).properties.brandNewField = { type: "string" }; }],
+  ["an operation without a body gets an optional closed one", (_d, op) => {
+    assert.equal(op("pauseRecurringInvoice").requestBody, undefined);
+    op("pauseRecurringInvoice").requestBody = { content: { "application/json": { schema: { type: "object", additionalProperties: false, properties: { reason: {} } } } } };
+  }],
   ["annotations are added", (d, op) => { Object.assign(target(d, op("createClient")), { description: "new", title: "new", "x-note": 1, examples: [{}], additionalProperties: true }); }],
   ["a new operation", (d) => { d.paths["/v1/brand-new"] = { get: { operationId: "brandNew", responses: { 200: { description: "ok" } } } }; }],
 ];
@@ -798,7 +834,12 @@ for (const [name, mutate] of BENIGN) {
 
 for (const [name, mutate, says] of [
   ["points nowhere", (d) => { d.paths["/v1/invoices"] = { $ref: "#/components/pathItems/Nowhere" }; }, /\/v1\/invoices.*Nowhere/],
-  ["mixes a $ref with its own operations", (d) => { d.paths["/v1/invoices"].$ref = "#/components/pathItems/Nowhere"; }, /\/v1\/invoices/],
+  ["mixes a $ref with its own operations", (d) => { d.components.pathItems = { Empty: {} }; d.paths["/v1/invoices"].$ref = "#/components/pathItems/Empty"; }, /\/v1\/invoices.*mixes/],
+  ["points to another $ref", (d) => {
+    behindRef(d, "/v1/invoices");
+    d.components.pathItems.First = { $ref: "#/components/pathItems/Moved", parameters: [{ name: "workspaceId", in: "query", required: true }] };
+    d.paths["/v1/invoices"].$ref = "#/components/pathItems/First";
+  }, /\/v1\/invoices.*another/],
 ]) {
   test(`a path item that ${name} fails closed (exit 2)`, () => {
     const r = checkMutated(mutate);
