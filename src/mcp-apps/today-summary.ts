@@ -148,7 +148,7 @@ interface PriorityText {
   readonly nextAction: string;
 }
 
-/** The brief ends the label of an expense or a document with a Spanish placeholder, or nothing, when the name is missing. */
+/** The Spanish words of a label: the name of a quota, and the placeholder (or nothing) that ends an expense or a document with no name. */
 function refLabel({ type, id, label }: BriefPriorityItem["recordRefs"][number], locale: McpAppLocale): string {
   if (locale === "es") return label;
   if (type === "plan_quota") return label.replace(/^[^:]+/u, trLocale(locale, {
@@ -238,12 +238,12 @@ const PRIORITY_TEXT: Record<BriefPriorityItem["category"], Record<"en" | "sv", (
     en: ({ first }) => ({
       title: `Monthly quota at ${quotaPercent(first)}% · ${first}`,
       why: `get_business_context reports this monthly usage: ${first}.`,
-      nextAction: "Avoid test records that use up the monthly quota before the period closes.",
+      nextAction: "Leave what is not urgent until the monthly quota renews.",
     }),
     sv: ({ first }) => ({
       title: `Månadskvoten förbrukad till ${quotaPercent(first)} % · ${first}`,
       why: `get_business_context rapporterar denna månadsanvändning: ${first}.`,
-      nextAction: "Undvik testposter som förbrukar månadskvoten innan perioden stängs.",
+      nextAction: "Vänta med det som inte är brådskande tills månadskvoten förnyas.",
     }),
   },
 };

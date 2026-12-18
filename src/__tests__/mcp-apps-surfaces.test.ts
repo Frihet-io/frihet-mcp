@@ -628,6 +628,19 @@ describe("expense-review & today-summary surfaces (#351 Slice 3)", () => {
         assert.ok(priority[locale].includes(m.data.detail!.fields[0]!.value), `${locale}: ${m.data.detail!.fields[0]!.value}`);
       });
     }
+    const quotas = {
+      en: ["invoices: 9/10", "expense scans: 4/5", "AI messages: 30/30", "Leave what is not urgent until the monthly quota renews."],
+      sv: ["fakturor: 9/10", "utgiftsskanningar: 4/5", "AI-meddelanden: 30/30", "Vänta med det som inte är brådskande tills månadskvoten förnyas."],
+    };
+    const allQuotas = makeReadOnlyGuardClient({ getBusinessContext: async () => ({ plan: { name: "free", invoices: { used: 9, limit: 10 }, expenses: { used: 4, limit: 5 }, aiMessages: { used: 30, limit: 30 } } }) });
+    for (const locale of ["en", "sv"] as const) {
+      const rows = (await buildTodaySummary(allQuotas, { locale, nowIso })).data.rows.filter((r) => r.category === "plan_quota");
+      const detail = JSON.stringify((await buildTodaySummary(allQuotas, { locale, nowIso, itemId: rows[1]!.id })).data.detail);
+      const [advice] = quotas[locale].slice(-1);
+      rows.forEach((r, i) => assert.ok(r.title.endsWith(quotas[locale][i]!), `${locale}: ${r.title}`));
+      assert.equal(rows.length, 3);
+      assert.ok(detail.includes(advice!), `${locale}: ${detail}`);
+    }
     const ask = { en: "Ask for confirmation before you", sv: "Be om bekräftelse innan du" };
     for (const locale of ["en", "sv"] as const) {
       const { list, details, text } = await all(locale);

@@ -180,8 +180,21 @@ describe("Daily Operational Brief — '¿Qué debería revisar hoy en mi negocio
       const brief = await generateDailyOperationalBrief(client, { asOfDate: "2026-10-29", pageLimit: 20 });
       const quota = brief.priorities.filter((p) => p.category === "plan_quota");
       assert.deepEqual(quota.map((p) => p.title), titles, name);
-      assert.ok(quota.every((p) => p.why.includes("reportado")), name);
+      for (const p of quota) {
+        // Names, never the raw key; advice that also holds for scans and AI messages.
+        assert.match(p.why, /^El uso mensual reportado en get_business_context para (?:facturas|escaneos de gastos|mensajes de IA) es /u, name);
+        assert.match(p.recordRefs[0]!.label, /^(?:facturas|escaneos de gastos|mensajes de IA): /u, name);
+        assert.equal(p.suggestedNextAction.description, "Dejar lo que no sea urgente para cuando se renueve la cuota mensual.", name);
+      }
     }
+  });
+
+  test("default currency: the one of business, where the API sends it (#402)", async () => {
+    const api = { ...buildScenario1CompleteWorkspaceClient([]), listInvoices: async () => ({ data: [{ id: "i1", status: "sent", issueDate: "2026-10-01", dueDate: "2026-10-10", clientName: "Acme", total: 100 }], total: 1, limit: 20, offset: 0 }) };
+    const brief = async (business: unknown) => generateDailyOperationalBrief({ ...api, getBusinessContext: async () => ({ business }) }, { asOfDate: "2026-10-29", pageLimit: 20 });
+    const currency = async (business: unknown) => (await brief(business)).priorities.find((p) => p.category === "overdue_invoice")!.amount!.currency;
+    assert.equal(await currency({ name: "Acme", currency: "USD" }), "USD");
+    assert.equal(await currency({ name: "Acme" }), "EUR");
   });
 
   test("Golden Counterexample 1: missing amount ({}) returns unavailable (amount: null), never 0 EUR", () => {

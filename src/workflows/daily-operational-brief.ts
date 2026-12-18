@@ -440,8 +440,8 @@ export async function generateDailyOperationalBrief(
   ]);
 
   const defaultCurrency =
-    typeof (businessContext?.company as Record<string, unknown> | undefined)?.currency === "string"
-      ? String((businessContext.company as Record<string, unknown>).currency)
+    typeof (businessContext?.business as Record<string, unknown> | undefined)?.currency === "string"
+      ? String((businessContext.business as Record<string, unknown>).currency)
       : "EUR";
 
   const clientsToInspect = clientsPage.data.slice(0, maxActivityClients);
@@ -717,7 +717,7 @@ export async function generateDailyOperationalBrief(
   const plan = businessContext?.plan as Record<string, { used?: unknown; limit?: unknown } | null> | undefined;
   for (const [quotaKey, quotaName] of Object.entries(PLAN_QUOTAS)) {
     const { used, limit } = plan?.[quotaKey] ?? {};
-    if (typeof used !== "number" || typeof limit !== "number" || limit <= 0 || used / limit < 0.8) continue;
+    if (typeof used !== "number" || typeof limit !== "number" || !(limit > 0 && used / limit >= 0.8)) continue;
     priorities.push({
       priority: "low",
       category: "plan_quota",
@@ -726,7 +726,7 @@ export async function generateDailyOperationalBrief(
       recordRefs: [{ type: "plan_quota", id: quotaKey, label: `${quotaName}: ${used}/${limit}` }],
       suggestedNextAction: {
         description:
-          "Evitar creaciones de prueba innecesarias que consuman cuota mensual antes de cerrar el periodo.",
+          "Dejar lo que no sea urgente para cuando se renueve la cuota mensual.",
         recommendedTool: "get_business_context",
         requiresConfirmation: false,
         autoExecuted: false,
@@ -918,7 +918,7 @@ export function buildScenario1CompleteWorkspaceClient(callLog: string[]): Pick<
     getBusinessContext: async () => {
       callLog.push("get_business_context");
       return {
-        company: { name: "Estudio Atlántico SL", currency: "EUR", taxRegime: "iva" },
+        business: { name: "Estudio Atlántico SL", currency: "EUR", taxRegime: "iva" },
         monthlySummary: { invoiced: 1347, expenses: 153.5 },
         plan: {
           name: "free",
@@ -1091,7 +1091,7 @@ export function buildScenario2PartialCoverageClient(callLog: string[]): Pick<
     getBusinessContext: async () => {
       callLog.push("get_business_context");
       return {
-        company: { name: "Distribuciones Insulares SL", currency: "EUR" },
+        business: { name: "Distribuciones Insulares SL", currency: "EUR" },
         plan: { name: "pro", invoices: { used: 47, limit: "unlimited" }, expenses: { used: 6, limit: 50 }, aiMessages: { used: 10, limit: 100 } },
       };
     },
