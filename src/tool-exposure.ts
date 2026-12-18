@@ -526,8 +526,8 @@ export function applyToolExposureProfile(
     options?.securitySchemes,
     options?.describeToolExample,
     options?.demoMode === true,
-    // Frozen profiles (an allowlist: Claude) pin the search_tools text and list every match; only the general profile
-    // states the language limit and leaves out the removals nobody asked for.
+    // Frozen profiles (an allowlist: Claude) pin the search_tools text; only the general profile states the
+    // language limit and withholds the removals nobody asked for.
     allowlist === undefined,
   );
 
@@ -816,12 +816,8 @@ function registerMetaTools(
         });
       }
 
-      const outcome = searchIndex(entries, parsed, groupFilter);
-      // #385: the general page leaves out the removing tools nobody asked for and says how many (`withheld`).
-      // Frozen profiles list every match.
-      const listed = generalProfile ? outcome.hits.filter(({ item }) => !outcome.unasked.has(item.name)) : outcome.hits;
-      const withheldCount = outcome.withheldMutating + outcome.hits.length - listed.length;
-      const page = listed.slice(0, limit).map(({ item, score }) => {
+      const outcome = searchIndex(entries, parsed, groupFilter, generalProfile);
+      const page = outcome.hits.slice(0, limit).map(({ item, score }) => {
         const e = item.tool;
         return {
           name: e.name,
@@ -844,8 +840,8 @@ function registerMetaTools(
       const fiscalHint = visibleGroupIds.includes("fiscal" as ToolGroupId)
         ? " search_tools(group='fiscal') lists the fiscal tools you can call."
         : "";
-      const withheld = withheldCount > 0
-        ? ` ${withheldCount} tool(s) that change data also match but are listed only when the query asks for that action (e.g. "create ...", "delete ...") or names the tool.`
+      const withheld = outcome.withheldMutating > 0
+        ? ` ${outcome.withheldMutating} tool(s) that change data also match but are listed only when the query asks for that action (e.g. "create ...", "delete ...") or names the tool.`
         : "";
       const REGIME_NOTES: Record<string, string> = {
         canary: "In the Canary Islands indirect tax is IGIC (AIEM on imports), not VAT: no tool serves it and the VAT models (303, 390, 349) do not apply.",
@@ -885,7 +881,7 @@ function registerMetaTools(
         // accepted as an input of a tool that never says its name (IGIC rate or
         // location on invoice/quote tools), so a miss must not read as "unsupported".
         next =
-          (withheldCount > 0
+          (outcome.withheldMutating > 0
             ? `No read-only tool matches '${shown}'.`
             : `No available tool matches '${shown}' by name or description.`) +
           (touchesFiscal(parsed) ? " Field-level support (e.g. a tax rate or location input on invoice/quote tools) is not searched: check describe_tool(name)." : "") +

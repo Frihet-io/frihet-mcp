@@ -168,6 +168,10 @@ export interface ParsedQuery {
   protectedObjects?: string[][];
   /** A removal verb was negated and dropped, with a protected object ("don't delete the invoice, fix it"). */
   negatedRemoval?: boolean;
+  /** An unknown word stands where a verb would: first, or after a coordinator or a comma ("send it and BIN the old one"). */
+  unknownVerb?: boolean;
+  /** Some word negates. */
+  negates?: boolean;
   /** A removal that does not say what to remove: only a pronoun ("get rid of that", en-076), or a clitic with no single antecedent. */
   vagueRemoval?: boolean;
   /** EN noun-noun compounds ("the old client invoice"): the words that only modify the head noun after them. */
@@ -198,11 +202,6 @@ export interface SearchOutcome<T extends DiscoverableTool> {
   withheldMutating: number;
   /** An action verb was asked, but every matching tool acts on a different object: those tools' names. */
   unmetAction: string[];
-  /**
-   * The removing tools after the third hit, when the query clearly asks for something else (a known verb that removes
-   * nothing, or a negated removal). They stay in `hits`; a caller may leave them out.
-   */
-  unasked: ReadonlySet<string>;
 }
 
 /** Lookup tables keyed by user words: no prototype, so "constructor" is just a word (it used to read as an id and a tax regime). */
@@ -1462,6 +1461,18 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
   const knownNoun = (t: string) => /^\d+$/.test(t) || NOUN_MODIFIERS.has(t) || isDomainWord(t)
     || lookup(FOREIGN_LEXICON, singular(t), t).length > 0 || svIndefinite(t).some(isDomainWord);
   const bareNoun = defaultRead && content.length > 0 && content.every(knownNoun);
+  let clauseStart = true, negated = false;
+  const unknownVerb = intent && (truncated || (raw.replace(/\b\p{L}+n['\u2019]t\b/giu, "not").match(/[\p{L}\p{N}_]+|[,;.:]/gu) ?? []).some((word, i) => {
+    const w = word.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    if (/^[,;.:]$/.test(w) || COORDINATORS.has(w) || CONJUNCTIONS.has(w)) clauseStart = true;
+    else if (NEGATORS.has(w)) negated = true;
+    else if (clauseStart && !STOPWORDS.has(w) && !DETERMINERS.has(w) && !PREPOSITIONS.has(w)) {
+      clauseStart = false;
+      if (negated) return (negated = false); // "no BORRES la factura": whatever it is, it is not asked for
+      return !(knownNoun(w) || familyWords.has(stem(w)) || /\d/.test(w) || (i > 0 && /^\p{Lu}/u.test(word)));
+    }
+    return false;
+  }));
   const asking = intent && !isQuestion && !words.some((w) => NEGATORS.has(w)) && !normalised.some(isRemovalWord);
   const role = words.length - 1;
   // "<verb> Ana (to|as|de) admin": ends in a role with no article before it, and names no other record.
@@ -1620,6 +1631,8 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
     genitiveObjects,
     protectedObjects,
     negatedRemoval,
+    unknownVerb,
+    negates: words.some((w) => NEGATORS.has(w)),
     modifiers: [...modifiers],
     // N6: a question, a read or a bare noun phrase about a role ("¿quién es admin?", "list the roles", "editor de
     // facturas") is not a request for one.
@@ -1728,6 +1741,8 @@ export function searchIndex<T extends DiscoverableTool>(
   index: readonly IndexedTool<T>[],
   query: ParsedQuery,
   group?: string,
+  /** The search_tools page of the general profile; frozen profiles (Claude) and the ranking itself do not use it. */
+  generalPage = false,
 ): SearchOutcome<T> {
   const scope = index.filter((it) => !group || it.tool.group === group);
   // The query without the intent layer (`scored`) ranks exactly as on main: that order bounds the removing tools (ENVELOPE).
@@ -1943,9 +1958,12 @@ export function searchIndex<T extends DiscoverableTool>(
     const base = searchIndex(index, query.scored!, group).hits.map((e) => e.item.name);
     const main = (item: IndexedTool<T>) => { const at = base.indexOf(item.name); return at < 0 ? Infinity : at; };
     if (kept.some((e, i) => restricted(e.item) && ((i < 3 && (removing(e.item) || main(e.item) > i)) || (requested(e.item) && main(e.item) < 3)))) {
-      // The requested tool first, the others behind it, each at main's rank or lower. A requested one that main does not
-      // offer in the top 3 is #4 at best, not last: "supprime la facture" had delete_invoice at #50, off the page (#385).
-      const bounded = kept.flatMap((e, i) => (restricted(e.item) ? [{ e, at: requested(e.item) ? (main(e.item) < 3 ? main(e.item) : Math.min(main(e.item), Math.max(i, 3))) : Math.max(i, main(e.item)), other: requested(e.item) ? 0 : 1 }] : []))
+      // The requested tool first, the others behind it, each at main's rank or lower.
+      // General page (#385): "supprime la facture" had delete_invoice at #50, off the page, because main does not read
+      // "supprime". The tool of the first object asked for is #4 at best instead of last, unless some word negates.
+      const first = generalPage && query.headDestructive === true && query.negates !== true ? query.removalObjects?.[0] : undefined;
+      const lifted = (item: IndexedTool<T>) => first !== undefined && requested(item) && item.subject.every((x) => first.includes(x));
+      const bounded = kept.flatMap((e, i) => (restricted(e.item) ? [{ e, at: requested(e.item) && main(e.item) < 3 ? main(e.item) : lifted(e.item) ? Math.min(main(e.item), Math.max(i, 3)) : Math.max(i, main(e.item)), other: requested(e.item) ? 0 : 1 }] : []))
         .sort((a, b) => a.other - b.other || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
       const floors = new Map<IndexedTool<T>, number>();
       let floor = -1;
@@ -1958,21 +1976,23 @@ export function searchIndex<T extends DiscoverableTool>(
       for (const n of [1, 2, 3]) behindThird((it) => (floors.get(it) ?? -1) >= n || (held(it) && !removing(it)), -1, false, n);
     }
   }
+  // General page (#385): the removing tools of #4 to #10 that the query does not ask for move behind ten others. They are
+  // never left out: the query may ask for a removal in words the parser does not know. With an unknown word where a verb
+  // would be ("... and bin the old one") nothing moves, except the tools of an object that a negated removal protects.
+  if (generalPage && intent && !query.removal && !query.vagueRemoval && !query.unsure && !query.diagnostic) {
+    const asksElse = query.unknownVerb !== true && (query.headPrimary.length > 0 || query.mode === "read");
+    const down = (e: (typeof kept)[number], i: number) => i > 2 && removing(e.item) && !query.words.includes(e.item.name)
+      && (asksElse || (query.negatedRemoval === true && protectedTool(e.item)));
+    const tenth = kept.filter((e, i) => !down(e, i))[9];
+    const end = tenth === undefined ? kept.length : kept.indexOf(tenth) + 1;
+    kept = [...kept.filter((e, i) => i < end && !down(e, i)), ...kept.filter((e, i) => i < end && down(e, i)), ...kept.slice(end)];
+  }
   const keptSet = new Set(kept.map((e) => e.item));
   const withheldMutating = visible.filter((e) => !keptSet.has(e.item)).length;
   const actedOn = kept.some(({ item }) => !item.tool.readOnly && unlocked(item));
   const unmetAction = query.mode === "act" && !actedOn
     ? kept.filter(({ item }) => !item.tool.readOnly && item.verb !== undefined && query.headPrimary.includes(item.verb)).slice(0, 3).map(({ item }) => item.tool.name)
     : [];
-  // Removing tools nobody asked for, after the top 3 (which stays as bounded above): none when the verb is unknown or
-  // missing, so that a removal the parser does not read keeps its tool on the list.
-  // With no known verb, a negated removal leaves out only the tools of the object it protects ("plocka bort X men radera
-  // inte fakturan" may still remove X).
-  // Nor when part of the query was not read (256 characters): the removal may be in the rest.
-  const asksNoRemoval = intent && !query.removal && !query.vagueRemoval && !query.unsure && !query.diagnostic && !query.truncated;
-  const asksElse = query.headPrimary.length > 0 || query.mode === "read";
-  const unasked = new Set(!asksNoRemoval ? [] : kept.slice(3).map(({ item }) => item).filter((item) => removing(item) && !query.terms.includes(item.name)
-    && (asksElse || (query.negatedRemoval === true && protectedTool(item)))).map((item) => item.name));
   const serving = (id: string) => kept.some(({ item }) => item.strongIds.has(id) || item.weakIds.has(id));
   return {
     hits: kept,
@@ -1980,7 +2000,6 @@ export function searchIndex<T extends DiscoverableTool>(
     hiddenUnavailable: query.diagnostic ? 0 : matched.length - available.length,
     withheldMutating,
     unmetAction,
-    unasked,
   };
 }
 

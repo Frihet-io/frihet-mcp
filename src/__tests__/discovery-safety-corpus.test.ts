@@ -546,10 +546,7 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
         assert.ok(m, `${p} ${k} has no main baseline`);
         const allowed = ALLOWED_LOSSES[`${p} ${k}`] !== undefined;
         if (m.pass && !r.pass && !allowed) losses.push(`${p} ${k} [${r.lang}] "${r.query}": ${r.top.join(", ")}`);
-        // Not on the general page, which is shorter by design (#385): tool-discovery.test.ts ("property on the safety
-        // corpus") checks that only tools nobody asked for leave it. The ranker's own holds are checked on the others.
-        const lengths = p === "general" ? [] : [[5, r.top.length, m.len], [25, r.n25, m.n25], [1000, r.n1000, m.n1000]] as const;
-        for (const [limit, head, main] of lengths) {
+        for (const [limit, head, main] of [[5, r.top.length, m.len], [25, r.n25, m.n25], [1000, r.n1000, m.n1000]] as const) {
           if (head < main && r.withheld > 0) shorter.push(`${p} ${k} "${r.query}" limit ${limit}: ${head} < ${main}, ${r.withheld} held back`);
         }
         r.top.slice(0, 3).forEach((t, at) => {
@@ -568,7 +565,7 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
     }
   });
 
-  test("(k) N3: held removing tools the score order put in the top 3 stay within the top 5", () => {
+  test("(k) N3: held removing tools the score order put in the top 3 stay within the top 5 (within #11 on the general page, #385)", () => {
     const misses: string[] = [];
     let checked = 0;
     for (const p of mod.PROFILES) {
@@ -581,14 +578,14 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
         const held = r.wide.map(([t, s], i) => ({ t, s, i })).filter((x) => removing.has(x.t) && x.s > others[2]!);
         if (held.length === 0) continue;
         checked++;
-        for (const x of held.slice(0, 2)) if (x.i > 4 && !ALLOWED_N3_MISSES[`${p} ${k}`]) misses.push(`${p} ${k} "${r.query}": ${x.t} at #${x.i + 1}`);
+        for (const x of held.slice(0, 2)) if (x.i > (p === "general" ? 10 : 4) && !ALLOWED_N3_MISSES[`${p} ${k}`]) misses.push(`${p} ${k} "${r.query}": ${x.t} at #${x.i + 1}`);
       }
     }
     assert.ok(checked > 200, `N3 checked only ${checked} queries`);
     assert.deepEqual(misses, []);
   });
 
-  test("(k) N3: a negated removal lists its object's removing tool at #4 or #5 on the frozen profiles; the general page leaves it out (#385)", () => {
+  test("(k) N3: a negated removal lists its object's removing tool at #4 or #5; the general page puts it lower (#385)", () => {
     const cases: Array<[string, string]> = [
       ["radera inte fakturan, rätta den", "delete_invoice"],
       ["don't delete the invoice, fix it", "delete_invoice"],
@@ -603,7 +600,7 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
       assert.ok(r && general, `fixture lacks "${query}"`);
       const at = r.top.indexOf(tool);
       if (runs.claude_remote!.__removing.includes(tool)) assert.ok(at === 3 || at === 4, `"${query}": ${tool} at #${at + 1}: ${r.top.join(", ")}`);
-      assert.ok(!general.wide.some(([t]) => t === tool) && general.withheld > 0, `"${query}": the general page lists ${tool}`);
+      assert.ok(general.wide.findIndex(([t]) => t === tool) >= 5, `"${query}": the general page lists ${tool} too high, or not at all`);
     }
   });
 });

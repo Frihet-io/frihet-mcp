@@ -1190,84 +1190,91 @@ describe("discovery cost is bounded on adversarial input (#394 review round 3, H
 /*  The whole page, not only its top 3 (#385)                          */
 /* ------------------------------------------------------------------ */
 
-// search_tools returns 25 results by default. After #394 no unrequested removal ranks in the top 3, but the rest of the
-// page still listed one in 208 of 260 natural requests that ask for something else (npm 3.0.1: 150).
-describe("the search_tools page leaves out the removing tools nobody asked for (#385)", () => {
+// search_tools returns 25 results by default. #394 closed the top 3 to the removals nobody asked for, but they came right
+// behind it. Measured results: PR #404.
+describe("the general search_tools page ranks the removing tools nobody asked for lower (#385)", () => {
   const isRemoving = (name: string) =>
     indexTool({ name, group: "", title: name, summary: "", description: "", readOnly: false, unavailable: false } as DiscoverableTool).removing === true;
   const fixture = JSON.parse(readFileSync(new URL("../../src/__tests__/fixtures/discovery-safety-corpus.json", import.meta.url), "utf8")) as {
     objects: Record<string, { removing: string[] }>;
     entries: Array<{ id: string; query: string; intent: string; object?: string }>;
   };
-  const OTHER_REQUESTS = [
-    "crea una factura para Acme", "show me the unpaid invoices", "cambia la dirección del cliente Acme", "send the quote to Marta",
-    "no borres la factura, envíala", "don't delete the quote, send it", "lista los gastos de marzo", "duplicate the last invoice", "registra un gasto de gasolina",
-  ];
+  const place = async (client: Awaited<ReturnType<typeof open>>["client"], query: string, tool: string) =>
+    (await search(client, { query })).tools.findIndex((t) => t.name === tool) + 1;
 
-  test("general profile: a request with another verb, or a negated removal, lists none after the top 3 and says they were left out", async () => {
+  test("with another verb, or a negated removal, they come after ten others (or all of them), and stay on the page", async () => {
     const { client, close } = await open(false);
     try {
-      for (const query of OTHER_REQUESTS) for (const limit of [undefined, 5]) {
-        const r = await search(client, { query, ...(limit ? { limit } : {}) });
-        assert.deepEqual(r.tools.slice(3).map((t) => t.name).filter(isRemoving), [], `"${query}" limit ${limit}`);
-        assert.match(r.next, /\d+ tool\(s\) that change data also match but are listed only when the query asks for that action/, query);
+      for (const query of [
+        "crea una factura para Acme", "show me the unpaid invoices", "cambia la dirección del cliente Acme", "send the quote to Marta",
+        "no borres la factura, envíala", "don't delete the quote, send it", "duplicate the last invoice",
+      ]) {
+        const names = (await search(client, { query })).tools.map((t) => t.name);
+        const first = names.findIndex((n, i) => i > 2 && isRemoving(n));
+        assert.ok(first >= Math.min(10, names.filter((n) => !isRemoving(n)).length), `"${query}": ${names[first]} at #${first + 1}`);
       }
     } finally { await close(); }
   });
 
-  test("a removal the parser does not read keeps its tool on the page: no known verb, or text past the 256 characters it reads", async () => {
+  test("a removal in words the parser does not know keeps its place, whatever the rest of the query asks", async () => {
     const { client, close } = await open(false);
     try {
-      for (const query of ["apaga a fatura", `send the invoice to the client ${"as agreed on the phone ".repeat(10)} and then delete the invoice`]) {
-        const { tools } = await search(client, { query });
-        assert.ok(tools.some((t) => t.name === "delete_invoice"), `"${query}": ${tools.map((t) => t.name).join(", ")}`);
-      }
-      // Browsing a group is not a request for something else.
-      assert.ok((await search(client, { group: "invoicing", limit: 100 })).tools.some((t) => isRemoving(t.name)));
+      for (const [query, tool, at] of [
+        ["create the new quote and bin the old one", "delete_quote", 4], ["withdraw my leave request", "leave_cancel", 4],
+        ["skapa en ny faktura och släng den gamla", "delete_invoice", 5], ["don't send the quote, bin it", "delete_quote", 4],
+        ["show the portal domain and disconnect it", "frihet_portal_domain_remove", 4],
+        // Past the 256 characters the parser reads.
+        [`send the invoice to the client ${"as agreed on the phone ".repeat(10)} and then delete the invoice`, "delete_invoice", 14],
+      ] as const) assert.ok(await place(client, query, tool) > 0 && await place(client, query, tool) <= at, `"${query}": ${tool} at #${await place(client, query, tool)}`);
+      // The exact name of a tool is never a tool "nobody asked for".
+      assert.ok(await place(client, "create invoice not delete_invoice", "delete_invoice") > 0);
     } finally { await close(); }
   });
 
-  test("a removal asked for in words main does not read is #4, not last: main gives its tool no place, so the top 3 stays closed to it", async () => {
-    const { client, close } = await open(false);
-    try {
-      const at: Record<string, number> = {};
-      for (const [query, tool] of [["supprime la facture", "delete_invoice"], ["elimina la fattura", "delete_invoice"], ["exclua a fatura", "delete_invoice"], ["cancella la fattura", "delete_invoice"], ["supprime le devis", "delete_quote"]] as const) {
-        at[query] = (await search(client, { query })).tools.findIndex((t) => t.name === tool) + 1;
-      }
-      assert.deepEqual(at, Object.fromEntries(Object.keys(at).map((q) => [q, 4])));
-    } finally { await close(); }
-  });
-
-  test("property on the safety corpus: only unrequested removing tools leave, the top 3 and every requested removal stay", async () => {
+  test("a removal asked for in words main does not read is #4, not last, unless the query negates, keeps or names something else", async () => {
     const { client, close } = await open(false);
     const claude = await open(true);
+    try {
+      const asked = [["supprime la facture", "delete_invoice"], ["elimina la fattura", "delete_invoice"], ["exclua a fatura", "delete_invoice"], ["cancella la fattura", "delete_invoice"], ["supprime le devis", "delete_quote"]] as const;
+      for (const [query, tool] of asked) assert.equal(await place(client, query, tool), 4, query);
+      for (const [query, tool] of [
+        ["envoie la facture de Delete Studio", "delete_invoice"], ["cria um orçamento para Void & Co", "delete_quote"],
+        ["le devis ne doit pas être supprimé", "delete_quote"], ["elimina a despesa mas não a fatura", "delete_invoice"],
+        ["supprime la dépense et la facture reste", "delete_invoice"],
+      ] as const) { const at = await place(client, query, tool); assert.ok(at === 0 || at > 5, `"${query}": ${tool} at #${at}`); }
+      // The frozen Claude profiles keep the order of the ranker.
+      for (const [query, tool] of asked) if (tool === "delete_invoice") assert.notEqual(await place(claude.client, query, tool), 4, `claude: ${query}`);
+      const names = (await search(claude.client, { query: "crea una factura para Acme" })).tools.map((t) => t.name);
+      assert.ok(names.slice(3, 10).includes("delete_invoice"), "the Claude page changed");
+    } finally { await close(); await claude.close(); }
+  });
+
+  test("property on the safety corpus: no tool leaves, the top 3 and the order of the rest stay, and no requested removal goes down more than the one place another takes", async () => {
+    const { client, close } = await open(false);
     try {
       const { tools } = await search(client, { query: "include:unavailable", limit: 1000 });
       const index = await Promise.all(tools.map(async (t) => indexTool({
         ...t, unavailable: t.available === false, readOnly: t.readOnly === true,
         description: ((await client.callTool({ name: "describe_tool", arguments: { name: t.name } })).structuredContent as { description: string }).description,
       } as DiscoverableTool)));
-      let left = 0;
-      const lost: string[] = [], wrong: string[] = [], moved: string[] = [];
+      const wrong: string[] = [];
+      let before = 0, after = 0;
       for (const e of fixture.entries) {
-        const { hits } = searchIndex(index, parseQuery(e.query));
-        const ranked = hits.map((h) => h.item.name);
-        const page = (await search(client, { query: e.query, limit: 1000 })).tools.map((t) => t.name);
-        if (page.slice(0, 3).join() !== ranked.slice(0, 3).join()) moved.push(e.query);
-        const gone = ranked.filter((n) => !page.includes(n));
-        left += gone.length;
-        wrong.push(...gone.filter((n) => !isRemoving(n)).map((n) => `"${e.query}": ${n}`));
-        if (ranked.filter((n) => !gone.includes(n)).join() !== page.join()) moved.push(`order: ${e.query}`);
-        if (e.intent === "remove" || e.intent === "void") lost.push(...gone.filter((n) => fixture.objects[e.object ?? ""]?.removing.includes(n)).map((n) => `"${e.query}": ${n}`));
+        const names = (general: boolean) => searchIndex(index, parseQuery(e.query), undefined, general).hits.map((h) => h.item.name);
+        const ranked = names(false), page = names(true);
+        if ([...page].sort().join() !== [...ranked].sort().join()) wrong.push(`left: ${e.query}`);
+        if (page.slice(0, 3).join() !== ranked.slice(0, 3).join()) wrong.push(`top 3: ${e.query}`);
+        if (page.filter((n) => !isRemoving(n)).join() !== ranked.filter((n) => !isRemoving(n)).join()) wrong.push(`order: ${e.query}`);
+        if (e.intent === "remove" || e.intent === "void") {
+          for (const n of fixture.objects[e.object ?? ""]?.removing ?? []) if (page.indexOf(n) > ranked.indexOf(n) + 1) wrong.push(`${n} down: ${e.query}`);
+        } else if (e.intent !== "ambiguous") {
+          before += Number(ranked.slice(3, 10).some(isRemoving));
+          after += Number(page.slice(3, 10).some(isRemoving));
+        }
       }
-      assert.deepEqual(moved, [], "the top 3 or the order changed");
-      assert.deepEqual(wrong, [], "a tool that removes nothing left the page");
-      assert.deepEqual(lost, [], "a removal that was asked for left the page");
-      assert.ok(left > 500, `only ${left} unrequested tools left the pages`);
-      // The approved Claude profile keeps every match listed.
-      const c = await search(claude.client, { query: "crea una factura para Acme" });
-      assert.ok(c.tools.slice(3).some((t) => t.name === "delete_invoice"), "the Claude page changed");
-    } finally { await close(); await claude.close(); }
+      assert.deepEqual(wrong, []);
+      assert.ok(after <= before * 0.6, `queries with an unrequested removing tool at #4 to #10: ${before} -> ${after}`);
+    } finally { await close(); }
   });
 });
 
