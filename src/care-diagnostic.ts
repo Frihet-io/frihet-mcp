@@ -15,13 +15,15 @@
  *   (`CARE_DIAGNOSTIC_READS`).
  * - One network attempt per read: the client must report `maxRetries === 0`
  *   (FrihetClientOptions.maxRetries), otherwise the diagnosis stops before reading.
- *   So consent and company, re-read before EVERY read and once more before
- *   answering, are checked before every request that goes on the wire.
+ *   This is a PRECONDITION checked on the client object passed in, not a property of
+ *   the transport: a wrapper that reports 0 and retries underneath is not detected.
+ *   When it holds, consent and company, re-read before EVERY read and once more
+ *   before answering, are checked before every request that goes on the wire.
  * - The output is built only from copies of the static tables below. No string from
  *   a record (notes, names, emails, amounts, ids) is ever copied into it.
  * - A cause is `verified` only when the record data proves the condition; anything
  *   the public API cannot observe is `unknown` with a human route — never a guess.
- *   Every record field read is pinned as exposed by the ERP public API in
+ *   Every top-level record field read is pinned as exposed by the ERP public API in
  *   src/__tests__/fixtures/care-diagnostic-exposed-fields.json.
  */
 
@@ -238,8 +240,8 @@ const ROUTE_COPY: Readonly<Record<CareHumanRouteCode, CareCopy>> = {
 
 const STOP_COPY: Readonly<Record<CareStopReason, CareCopy>> = {
   case_invalid: {
-    es: "No reconocemos la referencia de este caso.",
-    en: "We don't recognise this case reference.",
+    es: "No podemos identificar con seguridad el registro de este caso.",
+    en: "We can't safely identify the record for this case.",
   },
   consent_revoked: {
     es: "Ya no tenemos tu permiso para revisar este caso, así que paramos aquí.",
@@ -403,19 +405,21 @@ function hasCompleteInvoiceNatureProof(invoice: Row): boolean {
 /**
  * Server order (ERP functions/src/rectificativaNumberingAuthority.ts `issueDifferenceRectificativa`):
  * activation :153 (unobservable) → … → original invalid :182 → nature :185 → issuer :197 → jurisdiction
- * :199 → … → series :308. Only a draft original is answered without the activation caveat: a draft is
- * edited, no correction is issued. Every other finding is a verified condition the server refuses on,
+ * :199 → … → series :308. Only a draft ORIGINAL (no `rectificativa`, not a POS document) is answered
+ * without the activation caveat: it is edited, no correction is issued. Every other finding is a verified condition the server refuses on,
  * but never "the whole answer": `availableVersion` stays unknown and the route is support.
  */
 async function diagnoseCorrectionBlocked(client: CareReadClient, read: Read, invoiceId: string): Promise<CareDiagnosis> {
   const invoice = await readInvoice(client, read, invoiceId);
   if (!filled(invoice.status)) return answer("unknown", "not_evaluable", "unknown", "keep_draft_contact_support", "frihet_support");
 
-  if (invoice.status === "draft") {
+  // RECTIFICATION_ORIGINAL_INVALID (:179-182), the conditions readable from the record itself. A draft
+  // that is itself a correction or a POS document is not an original: it falls here, never "current".
+  const notOriginal = invoice.rectificativa != null || invoice.source === "pos" || invoice.type === "pos_receipt";
+  if (invoice.status === "draft" && !notOriginal) {
     return answer("verified", "original_not_eligible", "current", "review_original_invoice", "frihet_support");
   }
-  // RECTIFICATION_ORIGINAL_INVALID (:179-182), the conditions readable from the original itself.
-  if (invoice.status === "cancelled" || invoice.rectificativa != null || invoice.source === "pos" || invoice.type === "pos_receipt") {
+  if (invoice.status === "draft" || invoice.status === "cancelled" || notOriginal) {
     return answer("verified", "original_not_eligible", "unknown", "choose_issued_original_contact_support", "frihet_support");
   }
   // :184-185 — DOCUMENT_NATURE_UNSUPPORTED for a simplified original, else RECTIFICATION_ORIGINAL_NATURE_REQUIRED.
@@ -522,10 +526,12 @@ function hasSoundCalculationInput(doc: Row): boolean {
 
 /**
  * Status/balance consistency against ERP `invoiceReceivable` (receivableOpenAmount.ts:321), whose rules
- * R1–R14 run in order and the first match wins. Every rule that makes a record "not a receivable" or
- * "UNKNOWN" is mirrored BEFORE any inconsistency is reported: R1, R2, R3 (:348, POS refund credit
- * notes — every `type: 'credit_note'` — and till-settled POS / kitchen documents), R4 (:354), R5a/R5
- * (:357, credit-lines-only, zero-line cache, sound input, currency). Then R7–R13 decide.
+ * R1–R14 run in order and the first match wins. The rules that make a record "not a receivable" or
+ * "UNKNOWN" for lack of sound input are mirrored BEFORE any inconsistency is reported: R1, R2, R3
+ * (:348, POS refund credit notes — every `type: 'credit_note'` — and till-settled POS / kitchen
+ * documents), R4 (:354), R5a/R5 (:357, credit-lines-only, zero-line cache, sound input, currency),
+ * R6 and R9. R7, R10, R12 and R13 are also UNKNOWN in the ERP (it gives no open amount) and R11 is
+ * PENDING: those, and R14's cache disagreement, are what is reported here as inconsistent.
  * ponytail: R6's gross is the engine recomputation from the lines (legacyPaymentSettlement.ts:185);
  * here it is the stored `total`. Inputs are R5-sound by then, but a stored total that disagrees with
  * its lines is not detected (contract doc, "Deliberately excluded"). A non-zero `prepayment` is
@@ -587,7 +593,8 @@ async function diagnoseImportedHistory(client: CareReadClient, read: Read, invoi
   const sourceSet = filled(invoice.source);
 
   // historicalImportBatchContract.ts:45 getHistoricalImportIssuanceIssue → IMPORTED_INVOICE_PROVENANCE_UNRESOLVED.
-  // The ERP rule needs `importedAt` to be a string; the API turns a Timestamp into one too (publicApi.ts:685).
+  // The ERP rule needs `importedAt` to be a string; the API turns a stored Timestamp into one too
+  // (publicApi.ts:685), so for a Timestamp this finding can appear where the ERP rule would not fire.
   // The finding stated here (imported, no source recorded) holds either way.
   if (!sourceSet && importedAtSet && invoice.documentNumberFinal !== true) {
     return answer("verified", "import_source_identity_missing", "unknown", "keep_record_do_not_reimport", "frihet_support");

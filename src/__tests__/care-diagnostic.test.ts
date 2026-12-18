@@ -8,7 +8,7 @@
  *   (c) URL allowlist: no admin/support/global endpoint, no other company's data;
  *   (d) every stop condition stops, and nothing is read after the stop;
  *   (e) an unobservable cause is `unknown` with a human route, never a guess;
- *   (f) every record field the diagnostic reads is one the ERP public API exposes
+ *   (f) every top-level record field the diagnostic reads is one the ERP public API exposes
  *       (fixtures/care-diagnostic-exposed-fields.json, ERP path:line + SHA).
  * Fixtures are synthetic.
  */
@@ -144,7 +144,7 @@ async function run(
   return runCareDiagnostic(client, inputFor(state, kind, documentId));
 }
 
-/** A client over canned answers; it records every record field the diagnostic reads (proof (f)). */
+/** A client over canned answers; it records every top-level record field the diagnostic reads (proof (f)); nested keys are not recorded. */
 function spyClient(answers: Record<string, unknown>, touched: Set<string>, fieldsRead?: { invoice: Set<string>; series: Set<string> }): CareReadClient {
   const watch = (value: unknown, into: Set<string> | undefined): unknown =>
     into && value !== null && typeof value === "object" && !Array.isArray(value)
@@ -199,6 +199,11 @@ const MATRIX: MatrixRow[] = [
   { name: "C1 review HIGH-1 input (no series at all) → no 'current' claim", kind: "invoice_correction_blocked", invoice: { id: DOC, status: "sent", documentNature: "complete", documentNumberFinal: true, documentNumber: "F1", documentNatureFinal: { version: 1, nature: "complete", authority: "numbering-v1", documentNumber: "F1" } }, series: [], expect: ["verified", "correction_series_missing", "unknown", "configure_series_and_contact_support", "frihet_support"], reads: 2 },
   { name: "C1 all observable OK → activation not observable", kind: "invoice_correction_blocked", invoice: issuedOriginal(), expect: ["unknown", "activation_not_observable", "unknown", "keep_draft_contact_support", "frihet_support"], reads: 2 },
   { name: "C1 invoice without status", kind: "invoice_correction_blocked", invoice: issuedOriginal({ status: undefined }), expect: ["unknown", "not_evaluable", "unknown", "keep_draft_contact_support", "frihet_support"], reads: 1 },
+  // Review round 2, MEDIUM-A: only an ORIGINAL draft is "current". One row per disjunct of the ERP's not-original test.
+  { name: "C1 review MEDIUM-A input: a draft correction is not edited as an original", kind: "invoice_correction_blocked", invoice: { id: DOC, status: "draft", rectificativa: { tipo: "I", facturaOriginal: { invoiceId: "o1" } } }, expect: ["verified", "original_not_eligible", "unknown", "choose_issued_original_contact_support", "frihet_support"], reads: 1 },
+  { name: "C1 review MEDIUM-A input: a POS draft receipt", kind: "invoice_correction_blocked", invoice: { id: DOC, status: "draft", source: "pos", type: "pos_receipt" }, expect: ["verified", "original_not_eligible", "unknown", "choose_issued_original_contact_support", "frihet_support"], reads: 1 },
+  { name: "C1 draft with POS source only", kind: "invoice_correction_blocked", invoice: issuedOriginal({ status: "draft", source: "pos" }), expect: ["verified", "original_not_eligible", "unknown", "choose_issued_original_contact_support", "frihet_support"], reads: 1 },
+  { name: "C1 draft with POS receipt type only", kind: "invoice_correction_blocked", invoice: issuedOriginal({ status: "draft", type: "pos_receipt" }), expect: ["verified", "original_not_eligible", "unknown", "choose_issued_original_contact_support", "frihet_support"], reads: 1 },
   // Case 2 — class of ERP #2318: migrated history (source identity, statuses, balances, safe retries).
   { name: "C2 imported without source identity", kind: "imported_invoice_history", invoice: imported({ source: undefined, sourceSystem: undefined, documentNumberFinal: undefined }), expect: ["verified", "import_source_identity_missing", "unknown", "keep_record_do_not_reimport", "frihet_support"], reads: 1 },
   { name: "C2 unknown source system", kind: "imported_invoice_history", invoice: imported({ sourceSystem: "spreadsheet-x" }), expect: ["verified", "import_source_system_unknown", "unknown", "keep_record_do_not_reimport", "frihet_support"], reads: 1 },
@@ -461,7 +466,7 @@ describe("care diagnostic — (e) unknown cause routes to a human", () => {
 // ---------------------------------------------------------------- review round 1
 
 describe("care diagnostic — review round 1", () => {
-  test("HIGH-1: no correction finding except a draft claims a fix available today; each says activation is unverifiable", async () => {
+  test("HIGH-1: no correction finding except an original draft claims a fix available today; each says activation is unverifiable", async () => {
     const issuing = new Set(["original_not_eligible", "complete_invoice_declaration_missing", "correction_series_missing"]);
     let checked = 0;
     for (const row of MATRIX.filter((r) => r.kind === "invoice_correction_blocked")) {
@@ -550,7 +555,7 @@ describe("care diagnostic — (f) every field read is exposed by the ERP public 
     for (const [field, where] of Object.entries(exposed.invoice.fields)) assert.match(where, /\.ts:\d+/u, field);
   });
 
-  test("across the whole matrix, the invoice and series fields read are all in the exposed list", async () => {
+  test("across the whole matrix, the top-level invoice and series fields read are all in the exposed list", async () => {
     const fieldsRead = { invoice: new Set<string>(), series: new Set<string>() };
     for (const row of MATRIX) {
       const spy = spyClient({ getInvoice: row.invoice, listSeries: { data: row.series ?? [ORDINARY_SERIES, CORRECTION_SERIES] } }, new Set(), fieldsRead);

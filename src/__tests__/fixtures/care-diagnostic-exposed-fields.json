@@ -17,7 +17,7 @@
       "paymentUrl"
     ],
     "typeErased": {
-      "importedAt": "A stored Timestamp and a stored ISO string both arrive as an ISO string (publicApi.ts:685). Every ERP invoice writer at erpSha stores a string (apps/erp/services/dataImportService.ts:1271 and :1408, const now = new Date().toISOString()). The diagnostic only states 'imported, no source recorded', which holds for both types."
+      "importedAt": "A stored Timestamp and a stored ISO string both arrive as an ISO string (publicApi.ts:685). The importer writes checked at erpSha store a string (apps/erp/services/dataImportService.ts:1271 and :1408, const now = new Date().toISOString()); other writers were not audited. The diagnostic only states 'imported, no source recorded', which holds for both types."
     },
     "idCaveat": "publicApi.ts:8980 spreads the stored data after id, so a stored `id` field wins over doc.id. The diagnostic stops unless the returned id equals the consented document id.",
     "fields": {
