@@ -27,6 +27,7 @@ import {
   TYPICAL_TASKS,
   changedProfiles,
   computeProfilePins,
+  flagConflict,
   flattenPins,
   pinSurface,
 } from "../measure-context-economy.mjs";
@@ -121,17 +122,23 @@ test("the Worker resolves the same SDK and zod as the root (else claude_grouped_
 });
 
 test("the CLI rejects flag combinations that would swallow a mode", () => {
-  const script = fileURLToPath(new URL("../measure-context-economy.mjs", import.meta.url));
   for (const flags of [
     ["--check", "--check-profile-pins"],
     ["--write", "--check-profile-pins"],
     ["--check-profile-pins", "--write-profile-pins"],
+    ["--write-profile-pins", "--write"],
     ["--write", "--check"],
   ]) {
-    const run = spawnSync(process.execPath, [script, ...flags], { encoding: "utf8", timeout: 60_000 });
-    assert.equal(run.status, 2, `${flags.join(" ")}: ${run.stderr}`);
-    assert.match(run.stderr, /conflicting flags/u);
+    assert.match(flagConflict(flags) ?? "", /conflicting flags/u, flags.join(" "));
   }
+  for (const flags of [[], ["--check"], ["--write"], ["--check-profile-pins"], ["--write-profile-pins"]]) {
+    assert.equal(flagConflict(flags), undefined, flags.join(" "));
+  }
+  // Wiring, with a pair that writes nothing even if the rejection regressed.
+  const script = fileURLToPath(new URL("../measure-context-economy.mjs", import.meta.url));
+  const run = spawnSync(process.execPath, [script, "--check", "--check-profile-pins"], { encoding: "utf8", timeout: 60_000 });
+  assert.equal(run.status, 2, run.stderr);
+  assert.match(run.stderr, /conflicting flags/u);
 });
 
 test("changedProfiles names exactly the profiles whose pinned bytes differ", () => {

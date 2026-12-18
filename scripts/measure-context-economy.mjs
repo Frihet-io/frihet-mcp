@@ -473,6 +473,16 @@ export function changedProfiles(before, after) {
   return changed;
 }
 
+/** Reject combinations where one mode would silently swallow another. */
+export function flagConflict(argv) {
+  const given = (flags) => flags.filter((f) => argv.includes(f));
+  const pinFlags = given(["--write-profile-pins", "--check-profile-pins"]);
+  const reportFlags = given(["--write", "--write-baseline", "--check"]);
+  const conflict = pinFlags.length > 1 || (pinFlags.length > 0 && reportFlags.length > 0)
+    || (reportFlags.includes("--check") && reportFlags.length > 1);
+  return conflict ? `conflicting flags: ${[...pinFlags, ...reportFlags].join(" ")} (run one mode at a time)` : undefined;
+}
+
 function readCommitted() {
   try {
     return JSON.parse(readFileSync(REPORT_PATH, "utf8"));
@@ -483,13 +493,9 @@ function readCommitted() {
 
 const isMain = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
 if (isMain) {
-  // Reject combinations where one mode would silently swallow another.
-  const given = (flags) => flags.filter((f) => process.argv.includes(f));
-  const pinFlags = given(["--write-profile-pins", "--check-profile-pins"]);
-  const reportFlags = given(["--write", "--write-baseline", "--check"]);
-  if (pinFlags.length > 1 || (pinFlags.length > 0 && reportFlags.length > 0)
-    || (reportFlags.includes("--check") && reportFlags.length > 1)) {
-    console.error(`conflicting flags: ${[...pinFlags, ...reportFlags].join(" ")} (run one mode at a time)`);
+  const conflict = flagConflict(process.argv);
+  if (conflict) {
+    console.error(conflict);
     process.exit(2);
   }
 }
