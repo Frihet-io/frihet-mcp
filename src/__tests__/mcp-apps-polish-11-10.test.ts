@@ -608,6 +608,54 @@ describe("MCP Apps 11/10 Polish — Size, Motion, Ergonomics, State, Keyboard & 
     assert.ok(chip().textContent.startsWith("1 selected"), "an error model must not prune");
   });
 
+  test("#392 R2-1: a host tool-result discarded by the cancel gate does not invalidate the user's later Refresh", async () => {
+    const { dom, model, deliver } = await readyInvoiceDom();
+    const title = () => dom.getEl("surface-title").textContent;
+    dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-cancelled", params: {} });
+    dom.getEl("btn-refresh").dispatch("click");
+    const id = dom.posted.filter((m) => m.method === "tools/call").at(-1)!.id;
+    deliver({ ...model, title: "LATE-CANCELLED" });
+    assert.notEqual(title(), "LATE-CANCELLED");
+    dom.dispatchWinMsg({ jsonrpc: "2.0", id, result: { structuredContent: { ...model, title: "USER-FRESH" } } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(title(), "USER-FRESH");
+  });
+
+  test("#392 R2-5: tool-input-partial does not invalidate in-flight user requests (only a full tool-input does)", async () => {
+    const { dom, model } = await readyInvoiceDom();
+    const title = () => dom.getEl("surface-title").textContent;
+    dom.getEl("btn-refresh").dispatch("click");
+    const id = dom.posted.filter((m) => m.method === "tools/call").at(-1)!.id;
+    dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-input-partial", params: { arguments: {} } });
+    dom.dispatchWinMsg({ jsonrpc: "2.0", id, result: { structuredContent: { ...model, title: "USER-REFRESH" } } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(title(), "USER-REFRESH");
+  });
+
+  test("#392 R2-3: the label sent is refreshed from the latest fetched row, including a detail model", async () => {
+    const { dom, model, check, deliver, sent } = await readyInvoiceDom();
+    check(0);
+    const row = model.data.rows[0]!;
+    deliver({ ...model, query: { invoiceId: row.id }, data: { ...model.data, rows: [{ ...row, cells: { ...row.cells, status: "CHANGED-STATUS" } }], detail: { heading: "DET", fields: [] } } });
+    dom.getEl("btn-attach").dispatch("click");
+    assert.ok(JSON.stringify(sent()).includes("CHANGED-STATUS"));
+  });
+
+  test("#392 R2-2: a hydrated id that first appears in a detail view is sent when the chip counts it", async () => {
+    const m0 = await buildInvoiceReview(new DemoFrihetClient(), { locale: "en" });
+    const rid = m0.data.rows[1]!.id;
+    const { dom, deliver, detailOf, chip, sent } = await readyInvoiceDom(
+      { widgetState: { privateContent: { checkedIds: [rid], checkedLabels: { [rid]: "HYDRATED" } } }, setWidgetState: () => {} },
+      { list: false },
+    );
+    deliver(detailOf(1));
+    assert.equal(chip().textContent, "1 selected");
+    dom.getEl("btn-attach").dispatch("click");
+    const txt = JSON.stringify(sent());
+    assert.ok(txt.includes("Selected 1 record(s)"));
+    assert.ok(!txt.includes("HYDRATED"));
+  });
+
   test("renders actionable filtered-empty (#btn-reset-filters) vs calm workspace-empty state", async () => {
     const html = renderMcpAppHtml(SURFACES[3]!); // expense-review
     const dom = mountPolishDom(html);

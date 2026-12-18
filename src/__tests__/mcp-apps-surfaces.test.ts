@@ -279,6 +279,11 @@ describe("reconciliation-review safety (#351): missing is not zero, no auto-sele
     assert.equal(missing.data.rows[0]!.cells.candidates, "1 (Missing)");
     const nonFinite = await detailFor([sug("inv_nan", { score: "n/a", confidence: Number.NaN })], "list");
     assert.equal(nonFinite.data.rows[0]!.cells.candidates, "1 (Missing)");
+    // the row field itself is sanitised in list mode (suggestions per row) and in detail mode
+    assert.equal(nonFinite.data.rows[0]!.topConfidence, null);
+    const nonFiniteDetail = await detailFor([sug("inv_str", { score: 1, confidence: "n/a" })]);
+    assert.equal(nonFiniteDetail.data.rows[0]!.topConfidence, null);
+    assert.equal(nonFiniteDetail.data.rows[0]!.cells.candidates, "1 (Missing)");
     const none = await detailFor([], "list");
     assert.equal(none.data.rows[0]!.cells.candidates, "0");
   });

@@ -271,9 +271,9 @@ function sy(m,R){
 var d=m.data||{},p=m.pagination||{},K=JSON.stringify([m.query,p.offset,p.limit]),v=Object.create(null);
 if(selI>=0)selI=R.map(function(r){return r&&r.id;}).indexOf(selId);
 curK=K;
-if(d.detail||m.error)return;
+if(m.error)return;
 (d.rows||[]).forEach(function(r){if(r)v[r.id]=r;});
-Object.keys(chkR).forEach(function(k){if(v[k]){chkR[k]=rLbl(v[k]);seen[k]=K;}else if(seen[k]===K)delete chkR[k];});
+Object.keys(chkR).forEach(function(k){if(v[k]){chkR[k]=rLbl(v[k]);if(!d.detail||!seen[k])seen[k]=K;}else if(seen[k]===K)delete chkR[k];});
 }
 function ck(id,r){chkR[id]=rLbl(r);seen[id]=curK;}
 function hCtx(ctx){
@@ -525,7 +525,7 @@ function rVM(model){
     var th='<th scope="col" class="row-check-col"><input type="checkbox" class="row-check" id="check-all-rows" aria-label="'+E(T("sa"))+'" /></th>'+cols.map(function(c){return '<th scope="col"'+(c.numeric?' class="num"':'')+'>'+E(c.label)+'</th>';}).join("");
     var bd=rows.map(function(r,idx){
       var rId=r&&typeof r.id==="string"?r.id:"";
-      if(rId&&chkR[rId])chkR[rId]=rLbl(r);
+      
       var cc='<td class="row-check-col"><input type="checkbox" class="row-check" data-check-index="'+idx+'"'+(rId&&chkR[rId]?" checked":"")+' aria-label="'+E(T("sr"))+' '+E(rId||String(idx+1))+'" /></td>';
       var prRatio=(r&&typeof r.paidRatio==="number"&&isFinite(r.paidRatio))?r.paidRatio:((r&&r.total&&r.total.kind==="value"&&r.total.amount>0&&r.paidAmount&&r.paidAmount.kind==="value"&&r.paidAmount.amount>0&&r.paidAmount.amount < r.total.amount)?(r.paidAmount.amount/r.total.amount):null);
       var cs=cols.map(function(c){
@@ -664,7 +664,7 @@ on(window,"message",function(event){
   if(msg.method==="ping"&&msg.id!==undefined){postHost({jsonrpc:"2.0",id:msg.id,result:{}});return;}
   if(msg.method==="ui/notifications/host-context-changed"){hCtx(msg.params);return;}
   if(msg.method==="ui/notifications/tool-input-partial"||msg.method==="ui/notifications/tool-input"){
-    gen++;if(msg.method==="ui/notifications/tool-input")cx=0;
+    if(msg.method==="ui/notifications/tool-input"){gen++;cx=0;}
     if(curM===null){
       var b=G("status-banner");
       if(b){
@@ -678,7 +678,7 @@ on(window,"message",function(event){
     }
     return;
   }
-  if(msg.method==="ui/notifications/tool-result"){gen++;if(!cx)onRes(msg.params);return;}
+  if(msg.method==="ui/notifications/tool-result"){if(!cx){gen++;onRes(msg.params);}return;}
   if(msg.method==="ui/notifications/tool-cancelled"){gen++;cx=1;sn("warn",T("cn"));return;}
 });
 hydWS();
