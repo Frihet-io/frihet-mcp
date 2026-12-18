@@ -738,19 +738,6 @@
           }
         },
         {
-          "name": "List POS Products",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/pos/products?limit=20",
-              "host": ["{{baseUrl}}"],
-              "path": ["pos", "products"],
-              "query": [{ "key": "limit", "value": "20" }]
-            }
-          }
-        },
-        {
           "name": "List POS Sales",
           "request": {
             "method": "GET",
@@ -759,19 +746,6 @@
               "raw": "{{baseUrl}}/pos/sales?limit=20",
               "host": ["{{baseUrl}}"],
               "path": ["pos", "sales"],
-              "query": [{ "key": "limit", "value": "20" }]
-            }
-          }
-        },
-        {
-          "name": "List POS Cash Sessions",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/pos/cash_sessions?limit=20",
-              "host": ["{{baseUrl}}"],
-              "path": ["pos", "cash_sessions"],
               "query": [{ "key": "limit", "value": "20" }]
             }
           }

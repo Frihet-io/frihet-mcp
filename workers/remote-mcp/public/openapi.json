@@ -854,7 +854,7 @@
               "schema": {
                 "allOf": [
                   {
-                    "$ref": "#/components/schemas/InvoiceCreate"
+                    "$ref": "#/components/schemas/InvoicePatch"
                   },
                   {
                     "$ref": "#/components/schemas/InvoiceUpdatePreconditions"
@@ -3415,7 +3415,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/QuoteCreate"
+                "$ref": "#/components/schemas/QuotePatch"
               }
             }
           }
@@ -7303,6 +7303,7 @@
       "get": {
         "operationId": "listPosSales",
         "summary": "List sales",
+        "x-frihet-availability": "available",
         "tags": [
           "Pos"
         ],
@@ -7344,12 +7345,33 @@
       "post": {
         "operationId": "createPosSales",
         "summary": "Create sales",
+        "x-frihet-availability": "available",
         "tags": [
           "Pos"
         ],
         "security": [
           {
-            "ApiKeyAuth": []
+            "ApiKeyAuth": [
+              "pos:*"
+            ]
+          },
+          {
+            "ApiKeyAuth": [
+              "pos:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Required command idempotency key for POS sale creation. If body.clientReferenceId is also supplied, it must match this header.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
           }
         ],
         "requestBody": {
@@ -7357,7 +7379,175 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
+                "type": "object",
+                "required": [
+                  "terminalId",
+                  "cashSessionId",
+                  "lines",
+                  "paymentMethod"
+                ],
+                "properties": {
+                  "terminalId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "cashSessionId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "paymentMethod": {
+                    "type": "string",
+                    "enum": [
+                      "cash",
+                      "card",
+                      "card_external",
+                      "stripe_terminal",
+                      "transfer"
+                    ]
+                  },
+                  "lines": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "productId",
+                        "sku",
+                        "name",
+                        "quantity",
+                        "unitPriceCents",
+                        "taxRate",
+                        "discountCents"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "sku": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 512
+                        },
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "unitPriceCents": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "taxRate": {
+                          "type": "number",
+                          "minimum": 0,
+                          "maximum": 100
+                        },
+                        "discountCents": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 1000
+                        }
+                      }
+                    }
+                  },
+                  "cashTendered": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "description": "Required for cash sales; must be omitted/null for non-cash sales."
+                  },
+                  "tipCents": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0
+                  },
+                  "externalCardAttestation": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": false,
+                    "required": [
+                      "approved"
+                    ],
+                    "properties": {
+                      "approved": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      },
+                      "approvalCode": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^[A-Za-z0-9-]{1,32}$"
+                      }
+                    },
+                    "description": "Required when settling or refunding via card_external; disallowed otherwise."
+                  },
+                  "customerNif": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 64
+                  },
+                  "customerName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 256
+                  },
+                  "customerAddress": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 300
+                  },
+                  "customerEmail": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 320
+                  },
+                  "fiscalSeries": {
+                    "type": "string",
+                    "enum": [
+                      "A",
+                      "B",
+                      "C"
+                    ]
+                  },
+                  "clientReferenceId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Optional body echo of the Idempotency-Key header; must match it if provided."
+                  }
+                }
               }
             }
           }
@@ -7385,6 +7575,7 @@
       "get": {
         "operationId": "getPosSales",
         "summary": "Get sales by ID",
+        "x-frihet-availability": "available",
         "tags": [
           "Pos"
         ],
@@ -7417,16 +7608,26 @@
             "$ref": "#/components/responses/RateLimited"
           }
         }
-      },
-      "patch": {
-        "operationId": "updatePosSales",
-        "summary": "Update sales",
+      }
+    },
+    "/v1/pos/sales/{id}/refund": {
+      "post": {
+        "operationId": "refundPosSale",
+        "summary": "Refund sale",
+        "x-frihet-availability": "available",
         "tags": [
           "Pos"
         ],
         "security": [
           {
-            "ApiKeyAuth": []
+            "ApiKeyAuth": [
+              "pos:*"
+            ]
+          },
+          {
+            "ApiKeyAuth": [
+              "pos:write"
+            ]
           }
         ],
         "parameters": [
@@ -7436,6 +7637,17 @@
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "Required command idempotency key for POS sale refund. If body.clientReferenceId is also supplied, it must match this header.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
             }
           }
         ],
@@ -7444,138 +7656,71 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Sales updated"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/WriteScopeForbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deletePosSales",
-        "summary": "Delete sales",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Sales deleted"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/WriteScopeForbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      }
-    },
-    "/v1/pos/products": {
-      "get": {
-        "operationId": "listPosProducts",
-        "summary": "List products",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Limit"
-          },
-          {
-            "$ref": "#/components/parameters/Offset"
-          },
-          {
-            "$ref": "#/components/parameters/Fields"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Paginated list of products",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaginatedResponse"
+                "type": "object",
+                "properties": {
+                  "amountCents": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "description": "Partial refund amount in integer cents. Omit or pass null for a full refund."
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 500,
+                    "description": "Refund reason; defaults to requested_by_customer when omitted or blank."
+                  },
+                  "refundMethod": {
+                    "type": "string",
+                    "enum": [
+                      "cash",
+                      "card_external"
+                    ]
+                  },
+                  "externalCardAttestation": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "additionalProperties": false,
+                    "required": [
+                      "approved"
+                    ],
+                    "properties": {
+                      "approved": {
+                        "type": "boolean",
+                        "enum": [
+                          true
+                        ]
+                      },
+                      "approvalCode": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "pattern": "^[A-Za-z0-9-]{1,32}$"
+                      }
+                    },
+                    "description": "Required when settling or refunding via card_external; disallowed otherwise."
+                  },
+                  "clientReferenceId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "description": "Optional body echo of the Idempotency-Key header; must match it if provided."
+                  }
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      },
-      "post": {
-        "operationId": "createPosProducts",
-        "summary": "Create products",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              }
-            }
           }
         },
         "responses": {
-          "201": {
-            "description": "Products created"
+          "200": {
+            "description": "Sales result"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -7584,136 +7729,7 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/WriteScopeForbidden"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      }
-    },
-    "/v1/pos/products/{id}": {
-      "get": {
-        "operationId": "getPosProducts",
-        "summary": "Get products by ID",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Products details"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      },
-      "patch": {
-        "operationId": "updatePosProducts",
-        "summary": "Update products",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Products updated"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/WriteScopeForbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deletePosProducts",
-        "summary": "Delete products",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Products deleted"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/WriteScopeForbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+            "$ref": "#/components/responses/PosScopeForbidden"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -7725,6 +7741,7 @@
       "get": {
         "operationId": "listPosTerminals",
         "summary": "List terminals",
+        "x-frihet-availability": "available",
         "tags": [
           "Pos"
         ],
@@ -7762,16 +7779,39 @@
             "$ref": "#/components/responses/RateLimited"
           }
         }
-      },
+      }
+    },
+    "/v1/pos/cash-sessions/{id}/close": {
       "post": {
-        "operationId": "createPosTerminals",
-        "summary": "Create terminals",
+        "operationId": "closePosCashSession",
+        "summary": "Close cash session",
+        "x-frihet-availability": "available",
         "tags": [
           "Pos"
         ],
         "security": [
           {
-            "ApiKeyAuth": []
+            "ApiKeyAuth": [
+              "pos:*"
+            ]
+          },
+          {
+            "ApiKeyAuth": [
+              "pos:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
         "requestBody": {
@@ -7779,225 +7819,36 @@
           "content": {
             "application/json": {
               "schema": {
-                "type": "object"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Terminals created"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/WriteScopeForbidden"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      }
-    },
-    "/v1/pos/terminals/{id}": {
-      "get": {
-        "operationId": "getPosTerminals",
-        "summary": "Get terminals by ID",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Terminals details"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      },
-      "patch": {
-        "operationId": "updatePosTerminals",
-        "summary": "Update terminals",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Terminals updated"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/WriteScopeForbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deletePosTerminals",
-        "summary": "Delete terminals",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Terminals deleted"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/WriteScopeForbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      }
-    },
-    "/v1/pos/cash_sessions": {
-      "get": {
-        "operationId": "listPosCashSessions",
-        "summary": "List cash sessions",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Limit"
-          },
-          {
-            "$ref": "#/components/parameters/Offset"
-          },
-          {
-            "$ref": "#/components/parameters/Fields"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Paginated list of cash sessions",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PaginatedResponse"
+                "type": "object",
+                "required": [
+                  "declaredCashCents",
+                  "declaredCardCents"
+                ],
+                "properties": {
+                  "declaredCashCents": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Declared drawer cash count in cents (non-negative finite number, rounded server-side)."
+                  },
+                  "declaredCardCents": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Declared card total in cents (non-negative finite number, rounded server-side)."
+                  },
+                  "notes": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
                 }
               }
             }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      },
-      "post": {
-        "operationId": "createPosCashSessions",
-        "summary": "Create cash sessions",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              }
-            }
           }
         },
         "responses": {
-          "201": {
-            "description": "Cash sessions created"
+          "200": {
+            "description": "Cash sessions result"
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -8006,136 +7857,7 @@
             "$ref": "#/components/responses/Unauthorized"
           },
           "403": {
-            "$ref": "#/components/responses/WriteScopeForbidden"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      }
-    },
-    "/v1/pos/cash_sessions/{id}": {
-      "get": {
-        "operationId": "getPosCashSessions",
-        "summary": "Get cash sessions by ID",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Cash sessions details"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      },
-      "patch": {
-        "operationId": "updatePosCashSessions",
-        "summary": "Update cash sessions",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Cash sessions updated"
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/WriteScopeForbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
-          "429": {
-            "$ref": "#/components/responses/RateLimited"
-          }
-        }
-      },
-      "delete": {
-        "operationId": "deletePosCashSessions",
-        "summary": "Delete cash sessions",
-        "tags": [
-          "Pos"
-        ],
-        "security": [
-          {
-            "ApiKeyAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Cash sessions deleted"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/WriteScopeForbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
+            "$ref": "#/components/responses/PosScopeForbidden"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -11048,9 +10770,6 @@
       },
       "InvoiceFields": {
         "type": "object",
-        "required": [
-          "items"
-        ],
         "properties": {
           "clientId": {
             "type": "string",
@@ -11191,13 +10910,39 @@
         }
       },
       "InvoiceCreate": {
+        "description": "Send `clientName` or `clientId` (at least one). With `clientId` the stored\nclient supplies the snapshot and `clientName` may be omitted.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/InvoicePatch"
+          },
+          {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "clientName"
+                ]
+              },
+              {
+                "required": [
+                  "clientId"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "InvoicePatch": {
         "allOf": [
           {
             "$ref": "#/components/schemas/InvoiceFields"
           },
           {
             "type": "object",
-            "description": "Send `clientName` or `clientId` (at least one). With `clientId` the stored\nclient supplies the snapshot and `clientName` may be omitted.\n",
+            "description": "Partial invoice update; only the provided fields are changed.",
             "properties": {
               "createClientIfMissing": {
                 "type": "boolean",
@@ -11254,7 +10999,8 @@
           {
             "type": "object",
             "required": [
-              "clientName"
+              "clientName",
+              "items"
             ],
             "properties": {
               "id": {
@@ -12091,11 +11837,34 @@
         ]
       },
       "QuoteCreate": {
-        "type": "object",
-        "required": [
-          "items"
-        ],
         "description": "Send `clientName` or `clientId` (at least one). With `clientId` the stored\nclient supplies the snapshot and `clientName` may be omitted.\n",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/QuotePatch"
+          },
+          {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "anyOf": [
+              {
+                "required": [
+                  "clientName"
+                ]
+              },
+              {
+                "required": [
+                  "clientId"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "QuotePatch": {
+        "type": "object",
+        "description": "Partial quote update; only the provided fields are changed.",
         "properties": {
           "clientId": {
             "type": "string",
@@ -12141,7 +11910,8 @@
           {
             "type": "object",
             "required": [
-              "clientName"
+              "clientName",
+              "items"
             ],
             "properties": {
               "id": {
@@ -12159,7 +11929,7 @@
             }
           },
           {
-            "$ref": "#/components/schemas/QuoteCreate"
+            "$ref": "#/components/schemas/QuotePatch"
           },
           {
             "type": "object",
