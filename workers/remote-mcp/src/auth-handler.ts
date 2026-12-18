@@ -44,6 +44,7 @@ import {
   readBoundedTextRequest,
 } from "./bounded-request-body.js";
 import { log } from "../../../src/logger.js";
+import { OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED } from "../../../src/oauth-callback-errors.js";
 import {
   MCP_SERVER_VERSION,
   FULL_REMOTE_PROMPT_COUNT,
@@ -580,7 +581,7 @@ app.post("/callback", async (c) => {
       });
       return {
         settlement: "clean",
-        response: c.json({ error: "A verified email address is required" }, 403),
+        response: c.json({ error: OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED }, 403),
       };
     }
 

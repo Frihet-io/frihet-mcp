@@ -10,8 +10,9 @@
  * Exit 0 = the baseline is trustworthy as a record. It says nothing about whether
  * the results in it are good; that is what the matrix is for.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { CONFORMANCE_VERSION, INSPECTOR_VERSION } from "./pinned-versions.mjs";
 
 export const REQUIRED_VERSION_FIELDS = Object.freeze([
@@ -332,7 +333,7 @@ export function validateBaseline(baseline, evidence = null) {
   return { ok: violations.length === 0, violations };
 }
 
-const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
+const isMain = process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
 if (isMain) {
   const path = process.argv[2] ?? "docs/conformance/phase0/baseline.json";
   let baseline;

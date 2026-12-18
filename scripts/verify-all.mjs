@@ -11,10 +11,10 @@
 //   --skip-install   skip the two `npm ci` steps (they rewrite node_modules)
 //   --list           print the step list and exit
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, appendFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -62,6 +62,7 @@ export const STEPS = [
   { workflow: "ci.yml", ci: "OpenAI review descriptor freeze", run: ["npm run gate:openai-review-descriptor"] },
   { workflow: "ci.yml", ci: "OpenAI submission artifact parity", run: ["npm run gate:openai-submission"] },
   { workflow: "ci.yml", ci: "Generated public capability truth", run: ["npm run gate:public-capability-truth"] },
+  { workflow: "ci.yml", ci: "MCP golden baseline (tool schema drift)", run: ["npm run canary:mcp:check"] },
   { workflow: "ci.yml", ci: "Agent onboarding descriptor parity", run: ["npm run gate:agent-onboarding"] },
   { workflow: "ci.yml", ci: "Drift audit (self)", run: ["npm run audit:mcp-refs -- --repo frihet-mcp"] },
   { workflow: "ci.yml", ci: "Package OpenAI portable plugin bundle", run: [
@@ -127,4 +128,4 @@ async function main(argv) {
   return failed ? 1 : 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) process.exit(await main(process.argv.slice(2)));
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) process.exit(await main(process.argv.slice(2)));

@@ -11,9 +11,11 @@
  */
 
 import {
+  existsSync,
   lstatSync,
   readFileSync,
   readdirSync,
+  realpathSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
 import {
@@ -42,7 +44,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f", // adds discovery-correction-intent-331.test.js to `test` (#331 UP-04). Earlier: 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
+  "package.json": "3b05f817b4a4ec85ef3e6f7f0fc167decd31f5359e7b99467b7c2d093e3c21f3", // merge of main (#397 sync): union of test files. Earlier: merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -281,14 +283,14 @@ export const APPROVED_STATIC_BINDINGS = Object.freeze({
  * reproduced after shadowing `fetch`, so partial function hashes are not enough.
  */
 export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
-  "src/client.ts": "9a4b03e40cd0aca8c34333cdf0f67f193cb80227d69b2fe85fdfe5bbf8f699b3", // createInvoice forwards an optional caller Idempotency-Key through the existing request transport (no new sink, destination or payload field); caller keys are validated locally before sending; API error envelopes read the machine `code` only for the keyed remediation codes when `error` carries prose, via the new src/error-code-remediation.ts import (parsing only, nothing sent); Peppol export routing fields; authority and retry handling unchanged
+  "src/client.ts": "7e51fb8a4b2d4218e2d129cf405a67bf7a5da958d9a4655cfa2db9777981f269", // optional maxRetries (integer 0-3, default 3) only caps how many times the existing transport re-sends after a 429 (FRI-275 Care diagnostic needs 0: one request per read); no new sink, destination, header or payload field; createInvoice forwards an optional caller Idempotency-Key through the existing request transport (no new sink, destination or payload field); caller keys are validated locally before sending; API error envelopes read the machine `code` only for the keyed remediation codes when `error` carries prose, via the new src/error-code-remediation.ts import (parsing only, nothing sent); Peppol export routing fields; authority unchanged; the only retry change is the maxRetries cap on 429 re-sends described first (same wait, budget and request; default 3 as before)
   "workers/remote-mcp/src/claude-public-surface.ts": "ed303aa306f9a06e37e0c8a1ebaf8b861cc3c548e360dcd05210294009f61ed8", // consent copy separates invoice usage from optional analytics; no new sink
   "workers/remote-mcp/src/oauth-profile.ts": "b17bfd16cebf96431ba439719bb45ffdb10a2b98319fe802adc85835356cd1c8", // #345: structured warn diagnostics {stage, policy} on 503 admission denials (zero PII); #246: strict versioned admission policy and verified identity boundary, no new sink
   "src/observability.ts": "18ab9f86c3605e28d6af2bd85ee2633ddf12a11a329f80c25703dfc6eb90a8aa",
   "src/openai-review-oauth.ts": "bfde5584b9b37fd24c4d7b4a32b149813c08e22dc06aa46b9b4d8afae3b77d90", // OAuth/OIDC review: exact connector scopes, discovery and UserInfo claim validation (pure metadata, no sink); confirm comment no longer claims every mutating tool requires it
   "workers/api-proxy/worker.js": "e60e1720bba3b71de414786b300386f2b62720b98665f671418a4d0541b168a4", // W4 updates only full-profile advertised tool counts; sinks and authority unchanged
   "workers/remote-mcp/src/api-url.ts": "f21a43cd5c4b4fe2b270a57b8ec467a0b93c7026768027e7682287eb959890c3", // #336 step 2: resolveOAuthApiKeyUrl("full") returns the dedicated fullOAuthApiKeyProvisioning authority (pinned in APPROVED_STATIC_BINDINGS), never the OpenAI or Claude function
-  "workers/remote-mcp/src/auth-handler.ts": "64b1d01db5c824588e309055d264383e6df89ab4fffa9465d5c918f16454b6cf", // #336 review round 1: full /token scope check (reads the request body only) and missing-Full-credential 503 before the state lease; no new sink or destination. #336 step 2: full-profile /authorize and /callback open only when the bundled full-oauth-release-contract.json passes isFullOAuthReleaseReady (checked-in: hold, unchanged behaviour); when open, provisioning goes to the Full authority with FRIHET_FULL_OAUTH_API_KEY (no shared credential; a missing one answers 503 and sends nothing) and only scope "read write" is granted; no new sink. Earlier #345: passes stage:"callback" diagnostic context to claudeAdmissionUnavailableResponse (no new sink/I/O). Earlier: R3 review fixes: per-profile honorCodes (claude never reads the body or consults the table) and human client text in the existing { error } shape; no new I/O or destination. R3: provisioning failure body is classified against the closed authority code table to choose the client-facing answer (stop/retry/reconnect); settlement unchanged; reads the already-received response body only (no new I/O or destination). #249: return the existing full-profile hold before consent/token processing; no new I/O or destination. #246: admission enforced before provisioning; #221 M1: revoke unredeemed grant in KV when commit responses are lost (no new destination); #205: commit carries the replaced grant ids into the durable state outbox; inline replacement kept as fast path (no new destination); #203: callback reserve/commit — state leased before I/O, unknown provisioning outcomes revoked by correlation through the same lifecycle authority (no new destination); earlier note: OAuth/OIDC review: verified email and issuer/audience/scope bindings added to the existing reviewed grant
+  "workers/remote-mcp/src/auth-handler.ts": "0d16b4a073d4838af99a54bbbb650304ebab7c06c604376af818bd60b9c7a3f2", // merge of main (#390 sync): #336 full /token scope check + #352 shared verified-email constant, nothing else. Earlier: #336 review round 1: full /token scope check (reads the request body only) and missing-Full-credential 503 before the state lease; no new sink or destination. #336 step 2: full-profile /authorize and /callback open only when the bundled full-oauth-release-contract.json passes isFullOAuthReleaseReady (checked-in: hold, unchanged behaviour); when open, provisioning goes to the Full authority with FRIHET_FULL_OAUTH_API_KEY (no shared credential; a missing one answers 503 and sends nothing) and only scope "read write" is granted; no new sink. Earlier #345: passes stage:"callback" diagnostic context to claudeAdmissionUnavailableResponse (no new sink/I/O). Earlier: R3 review fixes: per-profile honorCodes (claude never reads the body or consults the table) and human client text in the existing { error } shape; no new I/O or destination. R3: provisioning failure body is classified against the closed authority code table to choose the client-facing answer (stop/retry/reconnect); settlement unchanged; reads the already-received response body only (no new I/O or destination). #249: return the existing full-profile hold before consent/token processing; no new I/O or destination. #246: admission enforced before provisioning; #221 M1: revoke unredeemed grant in KV when commit responses are lost (no new destination); #205: commit carries the replaced grant ids into the durable state outbox; inline replacement kept as fast path (no new destination); #203: callback reserve/commit — state leased before I/O, unknown provisioning outcomes revoked by correlation through the same lifecycle authority (no new destination); earlier note: OAuth/OIDC review: verified email and issuer/audience/scope bindings added to the existing reviewed grant
   "workers/remote-mcp/src/client.ts": "42332431accd5dfcd7ebc582dcd6f185aea740838ba3b00bbdbb493aac3070d4", // adapter no longer forwards the provisioning credential
   "workers/remote-mcp/src/index.ts": "6727a6d1d97e5d209e271e0d5568ef5bc6d1a8d00e7e9ca2f5910ae73abb8e49", // #336 review round 1: full host refuses a scope-narrowing POST /token before the provider; no new sink or destination. propagates optional opt-in FRIHET_OPENAI_CANDIDATE_V7 to remoteMcpSurfaceComposition when accessProfile=openai and logs exact tool count (default off keeps frozen v6). Earlier #351: propagates optional FRIHET_MCP_APPS to general remoteMcpSurfaceComposition only (blocked on OpenAI/Claude profiles); earlier #345: passes stage:"ingress"|"exchange" diagnostic context to claudeAdmissionUnavailableResponse (no new sink/auth change). Earlier: reviewed support/privacy copy separates invoice usage from optional analytics; sinks and auth unchanged
   "workers/remote-mcp/src/login-page.ts": "7b84cc87c624e141bfee98f242725c07870000fe614b2f19fbec0f865a97097b", // consent copy separates invoice usage from optional analytics; inline script and sinks unchanged
@@ -317,25 +319,25 @@ export const APPROVED_PUBLISHED_FILE_HASHES = Object.freeze({
 export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/__tests__/no-public-leak.test.mjs": "8e39d519a49cf19a88902f9038919361da664410cecbf78d594cf0350f1028cd", // synthetic credential tripwire regression; reports paths, never values
   "scripts/verify-claude-erp-source-release.mjs": "c9bbfdcea3f070a925c5d77bf1b0ed082f791485c1ee42bbee240f9d9d4b8ccd", // authenticated read-only GitHub artifacts and exact approved BEFORE-version backup; no telemetry or cloud mutation
-  "scripts/check-claude-bootstrap-secrets.mjs": "4d4700482718ea1ae88480dd215521f07dbc9e8342838775826a8846d20925e4", // local Claude bootstrap secret check; no network or raw credential output
+  "scripts/check-claude-bootstrap-secrets.mjs": "323b768dd7e9d65454668657782960855d77df77618464185efd6a303b2cfe7c", // local Claude bootstrap secret check; no network or raw credential output
   "scripts/__tests__/claude-bootstrap-secrets.test.mjs": "90159f0a689cb8f5d6ffc6630871b0b596510b1e9f24e32adbdfe4dc2c779095", // local Claude bootstrap secret check; no network or raw credential output
-  "scripts/check-claude-hosted-release.mjs": "e1a936872bd6cd11f700653176d0fa975eccc0dd3f2de6b21ab5caa6478cae63", // W4 excludes all new operations; admitted Claude tools and immutable credential ceiling unchanged
-  "scripts/prepare-claude-oauth-provider.mjs": "dad174646f224c4e94c146e1a88c4df47900e1443c8051ee82adc5b639f14859", // isolated Claude build and release boundary
+  "scripts/check-claude-hosted-release.mjs": "d4d7f111679293ab800d5b8d5fa12d2696b016a95e7269e72719a9a93170be92", // W4 excludes all new operations; admitted Claude tools and immutable credential ceiling unchanged
+  "scripts/prepare-claude-oauth-provider.mjs": "1be18cf531b474a4d47098123e3132cb2019d8218920452829a8db2337a1f2f9", // isolated Claude build and release boundary
   "scripts/__tests__/claude-hosted-release.test.mjs": "cdd433a3eadee50d26f00a618f34479c2cf9201399554101ad89f81035011408", // reviewed source-only admission, authenticated backup-version and topology tests; no telemetry emitter or new sink
   "scripts/__tests__/claude-oauth-provider.test.mjs": "38574a639ea001da69eff795d3d9c7a22959c355a0430e6b0065328ed6e30447", // isolated Claude build and release boundary
-  "scripts/check-openai-public-surface.mjs": "034c7afb5132bf8eb0cb087de8dbd1bcfd1b102a5ee4dfd038811318b137a2f6", // #341: compare descriptor auth.scopes against requested FRIHET_CONNECTOR_SCOPE rather than authorizationServer.scopes_supported (no new network sink or probe)
+  "scripts/check-openai-public-surface.mjs": "1c24ac70b9e6a1c80a179a574bd7ac3b6bf7e488ee667b093ba26e16c6616986", // #341: compare descriptor auth.scopes against requested FRIHET_CONNECTOR_SCOPE rather than authorizationServer.scopes_supported (no new network sink or probe)
   "scripts/__tests__/openai-public-surface.test.mjs": "62be72268be10c00da2b5b01efd1b1dc9a59e56444c1a5be0a0bab445b4c4d7c", // #341: fixture and regression for descriptor auth.scopes vs FRIHET_CONNECTOR_SCOPE
-  ".github/workflows/ci.yml": "5905d48130cb6633ea8a8f80f56eec12dd267fc7f12610e05910407bbbeb3881", // 3.0.1 release: pre-install lockfile pin for package-lock.json follows the 3.0.1 root version (adbacd06 -> a82162a3); no network sink, no new action. Earlier: adds one local step running scripts/check-colab-notebooks.mjs and scripts/run-colab-notebooks.mjs (static notebook gate; headless execution of the demo notebook against the local build in a throwaway venv, pip install from PyPI with exact pins); no analytics sink, no new GitHub action. Earlier: 3.0.0 release: pre-install lockfile pin for package-lock.json follows the 3.0.0 root version (d61731b7 -> adbacd06); the rest of the file is the check:test-counts step already approved; no network sink, no new action
+  ".github/workflows/ci.yml": "885617a5ff4e67abdb973ac69af45abcd28662623c50c5283be08b3eb5a35f36", // #393: adds the offline canary:mcp:check step (3.0.1 release: pre-install lockfile pin for package-lock.json follows the 3.0.1 root version, adbacd06 -> a82162a3); no network sink, no new action. Earlier: adds one local step running scripts/check-colab-notebooks.mjs and scripts/run-colab-notebooks.mjs (static notebook gate; headless execution of the demo notebook against the local build in a throwaway venv, pip install from PyPI with exact pins); no analytics sink, no new GitHub action. Earlier: 3.0.0 release: pre-install lockfile pin for package-lock.json follows the 3.0.0 root version (d61731b7 -> adbacd06); the rest of the file is the check:test-counts step already approved; no network sink, no new action
   "scripts/__tests__/conformance-phase0.test.mjs": "8d297ffab31b3420fbc00d2386f6f090088c958d08e4d7d7973342e1fb5b626b",
   "scripts/__tests__/conformance-provenance.test.mjs": "c12334f25dca21d4c8133a4e9c1bcbf569335b854dbfab4f73683e964cddd8ec",
   "scripts/__tests__/openai-worker-review-wire.test.mjs": "83e0ef30c411c938dfc4ca0ff08cbdc067f470cd93a1111763f3934d77f7ebd5",
   "scripts/__tests__/published-artifact-drift.test.mjs": "f33fe3ab8229af5d8c688881e20d0895238edc71ecc6b5e92c0fc7250a112630", // remote axis, issue-on-red planner, main() and workflow contract tests; stubbed fetch and stubbed GitHub API, no live calls
   "scripts/__tests__/sync-openapi-retry.test.mjs": "67828e32c4fb6ad007ab0b940625f5c40edfbde22149eddf7e0de5527f78b41a",
   "scripts/analytics-tripwire.sh": "ddc434ddb44b7e7c9cb55f935d3b64c2b7e4e299fe7da1398f107e020068defd",
-  "scripts/assert-publish-anchor.mjs": "3f256bb41969b75db8cb4be5cd5758a15b604f67b4770997f1ba57d22d951230",
+  "scripts/assert-publish-anchor.mjs": "2c1627b3f0703c1c62e1c4890ea3654c6b77abd7d1c155f8cc1b157c63ae5571",
   "scripts/audit-mcp-refs.mjs": "05c6e6264087ac45aeaee9b2693fc0e5c759039582945c7fb869432f074f7ed0", // accepts opt-in 1.0.5+ workflow registrations in openai-105/openai-expansion-105.js and review_monthly_billing in mcp-apps/register.js; AST-only, no network sink
-  "scripts/canary-mcp.mjs": "85dc19431bbd2677c944645b67e1132922c286cdb37a6332aa716a6512225243",
-  "scripts/check-openai-worker-topology.mjs": "9faa435df74bda80ef9a1ecf52d322e7604f3d751c67f6ecab4213643e98172f",
+  "scripts/canary-mcp.mjs": "678396a72e7b453e374080cb134429904efd35b67884c2a76988db20740010fb", // #393: --check lists every drifting tool, not only the first
+  "scripts/check-openai-worker-topology.mjs": "7cd82f608260b2450593735aee1f3b5fa250845825472ef63b5c2a92a03cf04a",
   "scripts/check-openai-review-descriptor.mjs": "494acb06357f8ce080cb755b96d40b4959811223271b6d1419448e4fa76065cd",
   "scripts/conformance/applicability.json": "a561dcb009c695cd3d5287aaa1aef6f0c43518b38a377c6ed5770b1f4d68eb25",
   "scripts/conformance/classify.mjs": "5e6980e479636d4dbd15601f7c025ce1ec01cb5b9d4ee515d791ef080f876609",
@@ -345,15 +347,15 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/conformance/pinned-versions.mjs": "676d1f9706c19b52ce483a31d5fe3ab4ce0eb984e429a8c71531d945a75cd4b5",
   "scripts/conformance/provenance.mjs": "1031655d961085d98ef09d831abfe366beec4e8adb9bb3171e31922fc15ada55",
   "scripts/conformance/run-phase0.mjs": "8298c4dc4c586622b79caa6a7f86d6376b3970d52c2b8a8af1dcb74585b112f7",
-  "scripts/conformance/validate-baseline.mjs": "8acd56c5364c488280280af7b39e6f94091e3544103fb6bd56b1cc954af555e7",
+  "scripts/conformance/validate-baseline.mjs": "e0e7542904f14dd7573900af0f5e29693adbcfca21105eb527fd82b51c623948",
   "scripts/generate-agent-onboarding.mjs": "64c195c341c9c822f17026617db56326b34282a90f5c16a10ddf5bb195360e06",
   "scripts/generate-openai-submission.mjs": "ccea077c4b2b9fb975daf34a5936658dd99c989c14028fcfb8e03b5bdc3b02ec", // candidate submission copy only; no new emitter
   "scripts/generate-public-capability-contract.mjs": "7c6f08e3a28c9bc2cd50a9e791571eaf4987b2c618f4c614ae55c9ed811cf1f2",
   "scripts/no-legacy-region.sh": "560cc8a7b9c35d39418f5331833eaa28840d4528e7bfc863918b8d5ff2574ef7",
   "scripts/no-public-leak.sh": "35e9056bfdf7a6c563cfc3b1286e906f03700df76deaaa8bdaa7ca0878bd5cf3",
   "scripts/postinstall.js": "02947d11d324048f69bc92d253d7c41f947aa338d1d6315b1579492689d462e3",
-  "scripts/published-artifact-drift.mjs": "ea980ede86aafa9c6b866c11d5921ea91e24934f0d1a0c760480f9c50b38b80b", // adds a read-only GET of https://mcp.frihet.io/health (first-party origin) and --json-out; no telemetry
-  "scripts/published-drift-issue.mjs": "ba5b24ab84b5853faf313892c8e328e361133d2495cb147504888ce60756a9cf", // CI-only reporter: GitHub REST issues API with the workflow token; not shipped, no telemetry
+  "scripts/published-artifact-drift.mjs": "11271e8378b4797ec6acc3ab55beb453fc1f481bc58eefbddb8e9d52e10fb890", // adds a read-only GET of https://mcp.frihet.io/health (first-party origin) and --json-out; no telemetry
+  "scripts/published-drift-issue.mjs": "8222431a25091ec20ee693adcf627bbef569efca878d4523ee8ecd97b5afaf07", // CI-only reporter: GitHub REST issues API with the workflow token; not shipped, no telemetry
   "scripts/sync-openapi.mjs": "311927e49e3ab5c514c418f29cc298bdec79f6b8705c47bdc7de34c6cee4943d",
   "scripts/test-openai-full-compose.mjs": "24b6c922553fedcb6fe9836b768d88b1e10a93d6a6877ebbf2a67551be6b2b79", // directory-readiness: also compares the path-inserted metadata to the snapshot
   "scripts/validate-openai-submission-schema.mjs": "a3fa908a5ea83d6468f2d77345e464f1832845f45677df2627d2eebb423c548a",
@@ -2844,5 +2846,4 @@ function main() {
   );
 }
 
-const invokedPath = process.argv[1] ? resolve(process.argv[1]) : "";
-if (invokedPath === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();

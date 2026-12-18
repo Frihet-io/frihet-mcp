@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createHash, timingSafeEqual } from "node:crypto";
-import { readSync } from "node:fs";
+import { existsSync, readSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const MAX_SECRET_BYTES = 4096;
@@ -38,7 +38,7 @@ function readSecret(fd) {
   return value.subarray(0, size);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const buffers = [];
   try {
     // Secret values never belong in CLI arguments, environment variables or logs.
