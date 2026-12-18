@@ -388,13 +388,13 @@ describe("MCP Apps 11/10 Polish — Size, Motion, Ergonomics, State, Keyboard & 
     assert.equal(afterClear.privateContent?.checkedIds?.length, 0);
   });
 
-  async function readyInvoiceDom(openai?: Record<string, unknown>) {
+  async function readyInvoiceDom(openai?: Record<string, unknown>, opts: { list?: boolean } = {}) {
     const dom = mountPolishDom(renderMcpAppHtml(SURFACES[2]!), openai ? { openai } : {});
     const initRpc = dom.posted.find((m) => m.method === "ui/initialize")!;
     dom.dispatchWinMsg({ jsonrpc: "2.0", id: initRpc.id, result: {} });
     await new Promise((r) => setTimeout(r, 10));
     const model = await buildInvoiceReview(new DemoFrihetClient(), { locale: "en" });
-    dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: model } });
+    if (opts.list !== false) dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: model } });
     const check = (i: number) => {
       const boxes = dom.getEl("table-region").querySelectorAll("input.row-check[data-check-index]");
       boxes[i]!.checked = true;
@@ -403,7 +403,12 @@ describe("MCP Apps 11/10 Polish — Size, Motion, Ergonomics, State, Keyboard & 
     const sent = () => dom.posted.filter((m) => m.method === "ui/update-model-context" || m.method === "ui/message");
     const deliver = (m: unknown) => dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: m } });
     const chip = () => dom.getEl("selection-chip");
-    return { dom, model, check, sent, deliver, chip };
+    const detailOf = (i: number) => ({
+      ...model,
+      query: { invoiceId: model.data.rows[i]!.id },
+      data: { ...model.data, rows: [model.data.rows[i]!], detail: { heading: "DET", fields: [] } },
+    });
+    return { dom, model, check, sent, deliver, chip, detailOf };
   }
 
   test("#351 stale = absent after a refresh of the same list: pruned then, and never sent", async () => {
@@ -501,6 +506,106 @@ describe("MCP Apps 11/10 Polish — Size, Motion, Ergonomics, State, Keyboard & 
     dom.dispatchWinMsg({ jsonrpc: "2.0", id: olderId, result: { structuredContent: { ...model, title: "OLDER" } } });
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(title(), "NEWER");
+  });
+
+  test("#392 F1: the highlighted row is tracked by id, so a row inserted above never retargets what follow-up sends", async () => {
+    const { dom, model, deliver } = await readyInvoiceDom();
+    const rows = model.data.rows;
+    dom.getEl("table-region").querySelectorAll("tbody tr")[1]!.dispatch("click");
+    const call = dom.posted.filter((m) => m.method === "tools/call").at(-1)!;
+    dom.dispatchWinMsg({ jsonrpc: "2.0", id: call.id, error: { code: -1, message: "detail failed" } });
+    await new Promise((r) => setTimeout(r, 10));
+    const inserted = { ...rows[0]!, id: "inv_X_NEVER_CLICKED" };
+    deliver({ ...model, data: { ...model.data, rows: [rows[0]!, inserted, ...rows.slice(1)] } });
+    assert.ok(dom.getEl("table-region").innerHTML.includes('data-index="2" aria-selected="true"'), "highlight follows the record, not the index");
+    dom.getEl("btn-followup").dispatch("click");
+    const txt = JSON.stringify(dom.posted.filter((m) => m.method === "ui/message"));
+    assert.ok(txt.includes(rows[1]!.id), "the clicked record is what gets sent");
+    assert.ok(!txt.includes("inv_X_NEVER_CLICKED"), "a record the user never selected must not be sent");
+    // the clicked record disappears: the highlight is cleared and nothing is sent
+    deliver({ ...model, data: { ...model.data, rows: rows.filter((r) => r.id !== rows[1]!.id) } });
+    assert.equal(dom.getEl("btn-followup").disabled, true);
+  });
+
+  test("#392 F2: a smaller page size of the same query is a different list, so a valid selection is not pruned", async () => {
+    const { model, check, deliver, chip } = await readyInvoiceDom();
+    check(model.data.rows.length - 1);
+    deliver(await buildInvoiceReview(new DemoFrihetClient(), { locale: "en", limit: 2 }));
+    assert.equal(chip().textContent, "1 selected · 1 not shown");
+  });
+
+  test("#392 F3: an older app response never overwrites newer host state (tool-input or tool-result)", async () => {
+    const { dom, model, deliver } = await readyInvoiceDom();
+    const title = () => dom.getEl("surface-title").textContent;
+    const calls = () => dom.posted.filter((m) => m.method === "tools/call");
+    dom.getEl("btn-refresh").dispatch("click");
+    const id1 = calls().at(-1)!.id;
+    dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { arguments: {} } });
+    deliver({ ...model, title: "HOST-FRESH" });
+    dom.dispatchWinMsg({ jsonrpc: "2.0", id: id1, result: { structuredContent: { ...model, title: "APP-OLD" } } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(title(), "HOST-FRESH");
+    dom.getEl("btn-refresh").dispatch("click");
+    const id2 = calls().at(-1)!.id;
+    deliver({ ...model, title: "HOST-FRESH-2" });
+    dom.dispatchWinMsg({ jsonrpc: "2.0", id: id2, result: { structuredContent: { ...model, title: "APP-OLD-2" } } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(title(), "HOST-FRESH-2", "a host tool-result alone also supersedes an in-flight app call");
+    dom.getEl("btn-refresh").dispatch("click");
+    const id3 = calls().at(-1)!.id;
+    dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { arguments: {} } });
+    dom.dispatchWinMsg({ jsonrpc: "2.0", id: id3, result: { structuredContent: { ...model, title: "APP-OLD-3" } } });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(title(), "HOST-FRESH-2", "a host tool-input alone also supersedes an in-flight app call");
+  });
+
+  test("#392 F4: the label that gets sent comes from the latest fetched row, not from widgetState, even when the row is filtered out", async () => {
+    const m0 = await buildInvoiceReview(new DemoFrihetClient(), { locale: "en" });
+    const rid = m0.data.rows[0]!.id;
+    const { dom, sent } = await readyInvoiceDom({
+      widgetState: { privateContent: { q: "zzz-hide", checkedIds: [rid], checkedLabels: { [rid]: "STALE-HYDRATED-LABEL draft 1 EUR" } } },
+      setWidgetState: () => {},
+    });
+    dom.getEl("btn-attach").dispatch("click");
+    const txt = JSON.stringify(sent());
+    assert.ok(txt.includes("Selected 1 record(s)"));
+    assert.ok(!txt.includes("STALE-HYDRATED-LABEL"));
+  });
+
+  test("#392 F5: a check made in a detail view is bound to that detail, and chip and sent text agree", async () => {
+    // P6: the very first model is a detail
+    const a = await readyInvoiceDom(undefined, { list: false });
+    a.deliver(a.detailOf(1));
+    a.check(0);
+    assert.equal(a.chip().textContent, "1 selected");
+    a.dom.getEl("btn-attach").dispatch("click");
+    assert.ok(JSON.stringify(a.sent()).includes("Selected 1 record(s)"), "what the chip counts must be what is sent");
+    // P7: record checked in the detail of an off-list record survives the list being re-delivered
+    const b = await readyInvoiceDom();
+    const z = { ...b.model.data.rows[0]!, id: "inv_Z_offlist" };
+    b.deliver({ ...b.model, query: { invoiceId: z.id }, data: { ...b.model.data, rows: [z], detail: { heading: "Z", fields: [] } } });
+    b.check(0);
+    b.deliver({ ...b.model });
+    assert.equal(b.chip().textContent, "1 selected · 1 not shown");
+  });
+
+  test("#392 F7: tool-input-partial does not reopen the post-cancel gate", async () => {
+    const { dom, model, deliver } = await readyInvoiceDom();
+    dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-cancelled", params: {} });
+    dom.dispatchWinMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-input-partial", params: { arguments: {} } });
+    deliver({ ...model, title: "STALE-OF-CANCELLED" });
+    assert.notEqual(dom.getEl("surface-title").textContent, "STALE-OF-CANCELLED");
+  });
+
+  test("#392 F9: a detail model never rebinds a list selection, and a transient error model never prunes", async () => {
+    const { model, check, deliver, chip, detailOf } = await readyInvoiceDom();
+    check(0);
+    deliver(detailOf(0)); // detail of the selected record must not move it to the detail key
+    deliver({ ...model, data: { ...model.data, rows: model.data.rows.slice(1) } }); // list re-fetched without it
+    assert.equal(chip().textContent, "", "vanished record is pruned by the same-list re-fetch");
+    check(0);
+    deliver({ ...model, state: "error", error: { code: "unavailable", message: "x", remediation: "retry" }, data: { ...model.data, rows: [] } });
+    assert.ok(chip().textContent.startsWith("1 selected"), "an error model must not prune");
   });
 
   test("renders actionable filtered-empty (#btn-reset-filters) vs calm workspace-empty state", async () => {

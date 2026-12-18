@@ -197,7 +197,7 @@ tbody td{padding:8px 12px;vertical-align:top;font-size:13px}
 (function(){
 "use strict";
 var CFG=${embeddedConfig};
-var loc=CFG.initialLocale,curM=null,selI=-1,chkR=Object.create(null),stF="",clF="",srQ="",rpcN=1,pendingRequests=Object.create(null),brOk=false,lastTr=null,lastId="",gen=0,curK="",seen=Object.create(null),cx=0;
+var loc=CFG.initialLocale,curM=null,selI=-1,chkR=Object.create(null),stF="",clF="",srQ="",rpcN=1,pendingRequests=Object.create(null),brOk=false,lastTr=null,lastId="",gen=0,selId,curK="",seen=Object.create(null),cx=0;
 var D_KEYS=["invoiceId","transactionId","expenseId","itemId"],INV_ST=["","draft","sent","partial","overdue","paid","cancelled"];
 var COPY={
 es:{ld:"Esperando datos autorizados de Frihet…",rf:"Actualizar",at:"Adjuntar al contexto",pv:"Anterior",nx:"Siguiente",cl:"Cerrar detalle",nr:"No hay registros que coincidan con el filtro actual.",ro:"Vista de solo lectura · ninguna acción ejecuta escrituras automáticamente.",dt:"MODO DEMO (fixtures sintéticos)",lt:"API LIVE AUTORIZADA",st:"DATOS DESACTUALIZADOS",ft:"ESTADO FRESCO",cn:"Consulta cancelada por el usuario o el cliente.",ad:"Selección adjuntada al contexto de la conversación (solo lectura).",fb:"Preparar en chat",fs:"Solicitud enviada al chat para revisión antes de confirmar.",re:"No se pudo completar la petición al servidor MCP.",fa:"Todas",fd:"Borrador",fn:"Enviada",fP:"Pago parcial",fo:"Vencida",fp:"Cobrada",fc:"Anulada",fD:"Posibles duplicados",fR:"Sin justificante",sr:"Seleccionar fila",sa:"Seleccionar página",oa:"Abrir en Frihet",ol:"El cliente no permite abrir enlaces externos. URL segura: ",sp:"Buscar…",sP:"Recibiendo entrada…",sI:"Entrada lista",sc:"seleccionadas",nh:"sin mostrar",cs:"Limpiar selección",rs:"Restablecer filtros",fT:"Sin resultados con los filtros actuales",fB:"Prueba a limpiar la búsqueda o restablecer los filtros activos.",wT:"No hay registros en este espacio de trabajo",wB:"Cuando existan datos autorizados aparecerán aquí en modo de solo lectura."},
@@ -267,11 +267,13 @@ function cTool(args,el){
   var g=++gen;sb(el,true);
   return rpc("tools/call",{name:CFG.toolName,arguments:args}).then(function(r){if(g===gen)onRes(r);}).catch(function(){g===gen&&rErr();}).finally(function(){sb(el,false);});
 }
-function sy(m){
-var d=m.data||{},K=JSON.stringify([m.query,m.pagination&&m.pagination.offset]),v=Object.create(null);
+function sy(m,R){
+var d=m.data||{},p=m.pagination||{},K=JSON.stringify([m.query,p.offset,p.limit]),v=Object.create(null);
+if(selI>=0)selI=R.map(function(r){return r&&r.id;}).indexOf(selId);
+curK=K;
 if(d.detail||m.error)return;
-(d.rows||[]).forEach(function(r){if(r)v[r.id]=1;});
-curK=K;Object.keys(chkR).forEach(function(k){if(v[k])seen[k]=K;else if(seen[k]===K)delete chkR[k];});
+(d.rows||[]).forEach(function(r){if(r)v[r.id]=r;});
+Object.keys(chkR).forEach(function(k){if(v[k]){chkR[k]=rLbl(v[k]);seen[k]=K;}else if(seen[k]===K)delete chkR[k];});
 }
 function ck(id,r){chkR[id]=rLbl(r);seen[id]=curK;}
 function hCtx(ctx){
@@ -474,7 +476,7 @@ function uBtns(){
 }
 function sRow(idx,remote){
   var rows=fRows((curM&&curM.data&&curM.data.rows)||[]);if(idx < 0||idx>=rows.length)return;
-  selI=idx;
+  selI=idx;selId=rows[idx].id;
   var trs=document.querySelectorAll("#table-region tbody tr");
   for(var i=0;i < trs.length;i++)sa(trs[i],"aria-selected",i===idx?"true":"false");
   if(trs[idx]){lastTr=trs[idx];lastId=rows[idx].id||"";}
@@ -509,7 +511,7 @@ function rVM(model){
   var data=model.data||{};
   rCards(Array.isArray(data.cards)?data.cards:[]);
   var cols=Array.isArray(data.columns)?data.columns:[],rows=fRows(Array.isArray(data.rows)?data.rows:[]),reg=G("table-region");
-  sy(model);
+  sy(model,rows);
   if(rows.length===0){
     if(model.error)reg.innerHTML="";
     else if(stF||clF||String(srQ||"").trim()){
@@ -523,7 +525,7 @@ function rVM(model){
     var th='<th scope="col" class="row-check-col"><input type="checkbox" class="row-check" id="check-all-rows" aria-label="'+E(T("sa"))+'" /></th>'+cols.map(function(c){return '<th scope="col"'+(c.numeric?' class="num"':'')+'>'+E(c.label)+'</th>';}).join("");
     var bd=rows.map(function(r,idx){
       var rId=r&&typeof r.id==="string"?r.id:"";
-      if(rId&&chkR[rId])ck(rId,r);
+      if(rId&&chkR[rId])chkR[rId]=rLbl(r);
       var cc='<td class="row-check-col"><input type="checkbox" class="row-check" data-check-index="'+idx+'"'+(rId&&chkR[rId]?" checked":"")+' aria-label="'+E(T("sr"))+' '+E(rId||String(idx+1))+'" /></td>';
       var prRatio=(r&&typeof r.paidRatio==="number"&&isFinite(r.paidRatio))?r.paidRatio:((r&&r.total&&r.total.kind==="value"&&r.total.amount>0&&r.paidAmount&&r.paidAmount.kind==="value"&&r.paidAmount.amount>0&&r.paidAmount.amount < r.total.amount)?(r.paidAmount.amount/r.total.amount):null);
       var cs=cols.map(function(c){
@@ -662,7 +664,7 @@ on(window,"message",function(event){
   if(msg.method==="ping"&&msg.id!==undefined){postHost({jsonrpc:"2.0",id:msg.id,result:{}});return;}
   if(msg.method==="ui/notifications/host-context-changed"){hCtx(msg.params);return;}
   if(msg.method==="ui/notifications/tool-input-partial"||msg.method==="ui/notifications/tool-input"){
-    cx=0;
+    gen++;if(msg.method==="ui/notifications/tool-input")cx=0;
     if(curM===null){
       var b=G("status-banner");
       if(b){
@@ -676,7 +678,7 @@ on(window,"message",function(event){
     }
     return;
   }
-  if(msg.method==="ui/notifications/tool-result"){if(!cx)onRes(msg.params);return;}
+  if(msg.method==="ui/notifications/tool-result"){gen++;if(!cx)onRes(msg.params);return;}
   if(msg.method==="ui/notifications/tool-cancelled"){gen++;cx=1;sn("warn",T("cn"));return;}
 });
 hydWS();

@@ -272,11 +272,15 @@ describe("reconciliation-review safety (#351): missing is not zero, no auto-sele
     assert.ok(!/inv_missing \| conf=0%/u.test(text));
   });
 
-  test("list view: top candidate with real 0 shows 0%, with missing confidence shows no percentage", async () => {
+  test("list view: top candidate with real 0 shows 0%, with missing or non-finite confidence shows Missing", async () => {
     const zero = await detailFor([sug("inv_zero", { score: 0, confidence: 0 })], "list");
     assert.equal(zero.data.rows[0]!.cells.candidates, "1 (0%)");
     const missing = await detailFor([sug("inv_missing", {})], "list");
-    assert.equal(missing.data.rows[0]!.cells.candidates, "1");
+    assert.equal(missing.data.rows[0]!.cells.candidates, "1 (Missing)");
+    const nonFinite = await detailFor([sug("inv_nan", { score: "n/a", confidence: Number.NaN })], "list");
+    assert.equal(nonFinite.data.rows[0]!.cells.candidates, "1 (Missing)");
+    const none = await detailFor([], "list");
+    assert.equal(none.data.rows[0]!.cells.candidates, "0");
   });
 });
 

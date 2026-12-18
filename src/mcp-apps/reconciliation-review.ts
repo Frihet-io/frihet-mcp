@@ -198,7 +198,7 @@ function projectTransactionRow(
     : status === "excluded"
       ? trLocale(locale, { es: "Excluido", en: "Excluded", sv: "Exkluderad" })
       : count !== null
-        ? `${count}${topConfidence !== null ? ` (${formatConfidencePercent(topConfidence)})` : ""}`
+        ? `${count}${count > 0 ? ` (${formatConfidencePercent(topConfidence, trLocale(locale, { es: "Sin dato", en: "Missing", sv: "Saknas" }))})` : ""}`
         : (candidateInfo?.note ?? trLocale(locale, { es: "Ver detalle", en: "Inspect", sv: "Granska" }));
 
   return {
@@ -567,7 +567,7 @@ export async function buildReconciliationReview(
     rows = [
       projectTransactionRow(matchedTx, workspaceCurrency, locale, {
         count: suggestionsRes ? suggestionsRes.suggestions.length : null,
-        topConfidence: suggestionsRes?.suggestions[0]?.confidence ?? null,
+        topConfidence: finiteNumberOrNull(suggestionsRes?.suggestions[0]?.confidence),
         note: suggestionsUnavailableCount > 0 ? trLocale(locale, { es: "No disponible", en: "Unavailable", sv: "Ej tillgänglig" }) : undefined,
       }),
     ];
@@ -593,7 +593,7 @@ export async function buildReconciliationReview(
             const list = Array.isArray(r.value.res.suggestions) ? r.value.res.suggestions : [];
             suggestionMap.set(r.value.requestedId, {
               count: list.length,
-              topConfidence: list[0]?.confidence ?? null,
+              topConfidence: finiteNumberOrNull(list[0]?.confidence),
             });
           } else {
             suggestionsUnavailableCount += 1;
