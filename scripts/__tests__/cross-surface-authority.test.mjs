@@ -671,6 +671,11 @@ function checkMutated(mutate) {
 }
 const jsonBody = (op) => op.requestBody.content["application/json"];
 const oauth = (d) => { d.components.securitySchemes.OAuth2 = { type: "oauth2", flows: {} }; return d; };
+/** Moves a path item to components and leaves a `$ref` in its place. */
+function behindRef(d, path, extra = {}) {
+  d.components.pathItems = { Moved: { ...d.paths[path], ...extra } };
+  d.paths[path] = { $ref: "#/components/pathItems/Moved" };
+}
 /** The schema a body points to, and the list of alternatives ("clientId or clientName") inside it. */
 const target = (d, op) => d.components.schemas[jsonBody(op).schema.$ref.split("/").pop()];
 function alternatives(node) {
@@ -685,7 +690,7 @@ test("committed contract: every operation pins its request names, its mandatory 
   for (const entry of JSON.parse(REAL_REQUIRED).required) {
     assert.equal(typeof entry.request?.bodyRequired, "boolean", `${entry.operationId} does not say if a body is mandatory`);
     assert.ok(entry.request.sufficientBodies === null || entry.request.sufficientBodies.length > 0, `${entry.operationId} pins no sufficient body`);
-    for (const key of ["requiredQueryParams", "requiredPathParams", "requiredHeaders", "requiredBodyFields", "mandatoryParams"]) {
+    for (const key of ["requiredQueryParams", "requiredPathParams", "requiredHeaders", "requiredBodyFields", "mandatoryParams", "otherConstraints"]) {
       assert.ok(Array.isArray(entry.request[key]), `${entry.operationId} pins no ${key}`);
     }
     assert.ok(entry.acceptedCredentials?.length > 0, `${entry.operationId} pins no credentials`);
@@ -722,6 +727,27 @@ const BREAKING = [
   ["an unnamed body points nowhere", "UNREADABLE", (_d, op) => { jsonBody(op("batchCreate")).schema = { $ref: "#/components/schemas/Nowhere" }; }],
   ["the parameters are not a list", "UNREADABLE", (_d, op) => { op("listInvoices").parameters = {}; }],
   ["the security is not a list", "UNREADABLE", (_d, op) => { op("listInvoices").security = {}; }],
+  ["a path item behind a $ref demands a query parameter", "SCHEMA", (d) => { behindRef(d, "/v1/invoices", { parameters: [{ name: "workspaceId", in: "query", required: true }] }); }],
+  ["an operation also accepts calls without a key", "SECURITY", (_d, op) => { op("listInvoices").security = [{}, { ApiKeyAuth: [] }]; }],
+  ["a composed body is closed", "SCHEMA", (d, op) => { target(d, op("createInvoice")).additionalProperties = false; }],
+  ["a body is closed next to its $ref", "SCHEMA", (_d, op) => { jsonBody(op("createClient")).schema.additionalProperties = false; }],
+  ["a closed body is closed again next to its $ref", "SCHEMA", (_d, op) => {
+    const schema = jsonBody(op("convertQuote")).schema;
+    assert.equal(schema.additionalProperties, false);
+    jsonBody(op("convertQuote")).schema = { allOf: [schema], additionalProperties: false };
+  }],
+  ["a field is forbidden next to the part that declares it", "SCHEMA", (d, op) => { target(d, op("createInvoice")).properties = { notes: false }; }],
+  ["a mandatory field is forbidden", "SCHEMA", (d, op) => { target(d, op("createClient")).properties.name = false; }],
+  ["an empty body is no longer enough", "SCHEMA", (d, op) => { jsonBody(op("patchInvoice")).schema = { allOf: [jsonBody(op("patchInvoice")).schema], minProperties: 1 }; }],
+  ["a field demands another one", "SCHEMA", (d, op) => { target(d, op("createClient")).dependentSchemas = { name: { required: ["taxId"] } }; }],
+  ["a keyword the gate has never seen", "SCHEMA", (d, op) => { target(d, op("createClient")).futureKeyword = 1; }],
+  ["a body stops being an object", "SCHEMA", (d, op) => { target(d, op("createClient")).type = "array"; }],
+  ["the mandatory names are null", "UNREADABLE", (d, op) => { target(d, op("createClient")).required = null; }],
+  ["a property is null", "UNREADABLE", (d, op) => { target(d, op("createClient")).properties.taxId = null; }],
+  ["a new body is not an object", "UNREADABLE", (_d, op) => { op("listInvoices").requestBody = "x"; }],
+  ["a flag is a string", "UNREADABLE", (_d, op) => { op("listInvoices").requestBody = { required: "true", content: {} }; }],
+  ["one alternative of the security is a number", "UNREADABLE", (_d, op) => { op("listInvoices").security = [{ ApiKeyAuth: [] }, 5]; }],
+  ["the security of an open operation is a number", "UNREADABLE", (_d, op) => { op("resendInbound").security = [5]; }],
 ];
 for (const [name, category, mutate] of BREAKING) {
   test(`committed contract: ${name} → exit 1`, () => {
@@ -753,6 +779,14 @@ const BENIGN = [
     d.components.securitySchemes.ApiKey = d.components.securitySchemes.ApiKeyAuth;
     d.security = [{ ApiKey: [] }, ...d.security];
   }],
+  ["a path item moves behind a $ref", (d) => { behindRef(d, "/v1/invoices"); }],
+  ["an open operation also accepts a key", (_d, op) => { op("resendInbound").security = [{}, { ApiKeyAuth: [] }]; }],
+  ["a closed body is opened", (_d, op) => {
+    const schema = jsonBody(op("convertQuote")).schema;
+    assert.equal(schema.additionalProperties, false);
+    delete schema.additionalProperties;
+  }],
+  ["annotations are added", (d, op) => { Object.assign(target(d, op("createClient")), { description: "new", title: "new", "x-note": 1, examples: [{}], additionalProperties: true }); }],
   ["a new operation", (d) => { d.paths["/v1/brand-new"] = { get: { operationId: "brandNew", responses: { 200: { description: "ok" } } } }; }],
 ];
 for (const [name, mutate] of BENIGN) {
@@ -761,6 +795,30 @@ for (const [name, mutate] of BENIGN) {
     assert.equal(r.status, 0, r.stdout + r.stderr);
   });
 }
+
+for (const [name, mutate, says] of [
+  ["points nowhere", (d) => { d.paths["/v1/invoices"] = { $ref: "#/components/pathItems/Nowhere" }; }, /\/v1\/invoices.*Nowhere/],
+  ["mixes a $ref with its own operations", (d) => { d.paths["/v1/invoices"].$ref = "#/components/pathItems/Nowhere"; }, /\/v1\/invoices/],
+]) {
+  test(`a path item that ${name} fails closed (exit 2)`, () => {
+    const r = checkMutated(mutate);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, says);
+  });
+}
+
+test("committed contract: an operation without operationId is reported", () => {
+  const r = checkMutated((d) => { d.paths["/v1/brand-new"] = { get: { responses: {} } }; });
+  assert.match(r.stdout, /no operationId.*GET \/v1\/brand-new/);
+});
+
+test("--update refuses two operations with the same operationId (exit 2)", () => {
+  const projection = JSON.parse(REAL_PROJECTION);
+  projection.paths["/v1/twin"] = { get: projection.paths["/v1/invoices"].get };
+  const tree = buildTree({ projection: JSON.stringify(projection), requiredJson: REAL_REQUIRED });
+  assert.equal(runInTree(tree, "--update").status, 2);
+  assert.equal(readFileSync(join(tree, "scripts/cross-surface-authority.required.json"), "utf8"), REAL_REQUIRED);
+});
 
 test("committed contract: a new operation is named in the output", () => {
   const r = checkMutated((d) => { d.paths["/v1/brand-new"] = { get: { operationId: "brandNew", responses: {} } }; });
