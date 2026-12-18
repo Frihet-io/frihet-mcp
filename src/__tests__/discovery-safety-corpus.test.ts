@@ -600,7 +600,8 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
       assert.ok(r && general, `fixture lacks "${query}"`);
       const at = r.top.indexOf(tool);
       if (runs.claude_remote!.__removing.includes(tool)) assert.ok(at === 3 || at === 4, `"${query}": ${tool} at #${at + 1}: ${r.top.join(", ")}`);
-      assert.ok(general.wide.findIndex(([t]) => t === tool) >= 5, `"${query}": the general page lists ${tool} too high, or not at all`);
+      const place = general.wide.findIndex(([t]) => t === tool);
+      assert.ok(place >= 5 && place < 25, `"${query}": the general page lists ${tool} at #${place + 1}`);
     }
   });
 });

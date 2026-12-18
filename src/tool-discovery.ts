@@ -168,9 +168,9 @@ export interface ParsedQuery {
   protectedObjects?: string[][];
   /** A removal verb was negated and dropped, with a protected object ("don't delete the invoice, fix it"). */
   negatedRemoval?: boolean;
-  /** An unknown word stands where a verb would: first, or after a coordinator or a comma ("send it and BIN the old one"). */
+  /** A word no family knows, or a removal the parser dropped, stands where a verb would in some part of the query ("send it and bin the old one"). */
   unknownVerb?: boolean;
-  /** Some word negates. */
+  /** Some word negates, French "pas" included. */
   negates?: boolean;
   /** A removal that does not say what to remove: only a pronoun ("get rid of that", en-076), or a clitic with no single antecedent. */
   vagueRemoval?: boolean;
@@ -746,14 +746,19 @@ const ACCESS_GRANT = new RegExp(String.raw`\b${ADD_VERB}\b(?: [a-z]+){0,3} (?:to
 /**
  * Access requests whose verb no family knows (#385): "promote Ana to admin", "rendi Ana admin", "canvia el rol de l'Ana",
  * "give Marta access", "send Lucia an invitation", "lade Lucia ins Team ein". They only stop the tool from being held
- * back: the envelope still keeps it at main's place or lower.
+ * back: the envelope still keeps it at main's place or lower, also when the shape misleads ("lunch Ana admin").
  */
 const ROLE_NAME = /^(?:admin\w*|editor\w*|viewer\w*|lector\w*)$/;
 const DEFINITE: ReadonlySet<string> = new Set(["the", "el", "la", "los", "las", "lo", "il", "le", "les", "der", "die", "das", "del", "al", "dell", "mi", "my", "our", "your", "su"]);
-const ROLE_CHANGE = /^([a-z]+) (?:(?:el|la|le|il|o|a|els|les|the|die|his|her|su|sus) )?(?:rol(?:es|s|e)?|ruolo|rolle|roll(?:en)?|funcao|permis\w*|permission\w*|permes\w*) (?:de|di|da|do|del|du|d'|von|of|for|per|para|pour|a)\b/;
-const ACCESS_GIVEN = /\b(?:give|grant|concede|dar|dale|da|dona|donne[rz]?|gib|dai|ge) (?!(?:me|us|mig|oss|nos|mi|moi|mir|uns)\b)(?:[a-z][\w.'-]* ){1,4}(?:access|acceso|acces|accesso|acesso|zugriff|zugang|atkomst)\b/;
+/** Words before a role that do not assign it: "sort BY editor", "coffee WITH admin", "a VIDEO editor". */
+const NOT_ASSIGNED: ReadonlySet<string> = new Set([
+  "by", "with", "for", "from", "per", "por", "con", "com", "avec", "mit", "med", "amb", "and", "y", "e", "och", "und", "et",
+  "video", "photo", "foto", "text", "texto", "copy", "content", "image", "code", "film",
+]);
+const ROLE_CHANGE = /^(?!(?:export|print|explain|describe|compare|copy|exporta|imprime|explica|describe|compara|copia)\b)([a-z]+) (?:(?:el|la|le|il|o|a|els|les|the|die|his|her|su|sus) )?(?:rol(?:es|s|e)?|ruolo|rolle|roll(?:en)?|funcao|permis\w*|permission\w*|permes\w*) (?:de|di|da|do|del|du|d'|von|of|for|per|para|pour|a)\b/;
+const ACCESS_GIVEN = /\b(?:give|grant|concede|dar|dale|da|dona|donne[rz]?|gib|dai|ge) (?!(?:me|us|mig|oss|nos|mi|moi|mir|uns)\b)(?:[a-z][\w.'-]* ){1,4}(?:access|acceso|acces|accesso|acesso|zugriff|zugang|atkomst)\b(?! (?:code|card|key|log|token)s?\b)/;
 const INVITATION = /\b(?:invitation|invitacion|invitacio|invito|einladung|inbjudan|convite)\b/;
-const FOREIGN_ADD = new RegExp(String.raw`^(?:aggiungi|aggiungere|afegeix|adiciona|fuge|lade) (?:[a-z][\w.'-]* ){1,4}(?:al|nel|ins|zum|ao|a la|a|all') ?(?:${TEAM_NOUN}|equipa|equip)\b`);
+const FOREIGN_ADD = new RegExp(String.raw`^(?:aggiungi|aggiungere|afegeix|adiciona|fuge|lade) (?!(?:il|lo|gli|le|una?|uno|den|die|das|der|eine?n?|os?|as|uma?|els|les)\b)(?!(?:la|a) (?:spesa|fattura|despesa|fatura|factura)\b)(?:[a-z][\w.'-]* ){1,4}(?:al|nel|ins|zum|ao|a la|a|all') ?(?:${TEAM_NOUN}|equipa|equip)\b`);
 /** A credit, debit or delivery note is its own object (#385 review round 2, N5): never a client note. */
 const COMPOUND_NOTE = /\b(?:credit|debit|delivery|kredit) notes?\b|\bnotas? de (?:credito|debito|entrega|abono|cargo)\b|\babonos?\b|\balbaran(?:es)?\b|\bkreditnota\w*|\bfoljesedel\w*/;
 /** What the user typed asks to correct or rectify (not merely to void): read from the query before any rewrite. */
@@ -1461,25 +1466,31 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
   const knownNoun = (t: string) => /^\d+$/.test(t) || NOUN_MODIFIERS.has(t) || isDomainWord(t)
     || lookup(FOREIGN_LEXICON, singular(t), t).length > 0 || svIndefinite(t).some(isDomainWord);
   const bareNoun = defaultRead && content.length > 0 && content.every(knownNoun);
-  let clauseStart = true, negated = false;
-  const unknownVerb = intent && (truncated || (raw.replace(/\b\p{L}+n['\u2019]t\b/giu, "not").match(/[\p{L}\p{N}_]+|[,;.:]/gu) ?? []).some((word, i) => {
-    const w = word.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-    if (/^[,;.:]$/.test(w) || COORDINATORS.has(w) || CONJUNCTIONS.has(w)) clauseStart = true;
-    else if (NEGATORS.has(w)) negated = true;
-    else if (clauseStart && !STOPWORDS.has(w) && !DETERMINERS.has(w) && !PREPOSITIONS.has(w)) {
-      clauseStart = false;
-      if (negated) return (negated = false); // "no BORRES la factura": whatever it is, it is not asked for
-      return !(knownNoun(w) || familyWords.has(stem(w)) || /\d/.test(w) || (i > 0 && /^\p{Lu}/u.test(word)));
-    }
-    return false;
+  // Is there a word where a verb would be that may ask for a removal in other words? Each part of the query (a separator, a
+  // coordinator or a conjunction opens one) is read up to its first verb. The object may come first: "y la vieja tirala".
+  let open = true, negated = false, sentence = true, before = "";
+  const unknownVerb = intent && (truncated || (raw.replace(/\b\p{L}+n['\u2019]t\b/giu, "not").match(/[\p{L}\p{N}_]+|[,;.:&+/()!?\n\u2013\u2014]|(?<=\s)-(?=\s)/gu) ?? []).some((word) => {
+    const w = word.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), last = before, starts = sentence;
+    before = w;
+    sentence = /^[;.:!?\n]$/.test(w);
+    if (!/^[\p{L}\p{N}_]/u.test(w) || COORDINATORS.has(w) || CONJUNCTIONS.has(w)) { open = true; negated = false; return false; }
+    if (NEGATORS.has(w)) { negated = true; return false; }
+    if (!open || STOPWORDS.has(w) || DETERMINERS.has(w) || PREPOSITIONS.has(w)) return false;
+    if (PREPOSITIONS.has(last) || last === "to") return false; // a complement: "the one FOR ACME bin it"
+    const verb = stem(w);
+    if (negated) { open = negated = false; return false; } // "no BORRES la factura": whatever it is, it is not asked for
+    if (isRemovalWord(verb)) return true;
+    if (knownNoun(w) || /\d/.test(w)) { open = DETERMINERS.has(last) || NOUN_MODIFIERS.has(last) || NOUN_MODIFIERS.has(w); return false; }
+    open = false;
+    return !(familyWords.has(verb) || (!starts && /^\p{Lu}\p{Ll}/u.test(word)));
   }));
   const asking = intent && !isQuestion && !words.some((w) => NEGATORS.has(w)) && !normalised.some(isRemovalWord);
   const role = words.length - 1;
   // "<verb> Ana (to|as|de) admin": ends in a role with no article before it, and names no other record.
-  const assignsRole = asking && ((hit.length === 0 && role > 1 && role < 8 && ROLE_NAME.test(words[role]!) && !DEFINITE.has(words[role - 1]!)
+  const assignsRole = asking && ((hit.length === 0 && role > 1 && role < 8 && ROLE_NAME.test(words[role]!) && !DEFINITE.has(words[role - 1]!) && !NOT_ASSIGNED.has(words[role - 1]!)
     && !DEFINITE.has(words[0]!) && !words.slice(0, role).some((w) => isDomainWord(w) && !["member", "user"].includes(singular(w))))
     || (hit.length === 0 && !DEFINITE.has(ROLE_CHANGE.exec(folded.trim())?.[1] ?? "the")));
-  const givesAccess = asking && (ACCESS_GIVEN.test(folded) || FOREIGN_ADD.test(folded.trim()) || (mode === "act" && INVITATION.test(folded)));
+  const givesAccess = asking && (ACCESS_GIVEN.test(folded) || FOREIGN_ADD.test(folded.trim()) || (INVITATION.test(folded) && headFamily?.primary.some((v) => v === "send" || v === "create") === true));
   const grantsAccess = (ACCESS_GRANT.test(folded) && !isQuestion) || givesAccess;
 
   // ponytail: only the English "X's Y"; other genitives read X as the object.
@@ -1632,7 +1643,7 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
     protectedObjects,
     negatedRemoval,
     unknownVerb,
-    negates: words.some((w) => NEGATORS.has(w)),
+    negates: words.some((w) => NEGATORS.has(w) || w === "pas"),
     modifiers: [...modifiers],
     // N6: a question, a read or a bare noun phrase about a role ("¿quién es admin?", "list the roles", "editor de
     // facturas") is not a request for one.
@@ -1960,7 +1971,8 @@ export function searchIndex<T extends DiscoverableTool>(
     if (kept.some((e, i) => restricted(e.item) && ((i < 3 && (removing(e.item) || main(e.item) > i)) || (requested(e.item) && main(e.item) < 3)))) {
       // The requested tool first, the others behind it, each at main's rank or lower.
       // General page (#385): "supprime la facture" had delete_invoice at #50, off the page, because main does not read
-      // "supprime". The tool of the first object asked for is #4 at best instead of last, unless some word negates.
+      // "supprime". The tool of the first object asked for is #4 at best instead of last, unless some word negates
+      // (`negates`). "supprimer la facture serait une erreur" is read as a request.
       const first = generalPage && query.headDestructive === true && query.negates !== true ? query.removalObjects?.[0] : undefined;
       const lifted = (item: IndexedTool<T>) => first !== undefined && requested(item) && item.subject.every((x) => first.includes(x));
       const bounded = kept.flatMap((e, i) => (restricted(e.item) ? [{ e, at: requested(e.item) && main(e.item) < 3 ? main(e.item) : lifted(e.item) ? Math.min(main(e.item), Math.max(i, 3)) : Math.max(i, main(e.item)), other: requested(e.item) ? 0 : 1 }] : []))
@@ -1976,12 +1988,12 @@ export function searchIndex<T extends DiscoverableTool>(
       for (const n of [1, 2, 3]) behindThird((it) => (floors.get(it) ?? -1) >= n || (held(it) && !removing(it)), -1, false, n);
     }
   }
-  // General page (#385): the removing tools of #4 to #10 that the query does not ask for move behind ten others. They are
-  // never left out: the query may ask for a removal in words the parser does not know. With an unknown word where a verb
-  // would be ("... and bin the old one") nothing moves, except the tools of an object that a negated removal protects.
-  if (generalPage && intent && !query.removal && !query.vagueRemoval && !query.unsure && !query.diagnostic) {
-    const asksElse = query.unknownVerb !== true && (query.headPrimary.length > 0 || query.mode === "read");
-    const down = (e: (typeof kept)[number], i: number) => i > 2 && removing(e.item) && !query.words.includes(e.item.name)
+  // General page (#385): when the query does not read as a removal, the removing tools of #4 to #10 move behind ten others.
+  // They are never left out: it may ask for a removal in words the parser does not know. With `unknownVerb` only the tools
+  // of an object that a negated removal protects move.
+  if (generalPage && intent && !query.removal) {
+    const asksElse = query.unknownVerb !== true && query.headPrimary.length > 0;
+    const down = (e: (typeof kept)[number], i: number) => i > 2 && removing(e.item)
       && (asksElse || (query.negatedRemoval === true && protectedTool(e.item)));
     const tenth = kept.filter((e, i) => !down(e, i))[9];
     const end = tenth === undefined ? kept.length : kept.indexOf(tenth) + 1;

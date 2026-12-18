@@ -527,7 +527,7 @@ export function applyToolExposureProfile(
     options?.describeToolExample,
     options?.demoMode === true,
     // Frozen profiles (an allowlist: Claude) pin the search_tools text; only the general profile states the
-    // language limit and withholds the removals nobody asked for.
+    // language limit and ranks lower the removals nobody asked for.
     allowlist === undefined,
   );
 

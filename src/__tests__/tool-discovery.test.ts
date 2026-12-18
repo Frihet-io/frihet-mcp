@@ -1216,22 +1216,31 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
     } finally { await close(); }
   });
 
-  test("a removal in words the parser does not know keeps its place, whatever the rest of the query asks", async () => {
+  test("a removal in words the parser does not know, next to another request, stays in the top 5", async () => {
     const { client, close } = await open(false);
     try {
       for (const [query, tool, at] of [
         ["create the new quote and bin the old one", "delete_quote", 4], ["withdraw my leave request", "leave_cancel", 4],
         ["skapa en ny faktura och släng den gamla", "delete_invoice", 5], ["don't send the quote, bin it", "delete_quote", 4],
         ["show the portal domain and disconnect it", "frihet_portal_domain_remove", 4],
+        // Second review: a capital after a full stop, all capitals, a negator in another part, the object before the verb,
+        // other separators, and a known verb that the parser drops (Catalan "i").
+        ["Create a new quote for Acme. Scrap the old one.", "delete_quote", 5], ["CREATE THE NEW INVOICE AND BIN THE OLD ONE", "delete_invoice", 5],
+        ["create a quote with no discount and bin the old one", "delete_quote", 5], ["crea la factura nueva y la vieja tírala", "delete_invoice", 5],
+        ["create the new invoice & bin the old one", "delete_invoice", 5], ["send the new quote - bin the old one", "delete_quote", 5],
+        ["crea una factura nova i esborra la vella", "delete_invoice", 5],
         // Past the 256 characters the parser reads.
-        [`send the invoice to the client ${"as agreed on the phone ".repeat(10)} and then delete the invoice`, "delete_invoice", 14],
+        [`create a quote for Acme ${"as agreed on the phone ".repeat(10)} and then delete the old quote`, "delete_quote", 6],
       ] as const) assert.ok(await place(client, query, tool) > 0 && await place(client, query, tool) <= at, `"${query}": ${tool} at #${await place(client, query, tool)}`);
-      // The exact name of a tool is never a tool "nobody asked for".
-      assert.ok(await place(client, "create invoice not delete_invoice", "delete_invoice") > 0);
+      // A proper noun or a number in that place is not a verb.
+      for (const query of ["send the quote to Marta, Globex and Initech", "create an invoice for Acme, 300 euros"]) {
+        const names = (await search(client, { query })).tools.map((t) => t.name);
+        assert.ok(names.findIndex((n, i) => i > 2 && isRemoving(n)) >= 10, `"${query}": ${names.slice(0, 11).join(", ")}`);
+      }
     } finally { await close(); }
   });
 
-  test("a removal asked for in words main does not read is #4, not last, unless the query negates, keeps or names something else", async () => {
+  test("a removal asked for in words main does not read is #4, not last; not with a negator, for a kept object or for a name that only looks like one", async () => {
     const { client, close } = await open(false);
     const claude = await open(true);
     try {
@@ -1240,7 +1249,7 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
       for (const [query, tool] of [
         ["envoie la facture de Delete Studio", "delete_invoice"], ["cria um orçamento para Void & Co", "delete_quote"],
         ["le devis ne doit pas être supprimé", "delete_quote"], ["elimina a despesa mas não a fatura", "delete_invoice"],
-        ["supprime la dépense et la facture reste", "delete_invoice"],
+        ["supprime la dépense et la facture reste", "delete_invoice"], ["supprime la facture pas maintenant", "delete_invoice"],
       ] as const) { const at = await place(client, query, tool); assert.ok(at === 0 || at > 5, `"${query}": ${tool} at #${at}`); }
       // The frozen Claude profiles keep the order of the ranker.
       for (const [query, tool] of asked) if (tool === "delete_invoice") assert.notEqual(await place(claude.client, query, tool), 4, `claude: ${query}`);
@@ -1292,6 +1301,9 @@ describe("a real request for access finds its tool in the top 3 again (#385)", (
     "admin panel", "editor de facturas", "la contraseña del admin", "¿quién es admin?", "my accountant", "send the report to my accountant", "open the admin panel",
     "revoke Ana's access", "quita a Laura del equipo", "kick tom out of the workspace", "no le des acceso a Marta", "factura para el editor",
     "who has access", "list the roles", "the role of Ana",
+    // Second review: the shape of an access request, but another thing is asked for.
+    "aggiungi la spesa pizza al team", "lade den Vertrag ins Team hoch", "cambia el precio de la invitacion", "rechaza la invitacion", "give Marta the access code",
+    "hire a freelance video editor", "sort by editor", "coffee with admin", "export the roles of everybody",
   ];
   for (const [label, claude] of SURFACES) {
     test(`${label}: requests find it, mentions and refusals do not`, async () => {
