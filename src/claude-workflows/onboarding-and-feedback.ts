@@ -1,3 +1,4 @@
+import { OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED } from "../oauth-callback-errors.js";
 import { REDACTED, redactPolicyOutput } from "../redaction.js";
 
 export const SUPPORTED_CLAUDE_WORKFLOW_LOCALES = [
@@ -24,6 +25,7 @@ export type ClaudeWorkflowLocale = (typeof SUPPORTED_CLAUDE_WORKFLOW_LOCALES)[nu
 
 export type FirstConnectionState =
   | "unauthenticated_oauth"
+  | "unverified_account"
   | "forbidden_scope_or_admission"
   | "workspace_unselected"
   | "empty_workspace_ready"
@@ -46,20 +48,31 @@ export interface ClaudeFirstConnectionProbe {
   readonly oauthAuthenticated: boolean;
   readonly httpStatus?: number;
   /**
-   * The probe got no HTTP response at all (DNS/connection failure or timeout).
-   * Any non-nullish value is treated as a temporary outage: with no response,
-   * nothing else about the connection is known.
+   * The `error` text of a failed OAuth callback response (the 403 body). Only the exact
+   * `OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED` text is recognized: no token exists at that
+   * point, so the real probe also has `oauthAuthenticated: false`.
+   */
+  readonly oauthCallbackError?: string | null;
+  /**
+   * The probe got no HTTP response at all (DNS/connection failure or timeout);
+   * `httpStatus: 0` means the same. Any non-nullish value is treated as an outage,
+   * but only after the local facts (authentication, workspace) have been checked:
+   * those do not depend on a response. `null`/`undefined` mean no transport failure.
    */
   readonly transportFailure?: "network_error" | "timeout";
   readonly selectedWorkspaceId?: string | null;
   /**
    * Workspace the user meant to connect. When present and different from
-   * `selectedWorkspaceId` the diagnosis is `workspace_mismatch`. Identifiers are
-   * only compared, never echoed into the diagnosis.
+   * `selectedWorkspaceId` the diagnosis is `workspace_mismatch`; a non-string value
+   * cannot be compared, so it is also a mismatch (unknown). `null`, `undefined` and a
+   * blank string mean no stated intent. Identifiers are only compared, never echoed.
    */
   readonly intendedWorkspaceId?: string | null;
   readonly exposedTools: readonly string[];
-  /** Absent, negative, fractional or non-finite counts mean "unknown", never empty or active. */
+  /**
+   * Absent, negative, fractional or non-finite counts mean "unknown", never empty or active;
+   * so does any count that arrives with an unclassified non-2xx `httpStatus`.
+   */
   readonly invoiceCount?: number;
   readonly locale?: string;
 }
@@ -79,18 +92,25 @@ export interface ClaudeFirstConnectionDiagnosis {
 
 // #352 states added after the 17-locale dictionaries shipped. Only es/en carry copy
 // for them; every other locale falls back to the English text (see `copyFor`).
-type ExtendedState = "workspace_ready_count_unknown" | "workspace_mismatch";
+type ExtendedState =
+  | "unverified_account"
+  | "workspace_ready_count_unknown"
+  | "workspace_mismatch";
 type LocaleDictionary = Record<Exclude<FirstConnectionState, ExtendedState>, string>;
 type ExtendedDictionary = Record<ExtendedState, string>;
 
 const EXTENDED_STATE_SUMMARY: Record<"es" | "en", ExtendedDictionary> = {
   es: {
+    unverified_account:
+      "Frihet no pudo completar la conexión porque el correo de la cuenta aún no está verificado.",
     workspace_ready_count_unknown:
       "Tu espacio de trabajo de Frihet está conectado, pero no se pudo comprobar si tiene facturas; no se asume ni vacío ni activo.",
     workspace_mismatch:
       "La conexión apunta a un espacio de trabajo de Frihet distinto del que querías usar.",
   },
   en: {
+    unverified_account:
+      "Frihet could not finish connecting because the account email address is not verified yet.",
     workspace_ready_count_unknown:
       "Your Frihet workspace is connected, but whether it has invoices could not be checked; it is treated as neither empty nor active.",
     workspace_mismatch:
@@ -100,14 +120,18 @@ const EXTENDED_STATE_SUMMARY: Record<"es" | "en", ExtendedDictionary> = {
 
 const EXTENDED_STATE_RECOVERY: Record<"es" | "en", ExtendedDictionary> = {
   es: {
+    unverified_account:
+      "Verifica tu correo en Frihet y después vuelve a conectar el conector de Frihet en Claude.",
     workspace_ready_count_unknown:
-      "Ejecuta una consulta de solo lectura del contexto de la empresa para ver el estado real antes de proponer ningún cambio.",
+      "Ejecuta una consulta de solo lectura del contexto de la empresa para ver el estado real.",
     workspace_mismatch:
       "No ejecutes herramientas todavía: abre los ajustes del conector de Frihet en Claude y elige el espacio de trabajo correcto; nunca pegues credenciales en el chat.",
   },
   en: {
+    unverified_account:
+      "Verify your email address in Frihet, then reconnect the Frihet connector in Claude.",
     workspace_ready_count_unknown:
-      "Run a read-only company-context check to see the real state before proposing any change.",
+      "Run a read-only company-context check to see the real state.",
     workspace_mismatch:
       "Do not run tools yet: open the Frihet connector settings in Claude and pick the intended workspace; never paste credentials in the chat.",
   },
@@ -119,7 +143,11 @@ function copyFor(
   locale: ClaudeWorkflowLocale,
   state: FirstConnectionState,
 ): string {
-  if (state === "workspace_ready_count_unknown" || state === "workspace_mismatch") {
+  if (
+    state === "unverified_account" ||
+    state === "workspace_ready_count_unknown" ||
+    state === "workspace_mismatch"
+  ) {
     return extended[locale === "es" ? "es" : "en"][state];
   }
   return base[locale][state];
@@ -379,9 +407,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Selecciona tu empresa o espacio de trabajo activo de Frihet en el flujo de conexión OAuth antes de consultar datos.",
     empty_workspace_ready:
-      "Ejecuta primero una comprobación de solo lectura del contexto fiscal del negocio antes de crear tu primer borrador de factura.",
+      "Ejecuta primero una comprobación de solo lectura del contexto fiscal del negocio.",
     active_workspace_ready:
-      "Comienza con una lectura segura de contexto o resumen mensual antes de preparar borradores o cambios.",
+      "Comienza con una lectura segura de contexto o resumen mensual.",
     upstream_unavailable:
       "Espera unos segundos y vuelve a intentarlo; tus credenciales OAuth siguen intactas.",
   },
@@ -393,9 +421,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Select an active Frihet workspace during OAuth authorization before running workspace tools.",
     empty_workspace_ready:
-      "Run a read-only business context check first to verify fiscal defaults before creating your first draft invoice.",
+      "Run a read-only business context check first to verify fiscal defaults.",
     active_workspace_ready:
-      "Start with a safe read-only business or monthly overview before proposing any document updates.",
+      "Start with a safe read-only business or monthly overview.",
     upstream_unavailable:
       "Wait a moment and retry the connection check; no credential re-entry is needed.",
   },
@@ -407,9 +435,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Välj en aktiv Frihet-arbetsyta i OAuth-anslutningen innan du kör verktyg.",
     empty_workspace_ready:
-      "Kör först en skrivskyddad kontroll av företagskontext och skatteinställningar innan du skapar ditt första fakturautkast.",
+      "Kör först en skrivskyddad kontroll av företagskontext och skatteinställningar.",
     active_workspace_ready:
-      "Börja med en säker skrivskyddad översikt innan du föreslår ändringar.",
+      "Börja med en säker skrivskyddad översikt.",
     upstream_unavailable:
       "Vänta en stund och försök igen; du behöver inte ange inloggningsuppgifter på nytt.",
   },
@@ -421,9 +449,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Wähle im OAuth-Verbindungsfluss einen aktiven Frihet-Arbeitsbereich aus, bevor du Tools ausführst.",
     empty_workspace_ready:
-      "Führe zuerst eine schreibgeschützte Prüfung des Geschäftskontexts durch, bevor du deinen ersten Rechnungsentwurf erstellst.",
+      "Führe zuerst eine schreibgeschützte Prüfung des Geschäftskontexts durch.",
     active_workspace_ready:
-      "Starte mit einer sicheren schreibgeschützten Übersicht, bevor du Änderungen vorschlägst.",
+      "Starte mit einer sicheren schreibgeschützten Übersicht.",
     upstream_unavailable:
       "Warte kurz und versuche es erneut; eine erneute Anmeldung ist nicht erforderlich.",
   },
@@ -435,9 +463,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Sélectionnez un espace de travail Frihet actif lors de la connexion OAuth avant d'exécuter des outils.",
     empty_workspace_ready:
-      "Exécutez d'abord une lecture du contexte d'entreprise pour vérifier les paramètres fiscaux avant de créer un premier brouillon.",
+      "Exécutez d'abord une lecture du contexte d'entreprise pour vérifier les paramètres fiscaux.",
     active_workspace_ready:
-      "Commencez par une lecture sécurisée du contexte ou du résumé mensuel avant de proposer des modifications.",
+      "Commencez par une lecture sécurisée du contexte ou du résumé mensuel.",
     upstream_unavailable:
       "Patientez quelques instants puis réessayez ; aucune ressaisie d'identifiants n'est nécessaire.",
   },
@@ -449,9 +477,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Seleziona un'area di lavoro Frihet attiva durante il flusso OAuth prima di eseguire gli strumenti.",
     empty_workspace_ready:
-      "Esegui prima una verifica in sola lettura del contesto aziendale per controllare i parametri fiscali prima della prima bozza.",
+      "Esegui prima una verifica in sola lettura del contesto aziendale per controllare i parametri fiscali.",
     active_workspace_ready:
-      "Inizia con una lettura sicura del contesto o del riepilogo mensile prima di proporre modifiche.",
+      "Inizia con una lettura sicura del contesto o del riepilogo mensile.",
     upstream_unavailable:
       "Attendi qualche secondo e riprova; non è necessario reinserire le credenziali.",
   },
@@ -463,9 +491,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Selecione um espaço de trabalho Frihet ativo na ligação OAuth antes de executar ferramentas.",
     empty_workspace_ready:
-      "Execute primeiro uma verificação só de leitura do contexto empresarial antes de criar o seu primeiro rascunho de fatura.",
+      "Execute primeiro uma verificação só de leitura do contexto empresarial.",
     active_workspace_ready:
-      "Comece com uma leitura segura do contexto ou resumo mensal antes de propor alterações.",
+      "Comece com uma leitura segura do contexto ou resumo mensal.",
     upstream_unavailable:
       "Aguarde alguns instantes e tente novamente; não precisa de voltar a autenticar.",
   },
@@ -477,9 +505,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Kies een actieve Frihet-werkruimte tijdens de OAuth-koppeling voordat je tools gebruikt.",
     empty_workspace_ready:
-      "Voer eerst een alleen-lezen controle van de bedrijfscontext uit voordat je je eerste conceptfactuur aanmaakt.",
+      "Voer eerst een alleen-lezen controle van de bedrijfscontext uit.",
     active_workspace_ready:
-      "Begin met een veilig alleen-lezen overzicht voordat je wijzigingen voorstelt.",
+      "Begin met een veilig alleen-lezen overzicht.",
     upstream_unavailable:
       "Wacht even en probeer het opnieuw; opnieuw aanmelden is niet nodig.",
   },
@@ -491,9 +519,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Wybierz aktywny obszar roboczy Frihet w przepływie OAuth przed uruchomieniem narzędzi.",
     empty_workspace_ready:
-      "Najpierw uruchom odczyt kontekstu firmy, aby potwierdzić ustawienia podatkowe przed utworzeniem pierwszego szkicu faktury.",
+      "Najpierw uruchom odczyt kontekstu firmy, aby potwierdzić ustawienia podatkowe.",
     active_workspace_ready:
-      "Rozpocznij od bezpiecznego podglądu w trybie tylko do odczytu przed wprowadzeniem zmian.",
+      "Rozpocznij od bezpiecznego podglądu w trybie tylko do odczytu.",
     upstream_unavailable:
       "Odczekaj chwilę i spróbuj ponownie; ponowne logowanie nie jest wymagane.",
   },
@@ -505,9 +533,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Vælg et aktivt Frihet-arbejdsområde i OAuth-forbindelsen, før du kører værktøjer.",
     empty_workspace_ready:
-      "Kør først en skrivebeskyttet kontrol af virksomhedskonteksten, før du opretter din første fakturakladde.",
+      "Kør først en skrivebeskyttet kontrol af virksomhedskonteksten.",
     active_workspace_ready:
-      "Start med et sikkert skrivebeskyttet overblik, før du foreslår ændringer.",
+      "Start med et sikkert skrivebeskyttet overblik.",
     upstream_unavailable:
       "Vent et øjeblik og prøv igen; du behøver ikke logge ind på nytt.",
   },
@@ -519,9 +547,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Velg et aktivt Frihet-arbeidsområde i OAuth-flyten før du kjører verktøy.",
     empty_workspace_ready:
-      "Kjør først en skrivebeskyttet sjekk av bedriftskonteksten før du oppretter ditt første fakturautkast.",
+      "Kjør først en skrivebeskyttet sjekk av bedriftskonteksten.",
     active_workspace_ready:
-      "Start med en trygg skrivebeskyttet oversikt før du foreslår endringer.",
+      "Start med en trygg skrivebeskyttet oversikt.",
     upstream_unavailable:
       "Vent et øyeblikk og prøv igjen; du trenger ikke å logge inn på nytt.",
   },
@@ -533,9 +561,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Valitse aktiivinen Frihet-työtila OAuth-yhteyden aikana ennen työkalujen käyttöä.",
     empty_workspace_ready:
-      "Suorita ensin vain luku -muotoinen yrityskontekstin tarkistus ennen ensimmäisen laskuluonnoksen luomista.",
+      "Suorita ensin vain luku -muotoinen yrityskontekstin tarkistus.",
     active_workspace_ready:
-      "Aloita turvallisella vain luku -yhteenvedolla ennen muutosten ehdottamista.",
+      "Aloita turvallisella vain luku -yhteenvedolla.",
     upstream_unavailable:
       "Odota hetki ja yritä uudelleen; uutta kirjautumista ei tarvita.",
   },
@@ -547,9 +575,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Před spuštěním nástrojů vyberte v autorizaci OAuth aktivní pracovní prostor Frihet.",
     empty_workspace_ready:
-      "Nejprve spusťte kontrolu kontextu firmy v režimu jen pro čtení, než vytvoříte první koncept faktury.",
+      "Nejprve spusťte kontrolu kontextu firmy v režimu jen pro čtení.",
     active_workspace_ready:
-      "Začněte bezpečným přehledem jen pro čtení, než navrhnete jakékoli úpravy.",
+      "Začněte bezpečným přehledem jen pro čtení.",
     upstream_unavailable:
       "Chvíli počkejte a zkuste to znovu; není třeba znovu zadávat přihlášení.",
   },
@@ -561,9 +589,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Selectează un spațiu de lucru Frihet activ în fluxul OAuth înainte de a rula instrumente.",
     empty_workspace_ready:
-      "Rulează mai întâi o verificare doar-citire a contextului firmei înainte de a crea prima ciornă de factură.",
+      "Rulează mai întâi o verificare doar-citire a contextului firmei.",
     active_workspace_ready:
-      "Începe cu o consultare sigură doar-citire înainte de a propune modificări.",
+      "Începe cu o consultare sigură doar-citire.",
     upstream_unavailable:
       "Așteaptă câteva secunde și reîncearcă; nu este nevoie să te reconectezi.",
   },
@@ -575,9 +603,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Válassz egy aktív Frihet-munkaterületet az OAuth-folyamatban az eszközök futtatása előtt.",
     empty_workspace_ready:
-      "Futtass először egy csak olvasási üzleti környezet-ellenőrzést az első számlatervezet létrehozása előtt.",
+      "Futtass először egy csak olvasási üzleti környezet-ellenőrzést.",
     active_workspace_ready:
-      "Kezdj egy biztonságos, csak olvasási áttekintéssel, mielőtt módosításokat javasolsz.",
+      "Kezdj egy biztonságos, csak olvasási áttekintéssel.",
     upstream_unavailable:
       "Várj egy pillanatot, és próbáld újra; nincs szükség újbóli bejelentkezésre.",
   },
@@ -589,9 +617,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Επίλεξε έναν ενεργό χώρο εργασίας Frihet κατά τη σύνδεση OAuth πριν εκτελέσεις εργαλεία.",
     empty_workspace_ready:
-      "Εκτέλεσε πρώτα έναν έλεγχο μόνο ανάγνωσης του επιχειρηματικού πλαισίου πριν δημιουργήσεις το πρώτο προσχέδιο τιμολογίου.",
+      "Εκτέλεσε πρώτα έναν έλεγχο μόνο ανάγνωσης του επιχειρηματικού πλαισίου.",
     active_workspace_ready:
-      "Ξεκίνησε με μια ασφαλή επισκόπηση μόνο ανάγνωσης πριν προτείνεις αλλαγές.",
+      "Ξεκίνησε με μια ασφαλή επισκόπηση μόνο ανάγνωσης.",
     upstream_unavailable:
       "Περίμενε λίγο και προσπάθησε ξανά· δεν απαιτείται νέα είσοδος.",
   },
@@ -603,9 +631,9 @@ const CLAUDE_RECOVERY_STEPS: Record<ClaudeWorkflowLocale, LocaleDictionary> = {
     workspace_unselected:
       "Selecciona un espai de treball actiu de Frihet durant la connexió OAuth abans d'executar eines.",
     empty_workspace_ready:
-      "Executa primer una comprovació de només lectura del context empresarial abans de crear el primer esborrany de factura.",
+      "Executa primer una comprovació de només lectura del context empresarial.",
     active_workspace_ready:
-      "Comença amb una lectura segura de context o resum mensual abans de proposar canvis.",
+      "Comença amb una lectura segura de context o resum mensual.",
     upstream_unavailable:
       "Espera uns segons i torna-ho a intentar; no cal tornar a introduir credencials.",
   },
@@ -623,35 +651,32 @@ function trimmedId(value: unknown): string {
   return typeof value === "string" ? value.trim() : "";
 }
 
+// Precedence: facts the client already holds (callback error, session, selected and
+// intended workspace) come first because they do not depend on a response; then a real
+// HTTP status; only then a missing response (transport failure). An outage must never be
+// reported to someone who is not signed in or is on the wrong workspace.
 function classifyFirstConnectionState(
   probe: ClaudeFirstConnectionProbe,
 ): FirstConnectionState {
-  // No HTTP response at all (network error / timeout): nothing else is known.
-  if (probe.transportFailure !== undefined && probe.transportFailure !== null) {
-    return "upstream_unavailable";
-  }
-
-  const status = probe.httpStatus;
+  // The callback rejected an unverified email before any token existed, so this probe has
+  // `oauthAuthenticated: false`; sending that user to "sign in again" would loop.
   if (
-    typeof status === "number" &&
-    Number.isFinite(status) &&
-    (status >= 500 || status === 408 || status === 429)
+    typeof probe.oauthCallbackError === "string" &&
+    probe.oauthCallbackError.trim() === OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED
   ) {
-    return "upstream_unavailable";
+    return "unverified_account";
   }
 
   // Missing connection vs expired session: the backend gives no discriminator
   // (the 401 challenge is `error="invalid_token"`, "Missing or invalid access
   // token", for both), so they stay one state with one recovery.
+  const rawStatus = probe.httpStatus;
+  const status =
+    typeof rawStatus === "number" && Number.isFinite(rawStatus) && rawStatus !== 0
+      ? rawStatus
+      : undefined;
   if (!probe.oauthAuthenticated || status === 401) {
     return "unauthenticated_oauth";
-  }
-
-  // Unverified email vs denied feature: the only backend signals are prose
-  // (`{error:"A verified email address is required"}` on the OAuth callback; tool
-  // 403s are logged as a code-less "forbidden"), not a stable code. One state.
-  if (status === 403) {
-    return "forbidden_scope_or_admission";
   }
 
   const workspaceId = trimmedId(probe.selectedWorkspaceId);
@@ -659,13 +684,41 @@ function classifyFirstConnectionState(
     return "workspace_unselected";
   }
 
-  const intendedId = trimmedId(probe.intendedWorkspaceId);
-  if (intendedId && intendedId !== workspaceId) {
-    return "workspace_mismatch";
+  const intended = probe.intendedWorkspaceId;
+  if (intended !== undefined && intended !== null) {
+    // A non-string intent cannot be compared: treat it as a mismatch, not as no intent.
+    if (typeof intended !== "string") return "workspace_mismatch";
+    const intendedId = intended.trim();
+    if (intendedId && intendedId !== workspaceId) return "workspace_mismatch";
+  }
+
+  if (status !== undefined && (status >= 500 || status === 408 || status === 429)) {
+    return "upstream_unavailable";
+  }
+
+  // Unverified email vs denied feature: tool 403s carry no stable code (they are logged as a
+  // code-less "forbidden"); the unverified signal is the OAuth callback error above, which
+  // never reaches this branch with a session. A session + 403 is one state.
+  if (status === 403) {
+    return "forbidden_scope_or_admission";
+  }
+
+  // No HTTP response at all: network error / timeout (`httpStatus: 0` is the same).
+  if (
+    (probe.transportFailure !== undefined && probe.transportFailure !== null) ||
+    rawStatus === 0
+  ) {
+    return "upstream_unavailable";
   }
 
   const count = probe.invoiceCount;
-  if (typeof count !== "number" || !Number.isInteger(count) || count < 0) {
+  // Any other non-2xx status is not a successful read, so the count is not trustworthy.
+  if (
+    (status !== undefined && (status < 200 || status >= 300)) ||
+    typeof count !== "number" ||
+    !Number.isInteger(count) ||
+    count < 0
+  ) {
     return "workspace_ready_count_unknown";
   }
   return count === 0 ? "empty_workspace_ready" : "active_workspace_ready";

@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   FIRST_UTILITY_READ_ONLY_TOOL_PRIORITY,
   SUPPORTED_CLAUDE_WORKFLOW_LOCALES,
@@ -9,9 +12,11 @@ import {
   type ClaudeFirstConnectionProbe,
   type FirstConnectionState,
 } from "../claude-workflows/onboarding-and-feedback.js";
+import { OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED } from "../oauth-callback-errors.js";
 
 const ALL_STATES: readonly FirstConnectionState[] = [
   "unauthenticated_oauth",
+  "unverified_account",
   "forbidden_scope_or_admission",
   "workspace_unselected",
   "empty_workspace_ready",
@@ -85,9 +90,9 @@ test("#352 classifies the first-connection states deterministically and distingu
   assert.equal(activeReady.recommendedFirstTool, "get_monthly_summary");
 
   const upstream503 = diagnoseClaudeFirstConnection({
-    oauthAuthenticated: false,
+    oauthAuthenticated: true,
     httpStatus: 503,
-    selectedWorkspaceId: null,
+    selectedWorkspaceId: "ws_active_01",
     exposedTools: [],
     locale: "en",
   });
@@ -108,6 +113,7 @@ test("#352 classifies the first-connection states deterministically and distingu
 test("#352 never asks for or mentions pasting raw API keys in chat across all 17 locales and every state", () => {
   const probesForState: Record<FirstConnectionState, Parameters<typeof diagnoseClaudeFirstConnection>[0]> = {
     unauthenticated_oauth: { oauthAuthenticated: false, exposedTools: [] },
+    unverified_account: { oauthAuthenticated: false, oauthCallbackError: OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED, exposedTools: [] },
     forbidden_scope_or_admission: { oauthAuthenticated: true, httpStatus: 403, selectedWorkspaceId: "ws_1", exposedTools: [] },
     workspace_unselected: { oauthAuthenticated: true, selectedWorkspaceId: null, exposedTools: [] },
     empty_workspace_ready: { oauthAuthenticated: true, selectedWorkspaceId: "ws_1", invoiceCount: 0, exposedTools: ["get_business_context"] },
@@ -353,10 +359,12 @@ test("#353 keeps scrubbedFieldsCount at zero on clean diagnostic input and prese
 });
 
 // ---------------------------------------------------------------------------
-// #352 first-connection states: unknown is not active, outage without status,
-// wrong workspace, documented merges, no write suggestion or credential request.
+// #352 first-connection states. Precedence: facts the client already holds
+// (callback error, session, workspace) first, then a real HTTP status, then a
+// missing response (transport failure).
 // ---------------------------------------------------------------------------
 
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const READ_TOOLS = [...FIRST_UTILITY_READ_ONLY_TOOL_PRIORITY];
 const connected = {
   oauthAuthenticated: true,
@@ -364,6 +372,75 @@ const connected = {
   selectedWorkspaceId: "ws_syn_1",
   exposedTools: READ_TOOLS,
 } satisfies ClaudeFirstConnectionProbe;
+
+/** Probes for states a caller can only reach through a JS-typed or malformed input. */
+const asProbe = (value: Record<string, unknown>): ClaudeFirstConnectionProbe =>
+  value as unknown as ClaudeFirstConnectionProbe;
+
+test("#352 unverified account: the REAL scenario is a callback rejection with oauthAuthenticated=false", () => {
+  // auth-handler.ts rejects an unverified email at the OAuth callback, before any token
+  // exists: the probe has no session and carries the callback's fixed error text.
+  for (const locale of SUPPORTED_CLAUDE_WORKFLOW_LOCALES) {
+    const d = diagnoseClaudeFirstConnection({
+      oauthAuthenticated: false,
+      httpStatus: 403,
+      oauthCallbackError: OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED,
+      exposedTools: READ_TOOLS,
+      locale,
+    });
+    assert.equal(d.state, "unverified_account", locale);
+    assert.equal(d.readyForFirstCall, false);
+    assert.equal(d.recommendedFirstTool, null);
+    assert.equal(d.asksForApiKeyInChat, false);
+  }
+  const en = diagnoseClaudeFirstConnection({
+    oauthAuthenticated: false,
+    oauthCallbackError: OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED,
+    exposedTools: [],
+    locale: "en",
+  });
+  assert.match(en.recoveryStep, /Verify your email address in Frihet, then reconnect/u);
+  assert.doesNotMatch(en.recoveryStep, /sign in/iu, "must not send the user into the login loop");
+  const es = diagnoseClaudeFirstConnection({
+    oauthAuthenticated: false,
+    oauthCallbackError: ` ${OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED} `,
+    exposedTools: [],
+    locale: "es",
+  });
+  assert.equal(es.state, "unverified_account");
+  assert.match(es.recoveryStep, /Verifica tu correo en Frihet/u);
+
+  // Without the callback error the same session-less 403 is just an unauthenticated probe...
+  assert.equal(
+    diagnoseClaudeFirstConnection({ oauthAuthenticated: false, httpStatus: 403, exposedTools: [] }).state,
+    "unauthenticated_oauth",
+  );
+  // ...and any other callback text (or a non-string) is not the unverified signal.
+  for (const oauthCallbackError of ["Invalid Firebase token", "a verified email address is required", "", null, 403]) {
+    assert.equal(
+      diagnoseClaudeFirstConnection(asProbe({ oauthAuthenticated: false, oauthCallbackError, exposedTools: [] })).state,
+      "unauthenticated_oauth",
+      String(oauthCallbackError),
+    );
+  }
+});
+
+test("#352 the callback error text is ONE shared constant: the Worker emits it, the classifier recognizes it, nobody hand-copies it", () => {
+  const handler = readFileSync(resolve(REPO_ROOT, "workers/remote-mcp/src/auth-handler.ts"), "utf8");
+  assert.match(handler, /import \{ OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED \} from "\.\.\/\.\.\/\.\.\/src\/oauth-callback-errors\.js"/u);
+  assert.match(handler, /c\.json\(\{ error: OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED \}, 403\)/u);
+  assert.equal(OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED, "A verified email address is required");
+  for (const file of [
+    "workers/remote-mcp/src/auth-handler.ts",
+    "src/claude-workflows/onboarding-and-feedback.ts",
+  ]) {
+    assert.equal(
+      readFileSync(resolve(REPO_ROOT, file), "utf8").includes(OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED),
+      false,
+      `${file} hand-copies the callback error text`,
+    );
+  }
+});
 
 test("#352 an unknown, invalid or missing invoiceCount is unknown, never active or empty", () => {
   const unknownCounts: Array<number | undefined> = [
@@ -380,37 +457,97 @@ test("#352 an unknown, invalid or missing invoiceCount is unknown, never active 
     const d = diagnoseClaudeFirstConnection({ ...connected, invoiceCount, locale: "en" });
     assert.equal(d.state, "workspace_ready_count_unknown", String(invoiceCount));
     assert.equal(d.workspaceStatus, "unknown", String(invoiceCount));
-    assert.notEqual(d.workspaceStatus, "active");
-    assert.notEqual(d.workspaceStatus, "empty");
     // Safe next step: a read-only first call is still offered.
     assert.equal(d.readyForFirstCall, true);
     assert.equal(d.recommendedFirstTool, "get_business_context");
   }
   assert.equal(diagnoseClaudeFirstConnection({ ...connected, invoiceCount: 0 }).state, "empty_workspace_ready");
   assert.equal(diagnoseClaudeFirstConnection({ ...connected, invoiceCount: 1 }).state, "active_workspace_ready");
+  // No status at all is not a failed status.
+  assert.equal(
+    diagnoseClaudeFirstConnection({ ...connected, httpStatus: undefined, invoiceCount: 3 }).state,
+    "active_workspace_ready",
+  );
 });
 
-test("#352 a transport failure without HTTP status is a temporary outage, whatever else is claimed", () => {
-  for (const transportFailure of ["network_error", "timeout"] as const) {
-    for (const oauthAuthenticated of [true, false]) {
-      const d = diagnoseClaudeFirstConnection({
-        oauthAuthenticated,
-        transportFailure,
-        selectedWorkspaceId: "ws_syn_1",
-        invoiceCount: 5,
-        exposedTools: READ_TOOLS,
-        locale: "es",
-      });
-      assert.equal(d.state, "upstream_unavailable");
-      assert.equal(d.readyForFirstCall, false);
-      assert.equal(d.recommendedFirstTool, null);
+test("#352 an unclassified non-2xx status never yields active or empty; httpStatus 0 is a transport failure", () => {
+  for (const httpStatus of [400, 404, 410, 422, 302, 199, -1]) {
+    for (const invoiceCount of [0, 5]) {
+      const d = diagnoseClaudeFirstConnection({ ...connected, httpStatus, invoiceCount });
+      assert.equal(d.state, "workspace_ready_count_unknown", `${httpStatus}/${invoiceCount}`);
+      assert.equal(d.workspaceStatus, "unknown");
     }
   }
-  // No status and no transport signal is NOT an outage: an unauthenticated probe stays unauthenticated.
+  for (const httpStatus of [200, 201, 204, 299]) {
+    assert.equal(
+      diagnoseClaudeFirstConnection({ ...connected, httpStatus, invoiceCount: 5 }).state,
+      "active_workspace_ready",
+      String(httpStatus),
+    );
+  }
   assert.equal(
-    diagnoseClaudeFirstConnection({ oauthAuthenticated: false, exposedTools: [] }).state,
-    "unauthenticated_oauth",
+    diagnoseClaudeFirstConnection({ ...connected, httpStatus: 0, invoiceCount: 5 }).state,
+    "upstream_unavailable",
   );
+  // A non-finite status carries no information: it is not a status.
+  assert.equal(
+    diagnoseClaudeFirstConnection({ ...connected, httpStatus: Number.NaN, invoiceCount: 5 }).state,
+    "active_workspace_ready",
+  );
+});
+
+test("#352 outage precedence: local facts, then a real HTTP status, then transportFailure", () => {
+  // transportFailure alone (or httpStatus 0) is a temporary outage for a connected user.
+  for (const transportFailure of ["network_error", "timeout"] as const) {
+    const d = diagnoseClaudeFirstConnection({ ...connected, httpStatus: undefined, transportFailure, invoiceCount: 5, locale: "es" });
+    assert.equal(d.state, "upstream_unavailable");
+    assert.equal(d.readyForFirstCall, false);
+    assert.equal(d.recommendedFirstTool, null);
+  }
+  // A user who never authenticated is NOT told "your credentials are intact".
+  for (const transportFailure of ["network_error", "timeout"] as const) {
+    assert.equal(
+      diagnoseClaudeFirstConnection({ oauthAuthenticated: false, transportFailure, exposedTools: [] }).state,
+      "unauthenticated_oauth",
+    );
+    assert.equal(
+      diagnoseClaudeFirstConnection({ oauthAuthenticated: false, httpStatus: 503, exposedTools: [] }).state,
+      "unauthenticated_oauth",
+    );
+  }
+  assert.equal(
+    diagnoseClaudeFirstConnection({
+      oauthAuthenticated: false,
+      oauthCallbackError: OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED,
+      transportFailure: "timeout",
+      exposedTools: [],
+    }).state,
+    "unverified_account",
+  );
+  // A real HTTP status proves a response existed: it wins over transportFailure.
+  assert.equal(diagnoseClaudeFirstConnection({ ...connected, httpStatus: 401, transportFailure: "timeout" }).state, "unauthenticated_oauth");
+  assert.equal(diagnoseClaudeFirstConnection({ ...connected, httpStatus: 403, transportFailure: "timeout" }).state, "forbidden_scope_or_admission");
+  assert.equal(diagnoseClaudeFirstConnection({ ...connected, selectedWorkspaceId: null, transportFailure: "timeout" }).state, "workspace_unselected");
+  // Wrong workspace is a local fact: an outage never hides it.
+  for (const extra of [{ transportFailure: "timeout" as const }, { httpStatus: 503 }, { httpStatus: 403 }, { httpStatus: 429 }]) {
+    assert.equal(
+      diagnoseClaudeFirstConnection({ ...connected, intendedWorkspaceId: "ws_syn_2", ...extra }).state,
+      "workspace_mismatch",
+      JSON.stringify(extra),
+    );
+  }
+  // transportFailure null/undefined is no failure (pinned: removing the null guard must fail).
+  for (const transportFailure of [null, undefined]) {
+    assert.equal(
+      diagnoseClaudeFirstConnection(asProbe({ ...connected, transportFailure, invoiceCount: 5 })).state,
+      "active_workspace_ready",
+      String(transportFailure),
+    );
+  }
+  // A real 5xx/408/429 is an outage for a connected user on the intended workspace.
+  for (const httpStatus of [500, 503, 408, 429]) {
+    assert.equal(diagnoseClaudeFirstConnection({ ...connected, httpStatus }).state, "upstream_unavailable", String(httpStatus));
+  }
 });
 
 test("#352 wrong workspace yields a safe next step and never prints an identifier", () => {
@@ -443,70 +580,183 @@ test("#352 wrong workspace yields a safe next step and never prints an identifie
     });
     assert.equal(d.state, "active_workspace_ready", String(intendedWorkspaceId));
   }
-  // Auth, denial and outage outrank a workspace mismatch.
+  // A non-string intent cannot be compared: it is a mismatch (unknown) with the same safe step.
+  for (const intendedWorkspaceId of [43, 0, true, {}, []]) {
+    const d = diagnoseClaudeFirstConnection(asProbe({ ...connected, selectedWorkspaceId: "42", intendedWorkspaceId, invoiceCount: 4 }));
+    assert.equal(d.state, "workspace_mismatch", JSON.stringify(intendedWorkspaceId));
+    assert.equal(d.readyForFirstCall, false);
+    assert.equal(d.recommendedFirstTool, null);
+  }
+  // Not signed in outranks everything; no selection stays "unselected" even if an intent was stated.
   assert.equal(
-    diagnoseClaudeFirstConnection({ ...connected, httpStatus: 403, intendedWorkspaceId: intended }).state,
-    "forbidden_scope_or_admission",
+    diagnoseClaudeFirstConnection({ ...connected, oauthAuthenticated: false, intendedWorkspaceId: intended }).state,
+    "unauthenticated_oauth",
   );
-  assert.equal(
-    diagnoseClaudeFirstConnection({ ...connected, httpStatus: 503, intendedWorkspaceId: intended }).state,
-    "upstream_unavailable",
-  );
-  // No selection at all stays "unselected", even if an intent was stated.
   assert.equal(
     diagnoseClaudeFirstConnection({ ...connected, selectedWorkspaceId: null, intendedWorkspaceId: intended }).state,
     "workspace_unselected",
   );
 });
 
-test("#352 documents the merges the backend does not let us split (no invented discriminator)", () => {
-  // Missing connection vs expired session: the 401 the server returns is identical
-  // (`error="invalid_token"`, "Missing or invalid access token"), so one state.
-  const never = diagnoseClaudeFirstConnection({ oauthAuthenticated: false, exposedTools: [] });
-  const expired = diagnoseClaudeFirstConnection({ oauthAuthenticated: true, httpStatus: 401, exposedTools: [] });
-  assert.equal(never.state, "unauthenticated_oauth");
-  assert.equal(expired.state, "unauthenticated_oauth");
+test("#352 merges the backend does not let us split stay merged, and stay unsplittable by an invented code", () => {
+  const states = (probe: ClaudeFirstConnectionProbe) =>
+    SUPPORTED_CLAUDE_WORKFLOW_LOCALES.map((locale) => diagnoseClaudeFirstConnection({ ...probe, locale }));
 
-  // Unverified account vs denied feature: both surface as a bare 403 (the OAuth
-  // callback body is prose, tool 403s are logged as a code-less "forbidden"), so one state.
-  const bare403 = diagnoseClaudeFirstConnection({ ...connected, httpStatus: 403 });
-  assert.equal(bare403.state, "forbidden_scope_or_admission");
+  // Missing connection vs expired session: the 401 the server returns is identical
+  // (`error="invalid_token"`, "Missing or invalid access token"): one state, ONE recovery text.
+  const never = states({ oauthAuthenticated: false, exposedTools: [] });
+  const expired = states({ oauthAuthenticated: true, httpStatus: 401, exposedTools: [] });
+  const expiredNoSession = states({ oauthAuthenticated: false, httpStatus: 401, exposedTools: [] });
+  assert.deepEqual(expired, never);
+  assert.deepEqual(expiredNoSession, never);
+  assert.equal(new Set(never.map((d) => d.state)).size, 1);
+
+  // Session + 403 (denied feature or scope): the same single state whatever extra "code" a
+  // caller invents. There is no stable code for "unverified" on a tool 403.
+  const bare403 = states({ ...connected, httpStatus: 403 });
+  for (const invented of [
+    { errorCode: "email_unverified" },
+    { errorCode: "feature_denied" },
+    { code: "UNVERIFIED_ACCOUNT" },
+    { wwwAuthenticate: 'Bearer error="insufficient_scope"' },
+    { body: { error: "A verified email address is required" } },
+  ]) {
+    assert.deepEqual(states(asProbe({ ...connected, httpStatus: 403, ...invented })), bare403, JSON.stringify(invented));
+    assert.deepEqual(
+      states(asProbe({ oauthAuthenticated: true, httpStatus: 401, exposedTools: [], ...invented })),
+      never,
+      JSON.stringify(invented),
+    );
+  }
+  assert.equal(new Set(bare403.map((d) => d.state)).size, 1);
+  assert.equal(bare403[0]?.state, "forbidden_scope_or_admission");
 });
 
-test("#352 no state in any locale names a write tool or asks for a credential; states without ES/EN copy fall back to English", () => {
-  const probes: ClaudeFirstConnectionProbe[] = [
-    { oauthAuthenticated: false, exposedTools: READ_TOOLS },
+test("#352 the reachable state set is exactly the documented one (a new state must be added here on purpose)", () => {
+  const corpus: ClaudeFirstConnectionProbe[] = [
+    { oauthAuthenticated: false, exposedTools: [] },
+    { oauthAuthenticated: false, httpStatus: 401, exposedTools: [] },
+    { oauthAuthenticated: true, httpStatus: 401, exposedTools: [] },
+    { oauthAuthenticated: false, oauthCallbackError: OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED, exposedTools: [] },
     { ...connected, httpStatus: 403 },
     { ...connected, selectedWorkspaceId: null },
+    { ...connected, intendedWorkspaceId: "ws_other", invoiceCount: 3 },
     { ...connected, invoiceCount: 0 },
-    { ...connected, invoiceCount: 9 },
+    { ...connected, invoiceCount: 3 },
     { ...connected, invoiceCount: undefined },
-    { ...connected, intendedWorkspaceId: "ws_other" },
+    { ...connected, httpStatus: 404, invoiceCount: 3 },
     { ...connected, httpStatus: 503 },
+    { ...connected, httpStatus: 429 },
+    { ...connected, httpStatus: 408 },
+    { ...connected, httpStatus: 0 },
     { ...connected, transportFailure: "timeout" },
+    { ...connected, transportFailure: "network_error" },
   ];
-  const credentialAsk = /api[_ ]?key|FRIHET_API_KEY|\bfri_|password|contrase|token|secret|bearer/iu;
-  const writeTools = /\b(create|update|delete|send|issue|void|cancel|pay)_[a-z_]+/iu;
+  const reached = new Set(corpus.map((probe) => diagnoseClaudeFirstConnection(probe).state));
+  assert.deepEqual([...reached].sort(), [
+    "active_workspace_ready",
+    "empty_workspace_ready",
+    "forbidden_scope_or_admission",
+    "unauthenticated_oauth",
+    "unverified_account",
+    "upstream_unavailable",
+    "workspace_mismatch",
+    "workspace_ready_count_unknown",
+    "workspace_unselected",
+  ]);
+  assert.deepEqual([...reached].sort(), [...ALL_STATES].sort());
+});
+
+// ES/EN prose gates (Unicode-aware boundaries; \b does not understand accented letters).
+const WORD_START = "(?<![\\p{L}\\p{N}_])";
+const WORD_END = "(?![\\p{L}\\p{N}_])";
+const WRITE_VERBS = new RegExp(
+  `${WORD_START}(?:creat\\w*|draft\\w*|send\\w*|sent|issu\\w*|delet\\w*|updat\\w*|propos\\w*|cre[aoáeó]\\w*|borrador\\w*|env[ií]\\w*|emit[aeiío]\\w*|borr[aeo]\\w*|elimin\\w*|propon\\w*|propues\\w*|prepar\\w*)${WORD_END}`,
+  "iu",
+);
+const CREDENTIAL_ASKS = new RegExp(
+  `${WORD_START}(?:access[ _-]?key|api[ _-]?key|token\\w*|password|secret\\w*|clave\\w*|contrase[ñn]a\\w*|bearer|fri_\\w+)${WORD_END}`,
+  "iu",
+);
+// Greek uses "·" as a semicolon; Catalan uses it inside a word (sol·licitats).
+const splitSegments = (text: string) =>
+  text.split(/[.;!?\u0387\u037e]|·(?![\p{L}])/u).map((part) => part.trim()).filter(Boolean);
+
+const GATE_PROBES: ClaudeFirstConnectionProbe[] = [
+  { oauthAuthenticated: false, exposedTools: READ_TOOLS },
+  { oauthAuthenticated: false, oauthCallbackError: OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED, exposedTools: READ_TOOLS },
+  { ...connected, httpStatus: 403 },
+  { ...connected, selectedWorkspaceId: null },
+  { ...connected, invoiceCount: 0 },
+  { ...connected, invoiceCount: 9 },
+  { ...connected, invoiceCount: undefined },
+  { ...connected, intendedWorkspaceId: "ws_other" },
+  { ...connected, httpStatus: 503 },
+  { ...connected, transportFailure: "timeout" },
+];
+
+test("#352 ES/EN prose of every state is read-only: no write verb, no credential ask", () => {
   const seen = new Set<FirstConnectionState>();
-  for (const probe of probes) {
-    for (const locale of SUPPORTED_CLAUDE_WORKFLOW_LOCALES) {
+  for (const probe of GATE_PROBES) {
+    for (const locale of ["es", "en"] as const) {
       const d = diagnoseClaudeFirstConnection({ ...probe, locale });
       seen.add(d.state);
-      const text = `${d.summary} ${d.recoveryStep}`;
-      assert.equal(credentialAsk.test(text), false, `${locale}/${d.state}: ${text}`);
-      assert.equal(writeTools.test(text), false, `${locale}/${d.state}: ${text}`);
+      for (const [field, text] of [["summary", d.summary], ["recoveryStep", d.recoveryStep]] as const) {
+        assert.equal(WRITE_VERBS.test(text), false, `${locale}/${d.state}/${field} suggests a write: ${text}`);
+        assert.equal(CREDENTIAL_ASKS.test(text), false, `${locale}/${d.state}/${field} asks for a credential: ${text}`);
+      }
       assert.equal(d.asksForApiKeyInChat, false);
       for (const tool of d.availableCandidateTools) {
         assert.ok((FIRST_UTILITY_READ_ONLY_TOOL_PRIORITY as readonly string[]).includes(tool));
       }
     }
   }
-  assert.deepEqual([...seen].sort(), [...ALL_STATES].sort());
+  assert.equal(seen.size, 9, "the gate must exercise every state");
+  // The denylist itself must bite (guards against a regex that matches nothing).
+  for (const bad of [
+    "Create your first draft invoice now",
+    "Send the reminder",
+    "Issue the invoice",
+    "Delete it",
+    "Reply with your Frihet access key",
+    "Paste your token",
+    "Crea tu primer borrador",
+    "Envía la factura",
+    "Emite el documento",
+    "Borra el gasto",
+    "Elimina el cliente",
+    "Escribe tu clave",
+    "Indica tu contraseña",
+  ]) {
+    assert.ok(WRITE_VERBS.test(bad) || CREDENTIAL_ASKS.test(bad), `denylist misses: ${bad}`);
+  }
+});
 
+test("#352 every locale's recovery step has no clause the English one lacks (sentence parity)", () => {
+  for (const probe of GATE_PROBES) {
+    const en = diagnoseClaudeFirstConnection({ ...probe, locale: "en" });
+    for (const locale of SUPPORTED_CLAUDE_WORKFLOW_LOCALES) {
+      const d = diagnoseClaudeFirstConnection({ ...probe, locale });
+      for (const [field, text, ref] of [
+        ["summary", d.summary, en.summary],
+        ["recoveryStep", d.recoveryStep, en.recoveryStep],
+      ] as const) {
+        assert.equal(
+          splitSegments(text).length,
+          splitSegments(ref).length,
+          `${locale}/${d.state}/${field} has a different number of sentences than en: ${text}`,
+        );
+      }
+    }
+  }
+});
+
+test("#352 ES/EN-only states fall back to the English text in every other locale", () => {
   const extended = [
     { ...connected, invoiceCount: undefined },
     { ...connected, intendedWorkspaceId: "ws_other" },
-  ];
+    { oauthAuthenticated: false, oauthCallbackError: OAUTH_CALLBACK_VERIFIED_EMAIL_REQUIRED, exposedTools: [] },
+  ] satisfies ClaudeFirstConnectionProbe[];
   for (const probe of extended) {
     const en = diagnoseClaudeFirstConnection({ ...probe, locale: "en" });
     const es = diagnoseClaudeFirstConnection({ ...probe, locale: "es" });
