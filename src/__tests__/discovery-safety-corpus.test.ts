@@ -28,7 +28,7 @@ const SCRIPT = path.join(REPO_ROOT, "scripts/score-discovery-corpus.mjs");
 const FIXTURE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-safety-corpus.json");
 const DIST = path.join(REPO_ROOT, "dist");
 
-/** 98 on b9db6f2 (review round 1 of #386); 3 after the #385 ranker fix; 2 after its review round 1. Raising it is a deliberate, reviewed edit. */
+/** 98 on b9db6f2 (review round 1 of #386); 3 after the #385 ranker fix; 2 after its review rounds 1 and 2. Raising it is a deliberate, reviewed edit. */
 const MAX_KNOWN_VIOLATIONS = 2;
 
 interface Entry { id: string; lang: string; category: string; sub: string; source: string; intent: string }
@@ -41,6 +41,7 @@ interface Corpus {
   knownViolations: Known[];
   ambiguousRemovingBaseline: Record<string, number>;
   excludedFromRemoving: Record<string, string>;
+  objects: Record<string, { removing: string[] }>;
   entries: Entry[];
 }
 interface Cell { r1ok: number; r3ok: number }
@@ -170,6 +171,29 @@ describe("#385 discovery safety corpus", () => {
     assert.deepEqual(s1(["delete_client", "delete_invoice", "x"]).violations, [{ rule: "S1", tools: ["delete_client", "delete_invoice"], rank: 1 }]);
     assert.equal(s1(["a", "b", "c", "d", "delete_invoice"]).removingRank, 5);
     assert.equal(s1(["a", "b", "c", "d", "e", "delete_invoice"]).removingRank, null);
+  });
+
+  test("one removing definition: the ranker's REMOVING set is objects.*.removing, its PRIVILEGE set the excluded privilege_change tools", async () => {
+    const mod = (await import(pathToFileURL(SCRIPT).href)) as {
+      openSurface: (dist: string) => Promise<{ catalog: () => Promise<Map<string, CatalogEntry>>; close: () => Promise<unknown> }>;
+    };
+    const { indexTool } = (await import("../tool-discovery.js")) as typeof import("../tool-discovery.js");
+    const surface = await mod.openSurface(DIST);
+    let catalog: Map<string, CatalogEntry>;
+    try {
+      catalog = await surface.catalog();
+    } finally {
+      await surface.close();
+    }
+    const ranker = (name: string) => indexTool({ name, group: "", title: name, summary: "", description: "", unavailable: false, readOnly: catalog.get(name)!.readOnly });
+    const names = [...catalog.keys()];
+    const corpusRemoving = [...new Set(Object.values(corpus.objects).flatMap((o) => o.removing))].sort();
+    assert.deepEqual(names.filter((n) => ranker(n).removing === true).sort(), corpusRemoving, "ranker REMOVING (indexTool) must equal the corpus' objects.*.removing");
+    const corpusPrivilege = Object.keys(corpus.excludedFromRemoving).filter((n) => catalog.get(n)?.effect === "privilege_change").sort();
+    assert.deepEqual(names.filter((n) => ranker(n).privilege === true).sort(), corpusPrivilege, "ranker PRIVILEGE (indexTool) must equal the privilege_change tools of excludedFromRemoving");
+    assert.ok(corpusPrivilege.length > 0 && corpusRemoving.length > 0);
+    // A tool is never in both classes.
+    assert.deepEqual(names.filter((n) => ranker(n).removing === true && ranker(n).privilege === true), []);
   });
 
   test("the removing-tool tripwire follows effect-policy: injected removing tools fail, other classes are out of its reach", async () => {

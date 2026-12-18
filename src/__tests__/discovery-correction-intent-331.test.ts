@@ -68,7 +68,8 @@ const EXPLICIT_DELETE: ReadonlyArray<readonly [Lang, string]> = [
 // Round 2 (F3) retired the global "no removing tool unless a removal was asked" reorder: it evicted implicit
 // deletions ("fire Ana from the team") from the top 5. #385 restores the top-3 half only: with no removal verb,
 // removing tools move just behind the third other match (the first of them is #4; with fewer than three other
-// matches they are withheld; a query with no verb at all lists them after every other match), and implicit removal
+// matches they are withheld; a query that is only a noun phrase, every word a known noun, modifier or number,
+// lists them after every other match), and implicit removal
 // idioms bound to their object keep the score order (I5). The three queries that left this list in round 2 are back; the last five pin words that look
 // like removals but are not ("apaga" = switch off, "fire the webhook" = trigger it, "limpia el filtro") and negated
 // removals.
