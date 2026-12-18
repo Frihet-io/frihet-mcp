@@ -470,6 +470,12 @@ export interface FrihetClientOptions {
    * `rate_limit_deferred` error carrying the wait to honor. Defaults to 30000.
    */
   retryBudgetMs?: number;
+  /**
+   * How many times one call may be re-sent after a 429. An integer 0–3; anything
+   * else falls back to 3. `0` = one network attempt per call, never a retry
+   * (the Care diagnostic requires it: src/care-diagnostic.ts).
+   */
+  maxRetries?: number;
   /** Test seams: timer and wall clock used for 429 waits. */
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -480,6 +486,8 @@ export class FrihetClient {
   private readonly baseUrl: string;
   private readonly timeoutMs: number;
   private readonly retryBudgetMs: number;
+  /** Re-sends allowed after a 429 (FrihetClientOptions.maxRetries). */
+  readonly maxRetries: number;
   private readonly sleepFn: (ms: number) => Promise<void>;
   private readonly nowFn: () => number;
 
@@ -499,6 +507,11 @@ export class FrihetClient {
       typeof budget === "number" && Number.isFinite(budget) && budget >= 0
         ? Math.min(budget, MAX_TIMER_MS)
         : RETRY_BUDGET_MS;
+    const retries = options?.maxRetries;
+    this.maxRetries =
+      typeof retries === "number" && Number.isInteger(retries) && retries >= 0 && retries <= MAX_RETRIES
+        ? retries
+        : MAX_RETRIES;
     this.sleepFn = options?.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     this.nowFn = options?.now ?? Date.now;
   }
@@ -585,7 +598,7 @@ export class FrihetClient {
       clearTimeout(timeoutId);
       logApiCall(method, path, 429, durationMs);
 
-      if (retryCount >= MAX_RETRIES) {
+      if (retryCount >= this.maxRetries) {
         throw new FrihetApiError(
           429,
           "rate_limit_exceeded",
@@ -828,7 +841,7 @@ export class FrihetClient {
 
       if (response.status === 429) {
         logApiCall(method, path, 429, durationMs);
-        if (retryCount >= MAX_RETRIES) {
+        if (retryCount >= this.maxRetries) {
           throw new FrihetApiError(
             429,
             "rate_limit_exceeded",

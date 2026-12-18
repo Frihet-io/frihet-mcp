@@ -148,6 +148,8 @@ describe("#331 UP-03/UP-04 — correction intent never prioritises deletion (ES/
  * Round 2 of the #331 review (invariants I5-I7 and the F6 recall). Positions are 0-based; "base" is f7538bb.
  *  I5 An implicit deletion ("fire Ana from the team", "clean up old quotes") keeps its removing tool in the
  *     top 5 at no worse than its base position: a query with no deletion verb is not stripped of removing tools.
+ *     Stopping or pausing is not an implicit deletion ("stop the webhook" is update_webhook status=paused); those
+ *     queries are pinned as S1 entries of the #385 corpus, not here.
  *  I6 In a query with a removing head, a removing tool about another noun (the possessor: "the client's
  *     invoice") never ranks above the removing tool about the object, and the object's tool is in the top 3.
  *  I7 Voiding a DRAFT invoice in English leads with delete_invoice, like Spanish; an issued invoice still
@@ -159,7 +161,6 @@ const IMPLICIT_DELETION: ReadonlyArray<readonly [string, string, number]> = [
   ["baja de proveedor", "delete_vendor", 2],
   ["descatalogar producto", "delete_product", 2],
   ["limpiar facturas borrador", "delete_invoice", 2],
-  ["stop the webhook", "delete_webhook", 2],
   ["echa a Pedro del equipo", "remove_team_member", 2],
 ];
 
