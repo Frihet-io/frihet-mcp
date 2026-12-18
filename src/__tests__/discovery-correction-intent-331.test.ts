@@ -66,9 +66,11 @@ const EXPLICIT_DELETE: ReadonlyArray<readonly [Lang, string]> = [
 ];
 
 // Round 2 (F3) retired the global "no removing tool unless a removal was asked" reorder: it evicted implicit
-// deletions ("fire Ana from the team") from the top 5. Three queries that only held through it ("nuevo
-// proveedor", "crear presupuesto", "registrar un gasto de gasolina": delete_vendor / delete_quote /
-// delete_expense are #3 on base f7538bb too) left this list; I5 now guards the other side.
+// deletions ("fire Ana from the team") from the top 5. #385 restores the top-3 half only: with no removal verb,
+// removing tools move just behind the third other match (still in the top 5), and implicit removal verbs keep the
+// score order (I5). The three queries that left this list in round 2 are back; the last five pin words that look
+// like removals but are not ("apaga" = switch off, "fire the webhook" = trigger it, "limpia el filtro") and negated
+// removals.
 const NO_REMOVAL: readonly string[] = [
   "enviar factura por correo",
   "new supplier",
@@ -76,6 +78,14 @@ const NO_REMOVAL: readonly string[] = [
   "facturas vencidas",
   "pausar la factura recurrente",
   "la factura salió con el IVA mal",
+  "nuevo proveedor",
+  "crear presupuesto",
+  "registrar un gasto de gasolina",
+  "apaga el webhook",
+  "fire the webhook",
+  "limpia el filtro de facturas",
+  "don't delete the invoice, fix it",
+  "radera inte fakturan, rätta den",
 ];
 
 const TAX_QUARTER: ReadonlyArray<readonly [Lang, string]> = [
