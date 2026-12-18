@@ -23,6 +23,47 @@ const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, "..");
 const SNAPSHOT_PATH = path.join(REPO_ROOT, "artifacts", "mcp-v2-baseline.json");
 
+/**
+ * Path-level diff of two JSON values, so a red check names every drifting
+ * tool and property instead of only the first one assertMcpBaseline throws on.
+ */
+function diffJson(expected, actual, at, out) {
+  if (JSON.stringify(expected) === JSON.stringify(actual)) return;
+  const isObj = (v) => v !== null && typeof v === "object";
+  if (isObj(expected) && isObj(actual) && Array.isArray(expected) === Array.isArray(actual)) {
+    for (const key of new Set([...Object.keys(expected), ...Object.keys(actual)])) {
+      if (!(key in expected)) out.push(`  + ${at}.${key} = ${JSON.stringify(actual[key])}`);
+      else if (!(key in actual)) out.push(`  - ${at}.${key} = ${JSON.stringify(expected[key])}`);
+      else diffJson(expected[key], actual[key], `${at}.${key}`, out);
+    }
+    return;
+  }
+  out.push(`  ~ ${at}: baseline=${JSON.stringify(expected)} actual=${JSON.stringify(actual)}`);
+}
+
+/** Every tool-level drift (missing, extra, inputSchema, annotations), not just the first. */
+function collectToolDrifts(report, baseline) {
+  const out = [];
+  const actual = new Map(report.tools.map((t) => [t.name, t]));
+  const expected = new Map(baseline.tools.map((t) => [t.name, t]));
+  for (const [name, exp] of expected) {
+    const act = actual.get(name);
+    if (!act) {
+      out.push(`MISSING tool ${name}`);
+      continue;
+    }
+    for (const field of ["inputSchema", "annotations"]) {
+      if (JSON.stringify(act[field]) === JSON.stringify(exp[field])) continue;
+      out.push(`DRIFT ${name}.${field}`);
+      const before = out.length;
+      diffJson(exp[field], act[field], field, out);
+      if (out.length === before) out.push("  (same content, different key order)");
+    }
+  }
+  for (const name of actual.keys()) if (!expected.has(name)) out.push(`EXTRA tool ${name}`);
+  return out;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const isCheckMode = args.includes("--check");
@@ -58,6 +99,11 @@ async function main() {
     } catch (err) {
       console.error(`[canary:mcp:check] FAIL — MCP SDK baseline contract drift detected:`);
       console.error(err instanceof Error ? err.message : String(err));
+      const drifts = collectToolDrifts(report, baseline);
+      if (drifts.length > 0) {
+        console.error(`[canary:mcp:check] All tool drifts (${drifts.filter((d) => !d.startsWith(" ")).length}):`);
+        console.error(drifts.join("\n"));
+      }
       process.exit(1);
     }
   }
