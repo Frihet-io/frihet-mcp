@@ -24,15 +24,17 @@
  *      only the ones the MCP client calls, with: method and path, accepted
  *      credentials, response codes, the names the request accepts (parameters
  *      and top-level JSON body fields), what it demands, and the top-level
- *      body limits it can compare one by one (the ALONE list below).
- *      A body that uses any other keyword (`not`, `patternProperties`…), or
- *      that closes or limits only one branch of a `oneOf`/`anyOf`, is also
- *      pinned as a whole: any change in it is red, a description included.
+ *      body limits it can compare one by one: its type, the ALONE list below,
+ *      `additionalProperties: false` and forbidden fields.
+ *      A body that uses any other keyword (`not`, `patternProperties`…), that
+ *      accepts more than one type, or that closes or limits one branch of a
+ *      `oneOf`/`anyOf`, is also pinned as a whole: any change in it is red, a
+ *      description included.
  *      NOT compared in the other bodies: annotations (the NEUTRAL list below,
  *      `readOnly` among them, and `x-` keys), the types, formats and nested
- *      content of each field. Never compared: parameter schemas, response
- *      bodies, `servers`, and whether a `oneOf` rejects two branches sent
- *      together.
+ *      content of each field and of the elements of a list. Never compared:
+ *      parameter schemas, response bodies, `servers`, and whether a `oneOf`
+ *      rejects two branches sent together.
  *
  *   4. FAIL-CLOSED. No graceful skip in `--check`. A missing or unparseable
  *      file exits 2. A missing operation, a credential that stops working, a
@@ -61,8 +63,9 @@
  *          consumer-specific subset)
  *   1  DRIFT — operation removed or moved, credential no longer accepted,
  *              or now optional, request input lost or newly demanded, new
- *              uninterpreted body keyword, response code lost, operation
- *              unreadable. New operations are listed and exit 0;
+ *              body limit or uninterpreted keyword, a change in a body pinned
+ *              as a whole, response code lost, operation unreadable.
+ *              New operations are listed and exit 0;
  *              other additions exit 0 and only change the fingerprint.
  *              `--diff` prints the same findings and always exits 0.
  *   2  UNAVAILABLE — required files missing or unparseable, a path item that
@@ -234,10 +237,10 @@ const NEUTRAL = [
   "$comment", "$schema", "$anchor", "$defs", "definitions", "format", "items",
 ];
 const WHOLE = "body as a whole";
-/** Limits that do not depend on what is written around them: a new one is red, and without one a body accepts more (`type` apart). */
-const ALONE = ["type", "minProperties", "maxProperties", "minItems", "maxItems", "uniqueItems", "dependentRequired"];
+/** Limits that do not depend on what is written around them: a new one is red, and without one a body accepts more. */
+const ALONE = ["minProperties", "maxProperties", "minItems", "maxItems", "uniqueItems", "dependentRequired"];
 
-/** Fingerprint of a body as it is written, with every schema that its `$ref`s reach. */
+/** Fingerprint of a body as it is written, with every schema that its `$ref`s reach, through any number of them. */
 function wholeBody(schema, root) {
   const targets = {};
   const visit = (value) => {
@@ -256,13 +259,14 @@ function wholeBody(schema, root) {
  *     so it also rejects the fields that other parts declare;
  *   - sufficient: every minimal set of names that is enough. `required: [items]`
  *     plus `anyOf: [{required: [a]}, {required: [b]}]` gives [["a", "items"], ["b", "items"]];
- *   - constraints: the `ALONE` limits, closed parts and forbidden fields, with their place and value;
+ *   - constraints: the `ALONE` limits, closed parts, forbidden fields and a type other than object, with their place and value;
+ *   - types: the JSON type of each part that has one (a list of types is in `opaque`);
  *   - opaque: the places it cannot compare one by one. With one, the body is pinned as a whole.
  * In OpenAPI 3.1 the keys next to a `$ref` count, so the target is one more
  * part, like the ones in `allOf`.
  */
 function objectShape(schema, root, place = "body", refs = []) {
-  if (schema === undefined || schema === true) return { names: [], closures: [], sufficient: [[]], constraints: [], opaque: [] };
+  if (schema === undefined || schema === true) return { names: [], closures: [], sufficient: [[]], constraints: [], opaque: [], types: [] };
   if (schema === false) throw new Error(`${place} accepts nothing`);
   expect(schema, "object", place);
   const properties = expect(schema.properties, "object", `${place}.properties`) ?? {};
@@ -271,13 +275,20 @@ function objectShape(schema, root, place = "body", refs = []) {
   const closures = schema.additionalProperties === false ? [Object.keys(properties)] : [];
   const constraints = [];
   const opaque = [];
+  const types = new Set();
   for (const [name, value] of Object.entries(properties)) {
     if (value === false) constraints.push(`${place}.properties.${name}: false`);
     else if (value !== true) expect(value, "object", `${place}.properties.${name}`);
   }
   for (const [key, value] of Object.entries(schema)) {
     if (READ.includes(key) || (NEUTRAL.includes(key) && !(key === "items" && value === false)) || key.startsWith("x-")) continue;
-    if (key === "type" && [value].flat().includes("object")) continue;
+    if (key === "type") {
+      const [type, ...others] = [value].flat();
+      types.add(type);
+      if (others.length > 0) opaque.push(`${place}.type`);
+      else if (type !== "object") constraints.push(`${place}.type: ${JSON.stringify(value)}`);
+      continue;
+    }
     if (key === "additionalProperties" && value === true) continue;
     // A closed part (`additionalProperties: false`) is compared by its names, in `closures`.
     if (ALONE.includes(key) || (key === "additionalProperties" && value === false)) constraints.push(`${place}.${key}: ${JSON.stringify(value)}`);
@@ -305,6 +316,7 @@ function objectShape(schema, root, place = "body", refs = []) {
       sufficient: branches.flatMap((b) => b.sufficient),
       constraints: branches.flatMap((b) => b.constraints),
       opaque: [],
+      types: branches.every((b) => b.types.length > 0) ? branches.flatMap((b) => b.types) : [],
     });
   }
   let sufficient = [required];
@@ -313,9 +325,10 @@ function objectShape(schema, root, place = "body", refs = []) {
     closures.push(...part.closures);
     constraints.push(...part.constraints);
     opaque.push(...part.opaque);
+    part.types.forEach((t) => types.add(t));
     sufficient = minimalOptions(sufficient.flatMap((a) => part.sufficient.map((b) => [...new Set([...a, ...b])].sort())));
   }
-  return { names: [...names].filter((n) => closures.every((c) => c.includes(n))), closures, sufficient, constraints, opaque };
+  return { names: [...names].filter((n) => closures.every((c) => c.includes(n))), closures, sufficient, constraints, opaque, types: [...types] };
 }
 
 /** What a request accepts and what it demands. This is the `request` block of the contract. */
@@ -334,7 +347,8 @@ function requestShape({ operation, pathItem }, root) {
   expect(requestBody?.required, "boolean", "requestBody.required");
   const json = expect(expect(requestBody?.content, "object", "requestBody.content")?.["application/json"], "object", "the JSON content");
   const body = json ? objectShape(json.schema, root) : null;
-  if (body?.opaque.length > 0) body.constraints.push(`${WHOLE} (it uses ${body.opaque.join(", ")}): ${wholeBody(json.schema, root)}`);
+  if (body && body.types.length !== 1) body.opaque.push("no single type");
+  if (body?.opaque.length > 0) body.constraints.push(`${WHOLE} (because of ${body.opaque.join(", ")}): ${wholeBody(json.schema, root)}`);
   return {
     requiredQueryParams: named("query"),
     requiredPathParams: named("path"),

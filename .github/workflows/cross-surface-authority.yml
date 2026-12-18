@@ -14,8 +14,9 @@ on:
 # pinned credential is still accepted, every pinned response code is still
 # served, every pinned query/path/header/body name is still declared, and a
 # request that was enough is still enough. A top-level body keyword that the gate
-# does not interpret is drift until someone reviews it. Annotations, the types
-# of the fields and nested content are not compared.
+# cannot compare alone pins the body as a whole: any change in it is drift until
+# someone reviews it. In the other bodies annotations, the types of the fields
+# and nested content are not compared.
 #
 # This gate is FAIL-CLOSED on every drift category — it does NOT call the
 # network, and it does NOT have a graceful-skip path. A missing source
