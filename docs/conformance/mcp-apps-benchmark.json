@@ -3,32 +3,32 @@
   "tokenEstimationMethod": "utf8_bytes_divided_by_4_ceil",
   "resources": {
     "ui://frihet/today-summary.html": {
-      "bytes": 47439,
-      "sha256": "25a998ac59f5b832f9a12171e2ce54cae197991556d96c8ff477f6d7c5f108ac",
+      "bytes": 47227,
+      "sha256": "825cc96af8d90a19895358ec2b0ec7193a5c43aba2f060292f35efe187522f3a",
       "widgetOriginCompatible": true,
       "issues": []
     },
     "ui://frihet/monthly-billing-review.html": {
-      "bytes": 47494,
-      "sha256": "c3d920e03bfea89bcafef951241603a7ff0dd69058310a156b7324a86e11e8af",
+      "bytes": 47282,
+      "sha256": "04d282f8063ecfcad1337afcde9d875e1f2fe5e96404029e38decbe0478ffcd5",
       "widgetOriginCompatible": true,
       "issues": []
     },
     "ui://frihet/invoice-review.html": {
-      "bytes": 47411,
-      "sha256": "58d375c2ad47f25ee956df90367691d4ae1ac43541a9fb6fc0909f6dd3b50f62",
+      "bytes": 47199,
+      "sha256": "d07f9bb63c5567327a914787fe07d35e73027b7a1b9d24261fe00b142570feb6",
       "widgetOriginCompatible": true,
       "issues": []
     },
     "ui://frihet/reconciliation-review.html": {
-      "bytes": 47494,
-      "sha256": "c9673ef0b0def5971f58ca67d486b8b6a2b0396cdbb456f56566545945ef7467",
+      "bytes": 47282,
+      "sha256": "8c2aa76881d1551d6a9c15e3e0498e48ca691d0984924a7ed925b51bd5ae36bc",
       "widgetOriginCompatible": true,
       "issues": []
     },
     "ui://frihet/expense-review.html": {
-      "bytes": 47403,
-      "sha256": "39426b24751d534c3f153e4e865e2439ae811bdfda190f4146b18c0b64ab8e95",
+      "bytes": 47191,
+      "sha256": "05519a2425295f4ef2fe7c6cee46e25433c8eb8fee1a5fb9ebd261a9469866a2",
       "widgetOriginCompatible": true,
       "issues": []
     }
@@ -47,50 +47,50 @@
   },
   "demoSimulation": {
     "review_today": {
-      "uiColdInMemoryMs": 15.972,
-      "cliColdInMemoryMs": 1.484,
-      "warmP50Ms": 0.806,
-      "warmP95Ms": 2.021,
+      "uiColdInMemoryMs": 22.06,
+      "cliColdInMemoryMs": 3.005,
+      "warmP50Ms": 1.241,
+      "warmP95Ms": 2.491,
       "uiTextBytes": 1394,
       "uiStructuredBytes": 3770,
       "estimatedTokensBytesOver4": 1291,
       "cliTextBytes": 1394
     },
     "review_monthly_billing": {
-      "uiColdInMemoryMs": 1.672,
-      "cliColdInMemoryMs": 0.856,
-      "warmP50Ms": 0.46,
-      "warmP95Ms": 2.03,
+      "uiColdInMemoryMs": 2.883,
+      "cliColdInMemoryMs": 1.091,
+      "warmP50Ms": 0.806,
+      "warmP95Ms": 3.07,
       "uiTextBytes": 893,
       "uiStructuredBytes": 1980,
       "estimatedTokensBytesOver4": 719,
       "cliTextBytes": 893
     },
     "review_invoices": {
-      "uiColdInMemoryMs": 2.924,
-      "cliColdInMemoryMs": 1.871,
-      "warmP50Ms": 1.73,
-      "warmP95Ms": 3.34,
+      "uiColdInMemoryMs": 3.179,
+      "cliColdInMemoryMs": 3.831,
+      "warmP50Ms": 2.514,
+      "warmP95Ms": 3.475,
       "uiTextBytes": 1690,
       "uiStructuredBytes": 8897,
       "estimatedTokensBytesOver4": 2647,
       "cliTextBytes": 1690
     },
     "review_reconciliation": {
-      "uiColdInMemoryMs": 2.906,
-      "cliColdInMemoryMs": 1.915,
-      "warmP50Ms": 0.549,
-      "warmP95Ms": 2.044,
+      "uiColdInMemoryMs": 2.311,
+      "cliColdInMemoryMs": 1.724,
+      "warmP50Ms": 1.003,
+      "warmP95Ms": 2.809,
       "uiTextBytes": 1083,
       "uiStructuredBytes": 3547,
       "estimatedTokensBytesOver4": 1158,
       "cliTextBytes": 1083
     },
     "review_expenses": {
-      "uiColdInMemoryMs": 1.748,
-      "cliColdInMemoryMs": 1.156,
-      "warmP50Ms": 0.705,
-      "warmP95Ms": 2.39,
+      "uiColdInMemoryMs": 5.22,
+      "cliColdInMemoryMs": 6.543,
+      "warmP50Ms": 0.852,
+      "warmP95Ms": 5.552,
       "uiTextBytes": 1485,
       "uiStructuredBytes": 5655,
       "estimatedTokensBytesOver4": 1785,
@@ -99,7 +99,7 @@
   },
   "comparison10Invoices": {
     "raw_list_invoices_10": {
-      "callMs": 1.394,
+      "callMs": 1.723,
       "textChars": 5825,
       "textBytes": 5825,
       "structuredChars": 4591,
@@ -108,7 +108,7 @@
       "estimatedTokensBytesOver4": 2604
     },
     "antigravity-host": {
-      "callMs": 2.967,
+      "callMs": 4.036,
       "textChars": 1706,
       "textBytes": 1787,
       "structuredChars": 9274,
@@ -117,7 +117,7 @@
       "estimatedTokensBytesOver4": 2783
     },
     "chatgpt-bounded": {
-      "callMs": 1.136,
+      "callMs": 1.945,
       "textChars": 1706,
       "textBytes": 1787,
       "structuredChars": 4074,
@@ -126,7 +126,7 @@
       "estimatedTokensBytesOver4": 1483
     },
     "text-only": {
-      "callMs": 1.394,
+      "callMs": 2.502,
       "textChars": 1706,
       "textBytes": 1787,
       "structuredChars": 9267,

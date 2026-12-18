@@ -630,6 +630,8 @@ describe("2027 Host Acceptance — ES/EN/SV, ChatGPT/Claude/Text Fallback & Secu
       const todayRefreshRes = await conn.client.callTool({ name: todayRefreshParams.name, arguments: todayRefreshParams.arguments });
       assert.notEqual(todayRefreshRes.isError, true, "review_today btn-refresh args failed strict validation");
 
+      // A new host execution starts with tool-input; results pushed after a cancel but before it are discarded (#351)
+      vmInv.dispatchMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { arguments: {} } });
       // Unfiltered invoice-review tool-result resets activeStatusFilter cleanly (no stale filter pill highlighted)
       vmInv.dispatchMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: { ...listInv, query: { status: "overdue" } } } });
       assert.ok(vmInv.getEl("filter-bar").innerHTML.includes('data-status="overdue" aria-pressed="true"'));
