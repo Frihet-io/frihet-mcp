@@ -26,20 +26,26 @@
  *                          print which profile changed. The ONLY sanctioned way to
  *                          change that fixture, and a change means an approved
  *                          surface changed: that needs an explicit decision, not a re-snapshot.
- *   --check-profile-pins   Compare the live bytes with the fixture (exit 1 on any drift)
+ *   --check-profile-pins   Compare the live bytes with the fixture (exit 1 on drift in a pinned result)
+ *   What is pinned is listed above APPROVED_PROFILE_SURFACES. The two pin flags
+ *   cannot be combined with each other or with the report flags (exit 2).
  */
 
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { LATEST_PROTOCOL_VERSION } from "@modelcontextprotocol/sdk/types.js";
 
 import { AGENT_SERVER_INSTRUCTIONS } from "../dist/agent-onboarding.js";
 import { CLAUDE_CANDIDATE_INSTRUCTIONS } from "../dist/claude-profile.js";
+import { FISCAL_MODELO_ALIASES } from "../dist/fiscal-aliases.js";
 import {
   localMcpSurfaceComposition,
   registerMcpSurface,
@@ -219,6 +225,7 @@ export async function measureAll() {
       tokens: "estimated as ceil(bytes/4); tokenizer-agnostic approximation, real counts vary ±25%",
       transport: "in-memory MCP client/server (no network, no ERP API calls)",
       typicalTask: "search_tools(query, limit 5) + describe_tool(top hit) result bytes",
+      remoteSurfaces: "composed in-process with the root SDK and zod, not with the Worker's installed copies or transport",
     },
     surfaces,
   };
@@ -239,32 +246,118 @@ export function summarize(report) {
 }
 
 /**
- * Approved profiles (OpenAI, Claude, Google, Muse). Their tools/list and
- * meta-tool output are frozen review artifacts: each is pinned as sha256 of the
- * exact JSON-RPC `result` bytes the server serialises, tapped on the server
- * transport (before the client SDK parses and re-validates anything).
+ * Approved profiles (OpenAI, Claude, Google, Muse). Pinned per surface as sha256
+ * of the JSON-RPC `result`:
+ *   - initialize (instructions, serverInfo, capabilities; serverInfo.version is
+ *     replaced by a placeholder so a release bump does not move the pin)
+ *   - tools/list, resources/list, prompts/list ("absent" without the capability)
+ *   - grouped surfaces only: list_tool_groups, search_tools for the TYPICAL_TASKS
+ *     queries, and describe_tool for EVERY name tools/list serves (for the fiscal
+ *     aliases on claude grouped that is the "No tool named" error, as served)
+ * NOT pinned: resources/read, prompts/get, ordinary tool call results,
+ * search_tools for any other query.
+ *
+ * `stdio` surfaces: initialize and the three lists are also read from a spawned
+ * `dist/index.js` with that env (the production stdio server), and its tools/list
+ * must equal the in-process one.
+ *
+ * `claude_grouped_remote` is an EQUIVALENCE, not Worker bytes: it is composed
+ * here with the root SDK and zod, mirroring the construction in
+ * workers/remote-mcp/src/index.ts. The pins test checks that line and that the
+ * Worker lockfile resolves the same SDK and zod versions; the Worker's `agents`
+ * HTTP transport is not exercised.
  */
 export const APPROVED_PROFILE_SURFACES = [
-  { id: "openai_reviewed", composition: () => localMcpSurfaceComposition(true, false, false) },
-  { id: "openai_v7", composition: () => localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV7: true }) },
-  { id: "openai_v8", composition: () => localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV8: true }) },
-  { id: "claude_full", composition: () => localMcpSurfaceComposition(false, false, true) },
-  { id: "claude_grouped_local", composition: () => localMcpSurfaceComposition(false, true, true) },
-  { id: "claude_grouped_remote", composition: () => remoteMcpSurfaceComposition(false, true, true) },
-  { id: "google_full", composition: () => localMcpSurfaceComposition(false, false, false, true) },
-  { id: "google_grouped", composition: () => localMcpSurfaceComposition(false, true, false, true) },
-  { id: "muse_full", composition: () => localMcpSurfaceComposition(false, false, false, false, true) },
-  { id: "muse_grouped", composition: () => localMcpSurfaceComposition(false, true, false, false, true) },
+  { id: "openai_reviewed", stdio: { FRIHET_OPENAI_MODE: "true" }, composition: () => localMcpSurfaceComposition(true, false, false) },
+  { id: "openai_v7", stdio: { FRIHET_OPENAI_MODE: "true", FRIHET_OPENAI_CANDIDATE_V7: "1" }, composition: () => localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV7: true }) },
+  { id: "openai_v8", stdio: { FRIHET_OPENAI_MODE: "true", FRIHET_OPENAI_CANDIDATE_V8: "1" }, composition: () => localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV8: true }) },
+  { id: "claude_full", stdio: { FRIHET_CLAUDE_MODE: "true" }, composition: () => localMcpSurfaceComposition(false, false, true) },
+  { id: "claude_grouped_local", stdio: { FRIHET_CLAUDE_MODE: "true", FRIHET_TOOL_MODE: "grouped" }, composition: () => localMcpSurfaceComposition(false, true, true) },
+  { id: "claude_grouped_remote", instructions: CLAUDE_CANDIDATE_INSTRUCTIONS, composition: () => remoteMcpSurfaceComposition(false, true, true) },
+  { id: "google_full", stdio: { FRIHET_GOOGLE_MODE: "true" }, composition: () => localMcpSurfaceComposition(false, false, false, true) },
+  { id: "google_grouped", stdio: { FRIHET_GOOGLE_MODE: "true", FRIHET_TOOL_MODE: "grouped" }, composition: () => localMcpSurfaceComposition(false, true, false, true) },
+  { id: "muse_full", stdio: { FRIHET_MUSE_MODE: "true" }, composition: () => localMcpSurfaceComposition(false, false, false, false, true) },
+  { id: "muse_grouped", stdio: { FRIHET_MUSE_MODE: "true", FRIHET_TOOL_MODE: "grouped" }, composition: () => localMcpSurfaceComposition(false, true, false, false, true) },
 ];
+
+const ALIAS_NAMES = new Set(Object.keys(FISCAL_MODELO_ALIASES));
 
 const pinOf = (resultJson) => ({
   bytes: Buffer.byteLength(resultJson, "utf8"),
   sha256: createHash("sha256").update(resultJson, "utf8").digest("hex"),
 });
 
+const PKG_VERSION = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+const HARNESS_VERSION = "0.0.0-pin";
+
+function pinInitialize(json, expectedVersion) {
+  const result = JSON.parse(json);
+  assert.equal(result.serverInfo.version, expectedVersion, "unexpected serverInfo.version");
+  result.serverInfo.version = "<version>";
+  return pinOf(JSON.stringify(result));
+}
+
+/** initialize + lists, from raw `result` JSON strings returned by `request(method)`. */
+async function pinHandshake(initializeJson, expectedVersion, request) {
+  const { capabilities } = JSON.parse(initializeJson);
+  const listed = async (capability, method) => {
+    if (!capabilities[capability]) return "absent";
+    const json = await request(method);
+    assert.equal(JSON.parse(json).nextCursor, undefined, `${method} is paginated: pin every page`);
+    return pinOf(json);
+  };
+  return {
+    initialize: pinInitialize(initializeJson, expectedVersion),
+    resourcesList: await listed("resources", "resources/list"),
+    promptsList: await listed("prompts", "prompts/list"),
+  };
+}
+
+/** Raw JSON-RPC over stdio against the built server. The env is NOT inherited. */
+async function withStdioServer(env, run) {
+  const child = spawn(process.execPath, [fileURLToPath(new URL("../dist/index.js", import.meta.url))], {
+    env: { PATH: process.env.PATH, FRIHET_API_KEY: "synthetic-pins-no-api-calls", ...env },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  let stderr = "";
+  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const write = (message) => child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+  let nextId = 0;
+  const request = async (method, params = {}) => {
+    const id = ++nextId;
+    write({ id, method, params });
+    const timer = setTimeout(() => child.kill(), 30_000);
+    try {
+      const { value, done } = await lines.next();
+      assert.ok(!done, `stdio server closed during ${method}: ${stderr.slice(-2000)}`);
+      const message = JSON.parse(value);
+      assert.equal(message.id, id, `unexpected message during ${method}`);
+      assert.ok(message.result, `${method} returned an error`);
+      return JSON.stringify(message.result);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  try {
+    const initialize = await request("initialize", {
+      protocolVersion: LATEST_PROTOCOL_VERSION,
+      capabilities: {},
+      clientInfo: { name: "profile-pins", version: "1.0.0" },
+    });
+    write({ method: "notifications/initialized" });
+    return await run(initialize, request);
+  } finally {
+    child.kill();
+  }
+}
+
 /** `beforeRegister(server)` exists so tests can prove the pins notice a change (e.g. the compaction leaking in). */
 export async function pinSurface(surface, { beforeRegister } = {}) {
-  const server = new McpServer({ name: "Frihet", version: "0.0.0-pin" });
+  const server = new McpServer(
+    { name: "Frihet", version: HARNESS_VERSION },
+    surface.instructions ? { instructions: surface.instructions } : undefined,
+  );
   beforeRegister?.(server);
   registerMcpSurface(server, createNoApiProxy(), surface.composition());
   const client = new Client({ name: "profile-pins", version: "1.0.0" }, { capabilities: {} });
@@ -277,6 +370,8 @@ export async function pinSurface(surface, { beforeRegister } = {}) {
     return send(message, options);
   };
   await Promise.all([server.connect(b), client.connect(a)]);
+  assert.equal(results.size, 1, "expected only the initialize result after connect");
+  const [initializeJson] = results.values();
   const served = async (call) => {
     const before = new Set(results.keys());
     const response = await call();
@@ -288,7 +383,21 @@ export async function pinSurface(surface, { beforeRegister } = {}) {
     const list = await served(() => client.listTools());
     assert.equal(list.response.nextCursor, undefined, "tools/list is paginated: pin every page");
     const names = new Set(list.response.tools.map((t) => t.name));
-    const pin = { toolCount: names.size, toolsList: pinOf(list.json) };
+    const handshake = surface.stdio
+      ? await withStdioServer(surface.stdio, async (initialize, request) => {
+        // A beforeRegister mutation exists only in-process, so there is nothing to compare then.
+        if (!beforeRegister) {
+          assert.deepEqual(
+            pinOf(await request("tools/list")),
+            pinOf(list.json),
+            `${surface.id}: the in-process composition is not what dist/index.js serves`,
+          );
+        }
+        return pinHandshake(initialize, PKG_VERSION, request);
+      })
+      : await pinHandshake(initializeJson, HARNESS_VERSION, async (method) =>
+        (await served(() => (method === "resources/list" ? client.listResources() : client.listPrompts()))).json);
+    const pin = { toolCount: names.size, ...handshake, toolsList: pinOf(list.json) };
     if (names.has("search_tools") && names.has("describe_tool") && names.has("list_tool_groups")) {
       const groups = await served(() => client.callTool({ name: "list_tool_groups", arguments: {} }));
       const queries = [];
@@ -301,7 +410,18 @@ export async function pinSurface(surface, { beforeRegister } = {}) {
         }
         queries.push(entry);
       }
-      pin.meta = { list_tool_groups: pinOf(groups.json), queries };
+      const describeTools = {};
+      const unknown = [];
+      for (const name of names) {
+        const described = await served(() => client.callTool({ name: "describe_tool", arguments: { name } }));
+        if (described.response.isError) unknown.push(name);
+        describeTools[name] = pinOf(described.json).sha256;
+      }
+      // Known gap, pinned as served: fiscal aliases are listed but describe_tool does not know them.
+      assert.deepEqual(unknown.filter((name) => !ALIAS_NAMES.has(name)), [], `${surface.id}: describe_tool rejects listed tools`);
+      // Catalogue + 3 meta-tools + rejected aliases = listed names, so describe_tool has no unlisted extra.
+      assert.equal(groups.response.structuredContent.totalTools + 3 + unknown.length, names.size, `${surface.id}: catalogue and tools/list differ`);
+      pin.meta = { list_tool_groups: pinOf(groups.json), queries, describeTools };
     }
     return pin;
   } finally {
@@ -314,7 +434,7 @@ export async function computeProfilePins() {
   for (const surface of APPROVED_PROFILE_SURFACES) profiles[surface.id] = await pinSurface(surface);
   return {
     schema: "frihet.approved-profile-pins/v1",
-    note: "sha256 of the exact JSON-RPC result bytes served by each approved profile (tools/list, plus list_tool_groups and search_tools(limit 5)+describe_tool(top hit) for 5 fixed queries where the profile exposes them). Never edit by hand and never re-snapshot to turn a red test green: regenerate only with `node scripts/measure-context-economy.mjs --write-profile-pins` when an approved-surface change is intended and approved.",
+    note: "sha256 of the JSON-RPC result of initialize (version replaced), tools/list, resources/list and prompts/list per approved profile, plus, on grouped profiles, list_tool_groups, search_tools(limit 5) for 5 fixed queries and describe_tool for every listed name. claude_grouped_remote is computed with the root SDK as an equivalence, not from the Worker. Never edit by hand and never re-snapshot to turn a red test green: regenerate only with `node scripts/measure-context-economy.mjs --write-profile-pins` when an approved-surface change is intended and approved.",
     profiles,
   };
 }
@@ -324,12 +444,16 @@ export function flattenPins(pins) {
   const flat = {};
   for (const [id, p] of Object.entries(pins.profiles)) {
     flat[`${id}.tools/list`] = p.toolsList.sha256;
+    for (const [method, pin] of [["initialize", p.initialize], ["resources/list", p.resourcesList], ["prompts/list", p.promptsList]]) {
+      flat[`${id}.${method}`] = pin === "absent" ? pin : pin?.sha256;
+    }
     if (p.meta) {
       flat[`${id}.list_tool_groups`] = p.meta.list_tool_groups.sha256;
       for (const q of p.meta.queries) {
         flat[`${id}.${q.id}.search_tools`] = q.search_tools.sha256;
         if (q.describe_tool) flat[`${id}.${q.id}.describe_tool`] = q.describe_tool.sha256;
       }
+      for (const [name, sha256] of Object.entries(p.meta.describeTools ?? {})) flat[`${id}.describe_tool(${name})`] = sha256;
     }
   }
   return flat;
@@ -358,6 +482,17 @@ function readCommitted() {
 }
 
 const isMain = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
+if (isMain) {
+  // Reject combinations where one mode would silently swallow another.
+  const given = (flags) => flags.filter((f) => process.argv.includes(f));
+  const pinFlags = given(["--write-profile-pins", "--check-profile-pins"]);
+  const reportFlags = given(["--write", "--write-baseline", "--check"]);
+  if (pinFlags.length > 1 || (pinFlags.length > 0 && reportFlags.length > 0)
+    || (reportFlags.includes("--check") && reportFlags.length > 1)) {
+    console.error(`conflicting flags: ${[...pinFlags, ...reportFlags].join(" ")} (run one mode at a time)`);
+    process.exit(2);
+  }
+}
 if (isMain && (process.argv.includes("--write-profile-pins") || process.argv.includes("--check-profile-pins"))) {
   const live = await computeProfilePins();
   const committed = existsSync(PROFILE_PINS_PATH) ? JSON.parse(readFileSync(PROFILE_PINS_PATH, "utf8")) : { profiles: {} };

@@ -1,9 +1,15 @@
 {
   "schema": "frihet.approved-profile-pins/v1",
-  "note": "sha256 of the exact JSON-RPC result bytes served by each approved profile (tools/list, plus list_tool_groups and search_tools(limit 5)+describe_tool(top hit) for 5 fixed queries where the profile exposes them). Never edit by hand and never re-snapshot to turn a red test green: regenerate only with `node scripts/measure-context-economy.mjs --write-profile-pins` when an approved-surface change is intended and approved.",
+  "note": "sha256 of the JSON-RPC result of initialize (version replaced), tools/list, resources/list and prompts/list per approved profile, plus, on grouped profiles, list_tool_groups, search_tools(limit 5) for 5 fixed queries and describe_tool for every listed name. claude_grouped_remote is computed with the root SDK as an equivalence, not from the Worker. Never edit by hand and never re-snapshot to turn a red test green: regenerate only with `node scripts/measure-context-economy.mjs --write-profile-pins` when an approved-surface change is intended and approved.",
   "profiles": {
     "openai_reviewed": {
       "toolCount": 33,
+      "initialize": {
+        "bytes": 3732,
+        "sha256": "6105f9933075dc2578040b53689c9a60261c311c31fa1f2cce71dde549236f7c"
+      },
+      "resourcesList": "absent",
+      "promptsList": "absent",
       "toolsList": {
         "bytes": 82123,
         "sha256": "076a9e8e74f29654230ffd9ecc1eff4014097a17145086bac98620db48b697a6"
@@ -11,6 +17,12 @@
     },
     "openai_v7": {
       "toolCount": 37,
+      "initialize": {
+        "bytes": 3732,
+        "sha256": "6105f9933075dc2578040b53689c9a60261c311c31fa1f2cce71dde549236f7c"
+      },
+      "resourcesList": "absent",
+      "promptsList": "absent",
       "toolsList": {
         "bytes": 180047,
         "sha256": "61aed2de565a54806bf1511f95243889e47120675e08a7a599aba8f8b590dfe9"
@@ -18,6 +30,15 @@
     },
     "openai_v8": {
       "toolCount": 52,
+      "initialize": {
+        "bytes": 3765,
+        "sha256": "65ce26207cf8fc9b5089ad0b962e3011263cbd2daad88d96688a5e75784eb2b0"
+      },
+      "resourcesList": {
+        "bytes": 1325,
+        "sha256": "3c6e27d08bc3b6ae603f6697f61b9863a93bd1ef7be8db87385b651524ca3b45"
+      },
+      "promptsList": "absent",
       "toolsList": {
         "bytes": 267895,
         "sha256": "58481639fa2aa89973a123d4425d1d1e9aa558566766cc64eac0f62d6ac9bce6"
@@ -25,6 +46,18 @@
     },
     "claude_full": {
       "toolCount": 129,
+      "initialize": {
+        "bytes": 2999,
+        "sha256": "a25a19b7494bc2766743e0bda067c824df9777eabaf7af752cde34f37d9bdb55"
+      },
+      "resourcesList": {
+        "bytes": 443,
+        "sha256": "3053e705af88f33cda09f8c963f77681838b0ca99491393d3310f2c1c781ecfc"
+      },
+      "promptsList": {
+        "bytes": 667,
+        "sha256": "85f4e8355251c95cced4b8e668b4b68a677867041eaa3109bd12e4e278695fdf"
+      },
       "toolsList": {
         "bytes": 309925,
         "sha256": "80a083260636d5b115b896af1858f876fcde7eb793e25432fb30e4f3598faf4e"
@@ -32,6 +65,18 @@
     },
     "claude_grouped_local": {
       "toolCount": 132,
+      "initialize": {
+        "bytes": 2999,
+        "sha256": "a25a19b7494bc2766743e0bda067c824df9777eabaf7af752cde34f37d9bdb55"
+      },
+      "resourcesList": {
+        "bytes": 443,
+        "sha256": "3053e705af88f33cda09f8c963f77681838b0ca99491393d3310f2c1c781ecfc"
+      },
+      "promptsList": {
+        "bytes": 667,
+        "sha256": "85f4e8355251c95cced4b8e668b4b68a677867041eaa3109bd12e4e278695fdf"
+      },
       "toolsList": {
         "bytes": 292469,
         "sha256": "3a4956ced04d501d75f698c1aa34f485bff4d81d9f78b67e0e07e2e5575b5bd3"
@@ -107,11 +152,157 @@
               "sha256": "b6e5be7c63265d0e690dd3d01e59b34360f18410da8c90d997c722d10610417d"
             }
           }
-        ]
+        ],
+        "describeTools": {
+          "list_tool_groups": "e84b40a9c310611e3ef13f798dac24cda056f214ef62d77d961e4f7447704f67",
+          "search_tools": "1487be83d8231d03a9477896ea111057b0ca450cc143c24ac888fafd25108758",
+          "describe_tool": "d8e33a3f7472d379dbd0cd0805925c87fc7e98c7b22aedf647c24b28da678b25",
+          "get_business_context": "f85113944a0114af2704b5461c3e0fd4a2704408d765ee03c146f21353319f74",
+          "get_monthly_summary": "9dde4f3293d898c8c76bda18cba73d06f3d3db460378982e81fe8236ef4115d5",
+          "get_quarterly_taxes": "fbf8c80e76d9b093749defb228480e2ec4f3ff5f2171ff3068948e9b1928e931",
+          "duplicate_invoice": "1c73098c14d78c94a945ec5df48ab82a43a1923b91309d055a7a32471880995c",
+          "list_invoices": "999dec77b1cb699c63b2a39bfc51b236bfee6e24261f0fd79007d6762fac5c4d",
+          "get_invoice": "01ff76c4b414b193911bc70e2a0121d7a161a9f5ad3f10b8d5d2fafeed345781",
+          "create_invoice": "afc0a67ee6e2f5728b074f64486557a386af5ae5458619cc49c36920bc5f5ce9",
+          "update_invoice": "883785fcb324f599d2c930f759de2835dfbe7577e5568e387a18aa42ef8d36e7",
+          "delete_invoice": "9e371ebd72d2d8920aae699a31f43a2be53556662691415be5b5fc97513e0307",
+          "search_invoices": "e4b063d591b475ae7eb46487ac1fbe1dbf6fae831ecbacf1b5bdb996a510ebc3",
+          "send_invoice": "734cf567933319dcdc91b98d88c80691989dc865f0d5ad3ec6bc74a403cd9874",
+          "mark_invoice_paid": "7ade76576e70486dc31d0111e53e45944d91970cc46736441c873e64a5f62e88",
+          "create_credit_note": "aee6df35fdae48556222df9232847456137e4c690958ce299735495a69a4898a",
+          "apply_late_fee": "a1043c1de83be5e5e82585ada4d6163ba805257c4c846f91acfae1d1ae6e2319",
+          "list_expenses": "7d2a4ecef8f778882d271823fb5be7a726d69e2501a38b8cc967afb3faa37b90",
+          "get_expense": "aa95dcb4e3df7a0e8ca26656daefcbd1a030d5baf2cd69211f751034f4064bd3",
+          "create_expense": "fea63d5c0118ae7af88422a69f666ce49d6826c68e8e6649da0667c4e8522629",
+          "update_expense": "eb908fdd04df540851f072b2e4bcbf1325dedaf15c63b51f3c535f5c3d4f167c",
+          "list_clients": "e5dc537508f4dc50a2e42fcb5430115a12bf3065e81bebfbcf2f5264b3c46863",
+          "get_client": "d9444b9f9e842aee8d9ecb9d2c78cbdae0ecfa5f5b2b3a705ef28f7423af4814",
+          "create_client": "f40da969a594e893e64c7f6b164bbf3c16b13fe1b9b53e2b340f73753906147f",
+          "update_client": "ba008578d634b7732445812ab4b6d5d172e000284e1d5b9c57867eafd0f73ac0",
+          "list_client_contacts": "0d97fe1206be29db61cf5d82678a0396f3eac72cc2a7985eecb2c125d92fb3d4",
+          "create_client_contact": "991f113ac4933cc17820c265fcd73a86490c0bc9b8275641574ebf7e627b4f4b",
+          "delete_client_contact": "9cf46c3c6adf2f266ba6f487a3ba5281209269b0e6878fcb1c86867608ee797e",
+          "list_client_activities": "ba3681dede44d174d6ff4cf5d266b03dcb10b846344fb58663c4200e37f15966",
+          "log_client_activity": "a6182aa0177bd9a7898ebe164fd9f8ccffa96b171fe495fbe2a3483b7be9d21d",
+          "list_client_notes": "1dc9ef39c0902f96e3273e16cfd8d4a30400b9be8bd18c9647d6b914bfc30845",
+          "create_client_note": "4853abdd41b589ef92bed55922f1944748e1eb8fd31acfad82293b0b28ab22b0",
+          "delete_client_note": "9175dc6cf4edd67da167aee2086effb461df13b10d553057882a1e763f3d7c3f",
+          "list_products": "970ff75c53bb57a85e63be31ecf76e54c93bc67cfe969501e870a7c160e4ce12",
+          "get_product": "be3a4cde75279940ff047b37026a17addb88aeea0bd808e22fd9edf5b7150e61",
+          "create_product": "441cdc80573f5c62039496aaea611aeadeb82446cf908d851638999460429367",
+          "update_product": "f12493d246864317189402e3e9e8301ba5d6f5729a67f54e6d746bcf0eb87020",
+          "delete_product": "f13fefa78f83607d97182a244c6c0ef515ccbcfe5ea9ff18668ccd3d4026ed92",
+          "list_quotes": "3a176e758d3685eed0e27c2fe59f794721b4fbaca6bb2f93a2343526f9533ce5",
+          "get_quote": "bd493636c1b5049a457cbe73c6b060c1554a8f282521e218433a94b83198d480",
+          "create_quote": "bed95fd4a8fd8938ee58c75d77a94c5608f17bc056f97957790edd9f766983ce",
+          "update_quote": "2c9773f9cebf06fc994aa55503b711bf94925cbc51af20a014683f6ef66e3794",
+          "delete_quote": "c322b8e6e3a0a6972ebe5daa227d54152f4319278a9e60a4ce7fe6ca46d23941",
+          "list_vendors": "c354e7d4bc5ae1e3a757f481c4fb4d0bb5c6c7769c1a0da9ea146134ab9b09d1",
+          "get_vendor": "32af6bb15eb60a4ec774b2a8f165624f95bbbf14238447f845fa16d5718f55c5",
+          "create_vendor": "940b3c2713dd69e8153998f2bf210111befaddc08c48509089ea9297e4dd70bb",
+          "update_vendor": "989d2c753a09f48b4f493bd51c106869dcc96e4b1fbe71c4bde20af4aba4b9c9",
+          "delete_vendor": "f813a923dd6c840fd3f05180b754e13dd25c58f8f3a255f417370168576483ab",
+          "list_webhooks": "e97198f9155ec933c01ce6f3ad6fd42215b6181556d7b7fad779706787592ffe",
+          "get_webhook": "9e291d3bd2240ca1b6306bb20e50104164a3ba95f9a2883bf0376d7746327f66",
+          "create_webhook": "ba71589c6727092bd6a40d69e40996e3241c5c26868d69696587b58a5d39c92f",
+          "update_webhook": "30e30f4ba76339740eecee15896b1acd65d662175d2891ba18b11481be467ad3",
+          "delete_webhook": "00eed38b6c72c0688d0813ff59e5805055d07be2e344ab7e68c9711b12ab0371",
+          "test_webhook": "324040fbee76519e7c4217a1dac94f6551d96a0bb0113715f66727f3ebc40236",
+          "list_deposits": "4b23a4ae6fd3673da2915639c9a02cf96c65d64050cb085d32d4d7c9d659e8d3",
+          "get_deposit": "84ff83db792e2205b0416f41e24a5354be67b1c0a62b8288aad8534a847331ed",
+          "create_deposit": "4218138ff6add968ddf55d92558d5a2fc152c8779f0a1814a63cd7f1502f30d9",
+          "update_deposit": "bac3eed8932810a863135a09b7addc0989c357f81e12359a4b511438c9e41a11",
+          "delete_deposit": "eddc4431198c2d1f3790036cc0249daa21f53d2ee9dccf6321aa7e8545922ed2",
+          "apply_deposit": "349c6caaddd2e8edd543ae3d6b35335d1d47cb41a220e50b7caf7253a2bc9b76",
+          "refund_deposit": "ef12e3f1d39b4ad6d6c6ba069f041eaf136c1b174963ae2d7f87b0a5142f199a",
+          "list_reservations": "50aac949a53fa83055d39c323006a34823c211b76083aa5e5384bd3b6ee756bb",
+          "get_reservation": "81e90a0e311169a7ef2b8a63a04610d9168261c3c3ba61cb1dc2adc160e28b50",
+          "list_properties": "94ac0fdf909685dc7152773db1351bfad8c5f340e0d4c945a07ae7158b92756b",
+          "list_terminals": "a413996bba20693f7e61d9e5907e83a8053d03f782056e6331a96d80cc30df1f",
+          "get_sale": "8ea0abbe27956aedb4aed1bf8f982ec7699d2fa4167e6b27be02a9f3549907c7",
+          "list_sales": "f2e95fef67ac1c8d42b991047c19aff849ab137e8efd7c7cec3333991d192e11",
+          "list_kitchen_tickets": "071a5510142bd3cab2cfe31447f541a8ed49fe1be2ef717d6d9313fd6475a8fb",
+          "get_kitchen_ticket": "13d1c751a9eda1b54c68f321709b270546a7dce57fb9dc9f2746c6aff878389a",
+          "update_kitchen_ticket": "f98177c6138cb57e0926ca60624af6464fc08dccd545d6a45ecb851fd1527545",
+          "list_kitchen_stations": "7c26a7d6d3c7268948de54b173480d022f1f4e622e8b0c05d5e4c273ae988776",
+          "list_menu_items": "4f14cd4fdf283f902aeffb9399aa20d36ea7802bab1187aaad2593c788c52f09",
+          "kitchen_flow_summary": "34dbac67fac62728214ce949d03ed0aca68f5413d821456d6ea5e87ade458eb6",
+          "list_bank_accounts": "2ba61406dcad1b11557f5602826ab6a4f502f66911ab3d3e91f7ccc291ae4a79",
+          "get_bank_account": "9834eef0ec6425719b4da656694b51dfef5a30dba8625a6e267234c659678750",
+          "list_transactions": "9648dcdeb8f641505a0d961d5f1a5e04714ee3f8e5a395749e9e87fbfc72428e",
+          "categorize_transaction": "043307c3502a6c89f9853935521f679bbf2e003b2008b13a3ed06f0f1f37b848",
+          "match_transaction_to_invoice": "b6e5be7c63265d0e690dd3d01e59b34360f18410da8c90d997c722d10610417d",
+          "get_modelo_303_summary": "304fa86b5f42ce094c7a284bdc008b380faf20eaa4655dd7d9ff92e67bc0eba8",
+          "get_modelo_130_summary": "607d90258f321b88dfa796efe81610b05e97fb0141b9921e95452e0a0ff1ad03",
+          "get_modelo_390_summary": "95e5e99cc234fa5f14655cfc99e56e9a9ff60ea6b417989bc7ec077dc6ce44b8",
+          "get_modelo_347_summary": "616e25c20629abc179fae8b4e9a0b624dab0030ecda3d7c241137943b10fc03e",
+          "verifactu_status": "57c58d9e1a84ff1ceb76ed1c3c718924084aab94670fc69a56b69d5bd035eeec",
+          "verifactu_resubmit": "c632d3db494d204f262b930ce1d1571fcd20e26eac808f57aa4c43771f4de184",
+          "list_time_entries": "c9a6e32af5b7b2666d923d5a90429a889854cad4c644fd338c269479c77b6280",
+          "get_time_entry": "ae1d1be8a382b1142a8c8396cd25dcaed1fedface5a7092630bab76f4122f995",
+          "create_time_entry": "f0fb84162eba8009b0a5787bde6ab3a2897c2255ea70507cfc8a5fb86056324f",
+          "update_time_entry": "4b278f0992c5c5b750f3980ec4d3ff1adbc0972ce4ab46575eba6b0afa6f6406",
+          "delete_time_entry": "336d7fa961ec751dd772a2fdc794a5e61e50f73adc9a3a313059bb46c607a921",
+          "get_time_summary": "6858e8617cf83a37ceb840e971bba30526a5dd4567a5a8035d5caf6f46698407",
+          "list_recurring_invoices": "4906bdefd5f41a7514f2197ff24a1f7f14565f53f5b5ca76d5728096dbfd2214",
+          "get_recurring_invoice": "aa702aebec7539df84a57538fb486006a3e2607f5572a7bd848e1e9abbe9025d",
+          "create_recurring_invoice": "79897efe4a989e6920d4eba3a02183b5250321aa9417677eee862ad0899269a3",
+          "update_recurring_invoice": "413a2a5e5ce26f261bb4f7288eef62a4c4ef6913ecd7527cc43fdd2348235bf1",
+          "pause_recurring_invoice": "293cb0d6b0ecfcb831c55a8fac7ea61fbae75072a9a2e42b9bbc6bb003d5f364",
+          "resume_recurring_invoice": "ed2cf015917c362b148920dd34b6897d38e13821cc701dadf26aea80e37a39de",
+          "delete_recurring_invoice": "f91f0b88be35e1f0bd6d27eb3f643b8204888fce3860d859b79801df45ca743d",
+          "run_recurring_now": "b7f3d5c6287d0e9c91bf5ddbc5367fbf418f12abc67c4c3f9f40718e844d4dd1",
+          "list_team_members": "ec3b18652acccc196b32c7681269ce2f2ec2aa69553de6748cba9d1fc3b3eb12",
+          "invite_team_member": "56b42ce10a2a50fe9a79f9048497a944dfbe1661a78fcb3325fc4ef00fbef183",
+          "update_team_member_role": "02c9c0c70c04e10e446cdf41f53fbadbf121420d6843bf07fc4b02066c4ce76f",
+          "remove_team_member": "a26030e776f1c413abbb205670448eea0e18af09519ee3c49e8240279b129324",
+          "gestoria_template_create": "d76bc139412bc38eee1060e166e917921fa8031d4d869722f8601ad409a388ab",
+          "frihet_gl_entry_approve": "77ad112532ba30febf35b346948a26c555e0dd3e83eddb8eec50a498ef9dd9e6",
+          "frihet_gl_entry_reject": "29b9cfe42e1c80ad0b28bc023b17706b9f114da40d8364c8d725c906c44c2719",
+          "frihet_gl_entry_audit_log": "dae0286d4f1f13cb8994ed9381f9938690df66b9ba4a09641c9f1c6ab66a02ce",
+          "frihet_portal_domain_add": "11a8331e942d69d451531ddc028a07771579c447501e5f726c67a1976ed5aa64",
+          "frihet_portal_domain_verify": "fb3097bf27b559c509d774bee5c3c46c6a88e0d2650dd1c7a8fb294410051c71",
+          "frihet_portal_domain_remove": "39fd7c590906ba2eb24ae989981e848df365ae481079dec992b39f8413004e2e",
+          "frihet_portal_onboard_link_generate": "84073966d668258b1d271c95efcce10e8d77762e6492fd722e5809fdc59e83ac",
+          "frihet_tax_id_vies_lookup": "c7478976c094e573b9eb02bd6e06183a0cb6540912c8d9d7a65c342d86b52d0f",
+          "frihet_bank_rules_list": "1b51088171e64ee03eed2b7aa66dfd705cb8798db4f66d2d9dd511db9463035b",
+          "frihet_bank_rule_create": "75feca9e5a29a8586c3f047a0ac226c2b17f20365741b0c252f109bab607a895",
+          "leave_request_create": "8ca0c3501819849a5a502c0c645a47ffce6d472c34030842488016196637d99d",
+          "leave_approve": "d4d63f94fdd5efbd5c8fe92a55c6aec4b6fd128fb39d82ae7d42ab2cd4442319",
+          "leave_reject": "5091d27ff50407fa82b2d49eddbdee3e4bdf2086a0d826de54140cb4a66058ed",
+          "leave_cancel": "054b773ab9bef5ff7140a391a72c14dfeb8b4b160f5dce001dc81ffd53ca12d1",
+          "leave_list": "425b880eeba92a40bf704a9deb4a776d6c45facf9b64309a0f2f287a1205520f",
+          "attendance_clock_in": "ff7a78c6fec4e60c5bbf7c04d2e1f544dac103dcb72c09ec28da80138f98add4",
+          "attendance_clock_out": "e0d8177d90fb228ec920f1a047ffef18badd41e3adc08edaecd9da5625d2cde9",
+          "overtime_report": "1908083020020dd28ea1e88d8ff23332fe88e25cae1db27490e4cf3fadf36949",
+          "anomaly_list": "c2e8d781a819e6ac4679e0ab172cc88996c91f02edd1a54a10461f8d772ded3a",
+          "payroll_export": "5affdb8fd5881af78629896473c48bda6457be8f8d5c0e7b84265cf5c959d8a7",
+          "payroll_checklist": "83d4016a22a505464cdc40fae2322e35bff2576be6ee84d0b93cf6cb0891a541",
+          "permissions_matrix": "da9691edb199eb9e2c613930932fff76a27c703f971a02f0b918821c2e6c7a1e",
+          "permissions_me": "3a01487661119096f8f78e0f2dfecc88f1ce14feb2b539b73ed14230cf31dcf2",
+          "period_close_status": "8b52302237138b114659867396e6b60e4c0a787ae10a136c451b6cbfb6a326ef",
+          "global_search": "e8355cc2ecf46bb3c10560cfb3ba083dcd5a615b689fd6b843bc2367d6a605d9",
+          "frihet_modelo_303_summary": "662832f1724a2ed4171a2408bbcecca02b48096416dd71ec72fdf025a2c1c59b",
+          "frihet_modelo_130_summary": "85e275597f548322b13bf27e09cbddd380f7d1a65e3c6568852ab5e387cf7bec",
+          "frihet_modelo_390_summary": "65d9af93fb97010c86524610ba4239e0ad689da373f88776b1b733247ee16341",
+          "frihet_modelo_347_summary": "57234f51d91fb485b5c71e5a8dd79e976efdd37b16f56183d72ceb7a9e51ca53"
+        }
       }
     },
     "claude_grouped_remote": {
       "toolCount": 132,
+      "initialize": {
+        "bytes": 2692,
+        "sha256": "c64b9854a3d09e003f745f70e22c10b3ab960c473963ff008ad61ea05553938c"
+      },
+      "resourcesList": {
+        "bytes": 443,
+        "sha256": "3053e705af88f33cda09f8c963f77681838b0ca99491393d3310f2c1c781ecfc"
+      },
+      "promptsList": {
+        "bytes": 667,
+        "sha256": "85f4e8355251c95cced4b8e668b4b68a677867041eaa3109bd12e4e278695fdf"
+      },
       "toolsList": {
         "bytes": 292469,
         "sha256": "3a4956ced04d501d75f698c1aa34f485bff4d81d9f78b67e0e07e2e5575b5bd3"
@@ -187,11 +378,151 @@
               "sha256": "b6e5be7c63265d0e690dd3d01e59b34360f18410da8c90d997c722d10610417d"
             }
           }
-        ]
+        ],
+        "describeTools": {
+          "list_tool_groups": "e84b40a9c310611e3ef13f798dac24cda056f214ef62d77d961e4f7447704f67",
+          "search_tools": "1487be83d8231d03a9477896ea111057b0ca450cc143c24ac888fafd25108758",
+          "describe_tool": "d8e33a3f7472d379dbd0cd0805925c87fc7e98c7b22aedf647c24b28da678b25",
+          "get_business_context": "f85113944a0114af2704b5461c3e0fd4a2704408d765ee03c146f21353319f74",
+          "get_monthly_summary": "9dde4f3293d898c8c76bda18cba73d06f3d3db460378982e81fe8236ef4115d5",
+          "get_quarterly_taxes": "fbf8c80e76d9b093749defb228480e2ec4f3ff5f2171ff3068948e9b1928e931",
+          "duplicate_invoice": "1c73098c14d78c94a945ec5df48ab82a43a1923b91309d055a7a32471880995c",
+          "list_invoices": "999dec77b1cb699c63b2a39bfc51b236bfee6e24261f0fd79007d6762fac5c4d",
+          "get_invoice": "01ff76c4b414b193911bc70e2a0121d7a161a9f5ad3f10b8d5d2fafeed345781",
+          "create_invoice": "afc0a67ee6e2f5728b074f64486557a386af5ae5458619cc49c36920bc5f5ce9",
+          "update_invoice": "883785fcb324f599d2c930f759de2835dfbe7577e5568e387a18aa42ef8d36e7",
+          "delete_invoice": "9e371ebd72d2d8920aae699a31f43a2be53556662691415be5b5fc97513e0307",
+          "search_invoices": "e4b063d591b475ae7eb46487ac1fbe1dbf6fae831ecbacf1b5bdb996a510ebc3",
+          "send_invoice": "734cf567933319dcdc91b98d88c80691989dc865f0d5ad3ec6bc74a403cd9874",
+          "mark_invoice_paid": "7ade76576e70486dc31d0111e53e45944d91970cc46736441c873e64a5f62e88",
+          "create_credit_note": "aee6df35fdae48556222df9232847456137e4c690958ce299735495a69a4898a",
+          "apply_late_fee": "a1043c1de83be5e5e82585ada4d6163ba805257c4c846f91acfae1d1ae6e2319",
+          "list_expenses": "7d2a4ecef8f778882d271823fb5be7a726d69e2501a38b8cc967afb3faa37b90",
+          "get_expense": "aa95dcb4e3df7a0e8ca26656daefcbd1a030d5baf2cd69211f751034f4064bd3",
+          "create_expense": "fea63d5c0118ae7af88422a69f666ce49d6826c68e8e6649da0667c4e8522629",
+          "update_expense": "eb908fdd04df540851f072b2e4bcbf1325dedaf15c63b51f3c535f5c3d4f167c",
+          "list_clients": "e5dc537508f4dc50a2e42fcb5430115a12bf3065e81bebfbcf2f5264b3c46863",
+          "get_client": "d9444b9f9e842aee8d9ecb9d2c78cbdae0ecfa5f5b2b3a705ef28f7423af4814",
+          "create_client": "f40da969a594e893e64c7f6b164bbf3c16b13fe1b9b53e2b340f73753906147f",
+          "update_client": "ba008578d634b7732445812ab4b6d5d172e000284e1d5b9c57867eafd0f73ac0",
+          "list_client_contacts": "0d97fe1206be29db61cf5d82678a0396f3eac72cc2a7985eecb2c125d92fb3d4",
+          "create_client_contact": "991f113ac4933cc17820c265fcd73a86490c0bc9b8275641574ebf7e627b4f4b",
+          "delete_client_contact": "9cf46c3c6adf2f266ba6f487a3ba5281209269b0e6878fcb1c86867608ee797e",
+          "list_client_activities": "ba3681dede44d174d6ff4cf5d266b03dcb10b846344fb58663c4200e37f15966",
+          "log_client_activity": "a6182aa0177bd9a7898ebe164fd9f8ccffa96b171fe495fbe2a3483b7be9d21d",
+          "list_client_notes": "1dc9ef39c0902f96e3273e16cfd8d4a30400b9be8bd18c9647d6b914bfc30845",
+          "create_client_note": "4853abdd41b589ef92bed55922f1944748e1eb8fd31acfad82293b0b28ab22b0",
+          "delete_client_note": "9175dc6cf4edd67da167aee2086effb461df13b10d553057882a1e763f3d7c3f",
+          "list_products": "970ff75c53bb57a85e63be31ecf76e54c93bc67cfe969501e870a7c160e4ce12",
+          "get_product": "be3a4cde75279940ff047b37026a17addb88aeea0bd808e22fd9edf5b7150e61",
+          "create_product": "441cdc80573f5c62039496aaea611aeadeb82446cf908d851638999460429367",
+          "update_product": "f12493d246864317189402e3e9e8301ba5d6f5729a67f54e6d746bcf0eb87020",
+          "delete_product": "f13fefa78f83607d97182a244c6c0ef515ccbcfe5ea9ff18668ccd3d4026ed92",
+          "list_quotes": "3a176e758d3685eed0e27c2fe59f794721b4fbaca6bb2f93a2343526f9533ce5",
+          "get_quote": "bd493636c1b5049a457cbe73c6b060c1554a8f282521e218433a94b83198d480",
+          "create_quote": "bed95fd4a8fd8938ee58c75d77a94c5608f17bc056f97957790edd9f766983ce",
+          "update_quote": "2c9773f9cebf06fc994aa55503b711bf94925cbc51af20a014683f6ef66e3794",
+          "delete_quote": "c322b8e6e3a0a6972ebe5daa227d54152f4319278a9e60a4ce7fe6ca46d23941",
+          "list_vendors": "c354e7d4bc5ae1e3a757f481c4fb4d0bb5c6c7769c1a0da9ea146134ab9b09d1",
+          "get_vendor": "32af6bb15eb60a4ec774b2a8f165624f95bbbf14238447f845fa16d5718f55c5",
+          "create_vendor": "940b3c2713dd69e8153998f2bf210111befaddc08c48509089ea9297e4dd70bb",
+          "update_vendor": "989d2c753a09f48b4f493bd51c106869dcc96e4b1fbe71c4bde20af4aba4b9c9",
+          "delete_vendor": "f813a923dd6c840fd3f05180b754e13dd25c58f8f3a255f417370168576483ab",
+          "list_webhooks": "e97198f9155ec933c01ce6f3ad6fd42215b6181556d7b7fad779706787592ffe",
+          "get_webhook": "9e291d3bd2240ca1b6306bb20e50104164a3ba95f9a2883bf0376d7746327f66",
+          "create_webhook": "ba71589c6727092bd6a40d69e40996e3241c5c26868d69696587b58a5d39c92f",
+          "update_webhook": "30e30f4ba76339740eecee15896b1acd65d662175d2891ba18b11481be467ad3",
+          "delete_webhook": "00eed38b6c72c0688d0813ff59e5805055d07be2e344ab7e68c9711b12ab0371",
+          "test_webhook": "324040fbee76519e7c4217a1dac94f6551d96a0bb0113715f66727f3ebc40236",
+          "list_deposits": "4b23a4ae6fd3673da2915639c9a02cf96c65d64050cb085d32d4d7c9d659e8d3",
+          "get_deposit": "84ff83db792e2205b0416f41e24a5354be67b1c0a62b8288aad8534a847331ed",
+          "create_deposit": "4218138ff6add968ddf55d92558d5a2fc152c8779f0a1814a63cd7f1502f30d9",
+          "update_deposit": "bac3eed8932810a863135a09b7addc0989c357f81e12359a4b511438c9e41a11",
+          "delete_deposit": "eddc4431198c2d1f3790036cc0249daa21f53d2ee9dccf6321aa7e8545922ed2",
+          "apply_deposit": "349c6caaddd2e8edd543ae3d6b35335d1d47cb41a220e50b7caf7253a2bc9b76",
+          "refund_deposit": "ef12e3f1d39b4ad6d6c6ba069f041eaf136c1b174963ae2d7f87b0a5142f199a",
+          "list_reservations": "50aac949a53fa83055d39c323006a34823c211b76083aa5e5384bd3b6ee756bb",
+          "get_reservation": "81e90a0e311169a7ef2b8a63a04610d9168261c3c3ba61cb1dc2adc160e28b50",
+          "list_properties": "94ac0fdf909685dc7152773db1351bfad8c5f340e0d4c945a07ae7158b92756b",
+          "list_terminals": "a413996bba20693f7e61d9e5907e83a8053d03f782056e6331a96d80cc30df1f",
+          "get_sale": "8ea0abbe27956aedb4aed1bf8f982ec7699d2fa4167e6b27be02a9f3549907c7",
+          "list_sales": "f2e95fef67ac1c8d42b991047c19aff849ab137e8efd7c7cec3333991d192e11",
+          "list_kitchen_tickets": "071a5510142bd3cab2cfe31447f541a8ed49fe1be2ef717d6d9313fd6475a8fb",
+          "get_kitchen_ticket": "13d1c751a9eda1b54c68f321709b270546a7dce57fb9dc9f2746c6aff878389a",
+          "update_kitchen_ticket": "f98177c6138cb57e0926ca60624af6464fc08dccd545d6a45ecb851fd1527545",
+          "list_kitchen_stations": "7c26a7d6d3c7268948de54b173480d022f1f4e622e8b0c05d5e4c273ae988776",
+          "list_menu_items": "4f14cd4fdf283f902aeffb9399aa20d36ea7802bab1187aaad2593c788c52f09",
+          "kitchen_flow_summary": "34dbac67fac62728214ce949d03ed0aca68f5413d821456d6ea5e87ade458eb6",
+          "list_bank_accounts": "2ba61406dcad1b11557f5602826ab6a4f502f66911ab3d3e91f7ccc291ae4a79",
+          "get_bank_account": "9834eef0ec6425719b4da656694b51dfef5a30dba8625a6e267234c659678750",
+          "list_transactions": "9648dcdeb8f641505a0d961d5f1a5e04714ee3f8e5a395749e9e87fbfc72428e",
+          "categorize_transaction": "043307c3502a6c89f9853935521f679bbf2e003b2008b13a3ed06f0f1f37b848",
+          "match_transaction_to_invoice": "b6e5be7c63265d0e690dd3d01e59b34360f18410da8c90d997c722d10610417d",
+          "get_modelo_303_summary": "304fa86b5f42ce094c7a284bdc008b380faf20eaa4655dd7d9ff92e67bc0eba8",
+          "get_modelo_130_summary": "607d90258f321b88dfa796efe81610b05e97fb0141b9921e95452e0a0ff1ad03",
+          "get_modelo_390_summary": "95e5e99cc234fa5f14655cfc99e56e9a9ff60ea6b417989bc7ec077dc6ce44b8",
+          "get_modelo_347_summary": "616e25c20629abc179fae8b4e9a0b624dab0030ecda3d7c241137943b10fc03e",
+          "verifactu_status": "57c58d9e1a84ff1ceb76ed1c3c718924084aab94670fc69a56b69d5bd035eeec",
+          "verifactu_resubmit": "c632d3db494d204f262b930ce1d1571fcd20e26eac808f57aa4c43771f4de184",
+          "list_time_entries": "c9a6e32af5b7b2666d923d5a90429a889854cad4c644fd338c269479c77b6280",
+          "get_time_entry": "ae1d1be8a382b1142a8c8396cd25dcaed1fedface5a7092630bab76f4122f995",
+          "create_time_entry": "f0fb84162eba8009b0a5787bde6ab3a2897c2255ea70507cfc8a5fb86056324f",
+          "update_time_entry": "4b278f0992c5c5b750f3980ec4d3ff1adbc0972ce4ab46575eba6b0afa6f6406",
+          "delete_time_entry": "336d7fa961ec751dd772a2fdc794a5e61e50f73adc9a3a313059bb46c607a921",
+          "get_time_summary": "6858e8617cf83a37ceb840e971bba30526a5dd4567a5a8035d5caf6f46698407",
+          "list_recurring_invoices": "4906bdefd5f41a7514f2197ff24a1f7f14565f53f5b5ca76d5728096dbfd2214",
+          "get_recurring_invoice": "aa702aebec7539df84a57538fb486006a3e2607f5572a7bd848e1e9abbe9025d",
+          "create_recurring_invoice": "79897efe4a989e6920d4eba3a02183b5250321aa9417677eee862ad0899269a3",
+          "update_recurring_invoice": "413a2a5e5ce26f261bb4f7288eef62a4c4ef6913ecd7527cc43fdd2348235bf1",
+          "pause_recurring_invoice": "293cb0d6b0ecfcb831c55a8fac7ea61fbae75072a9a2e42b9bbc6bb003d5f364",
+          "resume_recurring_invoice": "ed2cf015917c362b148920dd34b6897d38e13821cc701dadf26aea80e37a39de",
+          "delete_recurring_invoice": "f91f0b88be35e1f0bd6d27eb3f643b8204888fce3860d859b79801df45ca743d",
+          "run_recurring_now": "b7f3d5c6287d0e9c91bf5ddbc5367fbf418f12abc67c4c3f9f40718e844d4dd1",
+          "list_team_members": "ec3b18652acccc196b32c7681269ce2f2ec2aa69553de6748cba9d1fc3b3eb12",
+          "invite_team_member": "56b42ce10a2a50fe9a79f9048497a944dfbe1661a78fcb3325fc4ef00fbef183",
+          "update_team_member_role": "02c9c0c70c04e10e446cdf41f53fbadbf121420d6843bf07fc4b02066c4ce76f",
+          "remove_team_member": "a26030e776f1c413abbb205670448eea0e18af09519ee3c49e8240279b129324",
+          "gestoria_template_create": "d76bc139412bc38eee1060e166e917921fa8031d4d869722f8601ad409a388ab",
+          "frihet_gl_entry_approve": "77ad112532ba30febf35b346948a26c555e0dd3e83eddb8eec50a498ef9dd9e6",
+          "frihet_gl_entry_reject": "29b9cfe42e1c80ad0b28bc023b17706b9f114da40d8364c8d725c906c44c2719",
+          "frihet_gl_entry_audit_log": "dae0286d4f1f13cb8994ed9381f9938690df66b9ba4a09641c9f1c6ab66a02ce",
+          "frihet_portal_domain_add": "11a8331e942d69d451531ddc028a07771579c447501e5f726c67a1976ed5aa64",
+          "frihet_portal_domain_verify": "fb3097bf27b559c509d774bee5c3c46c6a88e0d2650dd1c7a8fb294410051c71",
+          "frihet_portal_domain_remove": "39fd7c590906ba2eb24ae989981e848df365ae481079dec992b39f8413004e2e",
+          "frihet_portal_onboard_link_generate": "84073966d668258b1d271c95efcce10e8d77762e6492fd722e5809fdc59e83ac",
+          "frihet_tax_id_vies_lookup": "c7478976c094e573b9eb02bd6e06183a0cb6540912c8d9d7a65c342d86b52d0f",
+          "frihet_bank_rules_list": "1b51088171e64ee03eed2b7aa66dfd705cb8798db4f66d2d9dd511db9463035b",
+          "frihet_bank_rule_create": "75feca9e5a29a8586c3f047a0ac226c2b17f20365741b0c252f109bab607a895",
+          "leave_request_create": "8ca0c3501819849a5a502c0c645a47ffce6d472c34030842488016196637d99d",
+          "leave_approve": "d4d63f94fdd5efbd5c8fe92a55c6aec4b6fd128fb39d82ae7d42ab2cd4442319",
+          "leave_reject": "5091d27ff50407fa82b2d49eddbdee3e4bdf2086a0d826de54140cb4a66058ed",
+          "leave_cancel": "054b773ab9bef5ff7140a391a72c14dfeb8b4b160f5dce001dc81ffd53ca12d1",
+          "leave_list": "425b880eeba92a40bf704a9deb4a776d6c45facf9b64309a0f2f287a1205520f",
+          "attendance_clock_in": "ff7a78c6fec4e60c5bbf7c04d2e1f544dac103dcb72c09ec28da80138f98add4",
+          "attendance_clock_out": "e0d8177d90fb228ec920f1a047ffef18badd41e3adc08edaecd9da5625d2cde9",
+          "overtime_report": "1908083020020dd28ea1e88d8ff23332fe88e25cae1db27490e4cf3fadf36949",
+          "anomaly_list": "c2e8d781a819e6ac4679e0ab172cc88996c91f02edd1a54a10461f8d772ded3a",
+          "payroll_export": "5affdb8fd5881af78629896473c48bda6457be8f8d5c0e7b84265cf5c959d8a7",
+          "payroll_checklist": "83d4016a22a505464cdc40fae2322e35bff2576be6ee84d0b93cf6cb0891a541",
+          "permissions_matrix": "da9691edb199eb9e2c613930932fff76a27c703f971a02f0b918821c2e6c7a1e",
+          "permissions_me": "3a01487661119096f8f78e0f2dfecc88f1ce14feb2b539b73ed14230cf31dcf2",
+          "period_close_status": "8b52302237138b114659867396e6b60e4c0a787ae10a136c451b6cbfb6a326ef",
+          "global_search": "e8355cc2ecf46bb3c10560cfb3ba083dcd5a615b689fd6b843bc2367d6a605d9",
+          "frihet_modelo_303_summary": "662832f1724a2ed4171a2408bbcecca02b48096416dd71ec72fdf025a2c1c59b",
+          "frihet_modelo_130_summary": "85e275597f548322b13bf27e09cbddd380f7d1a65e3c6568852ab5e387cf7bec",
+          "frihet_modelo_390_summary": "65d9af93fb97010c86524610ba4239e0ad689da373f88776b1b733247ee16341",
+          "frihet_modelo_347_summary": "57234f51d91fb485b5c71e5a8dd79e976efdd37b16f56183d72ceb7a9e51ca53"
+        }
       }
     },
     "google_full": {
       "toolCount": 18,
+      "initialize": {
+        "bytes": 661,
+        "sha256": "25a1322ae30926379c053ded57a1162406a26f185712345b762b08a13e4dc32d"
+      },
+      "resourcesList": "absent",
+      "promptsList": "absent",
       "toolsList": {
         "bytes": 46192,
         "sha256": "fc05531ff5b02368c30c9aaae3ac0f977fb3af55b61662a123daf52ac360899c"
@@ -199,6 +530,12 @@
     },
     "google_grouped": {
       "toolCount": 21,
+      "initialize": {
+        "bytes": 661,
+        "sha256": "25a1322ae30926379c053ded57a1162406a26f185712345b762b08a13e4dc32d"
+      },
+      "resourcesList": "absent",
+      "promptsList": "absent",
       "toolsList": {
         "bytes": 45067,
         "sha256": "ed4ca86c7585399f224b8b5fdff0566dcef4be9e4aa97d26c16b253ede0dba8a"
@@ -274,11 +611,40 @@
               "sha256": "3267362a73284fbfba6570733470e1abcac174763b0abd05b0fc37605c3145b4"
             }
           }
-        ]
+        ],
+        "describeTools": {
+          "list_tool_groups": "e84b40a9c310611e3ef13f798dac24cda056f214ef62d77d961e4f7447704f67",
+          "search_tools": "d990e96432cc62d188cc199248ff7464f867289c3cd649387fd460cc63046bf6",
+          "describe_tool": "d8e33a3f7472d379dbd0cd0805925c87fc7e98c7b22aedf647c24b28da678b25",
+          "get_business_context": "5972b339d0b0064d4520bd5f9c073dc3806cc5fa887e820695e7e7326da54c2d",
+          "get_monthly_summary": "7440e9bd746a5276c8a0a214c876249dbd59f3b30b465858654198277bfa6fa6",
+          "get_quarterly_taxes": "eb6c7c83760370d88e52bc991e1dccae0ce2899bce576a2da0b5551938cd5c0b",
+          "list_invoices": "3267362a73284fbfba6570733470e1abcac174763b0abd05b0fc37605c3145b4",
+          "get_invoice": "d9e20f245670184f4f091641f01ca97891dc83a0113a42067e0dda70e2c9b6e1",
+          "create_invoice": "a44a23bac12842cb2e20434672e818623450dadd4db678daae0487bf671bac17",
+          "search_invoices": "a5b324dd27b33c79c6df5cb127375a2b1a84288084fa38cc1acc5c57cd1a2c7d",
+          "list_expenses": "1fceb8c3a7980c8158a478184a8ada6a16ce22de0d5a757b388d341a3fa5cec8",
+          "get_expense": "7bcf90ada84c7da2a1296b8d432c9c7f2c83707dc7112b4fe45ab9eea7b27c94",
+          "create_expense": "d218ab37c976e0e6c1cc9746a71babf233bb265acda3e47e4e84947a75f3fb63",
+          "list_clients": "0bec1bfbf3d076187dfccd0cf90478642a6d4e85ee3f4396b85eb0d5a739192b",
+          "get_client": "5336925825e83cd7f36c7bde9f9d67b7528758cf1783b625e3409f8b7bf57798",
+          "create_client": "1bbb06400ced04ee4a4d6831cb981a2ee281db5a85b890c596400868524a19ea",
+          "list_products": "fe454aaeb8a7f1957b119f376a7740e02af7f53c078cd90e20733035d1ac909c",
+          "get_product": "7b1f67612b8dfd95c66cb7f5f25c56b7daa30985fd6a43c5d0507e17edfabac7",
+          "list_quotes": "be8d6381a92c7db6ad6fbd6f9326773f55bbaa2a404491dd9947c0160781fe39",
+          "get_quote": "0004f919c08c5635e22d58c43d4b08397ffb30f770fb1c05241469e5a60572b1",
+          "create_quote": "a4976f5dc905f0eaa582663c05e2a97a78202cb74b10ac2d37a5dd8fed4cbf96"
+        }
       }
     },
     "muse_full": {
       "toolCount": 18,
+      "initialize": {
+        "bytes": 603,
+        "sha256": "b79d1c5fe0e69551a460b4c66707ba91c7f9d8e39fd425636f1433c17434b914"
+      },
+      "resourcesList": "absent",
+      "promptsList": "absent",
       "toolsList": {
         "bytes": 46168,
         "sha256": "0e4435e331bc1e711251c6362e400b3046d76b1b24c801c07d95400355d5f00a"
@@ -286,6 +652,12 @@
     },
     "muse_grouped": {
       "toolCount": 21,
+      "initialize": {
+        "bytes": 603,
+        "sha256": "b79d1c5fe0e69551a460b4c66707ba91c7f9d8e39fd425636f1433c17434b914"
+      },
+      "resourcesList": "absent",
+      "promptsList": "absent",
       "toolsList": {
         "bytes": 45067,
         "sha256": "ed4ca86c7585399f224b8b5fdff0566dcef4be9e4aa97d26c16b253ede0dba8a"
@@ -361,7 +733,30 @@
               "sha256": "3267362a73284fbfba6570733470e1abcac174763b0abd05b0fc37605c3145b4"
             }
           }
-        ]
+        ],
+        "describeTools": {
+          "list_tool_groups": "e84b40a9c310611e3ef13f798dac24cda056f214ef62d77d961e4f7447704f67",
+          "search_tools": "d990e96432cc62d188cc199248ff7464f867289c3cd649387fd460cc63046bf6",
+          "describe_tool": "d8e33a3f7472d379dbd0cd0805925c87fc7e98c7b22aedf647c24b28da678b25",
+          "get_business_context": "5972b339d0b0064d4520bd5f9c073dc3806cc5fa887e820695e7e7326da54c2d",
+          "get_monthly_summary": "7440e9bd746a5276c8a0a214c876249dbd59f3b30b465858654198277bfa6fa6",
+          "get_quarterly_taxes": "eb6c7c83760370d88e52bc991e1dccae0ce2899bce576a2da0b5551938cd5c0b",
+          "list_invoices": "3267362a73284fbfba6570733470e1abcac174763b0abd05b0fc37605c3145b4",
+          "get_invoice": "d9e20f245670184f4f091641f01ca97891dc83a0113a42067e0dda70e2c9b6e1",
+          "create_invoice": "a6e3398336b34277bc39e9eefadcc3daf403d4be4c178604331c288dc7e38f20",
+          "search_invoices": "a5b324dd27b33c79c6df5cb127375a2b1a84288084fa38cc1acc5c57cd1a2c7d",
+          "list_expenses": "1fceb8c3a7980c8158a478184a8ada6a16ce22de0d5a757b388d341a3fa5cec8",
+          "get_expense": "7bcf90ada84c7da2a1296b8d432c9c7f2c83707dc7112b4fe45ab9eea7b27c94",
+          "create_expense": "d218ab37c976e0e6c1cc9746a71babf233bb265acda3e47e4e84947a75f3fb63",
+          "list_clients": "0bec1bfbf3d076187dfccd0cf90478642a6d4e85ee3f4396b85eb0d5a739192b",
+          "get_client": "5336925825e83cd7f36c7bde9f9d67b7528758cf1783b625e3409f8b7bf57798",
+          "create_client": "1bbb06400ced04ee4a4d6831cb981a2ee281db5a85b890c596400868524a19ea",
+          "list_products": "fe454aaeb8a7f1957b119f376a7740e02af7f53c078cd90e20733035d1ac909c",
+          "get_product": "7b1f67612b8dfd95c66cb7f5f25c56b7daa30985fd6a43c5d0507e17edfabac7",
+          "list_quotes": "be8d6381a92c7db6ad6fbd6f9326773f55bbaa2a404491dd9947c0160781fe39",
+          "get_quote": "0004f919c08c5635e22d58c43d4b08397ffb30f770fb1c05241469e5a60572b1",
+          "create_quote": "4dca77a73ad2e9d55ca990896c443ec17c1e5f1ea8fabf77a0454ba73ded45e5"
+        }
       }
     }
   }

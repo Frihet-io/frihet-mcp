@@ -4,7 +4,8 @@
     "bytes": "UTF-8 bytes of compact JSON (JSON.stringify) of the MCP result object as returned to the client",
     "tokens": "estimated as ceil(bytes/4); tokenizer-agnostic approximation, real counts vary ±25%",
     "transport": "in-memory MCP client/server (no network, no ERP API calls)",
-    "typicalTask": "search_tools(query, limit 5) + describe_tool(top hit) result bytes"
+    "typicalTask": "search_tools(query, limit 5) + describe_tool(top hit) result bytes",
+    "remoteSurfaces": "composed in-process with the root SDK and zod, not with the Worker's installed copies or transport"
   },
   "surfaces": [
     {

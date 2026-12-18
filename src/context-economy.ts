@@ -3,14 +3,13 @@
  *
  * Every byte of tools/list is paid by the agent on every session, before any
  * work starts. The SDK serialises Zod schemas with a few constructs that carry
- * no constraint at all, so this projection drops exactly those and nothing
- * else:
+ * no constraint at all, so this projection drops the following:
  *
  *   1. `$schema: "http://json-schema.org/draft-07/schema#"` on each input and
- *      output schema root. MCP 2025-11-25 defines a default dialect, and the
- *      catalogue only uses keywords that read the same in draft-07 and 2020-12
- *      (a ratchet test fails if a draft-dependent keyword such as `$ref`,
- *      `definitions` or array-form `items` ever appears).
+ *      output schema root. MCP 2025-11-25 defines a default dialect. A ratchet
+ *      test fails if a keyword in DRAFT_DEPENDENT_KEYWORDS or array-form
+ *      `items` appears in tools/list of the three general compositions it walks
+ *      (full stdio, grouped Worker, MCP Apps).
  *   2. `minimum: -Number.MAX_SAFE_INTEGER` / `maximum: Number.MAX_SAFE_INTEGER`,
  *      which Zod emits for every `.int()`. JSON numbers past 2^53 cannot be
  *      represented by the clients anyway, the server still validates the exact
@@ -23,16 +22,18 @@
  *   5. `propertyNames: { type: "string" }` — JSON object keys are always
  *      strings, so the constraint can never fail (Zod emits it for every
  *      `z.record(z.string(), …)`). Any other propertyNames schema is kept.
- *   (5 is validator-identical; the differential Ajv test in
- *   context-economy.test.ts runs every real tool schema before vs after.
+ *   (For 5, the differential test in context-economy.test.ts compares verdicts
+ *   before vs after with the SDK's Ajv validator (draft-07 only; no 2020-12
+ *   run) on probe instances for the tools of registerAllTools, not the grouped
+ *   meta-tools or MCP Apps tools.
  *   `type: "string"` beside an all-string `enum` is deliberately KEPT: some
  *   schema -> function-declaration bridges require `type` next to `enum`.)
  *
  * Tool names, descriptions, required/optional fields, enums, annotations and
  * `_meta` are untouched, and so are the handlers (call-time validation still
- * runs on the registered Zod schemas). The reviewed OpenAI and Claude profiles
- * are frozen descriptor contracts, so server-composition installs this only on
- * the general surfaces (full stdio and the grouped mcp.frihet.io Worker).
+ * runs on the registered Zod schemas). The OpenAI, Claude, Google and Muse
+ * profiles are frozen descriptor contracts, so server-composition installs this
+ * only when none of those modes is active.
  */
 
 import {
@@ -44,18 +45,19 @@ import {
 const DRAFT_07 = "http://json-schema.org/draft-07/schema#";
 
 /**
- * Keywords whose meaning differs between draft-07 and 2020-12 (or exists in only
- * one of them). Dropping `$schema` is neutral only while none of these reaches
- * the wire; the ratchet test greps the general surfaces for this pattern.
+ * Keywords the ratchet treats as reading differently between draft-07 and
+ * 2020-12 (or existing in only one). A hand-kept list, not proven exhaustive.
+ * DRAFT_DEPENDENT_KEYWORD_PATTERN also matches array-form `items` (a draft-07
+ * tuple); object-form `items` means the same in both and is not matched.
  */
 export const DRAFT_DEPENDENT_KEYWORDS = [
   "$ref", "$defs", "definitions", "dependencies", "additionalItems", "prefixItems",
   "$recursiveRef", "$dynamicRef", "$recursiveAnchor",
   "unevaluatedProperties", "unevaluatedItems", "dependentSchemas", "dependentRequired",
-  "minContains", "maxContains", "$anchor", "$dynamicAnchor", "contentSchema",
+  "minContains", "maxContains", "$anchor", "$dynamicAnchor", "contentSchema", "$id",
 ] as const;
 export const DRAFT_DEPENDENT_KEYWORD_PATTERN = new RegExp(
-  `"(?:${DRAFT_DEPENDENT_KEYWORDS.map((k) => k.replace(/[$]/gu, "\\$&")).join("|")})":`,
+  `"(?:${DRAFT_DEPENDENT_KEYWORDS.map((k) => k.replace(/[$]/gu, "\\$&")).join("|")})":|"items":\\[`,
   "u",
 );
 

@@ -197,7 +197,7 @@ test("compactJsonSchema walks $defs, definitions, dependentSchemas and dependenc
   );
 });
 
-test("draft-keyword ratchet pattern covers every dialect-dependent keyword", () => {
+test("draft-keyword ratchet pattern matches each listed keyword and tuple-form items", () => {
   for (const keyword of [
     "unevaluatedProperties", "dependentSchemas", "dependentRequired", "minContains", "$anchor", "$dynamicAnchor", "contentSchema",
     "$ref", "$defs", "definitions", "dependencies", "additionalItems", "prefixItems", "$recursiveRef", "$dynamicRef",
@@ -207,6 +207,8 @@ test("draft-keyword ratchet pattern covers every dialect-dependent keyword", () 
   }
   // `$` is escaped: "$ref" must not match an unrelated "xref" key, and ordinary keywords stay clean.
   assert.doesNotMatch(JSON.stringify({ xref: {}, type: "object", properties: { minimum: {} }, items: {} }), DRAFT_DEPENDENT_KEYWORD_PATTERN);
+  assert.match(JSON.stringify({ type: "array", items: [{ type: "string" }] }), DRAFT_DEPENDENT_KEYWORD_PATTERN);
+  assert.match(JSON.stringify({ $id: "#anchor" }), DRAFT_DEPENDENT_KEYWORD_PATTERN);
 });
 
 test("installContextEconomyToolsList throws instead of silently not applying after the first registerTool", async () => {
@@ -311,7 +313,7 @@ test("lossless reductions never fire where they would change validation", () => 
   }
 });
 
-test("every real tool: before vs after schemas give identical Ajv verdicts on valid and invalid arguments", async () => {
+test("every registerAllTools tool: before vs after schemas give identical draft-07 Ajv verdicts on probe arguments", async () => {
   const rawServer = new McpServer({ name: "raw", version: "0" });
   registerAllTools(rawServer, noApi);
   const raw = await connect(rawServer);
@@ -346,7 +348,7 @@ test("every real tool: before vs after schemas give identical Ajv verdicts on va
   assert.ok(recordSchemas > 10, `record schemas probed: ${recordSchemas}`);
 });
 
-test("every real tool descriptor differs from the raw SDK output only by neutral removals", async () => {
+test("every registerAllTools descriptor differs from the raw SDK output only by neutral removals", async () => {
   const rawServer = new McpServer({ name: "raw", version: "0" });
   registerAllTools(rawServer, noApi);
   const compactServer = new McpServer({ name: "compact", version: "0" });
@@ -376,7 +378,11 @@ test("every real tool descriptor differs from the raw SDK output only by neutral
 });
 
 test("general surfaces: no DLP-colliding bounds, no dialect boilerplate, no draft-dependent keywords", async () => {
-  for (const composition of [localMcpSurfaceComposition(false, false, false), remoteMcpSurfaceComposition(false, true, false)]) {
+  for (const composition of [
+    localMcpSurfaceComposition(false, false, false),
+    remoteMcpSurfaceComposition(false, true, false),
+    localMcpSurfaceComposition(false, false, false, false, false, { mcpAppsMode: true }),
+  ]) {
     const { client, close } = await surface(composition);
     try {
       const wire = JSON.stringify((await client.listTools()).tools);
@@ -388,9 +394,8 @@ test("general surfaces: no DLP-colliding bounds, no dialect boilerplate, no draf
       assert.match(wire, /"type":"string","enum":\[/u);
       assert.doesNotMatch(wire, /"execution":\{"taskSupport":"forbidden"\}/u);
       // Dropping $schema is only neutral while no keyword reads differently
-      // between draft-07 and 2020-12. Fail loudly if one ever appears.
+      // between draft-07 and 2020-12. Fail if a listed one (or tuple items) appears.
       assert.doesNotMatch(wire, DRAFT_DEPENDENT_KEYWORD_PATTERN);
-      assert.doesNotMatch(wire, /"items":\[/u);
     } finally {
       await close();
     }
