@@ -142,12 +142,148 @@ function priorityItemId(item: BriefPriorityItem, index: number): string {
   return firstRef ? `${item.category}:${firstRef}` : `item_${index}`;
 }
 
+interface PriorityText {
+  readonly title: string;
+  readonly why: string;
+  readonly nextAction: string;
+}
+
+/** The brief puts Spanish placeholders in its labels when a name is missing. */
+function refLabel(label: string, locale: McpAppLocale): string {
+  return label
+    .replace(/\(sin proveedor\)$/u, `(${trLocale(locale, { es: "sin proveedor", en: "no vendor", sv: "ingen leverantör" })})`)
+    .replace(/\(Cliente sin nombre\)$/u, `(${trLocale(locale, { es: "Cliente sin nombre", en: "unnamed customer", sv: "namnlös kund" })})`);
+}
+
+type TextInput = { readonly n: number; readonly refs: string; readonly first: string; readonly second: string; readonly asOfDate: string };
+
+/**
+ * The brief (also returned by get_daily_operational_brief) is written in Spanish. In any other language this app writes
+ * the same facts from the structured fields. Typed by category: a new one does not compile without its text.
+ */
+const PRIORITY_TEXT: Record<BriefPriorityItem["category"], Record<"en" | "sv", (i: TextInput) => PriorityText>> = {
+  overdue_invoice: {
+    en: ({ n, refs, asOfDate }) => ({
+      title: n === 1 ? "1 issued invoice overdue or past due" : `${n} issued invoices overdue or past due`,
+      why: `Due before ${asOfDate} or marked overdue: ${refs}. Nominal amounts; partial payments are not known.`,
+      nextAction: "Open the invoice with get_invoice and log the follow-up with log_client_activity (asks for confirmation).",
+    }),
+    sv: ({ n, refs, asOfDate }) => ({
+      title: n === 1 ? "1 förfallen utfärdad faktura" : `${n} förfallna utfärdade fakturor`,
+      why: `Förföll före ${asOfDate} eller är markerade som förfallna: ${refs}. Nominella belopp; delbetalningar är inte kända.`,
+      nextAction: "Öppna fakturan med get_invoice och registrera uppföljningen med log_client_activity (kräver bekräftelse).",
+    }),
+  },
+  draft_invoice: {
+    en: ({ n, refs }) => ({
+      title: n === 1 ? "1 draft invoice to review" : `${n} draft invoices to review`,
+      why: `Already numbered but not issued or sent: ${refs}.`,
+      nextAction: "Check lines and amounts with get_invoice before you decide to issue in the Frihet web app.",
+    }),
+    sv: ({ n, refs }) => ({
+      title: `${n} fakturautkast att granska`,
+      why: `Har redan ett nummer men är varken utfärdade eller skickade: ${refs}.`,
+      nextAction: "Kontrollera rader och belopp med get_invoice innan du bestämmer dig för att utfärda i Frihets webbapp.",
+    }),
+  },
+  draft_or_expiring_quote: {
+    en: ({ n, refs }) => ({
+      title: n === 1 ? "1 quote to review" : `${n} quotes to review`,
+      why: `Draft or close to expiry: ${refs}.`,
+      nextAction: "Open the quote with get_quote before you decide the next step.",
+    }),
+    sv: ({ n, refs }) => ({
+      title: n === 1 ? "1 offert att granska" : `${n} offerter att granska`,
+      why: `Utkast eller snart utgångna: ${refs}.`,
+      nextAction: "Öppna offerten med get_quote innan du bestämmer nästa steg.",
+    }),
+  },
+  expense_review: {
+    en: ({ n, refs }) => ({
+      title: `${n} ${n === 1 ? "expense" : "expenses"} with missing data (vendor, category or deductibility)`,
+      why: `No vendor, no category or deductibility not set: ${refs}. Complete expenses marked as not deductible are not listed.`,
+      nextAction: "Check each expense with get_expense. Ask for confirmation before you complete it with update_expense.",
+    }),
+    sv: ({ n, refs }) => ({
+      title: `${n} ${n === 1 ? "utgift" : "utgifter"} med ofullständiga uppgifter (leverantör, kategori eller avdragsrätt)`,
+      why: `Saknar leverantör, kategori eller uppgift om avdragsrätt: ${refs}. Fullständiga utgifter som är markerade som ej avdragsgilla visas inte.`,
+      nextAction: "Kontrollera varje utgift med get_expense. Be om bekräftelse innan du kompletterar den med update_expense.",
+    }),
+  },
+  client_followup: {
+    en: ({ first, second }) => ({
+      title: `Activity logged with ${first}`,
+      why: `Latest activity: ${second}. Check if it needs a reply, a quote or a follow-up note.`,
+      nextAction: "Read the notes and contacts with list_client_notes / list_client_contacts before you log a new activity.",
+    }),
+    sv: ({ first, second }) => ({
+      title: `Registrerad aktivitet med ${first}`,
+      why: `Senaste aktivitet: ${second}. Kontrollera om den kräver svar, offert eller en uppföljande anteckning.`,
+      nextAction: "Läs anteckningar och kontakter med list_client_notes / list_client_contacts innan du registrerar en ny aktivitet.",
+    }),
+  },
+  plan_quota: {
+    en: ({ first }) => ({
+      title: `Monthly plan quota at 80% or more · ${first}`,
+      why: `get_business_context reports this monthly usage: ${first}.`,
+      nextAction: "Avoid test records that use up the monthly quota before the period closes.",
+    }),
+    sv: ({ first }) => ({
+      title: `Månadskvoten förbrukad till minst 80 % · ${first}`,
+      why: `get_business_context rapporterar denna månadsanvändning: ${first}.`,
+      nextAction: "Undvik testposter som förbrukar månadskvoten innan perioden stängs.",
+    }),
+  },
+};
+
+function priorityText(item: BriefPriorityItem, locale: McpAppLocale, asOfDate: string): PriorityText {
+  if (locale === "es") return { title: item.title, why: item.why, nextAction: item.suggestedNextAction.description };
+  const labels = item.recordRefs.map((r) => refLabel(r.label, locale));
+  return PRIORITY_TEXT[item.category][locale === "sv" ? "sv" : "en"]({
+    n: labels.length,
+    refs: labels.join(", "),
+    first: labels[0] ?? "",
+    second: labels[1] ?? "",
+    asOfDate,
+  });
+}
+
+/** Same list and order as `brief.knownUnknowns`. */
+function knownUnknownTexts(brief: DailyOperationalBrief, locale: McpAppLocale): string[] {
+  if (locale === "es") return brief.knownUnknowns;
+  const partial = Object.values(brief.coverage.resources)
+    .filter((r) => !r.complete)
+    .map((r) => `${r.collection} (${r.inspected}/${r.total}, ${r.sourceTool})`)
+    .join(", ");
+  return [
+    ...(brief.coverage.isPartial
+      ? [trLocale(locale, {
+          es: "",
+          en: `Partial coverage: only one page was read in ${partial}. Totals cover the records read, not the full history.`,
+          sv: `Delvis täckning: endast en sida lästes i ${partial}. Summorna gäller bara lästa poster, inte hela historiken.`,
+        })]
+      : []),
+    trLocale(locale, {
+      es: "",
+      en: "Bank balance and cash position: this summary does not read bank tools, and an invoice does not mean the money has arrived.",
+      sv: "Banksaldo och likviditet: översikten läser inga bankverktyg, och en faktura betyder inte att pengarna har kommit in.",
+    }),
+    trLocale(locale, {
+      es: "",
+      en: "Outstanding balances and partial payments: only full nominal amounts and document statuses are read, so unpaid invoices show a gross nominal amount, not a reconciled balance.",
+      sv: "Utestående belopp och delbetalningar: endast fullständiga nominella belopp och dokumentstatus läses, så obetalda fakturor visar ett nominellt bruttobelopp, inte ett avstämt belopp.",
+    }),
+  ];
+}
+
 function projectPriorityRow(
   item: BriefPriorityItem,
   index: number,
   locale: McpAppLocale,
+  asOfDate: string,
 ): TodaySummaryRow {
   const id = priorityItemId(item, index);
+  const text = priorityText(item, locale, asOfDate);
   const priorityLabel = locale === "es"
     ? (item.priority === "high" ? "alta" : item.priority === "medium" ? "media" : "baja")
     : locale === "sv"
@@ -160,15 +296,15 @@ function projectPriorityRow(
     cells: {
       priority: priorityLabel,
       category: item.category,
-      title: truncateBoundedText(item.title, 76),
+      title: truncateBoundedText(text.title, 76),
       amount: formatPriorityAmount(item.amount, locale),
       nextAction: `${item.suggestedNextAction.recommendedTool} (${trLocale(locale, { es: "0 escrituras", en: "0 writes", sv: "0 ändringar" })})`,
     },
     status: item.priority,
     priority: item.priority,
     category: item.category,
-    title: truncateBoundedText(item.title, 120),
-    why: truncateBoundedText(item.why, 240),
+    title: truncateBoundedText(text.title, 120),
+    why: truncateBoundedText(text.why, 240),
     recommendedTool: item.suggestedNextAction.recommendedTool,
     requiresConfirmation: item.suggestedNextAction.requiresConfirmation,
     autoExecuted: false,
@@ -179,19 +315,21 @@ function projectPriorityRow(
 function buildDetailBlock(
   item: BriefPriorityItem,
   id: string,
-  brief: DailyOperationalBrief,
+  knownUnknowns: readonly string[],
   locale: McpAppLocale,
+  asOfDate: string,
 ): TodaySummaryDetail {
+  const text = priorityText(item, locale, asOfDate);
   const fields: Array<{ readonly label: string; readonly value: string }> = [
     { label: trLocale(locale, { es: "Prioridad", en: "Priority", sv: "Prioritet" }), value: item.priority },
-    { label: trLocale(locale, { es: "Por qué hoy", en: "Why prioritized", sv: "Varför idag" }), value: truncateBoundedText(item.why, 240) },
+    { label: trLocale(locale, { es: "Por qué hoy", en: "Why prioritized", sv: "Varför idag" }), value: truncateBoundedText(text.why, 240) },
     {
       label: trLocale(locale, { es: "Importe asociado", en: "Associated amount", sv: "Kopplat belopp" }),
       value: formatPriorityAmount(item.amount, locale),
     },
     {
       label: trLocale(locale, { es: "Acción sugerida", en: "Suggested next action", sv: "Föreslaget nästa steg" }),
-      value: truncateBoundedText(item.suggestedNextAction.description, 200),
+      value: truncateBoundedText(text.nextAction, 200),
     },
     {
       label: trLocale(locale, { es: "Herramienta recomendada", en: "Recommended tool", sv: "Rekommenderat verktyg" }),
@@ -207,9 +345,9 @@ function buildDetailBlock(
     ...item.recordRefs.map((ref) => ({
       kind: ref.type,
       reference: ref.id,
-      detail: truncateBoundedText(ref.label, 120),
+      detail: truncateBoundedText(refLabel(ref.label, locale), 120),
     })),
-    ...brief.knownUnknowns.slice(0, 4).map((u, idx) => ({
+    ...knownUnknowns.slice(0, 4).map((u, idx) => ({
       kind: locale === "es" ? `incógnita_${idx + 1}` : locale === "sv" ? `okänd_${idx + 1}` : `unknown_${idx + 1}`,
       reference: "knownUnknown",
       detail: truncateBoundedText(u, 140),
@@ -218,11 +356,11 @@ function buildDetailBlock(
 
   return {
     id,
-    heading: truncateBoundedText(item.title, 120),
+    heading: truncateBoundedText(text.title, 120),
     subheading: trLocale(locale, {
-      es: `${item.recordRefs.length} referencia(s) respaldadas · ${brief.knownUnknowns.length} incógnita(s) declaradas`,
-      en: `${item.recordRefs.length} record ref(s) · ${brief.knownUnknowns.length} declared unknown(s)`,
-      sv: `${item.recordRefs.length} postref. · ${brief.knownUnknowns.length} deklarerade okända`,
+      es: `${item.recordRefs.length} referencia(s) respaldadas · ${knownUnknowns.length} incógnita(s) declaradas`,
+      en: `${item.recordRefs.length} record ref(s) · ${knownUnknowns.length} declared unknown(s)`,
+      sv: `${item.recordRefs.length} postref. · ${knownUnknowns.length} deklarerade okända`,
     }),
     fields,
     itemColumns: [
@@ -315,7 +453,8 @@ export async function buildTodaySummary(
   );
 
   const boundedPriorities = brief.priorities.slice(0, limit);
-  const rows = boundedPriorities.map((item, idx) => projectPriorityRow(item, idx, locale));
+  const rows = boundedPriorities.map((item, idx) => projectPriorityRow(item, idx, locale, asOfDate));
+  const unknownTexts = knownUnknownTexts(brief, locale);
 
   let detail: TodaySummaryDetail | null = null;
   let visibleRows = rows;
@@ -348,13 +487,13 @@ export async function buildTodaySummary(
         query,
       });
     }
-    detail = buildDetailBlock(boundedPriorities[idx], rows[idx].id, brief, locale);
+    detail = buildDetailBlock(boundedPriorities[idx], rows[idx].id, unknownTexts, locale, asOfDate);
     visibleRows = [rows[idx]];
   }
 
   const state: McpAppStateKind = visibleRows.length === 0 && !detail ? "empty" : "ready";
   const sep = brief.activitySeparation;
-  const knownUnknowns = brief.knownUnknowns.map((u) => truncateBoundedText(u, 220));
+  const knownUnknowns = unknownTexts.map((u) => truncateBoundedText(u, 220));
 
   const cards = [
     {
@@ -377,9 +516,9 @@ export async function buildTodaySummary(
       label: trLocale(locale, { es: "Borradores (separados)", en: "Drafts (separated)", sv: "Utkast (separerade)" }),
       value: locale === "sv"
         ? `${sep.draftActivity.invoiceDraftsCount} fakt. · ${sep.draftActivity.quoteDraftsCount} off.`
-        : locale === "en"
-          ? `${sep.draftActivity.invoiceDraftsCount} inv. · ${sep.draftActivity.quoteDraftsCount} quo.`
-          : `${sep.draftActivity.invoiceDraftsCount} fact. · ${sep.draftActivity.quoteDraftsCount} pres.`,
+        : locale === "es"
+          ? `${sep.draftActivity.invoiceDraftsCount} fact. · ${sep.draftActivity.quoteDraftsCount} pres.`
+          : `${sep.draftActivity.invoiceDraftsCount} inv. · ${sep.draftActivity.quoteDraftsCount} quo.`,
       note: formatPriorityAmount(sep.draftActivity.invoiceDraftsTotal, locale),
     },
     {
