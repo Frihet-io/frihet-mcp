@@ -77,7 +77,8 @@ for (const row of ROWS) {
 
     const linked = run(link, row);
     assert.equal(linked.status, direct.status, `${row.script}: symlinked run must exit like the real run (stderr: ${linked.stderr.slice(0, 200)})`);
-    if (row.mode === "fail") assert.notEqual(linked.stderr.trim(), "", `${row.script}: symlinked failure must say why`);
+    // Some gates report a failure on stdout, others on stderr; silence is the fail-open signature.
+    if (row.mode === "fail") assert.notEqual(`${linked.stdout}${linked.stderr}`.trim(), "", `${row.script}: symlinked failure must say why`);
     else assert.match(linked.stdout, row.marker, `${row.script}: symlinked run did nothing`);
   });
 }

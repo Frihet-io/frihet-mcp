@@ -25,7 +25,7 @@
 //
 // Imports only node: builtins and the detector, like the detector itself.
 
-import { resolve } from "node:path";
+import { existsSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { formatReport } from "./published-artifact-drift.mjs";
@@ -196,7 +196,7 @@ export async function main(
   return plan;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   main().catch((error) => {
     console.error(`published-drift-issue failed: ${error.message}`);
     process.exit(1);
