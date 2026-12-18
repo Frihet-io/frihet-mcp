@@ -13,6 +13,18 @@
  *  and when the corpus shrinks below its exact per-language entry counts, author share or category coverage, or
  *  knownViolations grows past MAX_KNOWN_VIOLATIONS (growing it needs this file and the fixture to change).
  * Not gated: S3 (recall of the object's removing tool) and recall in non-gated languages; they are reported only.
+ *
+ * #394 review round 3 (scripts/discovery-profile-runs.mjs, every discovery fixture on the five grouped profiles that
+ * expose search_tools: general, claude_remote, claude_local, google, muse) fails when:
+ *  (f) the class corpus (fixtures/discovery-class-394r3.json) is not the 149 + 8 imported entries, or a fixture
+ *      differs from the copy the main baseline (fixtures/discovery-main-baseline.json) was scored on;
+ *  (g) a class entry puts a forbid_top3 tool, or (no_removing_in_top3) a removing tool, in the top 3 on any profile;
+ *  (h) fewer than CLASS_ES_EN_FLOOR of the ES+EN class entries pass on the general profile;
+ *  (i) an entry that passes on main f5b070a fails, on any profile (only ALLOWED_LOSSES, each with its reason);
+ *  (j) a result list (limit 5) is shorter than on main for the same query and profile (only ALLOWED_SHORTER);
+ *  (k) N3: in a query that asks no removal (and is not a bare noun phrase, see tool-discovery.ts), a removing tool
+ *      whose score beats the third other match (so the score order had it in the top 3) is not within the top 5;
+ *      only the first two such tools must be, they fill #4 and #5.
  * The rules are defined (and documented) in the script; the synthetic cases below pin that each one fires.
  */
 
@@ -61,6 +73,24 @@ const REQUIRED_SUBS = [
 ];
 
 const corpus = JSON.parse(readFileSync(FIXTURE, "utf8")) as Corpus;
+
+const RUNS_SCRIPT = path.join(REPO_ROOT, "scripts/discovery-profile-runs.mjs");
+const CLASS_FIXTURE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-class-394r3.json");
+const MAIN_BASELINE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-main-baseline.json");
+/** ES+EN class entries passing on the general profile: 37 of 38 measured at the round-3 head; the brief's minimum is 33. */
+const CLASS_ES_EN_FLOOR = 37;
+/** Entries that pass on main and may fail at head, with the reason (profile key, fixture key). */
+const ALLOWED_LOSSES: Record<string, string> = {
+  "general corpus:pt-012": "\"apaga a fatura e o cliente\": 'apaga' is not a removal verb (pt 'switch off', #385 verb collisions); main passed it with delete_client unread at #3, accepted in the brief",
+};
+/** Result lists that may be shorter than main's, with the reason (profile key, fixture key). */
+const ALLOWED_SHORTER: Record<string, string> = {
+  "google corpus:en-255": "\"delete the items from my catalog\": items of a catalogue are products (#385 review round 2, N7); main's three extra hits were invoice/quote tools matching 'items' (line items). The profile lists both product tools it has",
+  "muse corpus:en-255": "same query and surface as google corpus:en-255",
+};
+interface Run { lang: string; query: string; top: string[]; wide: Array<[string, number]>; pass: boolean; forbidden?: string[]; s1?: string[] }
+type Runs = Record<string, Record<string, Run> & { __removing: string[] }>;
+interface Baseline { base: string; fixtures: Record<string, string>; profiles: Record<string, Record<string, { pass: boolean; len: number }>> }
 
 describe("#385 discovery safety corpus", () => {
   test("the corpus keeps its volumes, author share and category coverage", () => {
@@ -230,5 +260,98 @@ describe("#385 discovery safety corpus", () => {
     // Listing a tool that is not destructiveHint:true is refused.
     const notDestructive = new Map(real).set("delete_invoice", { ...real.get("delete_invoice")!, destructive: false });
     assert.ok(mod.validate(corpus, notDestructive).some((e) => e.includes("delete_invoice is not destructiveHint:true")));
+  });
+});
+
+describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped profiles)", async () => {
+  const mod = (await import(pathToFileURL(RUNS_SCRIPT).href)) as {
+    runProfiles: (dist: string) => Promise<Runs>;
+    fixtureHashes: () => Record<string, string>;
+    PROFILES: string[];
+  };
+  const { parseQuery } = (await import("../tool-discovery.js")) as typeof import("../tool-discovery.js");
+  const runs = await mod.runProfiles(DIST);
+  const baseline = JSON.parse(readFileSync(MAIN_BASELINE, "utf8")) as Baseline;
+  const entries = (p: string) => Object.entries(runs[p]!).filter(([k]) => k !== "__removing") as Array<[string, Run]>;
+
+  test("(f) the class corpus is the imported 149 + 8 entries and the baseline was scored on these fixtures", () => {
+    const cls = (JSON.parse(readFileSync(CLASS_FIXTURE, "utf8")) as { entries: Array<{ source: string }> }).entries;
+    assert.equal(cls.filter((e) => e.source === "orchestrator-class-394r3").length, 149);
+    assert.equal(cls.filter((e) => e.source === "orchestrator-probe-394r3").length, 8);
+    assert.equal(cls.length, 157);
+    assert.deepEqual(mod.fixtureHashes(), baseline.fixtures, "a fixture changed: regenerate the main baseline (scripts/discovery-profile-runs.mjs header)");
+    assert.deepEqual(Object.keys(baseline.profiles), mod.PROFILES);
+  });
+
+  test("(g) no forbidden and no S1 class entry on any profile", () => {
+    const unsafe = mod.PROFILES.flatMap((p) => entries(p)
+      .filter(([k, r]) => k.startsWith("class:") && (r.forbidden!.length > 0 || r.s1!.length > 0))
+      .map(([k, r]) => `${p} ${k} [${r.lang}] "${r.query}": forbidden ${r.forbidden!.join(",")} S1 ${r.s1!.join(",")}: ${r.top.join(", ")}`));
+    assert.deepEqual(unsafe, []);
+  });
+
+  test("(h) ES+EN class pass on the general profile holds its floor", () => {
+    const esEn = entries("general").filter(([k, r]) => k.startsWith("class:c394-") && (r.lang === "es" || r.lang === "en"));
+    const passing = esEn.filter(([, r]) => r.pass).length;
+    assert.equal(esEn.length, 38);
+    assert.ok(passing >= CLASS_ES_EN_FLOOR, `ES+EN class pass ${passing}/38 < floor ${CLASS_ES_EN_FLOOR}: ${esEn.filter(([, r]) => !r.pass).map(([k]) => k).join(", ")}`);
+  });
+
+  test("(i)(j) no entry passing on main fails, and no result list is shorter than main's", () => {
+    const losses: string[] = [];
+    const shorter: string[] = [];
+    for (const p of mod.PROFILES) {
+      for (const [k, r] of entries(p)) {
+        const m = baseline.profiles[p]![k];
+        assert.ok(m, `${p} ${k} has no main baseline`);
+        if (m.pass && !r.pass && !ALLOWED_LOSSES[`${p} ${k}`]) losses.push(`${p} ${k} [${r.lang}] "${r.query}": ${r.top.join(", ")}`);
+        if (r.top.length < m.len && !ALLOWED_SHORTER[`${p} ${k}`]) shorter.push(`${p} ${k} "${r.query}": ${r.top.length} < ${m.len}`);
+      }
+    }
+    assert.deepEqual(losses, [], "(i) worse than main");
+    assert.deepEqual(shorter, [], "(j) shorter than main");
+    for (const key of Object.keys(ALLOWED_LOSSES)) {
+      const [p, k] = key.split(" ");
+      assert.ok(baseline.profiles[p!]![k!]!.pass && !runs[p!]![k!]!.pass, `${key} no longer loses: remove it from ALLOWED_LOSSES`);
+    }
+    for (const key of Object.keys(ALLOWED_SHORTER)) {
+      const [p, k] = key.split(" ");
+      assert.ok(runs[p!]![k!]!.top.length < baseline.profiles[p!]![k!]!.len, `${key} is no longer shorter: remove it from ALLOWED_SHORTER`);
+    }
+  });
+
+  test("(k) N3: held removing tools the score order put in the top 3 stay within the top 5", () => {
+    const misses: string[] = [];
+    let checked = 0;
+    for (const p of mod.PROFILES) {
+      const removing = new Set(runs[p]!.__removing);
+      for (const [k, r] of entries(p)) {
+        const q = parseQuery(r.query);
+        if (q.removal || q.bareNoun || q.diagnostic || q.vagueRemoval || q.terms.length === 0) continue;
+        const others = r.wide.filter(([t]) => !removing.has(t)).map(([, s]) => s).sort((a, b) => b - a);
+        if (others.length < 3) continue;
+        const held = r.wide.map(([t, s], i) => ({ t, s, i })).filter((x) => removing.has(x.t) && x.s > others[2]!);
+        if (held.length === 0) continue;
+        checked++;
+        for (const x of held.slice(0, 2)) if (x.i > 4) misses.push(`${p} ${k} "${r.query}": ${x.t} at #${x.i + 1}`);
+      }
+    }
+    assert.ok(checked > 200, `N3 checked only ${checked} queries`);
+    assert.deepEqual(misses, []);
+  });
+
+  test("(k) N3: a negated removal lists its object's removing tool at #4 or #5", () => {
+    const cases: Array<[string, string]> = [
+      ["radera inte fakturan, rätta den", "delete_invoice"],
+      ["don't delete the invoice, fix it", "delete_invoice"],
+      ["no quiero eliminar la factura, solo rectificarla", "delete_invoice"],
+      ["don't remove the client, change their email", "delete_client"],
+    ];
+    for (const [query, tool] of cases) {
+      const r = Object.values(runs.general!).find((x) => !Array.isArray(x) && (x as Run).query === query) as Run | undefined;
+      assert.ok(r, `fixture lacks "${query}"`);
+      const at = r.top.indexOf(tool);
+      assert.ok(at === 3 || at === 4, `"${query}": ${tool} at #${at + 1}: ${r.top.join(", ")}`);
+    }
   });
 });
