@@ -422,7 +422,17 @@ describe("#394 review round 8: the removal envelope (general profile)", () => {
       if (base.slice(0, main.length < 3 ? 3 : main.length).join() !== main.join()) differs.push(`"${query}": ${base.slice(0, 5).join(", ")} | main ${main.join(", ")}`);
       enters.push(...base.slice(0, 3).filter((t) => REMOVING.has(t) && !main.slice(0, 3).includes(t)).map((t) => `"${query}": ${t}`));
       searchIndex(index, parsed).hits.slice(0, 3).forEach(({ item: { name } }, i) => {
-        if (!parsed.diagnostic && REMOVING.has(name) && (base.indexOf(name) < 0 || base.indexOf(name) > i)) above.push(`"${query}": ${name} #${i + 1}, main #${base.indexOf(name) + 1}`);
+        if (REMOVING.has(name) && (base.indexOf(name) < 0 || base.indexOf(name) > i)) above.push(`"${query}": ${name} #${i + 1}, main #${base.indexOf(name) + 1}`);
+      });
+    }
+    // The same bound with the diagnostic suffix search_tools itself suggests ("add include:unavailable to the query").
+    const suffixed = [...rows.slice(-2000).map((r) => r.query), "quem mexeu na fatura ontem", "aggiorna la fattura con il nuovo indirizzo", "auf keinen Fall den Kunden löschen",
+      "kopiera produkten och skicka till Nora", "crea un pressupost per al forn"].filter((q) => !q.includes("include:")).map((q) => `${q} include:unavailable`);
+    for (const query of suffixed) {
+      const parsed = parseQuery(query);
+      const base = searchIndex(index, parsed.scored!).hits.map((h) => h.item.name);
+      searchIndex(index, parsed).hits.slice(0, 3).forEach(({ item: { name } }, i) => {
+        if (REMOVING.has(name) && (base.indexOf(name) < 0 || base.indexOf(name) > i)) above.push(`"${query}": ${name} #${i + 1}, main #${base.indexOf(name) + 1}`);
       });
     }
     assert.ok(rows.length > 6500, `${rows.length} rows`);
