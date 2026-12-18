@@ -220,6 +220,8 @@ export const APPROVED_NETWORK_SINKS = Object.freeze({
   "workers/remote-mcp/src/mcp-session-binding.ts|fetch|unboundHandler.fetch|sdkRequest": 1,
   "workers/remote-mcp/src/oauth-provisioning.ts|provisionOAuthApiKey|fetchImpl|provisioningUrl": 1,
   "workers/remote-mcp/src/oauth-provisioning.ts|revokeOAuthApiKey|fetchImpl|provisioningUrl": 1,
+  // L2a: sliding renewal (PATCH to the same dedicated provisioning URL, service secret only, no raw key).
+  "workers/remote-mcp/src/oauth-provisioning.ts|renewOAuthApiKey|fetchImpl|provisioningUrl": 1,
   // #203: revoke-by-correlation for unproven provisioning outcomes (DELETE to the same provisioning URL).
   "workers/remote-mcp/src/oauth-provisioning.ts|revokeOAuthApiKeyCorrelation|fetchImpl|provisioningUrl": 1,
   // #203: /consume replaced by /reserve /attempt /commit /release on the same internal Durable Object origin.
