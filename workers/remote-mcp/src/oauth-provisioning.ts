@@ -134,7 +134,7 @@ export function shouldRenewOAuthApiKey(
 
 function logOAuthRenewal(
   binding: { keyId: string; accessProfile: string },
-  outcome: "renewed" | "transient" | "rejected",
+  outcome: "renewed" | "transient" | "rejected" | "reconnect",
   detail: { reason: string; status?: number },
 ): void {
   // Class and status only: never the secret, the raw key or a full keyId.
@@ -180,8 +180,9 @@ type OAuthAuthorityEntry = {
  *   client must sign in again.
  * - `profiles` narrows a code to the profile whose authority emits it.
  * - `renew` rows are NOT consulted at run time: renewOAuthApiKeyBestEffort
- *   classifies by status (404/409 = rejected for the key's life, anything else
- *   = transient, 24 h back-off) and never reads the body. Every `renew` row
+ *   classifies by status (404 = rejected for the key's life, 409 = reconnect:
+ *   the refresh revokes the token family, anything else = transient, 24 h
+ *   back-off) and never reads the body. Every `renew` row
  *   agrees with that except the three `stop` rows on 405/401/400, which the
  *   renewal backs off and retries daily instead (405 is the pre-ERP state; a
  *   key that is never renewed just expires). oauth-renewal.test.ts pins this
@@ -641,7 +642,9 @@ export type OAuthRenewalResult =
   /** Worth one more try after OAUTH_RENEWAL_BACKOFF_MS. */
   | { outcome: "transient" }
   /** The authority refused this key; it will not change its mind before the key expires. */
-  | { outcome: "rejected" };
+  | { outcome: "rejected" }
+  /** 409 (R3 OAUTH_KEY_NOT_RENEWABLE, action `reconnect`): the connection must end now. */
+  | { outcome: "reconnect" };
 
 /**
  * Best-effort sliding renewal for a refresh that already holds its lease.
@@ -653,7 +656,9 @@ export type OAuthRenewalResult =
  *
  * Classification (status only; error bodies are never read, so the 5 s fetch
  * timeout is the whole cost while the lease is held):
- * - 404, 409, or a 200 naming another keyId: `rejected`.
+ * - 409: `reconnect` (disabled account, password reset, inactive or expired
+ *   key, withdrawn Claude admission); the caller revokes the token family.
+ * - 404 or a 200 naming another keyId: `rejected`.
  * - any other non-200, network error, timeout, missing config or a malformed
  *   200: `transient`.
  */
@@ -671,7 +676,7 @@ export async function renewOAuthApiKeyBestEffort(
       binding,
     );
     if (response.status !== 200) {
-      const outcome = response.status === 404 || response.status === 409 ? "rejected" : "transient";
+      const outcome = response.status === 409 ? "reconnect" : response.status === 404 ? "rejected" : "transient";
       logOAuthRenewal(binding, outcome, { reason: "http_status", status: response.status });
       return { outcome };
     }
@@ -706,18 +711,22 @@ export async function renewOAuthApiKeyBestEffort(
  *   attempt for the rest of that key's life.
  * With the PATCH always failing and an hourly refresh this gives at most one
  * attempt per day of the key's life (<= 31), instead of one per refresh.
- * Returns the SAME object when no attempt is due.
+ * Returns the SAME object when no attempt is due, and "reconnect" when the
+ * authority answered 409: the caller then throws while it holds the lease, so
+ * the token-family guard revokes the family (grant and backend key) and the
+ * client gets 400 invalid_grant "reconnect Frihet" on this very refresh.
  */
 export async function slideOAuthApiKey<P extends { apiKeyExpiresAt: string; renewalBackoffUntil?: number }>(
   env: OAuthServiceSecrets & { FRIHET_API_BASE?: string },
   binding: OAuthProvisioningBinding & { keyId: string; correlationId?: string },
   props: P,
   grantExpiresAtMs: number | undefined,
-): Promise<P> {
+): Promise<P | "reconnect"> {
   if (!shouldRenewOAuthApiKey(props.apiKeyExpiresAt, grantExpiresAtMs, props.renewalBackoffUntil)) {
     return props;
   }
   const result = await renewOAuthApiKeyBestEffort(env, binding, props.apiKeyExpiresAt);
+  if (result.outcome === "reconnect") return "reconnect";
   const now = Date.now();
   const apiKeyExpiresAt = result.outcome === "renewed" ? result.expiresAt : props.apiKeyExpiresAt;
   const keyMs = Date.parse(apiKeyExpiresAt);

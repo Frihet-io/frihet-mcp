@@ -1,9 +1,12 @@
 /**
  * OAUTH_SLIDING_RENEWAL decouples the Worker deploy from the ERP: with the
- * flag absent (or any value but "true"/"1") the Worker serves exactly what
- * main served. The page hashes below were captured from origin/main f5b070a
- * through the production Worker entry point (same loader as this file), so a
- * flag-OFF regression in any served lifetime copy fails here.
+ * flag OFF (absent, the declared "false", or anything but "true"/"1"/"drain")
+ * the Worker serves the pages main served, byte for byte. The page hashes
+ * below were captured from origin/main f5b070a through the production Worker
+ * entry point (same loader as this file), so a flag-OFF regression in any
+ * served lifetime copy fails here, also with the vars wrangler.toml and
+ * wrangler.claude.toml actually declare. The code paths are behaviourally
+ * equivalent to main, not identical (see oauth-sliding-renewal.ts).
  *
  * Lifetimes with the flag OFF are pinned behaviourally next to their code:
  * - code exchange keeps refreshTokenTTL = key lifetime and refresh never
@@ -13,8 +16,9 @@
  * - grant-replacement horizon stays 31 days: oauth-state-store.test.ts, main's
  *   own "grant replacement: a retried commit keeps the outbox, and the horizon
  *   ends it" test, unchanged;
- * - expired key is not revoked: oauth-sliding-production.test.ts "expired key,
- *   flag OFF";
+ * - expired-key cleanup runs in every mode, but for a grant made OFF it is
+ *   reachable only at the grant's very end: oauth-sliding-production.test.ts
+ *   "expired key, flag ...";
  * and by the constant pins at the end of this file.
  */
 import assert from "node:assert/strict";
@@ -26,7 +30,15 @@ import { fileURLToPath } from "node:url";
 
 import { OAUTH_PROVIDER_REVIEW_OPTIONS } from "../../../../src/openai-review-oauth.ts";
 import { getLoginPage } from "../login-page.ts";
-import { isOAuthSlidingRenewalEnabled, servedLoginPage, SLIDING_RENEWAL_COPY, withSlidingRenewalCopy } from "../oauth-sliding-renewal.ts";
+import {
+  isOAuthSlidingRenewalEnabled,
+  logOAuthSlidingRenewalModeOnce,
+  mayHoldSlidingGrants,
+  oauthSlidingRenewalMode,
+  servedLoginPage,
+  SLIDING_RENEWAL_COPY,
+  withSlidingRenewalCopy,
+} from "../oauth-sliding-renewal.ts";
 
 type Handler = { fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> };
 let production: Handler;
@@ -50,15 +62,24 @@ const MAIN_PAGES = {
 const sha = (text: string) => createHash("sha256").update(text).digest("hex");
 const ORIGINS = { openai: "https://openai-mcp.frihet.io", claude: "https://claude-mcp.frihet.io" } as const;
 
-async function servedPages(flag: string | null): Promise<Record<keyof typeof MAIN_PAGES, string>> {
-  const base = {
-    FRIHET_API_BASE: "https://api.frihet.io/v1",
-    COOKIE_ENCRYPTION_KEY: "k".repeat(64),
-    ...(flag === null ? {} : { OAUTH_SLIDING_RENEWAL: flag }),
+type Vars = Record<string, unknown>;
+
+/** `flag` overrides OAUTH_SLIDING_RENEWAL (null = absent); `declared` = wrangler vars per host. */
+async function servedPages(
+  flag: unknown,
+  declared: { openai: Vars; claude: Vars } = {
+    openai: { FRIHET_OPENAI_MODE: "true", FRIHET_TOOL_MODE: "full" },
+    claude: { FRIHET_OPENAI_MODE: "false", FRIHET_CLAUDE_MODE: "true", FRIHET_TOOL_MODE: "grouped" },
+  },
+): Promise<Record<keyof typeof MAIN_PAGES, string>> {
+  const base = { FRIHET_API_BASE: "https://api.frihet.io/v1", COOKIE_ENCRYPTION_KEY: "k".repeat(64) };
+  const withFlag = (vars: Vars) => {
+    const { OAUTH_SLIDING_RENEWAL: _declared, ...rest } = vars;
+    return flag === undefined ? vars : flag === null ? rest : { ...rest, OAUTH_SLIDING_RENEWAL: flag };
   };
   const envs = {
-    openai: { ...base, FRIHET_OPENAI_MODE: "true", FRIHET_TOOL_MODE: "full" },
-    claude: { ...base, FRIHET_OPENAI_MODE: "false", FRIHET_CLAUDE_MODE: "true", FRIHET_TOOL_MODE: "grouped" },
+    openai: { ...base, ...withFlag(declared.openai) },
+    claude: { ...base, ...withFlag(declared.claude) },
   };
   const out: Record<string, string> = {};
   const bodies: Record<string, string> = {};
@@ -74,7 +95,7 @@ async function servedPages(flag: string | null): Promise<Record<keyof typeof MAI
     const html = servedLoginPage(getLoginPage({
       stateKey: "state", clientId: "client", firebaseProjectId: "project", accessProfile,
       clientName: "Client", redirectUri: "https://claude.ai/api/mcp/auth_callback",
-    }), accessProfile, flag === null ? {} : { OAUTH_SLIDING_RENEWAL: flag });
+    }), accessProfile, envs[accessProfile === "claude" ? "claude" : "openai"]);
     out[`login:${accessProfile}`] = `${html.length} ${sha(html)}`;
     bodies[`login:${accessProfile}`] = html;
   }
@@ -83,15 +104,75 @@ async function servedPages(flag: string | null): Promise<Record<keyof typeof MAI
 }
 let lastBodies: Record<string, string> = {};
 
-for (const flag of [null, "", "false", "0", "off", "TRUE", " true", "yes"]) {
+const OFF_VALUES: unknown[] = [null, "", "false", "0", "off", "on", "yes", "no", "drained", "tru e", false, 1, 0, {}];
+const ON_VALUES: unknown[] = ["true", "1", "TRUE", " true", "True\n", " 1 ", true];
+const DRAIN_VALUES: unknown[] = ["drain", "DRAIN", " Drain\t"];
+
+test("LOW-3: the flag parses to exactly three modes; everything unknown is OFF", () => {
+  const mode = (value: unknown) => oauthSlidingRenewalMode(value === null ? {} : { OAUTH_SLIDING_RENEWAL: value });
+  for (const value of OFF_VALUES) assert.equal(mode(value), "off", JSON.stringify(value));
+  for (const value of ON_VALUES) assert.equal(mode(value), "on", JSON.stringify(value));
+  for (const value of DRAIN_VALUES) assert.equal(mode(value), "drain", JSON.stringify(value));
+  assert.equal(oauthSlidingRenewalMode(undefined), "off");
+  // ON-only (PATCH, 365-day grant) versus ON-or-drain (copy, horizon, cleanup).
+  assert.deepEqual(
+    [isOAuthSlidingRenewalEnabled({ OAUTH_SLIDING_RENEWAL: "drain" }), mayHoldSlidingGrants({ OAUTH_SLIDING_RENEWAL: "drain" })],
+    [false, true],
+  );
+  assert.deepEqual(
+    [isOAuthSlidingRenewalEnabled({ OAUTH_SLIDING_RENEWAL: "false" }), mayHoldSlidingGrants({ OAUTH_SLIDING_RENEWAL: "false" })],
+    [false, false],
+  );
+});
+
+// Declared before any production fetch in this file (node:test runs tests in
+// declaration order), so this is the isolate's first log call.
+test("LOW-3: the effective mode is logged once per isolate, never served", (context) => {
+  const lines: unknown[] = [];
+  context.mock.method(console, "log", (line: unknown) => { lines.push(line); });
+  logOAuthSlidingRenewalModeOnce({ OAUTH_SLIDING_RENEWAL: " Drain " });
+  logOAuthSlidingRenewalModeOnce({ OAUTH_SLIDING_RENEWAL: "true" });
+  assert.deepEqual(lines, ['{"component":"oauth-sliding-renewal","mode":"drain"}']);
+});
+
+for (const flag of OFF_VALUES) {
   test(`flag OFF (${JSON.stringify(flag)}): every served lifetime page is byte-identical to main`, async () => {
     assert.equal(isOAuthSlidingRenewalEnabled(flag === null ? {} : { OAUTH_SLIDING_RENEWAL: flag }), false);
+    assert.equal(mayHoldSlidingGrants(flag === null ? {} : { OAUTH_SLIDING_RENEWAL: flag }), false);
     assert.deepEqual(await servedPages(flag), MAIN_PAGES);
   });
 }
 
-for (const flag of ["true", "1"]) {
-  test(`flag ON (${flag}): exactly the lifetime pages change, and none keeps a 30-day-only promise`, async () => {
+/** Plain `KEY = "value"` lines of one TOML table, as wrangler deploys them. */
+function declaredVars(file: string, table: string): Vars {
+  const toml = readFileSync(fileURLToPath(new URL(`../../${file}`, import.meta.url)), "utf8");
+  const start = toml.indexOf(`\n[${table}]\n`);
+  assert.ok(start >= 0, `${file} declares [${table}]`);
+  const body = toml.slice(start + table.length + 4).split(/\n\[/u)[0];
+  const vars: Vars = {};
+  for (const line of body.split("\n")) {
+    if (/^\s*(#|$)/u.test(line)) continue;
+    const match = /^([A-Z0-9_]+) = "([^"\\]*)"$/u.exec(line);
+    assert.ok(match, `${file} [${table}]: unparsed line ${JSON.stringify(line)}`);
+    vars[match[1]] = match[2];
+  }
+  return vars;
+}
+
+test("MEDIUM-1(c): both reviewed hosts declare the flag \"false\" and serve main's pages with exactly their declared vars", async () => {
+  const declared = {
+    openai: declaredVars("wrangler.toml", "env.openai.vars"),
+    claude: declaredVars("wrangler.claude.toml", "vars"),
+  };
+  assert.equal(declared.openai.OAUTH_SLIDING_RENEWAL, "false");
+  assert.equal(declared.claude.OAUTH_SLIDING_RENEWAL, "false");
+  assert.equal(declared.openai.FRIHET_OPENAI_MODE, "true");
+  assert.equal(declared.claude.FRIHET_CLAUDE_MODE, "true");
+  assert.deepEqual(await servedPages(undefined, declared), MAIN_PAGES);
+});
+
+for (const flag of [...ON_VALUES, ...DRAIN_VALUES]) {
+  test(`flag ${JSON.stringify(flag)} (ON or drain): exactly the lifetime pages change, and none keeps a 30-day-only promise`, async () => {
     const pages = await servedPages(flag);
     for (const unchanged of ["openai/support", "login:openai", "login:full"] as const) {
       assert.equal(pages[unchanged], MAIN_PAGES[unchanged], unchanged);

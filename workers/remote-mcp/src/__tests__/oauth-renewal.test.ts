@@ -126,9 +126,10 @@ test("renewOAuthApiKeyBestEffort never throws, whatever the environment or autho
     impl = fetchImpl;
     assert.deepEqual(await renewOAuthApiKeyBestEffort(env, OPENAI, current), { outcome: "transient" }, label);
   }
+  impl = async () => new Response(JSON.stringify({ code: "OAUTH_KEY_NOT_RENEWABLE" }), { status: 409 });
+  assert.deepEqual(await renewOAuthApiKeyBestEffort(ENV, OPENAI, current), { outcome: "reconnect" }, "409");
   const rejections: Array<[string, () => Promise<Response>]> = [
     ["404", async () => new Response("x", { status: 404 })],
-    ["409", async () => new Response(JSON.stringify({ code: "OAUTH_KEY_NOT_RENEWABLE" }), { status: 409 })],
     ["200 with a foreign keyId", async () => new Response(JSON.stringify({ keyId: "ZzZzZzZzZzZzZzZzZzZz", expiresAt: inDays(30) }), { status: 200 })],
   ];
   for (const [label, fetchImpl] of rejections) {
@@ -242,7 +243,7 @@ test("LOW-1: every R3 `renew` row agrees with the status-only renewal classifica
     status = entry.status;
     const { outcome } = await renewOAuthApiKeyBestEffort(ENV, OPENAI, inDays(5));
     if (entry.action === "retry") assert.equal(outcome, "transient", code);
-    else if (entry.action === "reconnect") assert.equal(outcome, "rejected", code);
+    else if (entry.action === "reconnect") assert.equal(outcome, "reconnect", code);
     else if (entry.status === 404) assert.equal(outcome, "rejected", code);
     else {
       // Documented divergence: 405/401/400 `stop` rows back off 24 h instead.
@@ -275,6 +276,8 @@ async function patchesOverOneKeyLife(
   // Hourly refresh until the CURRENT key is within the validate cutoff.
   for (now = t0 + 3_600_000; Date.parse(props.apiKeyExpiresAt) - now > 61_000 && now < t0 + 60 * DAY_MS; now += 3_600_000) {
     const next = await slideOAuthApiKey(ENV, OPENAI, props, grantExpiresAtMs);
+    assert.notEqual(next, "reconnect");
+    if (next === "reconnect") break;
     if (next.apiKeyExpiresAt !== props.apiKeyExpiresAt) renewals += 1;
     props = next;
   }
@@ -290,10 +293,9 @@ test("MEDIUM-2 boundaries: hourly refresh with the PATCH always failing costs at
   }
 });
 
-test("MEDIUM-2: a definitive rejection (404, 409, foreign keyId) costs exactly one attempt for the rest of that key's life", async (context) => {
+test("MEDIUM-2: a definitive rejection (404, foreign keyId) costs exactly one attempt for the rest of that key's life", async (context) => {
   for (const answer of [
     () => new Response("x", { status: 404 }),
-    () => new Response(JSON.stringify({ code: "OAUTH_KEY_NOT_RENEWABLE" }), { status: 409 }),
     () => new Response(JSON.stringify({ keyId: "ZzZzZzZzZzZzZzZzZzZz", expiresAt: inDays(30) }), { status: 200 }),
   ]) {
     const { patches } = await patchesOverOneKeyLife(context, answer);
@@ -332,12 +334,37 @@ test("slideOAuthApiKey persists and clears renewalBackoffUntil exactly", async (
   const transient = await slideOAuthApiKey(ENV, OPENAI, base, grant);
   assert.deepEqual(transient, { ...base, renewalBackoffUntil: now + OAUTH_RENEWAL_BACKOFF_MS });
   assert.equal(await slideOAuthApiKey(ENV, OPENAI, transient, grant), transient, "same object while backing off");
-  answer = () => new Response("x", { status: 409 });
+  answer = () => new Response("x", { status: 404 });
   const rejected = await slideOAuthApiKey(ENV, OPENAI, { ...base, renewalBackoffUntil: now - 1 }, grant);
   assert.deepEqual(rejected, { ...base, renewalBackoffUntil: Date.parse(key) });
+  answer = () => new Response("x", { status: 409 });
+  assert.equal(
+    await slideOAuthApiKey(ENV, OPENAI, { ...base, renewalBackoffUntil: now - 1 }, grant),
+    "reconnect",
+    "LOW-5: a 409 is the caller's cue to revoke the family, never a persisted back-off",
+  );
   const renewedAt = new Date(now + 30 * DAY_MS).toISOString();
   answer = () => new Response(JSON.stringify({ keyId: KEY_ID, expiresAt: renewedAt }), { status: 200 });
   const renewed = await slideOAuthApiKey(ENV, OPENAI, { ...base, renewalBackoffUntil: now - 1 }, grant);
   assert.deepEqual(renewed, { ...base, apiKeyExpiresAt: renewedAt }, "a full renewal clears the back-off");
   assert.equal(await slideOAuthApiKey(ENV, OPENAI, base, undefined), base, "unknown grant: no call, same object");
+});
+
+test("LOW-1: the renewal PATCH is bounded by a 5 s abort signal, and an abort degrades to transient", async (context) => {
+  const requested: number[] = [];
+  const signals: AbortSignal[] = [];
+  const controller = new AbortController();
+  context.mock.method(AbortSignal, "timeout", (ms: number) => {
+    requested.push(ms);
+    return controller.signal;
+  });
+  context.mock.method(console, "error", () => {});
+  context.mock.method(globalThis, "fetch", (_url: unknown, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+    signals.push(init!.signal!);
+    init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason));
+    controller.abort(new DOMException("timed out", "TimeoutError"));
+  }));
+  assert.deepEqual(await renewOAuthApiKeyBestEffort(ENV, CLAUDE, inDays(5)), { outcome: "transient" });
+  assert.deepEqual(requested, [5_000], "kills a longer (or missing) renewal timeout");
+  assert.equal(signals[0], controller.signal, "the PATCH carries that very signal");
 });

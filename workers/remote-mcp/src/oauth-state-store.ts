@@ -34,7 +34,7 @@
 
 import type { OAuthProviderOptions } from "@cloudflare/workers-oauth-provider";
 import { resolveWorkerAccessProfile, type WorkerAccessProfile } from "./oauth-profile.js";
-import { isOAuthSlidingRenewalEnabled } from "./oauth-sliding-renewal.js";
+import { mayHoldSlidingGrants } from "./oauth-sliding-renewal.js";
 
 const STATE_STORAGE_KEY = "oauth_request";
 const STATE_TTL_MS = 10 * 60 * 1000;
@@ -46,11 +46,12 @@ const STATE_MAX_ATTEMPTS = 5;
 // Candidate OAuth keys expire after 30 days; past that horizon an unproven
 // attempt can no longer hold an active credential.
 const STATE_RECONCILE_HORIZON_MS = 31 * 24 * 60 * 60 * 1000;
-// Flag OAUTH_SLIDING_RENEWAL ON: a replaced grant can keep refreshing, and each
+// Flag OAUTH_SLIDING_RENEWAL ON or drain: a replaced grant can keep refreshing, and each
 // refresh renews its key's idle window, until the absolute connection cap of
 // 365 days from its own authorization, which precedes this commit. Past that it
 // holds no active credential, so its supersede hand-off is retried until then.
-// OFF: STATE_RECONCILE_HORIZON_MS (keys are never renewed).
+// OFF: STATE_RECONCILE_HORIZON_MS (keys are never renewed). drain keeps 365 d
+// because grants made while ON may still be alive.
 const SLIDING_GRANT_REPLACEMENT_HORIZON_MS = 365 * 24 * 60 * 60 * 1000;
 const TOKEN_FAMILY_STORAGE_KEY = "oauth_token_family";
 const TOKEN_FAMILY_SPENT_PREFIX = "oauth_token_spent:";
@@ -169,7 +170,7 @@ type OAuthStateStoreEnv = {
   FRIHET_CLAUDE_MODE?: string;
   FRIHET_OAUTH_API_KEY?: string;
   FRIHET_CLAUDE_OAUTH_API_KEY?: string;
-  OAUTH_SLIDING_RENEWAL?: string;
+  OAUTH_SLIDING_RENEWAL?: string | boolean;
 };
 
 export type OAuthCleanupAuthorities = {
@@ -1032,7 +1033,7 @@ export class OAuthStateStore {
               userId,
               grantIds: [...new Set(replacedGrantIds)],
               attempt: 0,
-              notAfterMs: now + (isOAuthSlidingRenewalEnabled(this.env)
+              notAfterMs: now + (mayHoldSlidingGrants(this.env)
                 ? SLIDING_GRANT_REPLACEMENT_HORIZON_MS
                 : STATE_RECONCILE_HORIZON_MS),
             };

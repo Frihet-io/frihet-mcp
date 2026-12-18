@@ -440,7 +440,7 @@ test("a /token resource outside the authorized grant is refused without issuing 
 // ---------------------------------------------------------------------------
 // Sliding renewal (W1-W3), flag OAUTH_SLIDING_RENEWAL ON. The callback below
 // mirrors index.ts createGuardedOpenAIProvider: validate (expired key: tombstone
-// the family) -> reserve -> (refresh only) slideOAuthApiKey -> result with
+// the family) -> reserve -> (refresh only) slideOAuthApiKey (409: throw) -> result with
 // refreshTokenTTL ONLY on the code exchange. The renewal step itself
 // (slideOAuthApiKey, with its back-off) is the production function.
 // ---------------------------------------------------------------------------
@@ -474,12 +474,15 @@ function slidingCallback(
     let nextProps = props;
     let ttl = 3600;
     if (options.grantType === "refresh_token" && exchange) {
-      nextProps = await slideOAuthApiKey(
+      const slid = await slideOAuthApiKey(
         { FRIHET_OAUTH_API_KEY: SERVICE_SECRET, FRIHET_API_BASE: "https://api.frihet.io" },
         BINDING,
         props,
         exchange.grantExpiryMs,
       );
+      // 409 `reconnect`: throw while the lease is held (index.ts does the same).
+      if (slid === "reconnect") throw new Error("Reviewed OAuth credential must reconnect");
+      nextProps = slid;
     }
     ttl = Math.min(3600, Math.floor((Date.parse(nextProps.apiKeyExpiresAt) - Date.now()) / 1000) - 60);
     return {

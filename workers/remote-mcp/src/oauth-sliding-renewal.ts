@@ -1,26 +1,76 @@
 /**
  * Sliding OAuth renewal: the Worker env flag and the served copy it switches.
  *
- * `OAUTH_SLIDING_RENEWAL` ("true" or "1"; absent = OFF) gates EVERYTHING the
- * renewal changes: the 365-day grant cap at code exchange (index.ts), the
- * 365-day token-family fallback (oauth-token-family.ts), the 365-day
- * grant-replacement horizon (oauth-state-store.ts), the renewal PATCH and its
- * back-off (oauth-provisioning.ts slideOAuthApiKey), expired-key cleanup
- * (index.ts) and the copy below. OFF is byte-for-byte the pre-renewal Worker:
- * oauth-sliding-flag.test.ts pins the served pages against hashes captured
- * from main. Turn it on only after the ERP answers the PATCH (no 405) in
- * production.
+ * `OAUTH_SLIDING_RENEWAL` has three modes (see oauthSlidingRenewalMode):
+ * - OFF (default; declared "false" in wrangler.toml [env.openai.vars] and
+ *   wrangler.claude.toml [vars]): the pre-renewal lifetimes. Served pages are
+ *   byte-identical to main (oauth-sliding-flag.test.ts pins their hashes, also
+ *   with the declared vars), lifetimes are main's, and the code paths are
+ *   behaviourally equivalent except for two observable differences: one log
+ *   line per isolate (logOAuthSlidingRenewalModeOnce) and the expired-key
+ *   cleanup below.
+ * - ON: the 365-day grant cap at code exchange (index.ts), the 365-day
+ *   token-family fallback (oauth-token-family.ts), the renewal PATCH and its
+ *   back-off (oauth-provisioning.ts slideOAuthApiKey), revocation on a 409
+ *   from the ERP, the 365-day grant-replacement horizon
+ *   (oauth-state-store.ts) and the copy below. Turn it on only after the ERP
+ *   answers the PATCH (no 405) in production.
+ * - drain: the rollback state. No PATCH and new grants are bound to their key
+ *   (as OFF), but the copy below and the 365-day replacement horizon stay,
+ *   because grants made while ON can live up to 365 days.
+ *
+ * Expired-key cleanup (index.ts: a refresh that finds its key dead tombstones
+ * the token family) runs in EVERY mode. For a grant made OFF or drain, which
+ * ends with its key, it is reachable only in a window at the grant's very end
+ * (under 1 s of rounding plus the code-exchange callback's duration), where
+ * it revokes a grant and key that would end within about a minute anyway.
+ *
+ * Rollback: ON -> drain, never ON -> OFF while keys renewed ON can be alive.
+ * OFF is safe again once drain has been live for 32 days: the longest key life
+ * the Worker accepts (31 d) + 1 day grace, counted from when drain went live.
+ * An ON-era grant never refreshed again keeps its KV record (dead key) up to
+ * 365 days; see docs/oauth-sliding-renewal.md for that residual.
  *
  * COPY STATUS: PENDING VIKTOR'S APPROVAL. Every sentence below is written to
- * be literally true with the flag ON whether or not the ERP renewal is live
- * ("unless renewed" is conditional), for connections made before the flag
- * (their credential still expires within 30 days of connecting), and after
- * the ERP ships.
+ * be literally true with the flag ON or drain, whether or not the ERP renewal
+ * is live ("unless renewed" is conditional), for connections made before the
+ * flag (their credential still expires within 30 days of connecting), and
+ * after the ERP ships.
  */
 
-export function isOAuthSlidingRenewalEnabled(env: { OAUTH_SLIDING_RENEWAL?: unknown } | undefined): boolean {
+export type OAuthSlidingRenewalMode = "off" | "on" | "drain";
+type FlagEnv = { OAUTH_SLIDING_RENEWAL?: unknown } | undefined;
+
+/**
+ * Boolean `true`, or a string that is "true", "1" (ON) or "drain" after trim
+ * and lower-casing. Anything else, including absent, is OFF (fail closed).
+ */
+export function oauthSlidingRenewalMode(env: FlagEnv): OAuthSlidingRenewalMode {
   const value = env?.OAUTH_SLIDING_RENEWAL;
-  return value === "true" || value === "1";
+  if (value === true) return "on";
+  if (typeof value !== "string") return "off";
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "true" || normalized === "1") return "on";
+  return normalized === "drain" ? "drain" : "off";
+}
+
+/** ON only: renewal PATCH, 365-day grant at code exchange and family fallback. */
+export function isOAuthSlidingRenewalEnabled(env: FlagEnv): boolean {
+  return oauthSlidingRenewalMode(env) === "on";
+}
+
+/** ON or drain: 365-day grants may be alive, so serve their copy and horizon. */
+export function mayHoldSlidingGrants(env: FlagEnv): boolean {
+  return oauthSlidingRenewalMode(env) !== "off";
+}
+
+let modeLogged = false;
+
+/** One log line per isolate with the effective mode; never served output. */
+export function logOAuthSlidingRenewalModeOnce(env: FlagEnv): void {
+  if (modeLogged) return;
+  modeLogged = true;
+  console.log(JSON.stringify({ component: "oauth-sliding-renewal", mode: oauthSlidingRenewalMode(env) }));
 }
 
 type CopySwap = readonly [from: string, to: string];
@@ -66,9 +116,9 @@ export const SLIDING_RENEWAL_COPY = {
 export function servedLoginPage(
   html: string,
   accessProfile: string,
-  env: { OAUTH_SLIDING_RENEWAL?: unknown } | undefined,
+  env: FlagEnv,
 ): string {
-  return accessProfile === "claude" && isOAuthSlidingRenewalEnabled(env)
+  return accessProfile === "claude" && mayHoldSlidingGrants(env)
     ? withSlidingRenewalCopy(html, SLIDING_RENEWAL_COPY.claudeLogin)
     : html;
 }

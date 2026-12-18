@@ -387,7 +387,7 @@ export class OAuthTokenFamilyExchange {
    * no value imports). A missing or empty set throws instead of returning
    * undefined, because undefined would let the provider answer unguarded.
    * `slidingRenewal` (flag OAUTH_SLIDING_RENEWAL, required so no caller can
-   * forget it) selects the new-family fallback: 30 days OFF, 365 days ON.
+   * forget it) selects the new-family fallback: 30 days OFF or drain, 365 days ON.
    */
   static fromForm(
     form: URLSearchParams,

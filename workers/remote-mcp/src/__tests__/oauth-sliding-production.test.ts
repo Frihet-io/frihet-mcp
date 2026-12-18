@@ -239,14 +239,81 @@ test("production replayed refresh is rejected before any renewal", async (contex
   assert.equal(calls.length, 0, "a replay never reaches the authority");
 });
 
-test("production refresh: a 409 rejection backs off for the rest of that key's life", async (context) => {
+test("production refresh: a 404 rejection backs off for the rest of that key's life", async (context) => {
   context.mock.method(console, "error", () => {});
-  const calls = mockAuthority(context, async () => Response.json({ code: "OAUTH_KEY_NOT_RENEWABLE" }, { status: 409 }));
+  const calls = mockAuthority(context, async () => Response.json({ code: "OAUTH_KEY_NOT_FOUND" }, { status: 404 }));
   const callback = await guardedCallback("refresh_token", { expiresAt: grantSecs(300) });
   const options = exchangeOptions("refresh_token", 20 * DAY_MS);
   const result = await callback(options) as { newProps: { apiKeyExpiresAt: string; renewalBackoffUntil?: number } };
   assert.equal(calls.length, 1);
   assert.equal(result.newProps.renewalBackoffUntil, Date.parse(options.props.apiKeyExpiresAt));
+});
+
+/** Runs one /token refresh through the production entry point with `callback` driving the guarded provider. */
+async function refreshThroughWorker(
+  options: ReturnType<typeof exchangeOptions>,
+  guarded: GuardedOptions,
+): Promise<{ response: Response; threw: unknown; revokedInCallback: boolean }> {
+  const env = tokenEnv("refresh_token", { expiresAt: grantSecs(300) }, await sha256(CREDENTIAL), { outcome: "started", leaseId: CORRELATION }, guarded);
+  const hooks = globalThis as unknown as { __recordedOAuthProviderFetch?: (recorded: Recorded) => Promise<Response> };
+  let threw: unknown;
+  let revokedInCallback = false;
+  hooks.__recordedOAuthProviderFetch = async (recorded) => {
+    try {
+      await recorded.tokenExchangeCallback!(options);
+    } catch (error) {
+      threw = error;
+      throw error;
+    } finally {
+      revokedInCallback = guarded.doPaths?.includes("/token-family/revoke") ?? false;
+    }
+    return new Response(null, { status: 204 });
+  };
+  try {
+    const response = await production.default.fetch(tokenRequest("refresh_token"), env, { waitUntil() {}, passThroughOnException() {} });
+    return { response, threw, revokedInCallback };
+  } finally {
+    delete hooks.__recordedOAuthProviderFetch;
+  }
+}
+
+for (const sliding of ["true", " TRUE "]) {
+  test(`LOW-5 (flag ${JSON.stringify(sliding)}): a 409 \`reconnect\` from the ERP revokes the token family on that refresh`, async (context) => {
+    context.mock.method(console, "error", () => {});
+    const calls = mockAuthority(context, async () => Response.json({ code: "OAUTH_KEY_NOT_RENEWABLE" }, { status: 409 }));
+    const doPaths: string[] = [];
+    const { response, threw, revokedInCallback } = await refreshThroughWorker(exchangeOptions("refresh_token", 20 * DAY_MS), { sliding, doPaths });
+    assert.equal(calls.length, 1, "exactly one PATCH");
+    assert.ok(threw instanceof Error, "the callback throws after reserve");
+    assert.equal(revokedInCallback, false, "the callback itself does not revoke: settleThrown does, with the lease");
+    assert.ok(doPaths.indexOf("/token-family/begin") >= 0, "the lease was held");
+    assert.ok(doPaths.indexOf("/token-family/revoke") > doPaths.indexOf("/token-family/begin"), "then the family is tombstoned");
+    assert.equal(response.status, 400);
+    assert.deepEqual(await response.json(), {
+      error: "invalid_grant",
+      error_description: "OAuth token rotation failed closed; reconnect Frihet.",
+    });
+  });
+}
+
+test("LOW-5: other definitive answers (404, foreign keyId) and transient ones never revoke the family", async (context) => {
+  context.mock.method(console, "error", () => {});
+  for (const answer of [
+    async () => Response.json({ code: "OAUTH_KEY_NOT_FOUND" }, { status: 404 }),
+    async () => Response.json({ keyId: "ZzZzZzZzZzZzZzZzZzZz", expiresAt: new Date(Date.now() + 30 * DAY_MS).toISOString() }),
+    async () => new Response("x", { status: 503 }),
+  ]) {
+    const calls = mockAuthority(context, answer);
+    const doPaths: string[] = [];
+    const { response, threw, revokedInCallback } = await refreshThroughWorker(exchangeOptions("refresh_token", 20 * DAY_MS), { doPaths });
+    assert.equal(calls.length, 1);
+    assert.equal(threw, undefined, "the callback returns normally");
+    assert.equal(revokedInCallback, false, "the renewal itself revokes nothing");
+    // The fake provider then answers 204, which settle() refuses as a token
+    // response (fail closed); that later revoke is the harness, not renewal.
+    await response.body?.cancel();
+    context.mock.restoreAll();
+  }
 });
 
 test("production refresh honours a persisted back-off: no PATCH, props untouched", async (context) => {
@@ -259,13 +326,13 @@ test("production refresh honours a persisted back-off: no PATCH, props untouched
   assert.deepEqual(result.newProps, backedOff.props);
 });
 
-for (const sliding of [null, "false", "0", "yes"]) {
-  test(`flag OFF (${String(sliding)}): refresh never calls the authority and code exchange keeps the key-bound grant`, async (context) => {
+for (const sliding of [null, "false", "0", "yes", "drain", " Drain "]) {
+  test(`flag ${String(sliding)} (OFF or drain): refresh never calls the authority and code exchange keeps the key-bound grant`, async (context) => {
     const calls = mockAuthority(context, renewedBody(30));
     const refresh = await guardedCallback("refresh_token", { expiresAt: grantSecs(300) }, undefined, { sliding });
     const options = exchangeOptions("refresh_token", 20 * DAY_MS);
     const result = await refresh(options) as { newProps: Record<string, unknown>; accessTokenTTL: number };
-    assert.equal(calls.length, 0, "no PATCH with the flag off");
+    assert.equal(calls.length, 0, "no PATCH with the flag off or drain");
     assert.deepEqual(result.newProps, options.props, "props byte-identical: no back-off field");
     assert.equal("refreshTokenTTL" in result, false);
 
@@ -281,8 +348,10 @@ for (const sliding of [null, "false", "0", "yes"]) {
   });
 }
 
-for (const [sliding, revokes] of [["true", true], [null, false]] as const) {
-  test(`expired key, flag ${sliding ?? "OFF"}: the refresh is refused before reserve${revokes ? " and the family is tombstoned for cleanup" : " and nothing is revoked (main)"}`, async (context) => {
+// MEDIUM-1(a): the cleanup runs in EVERY mode, so a rollback can never leave a
+// grant made while ON (365-day KV lifetime) refreshable-but-dead and uncleaned.
+for (const sliding of ["true", "drain", "false", null]) {
+  test(`expired key, flag ${sliding ?? "absent"}: the refresh is refused before reserve and the family is tombstoned for cleanup`, async (context) => {
     const calls = mockAuthority(context, renewedBody(30));
     const doPaths: string[] = [];
     const callback = await guardedCallback("refresh_token", { expiresAt: grantSecs(300) }, undefined, { sliding, doPaths });
@@ -290,12 +359,12 @@ for (const [sliding, revokes] of [["true", true], [null, false]] as const) {
     await assert.rejects(async () => callback(exchangeOptions("refresh_token", 30_000)), /credential lifetime is invalid/u);
     assert.equal(calls.length, 0, "never renews a dead key");
     assert.equal(doPaths.includes("/token-family/begin"), false, "no lease");
-    assert.equal(doPaths.includes("/token-family/revoke"), revokes);
+    assert.equal(doPaths.includes("/token-family/revoke"), true);
   });
 }
 
-for (const sliding of ["true", null]) {
-  test(`LOW-3: once the key has expired the client gets a clean 400 invalid_grant re-auth signal (flag ${sliding ?? "OFF"})`, async (context) => {
+for (const sliding of ["true", "drain", null]) {
+  test(`LOW-3: once the key has expired the client gets a clean 400 invalid_grant re-auth signal (flag ${sliding ?? "absent"})`, async (context) => {
     mockAuthority(context, renewedBody(30));
     const doPaths: string[] = [];
     const env = tokenEnv("refresh_token", { expiresAt: grantSecs(300) }, await sha256(CREDENTIAL), { outcome: "started", leaseId: CORRELATION }, { sliding, doPaths });
@@ -312,7 +381,7 @@ for (const sliding of ["true", null]) {
         error_description: "OAuth token rotation failed closed; reconnect Frihet.",
       });
       assert.equal(response.headers.get("Cache-Control"), "no-store");
-      assert.equal(doPaths.includes("/token-family/revoke"), sliding === "true");
+      assert.equal(doPaths.includes("/token-family/revoke"), true, "every mode cleans up");
     } finally {
       delete hooks.__recordedOAuthProviderFetch;
     }

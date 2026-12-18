@@ -141,7 +141,9 @@ test("the Worker still matches what the remote pins mirror: SDK, zod, server con
   const openaiVars = readFileSync(new URL("../../workers/remote-mcp/wrangler.toml", import.meta.url), "utf8")
     .split(/^\[env\.openai\.vars\]$/mu)[1]?.split(/^\[/mu)[0]
     .split("\n").filter((line) => /^\w+\s*=/u.test(line));
-  assert.deepEqual(openaiVars, ['FRIHET_OPENAI_MODE = "true"', 'FRIHET_TOOL_MODE = "full"'], "frihet-openai-mcp vars changed: update openai_remote");
+  // OAUTH_SLIDING_RENEWAL only selects OAuth lifetimes and lifetime copy; it
+  // never reaches the tool surface openai_remote mirrors.
+  assert.deepEqual(openaiVars, ['FRIHET_OPENAI_MODE = "true"', 'FRIHET_TOOL_MODE = "full"', 'OAUTH_SLIDING_RENEWAL = "false"'], "frihet-openai-mcp vars changed: update openai_remote");
 });
 
 test("the CLI rejects unknown arguments and flag combinations that would swallow a mode", () => {
