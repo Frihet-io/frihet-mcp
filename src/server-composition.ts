@@ -14,6 +14,7 @@ import {
   buildLocalDiscoveryCapability,
   CAPABILITY_META_KEY,
 } from "./capability-truth.js";
+import { installContextEconomyToolsList } from "./context-economy.js";
 import { applyEffectPolicy } from "./effect-policy.js";
 import { applyFiscalAliases } from "./fiscal-aliases.js";
 import { applyClaudeCandidateProfile, CLAUDE_CANDIDATE_TOOLS, CLAUDE_GROUP_METADATA } from "./claude-profile.js";
@@ -150,6 +151,10 @@ export function registerMcpSurface(
   }
   if (options.openaiCandidateV8 && options.groupedMode) {
     throw new Error("FRIHET_OPENAI_CANDIDATE_V8 cannot be combined with grouped tool mode");
+  }
+  if (!options.openaiMode && !options.claudeMode && !options.googleMode && !options.museMode) {
+    // General surfaces only: reviewed profiles keep their frozen descriptors.
+    installContextEconomyToolsList(server);
   }
   installOutputPolicyBoundary(server);
   if (options.claudeMode) {
