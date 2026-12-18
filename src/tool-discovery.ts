@@ -28,17 +28,18 @@
  *     in the top 3 never ranks above the place main gives it, whatever the query says.
  *     Main's order is this same ranker run on the query as main reads it (parse with
  *     `intent` false; the grid gate compares it with main's frozen answers). So the #385
- *     intent layer cannot offer a removal that main does not: it only holds removing tools
- *     back. With no removal asked (no removal verb, a negated one, or one in a relative
- *     clause) they leave the top 3, and so does one about another object. The tool of the
+ *     intent layer cannot put in the top 3 a removal that main does not (it can list one at
+ *     #4 or #5). The next rules do not run with "include:unavailable"; the envelope does.
+ *     With no removal asked (no removal verb, a negated one, or one in a relative clause)
+ *     removing tools leave the top 3, and so does one about another object. The tool of the
  *     object a removal names keeps main's place when another rule would put it lower. A
- *     privilege tool ranks there only when a request (not a question or
- *     a read) asks for access, a role or a permission, or adds someone to the team.
+ *     privilege tool ranks there only when a request (not a question or a read) asks for
+ *     access, a role or a permission, adds someone to the team, or types the tool's name.
  *
  * LEXICONS (not structural, and meant to grow): the verb families, the ES noun
  * lexicon and the tax-regime words below. They decide RELEVANCE and which
  * regime note to print. S1/S2 do not depend on them. S3 reads the removal verbs
- * and the negators from them: a missing word never offers a
+ * and the negators from them: a missing word never puts in the top 3 a
  * removal main does not, but it can cost recall.
  *
  * RELEVANCE is lexical: the full ES/EN description is searchable (accent
@@ -1324,11 +1325,11 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
   const idsCutAt = folded.length > ID_WINDOW ? ID_WINDOW : undefined;
   let full = expandContractions(folded.slice(0, ID_WINDOW), intent);
   const truncated = full.length > TEXT_WINDOW;
-  // "... ya no hace falta bórrala": an imperative with its clitic, last and unpunctuated, is a clause of its own.
-  if (intent) full = full.replace(/(?<=[a-z]) ([a-z]+l[oa]s?)\s*$/, (m, w: string) => (removalClitic(w) !== undefined && !/[aei]rl[oa]s?$/.test(w) ? `,${m}` : m));
   const diagnostic = DIAGNOSTIC_TOKEN.test(full);
   DIAGNOSTIC_TOKEN.lastIndex = 0;
   if (diagnostic) full = full.replace(DIAGNOSTIC_TOKEN, " ");
+  // "... ya no hace falta bórrala": an imperative with its clitic, last and unpunctuated, is a clause of its own.
+  if (intent) full = full.replace(/(?<=[a-z]) +([a-z]+l[oa]s?)\s*$/, (m, w: string) => (removalClitic(w) !== undefined && !/[aei]rl[oa]s?$/.test(w) ? `,${m}` : m));
   // "da de baja a Marta": a person, not a thing; with no noun of its own it means a team member.
   let personObject = /\b(?:dar?|dame|dale|danos) de baja a (?!(?:un|una|el|la|los|las|mi|mis|mis)\b)[a-z]+/.test(full);
   // A question ("¿ya han abonado la factura?", "did Acme pay?") reads: statement-to-command rewrites never apply to it.
@@ -1805,11 +1806,11 @@ export function searchIndex<T extends DiscoverableTool>(
   const restricted = (item: IndexedTool<T>) => item.removing === true || item.privilege === true;
   // A grant/change of access asked for: the query asks about access and names the tool's action (its verb, or a
   // name token such as "role"): "invite Lucia", "make Ana an admin", "change her role" (not invite_team_member); or it
-  // adds someone to the team ("add Laura to the team", N4): invite_team_member.
-  const asked = (item: IndexedTool<T>) => item.privilege === true && query.asksAccess === true
+  // adds someone to the team ("add Laura to the team", N4): invite_team_member. Or it types the tool's exact name.
+  const asked = (item: IndexedTool<T>) => item.privilege === true && (query.terms.includes(item.name) || query.asksAccess === true
     && ((item.verb !== undefined && (query.primary.includes(item.verb) || query.headPrimary.includes(item.verb)))
       || item.nameTokens.some((t) => ACCESS_TOKENS.has(t) && nouns.has(t))
-      || (query.grantsAccess === true && item.verb === "invite"));
+      || (query.grantsAccess === true && item.verb === "invite")));
   const held = (item: IndexedTool<T>) => restricted(item) && !asked(item);
   // Move `out` right behind the third match that is not in it (or to the end), keeping both orders. With fewer than
   // three other matches an `out` tool would still sit in the top 3: read-only fillers go in front of it (below); only
@@ -1887,7 +1888,7 @@ export function searchIndex<T extends DiscoverableTool>(
     behindThird((item) => held(item) && !query.terms.includes(item.name)
       && (protectedTool(item) || !item.subject.some((s) => nouns.has(s) && !(protectedNouns.has(s) && !owns(s)))));
   }
-  // A diagnostic listing ("include:unavailable") skips this, as on main; the envelope below still bounds its removing tools.
+  // A diagnostic listing ("include:unavailable") skips this and the S3 holds, as on main; only the envelope below bounds it.
   const readFirst = () => {
     if (query.diagnostic || query.terms.length === 0 || kept.length === 0 || safe(kept[0]!.item)) return;
     const firstRead = kept.findIndex(({ item }) => item.tool.readOnly);
