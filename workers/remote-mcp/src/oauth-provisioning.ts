@@ -105,10 +105,12 @@ export const FULL_OAUTH_PROVISIONING_CONTRACT = {
 export const FULL_OAUTH_CREDENTIAL_NAME = "FRIHET_FULL_OAUTH_API_KEY";
 
 /**
- * Is full-oauth-release-contract.json releasing this exact authority? The
- * same predicate as the release workflow's preflight, narrowed to this source:
- * the authority must be FULL_OAUTH_API_KEY_PROVISIONING_URL and the credential
- * FULL_OAUTH_CREDENTIAL_NAME. Anything else, `hold` included, is false.
+ * Is full-oauth-release-contract.json releasing this exact authority? Stricter
+ * than the release workflow's preflight: that one accepts any https authority
+ * and any credential name other than OpenAI's, here they must be
+ * FULL_OAUTH_API_KEY_PROVISIONING_URL and FULL_OAUTH_CREDENTIAL_NAME. A
+ * contract can therefore pass the preflight and leave the Worker closed.
+ * Anything else, `hold` included, is false.
  */
 export function isFullOAuthReleaseReady(release: unknown): boolean {
   return isRecord(release)

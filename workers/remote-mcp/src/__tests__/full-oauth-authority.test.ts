@@ -7,6 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { register } from "node:module";
 import { test, type TestContext } from "node:test";
 
 import {
@@ -23,7 +24,7 @@ import {
   OAUTH_AUTHORITY_CODES,
   resolveOAuthServiceSecret,
 } from "../oauth-provisioning.ts";
-import { OAuthStateStore } from "../oauth-state-store.ts";
+import { OAuthStateStore, storeOAuthState } from "../oauth-state-store.ts";
 import {
   FakeDurableObjectNamespace,
   FakeErpAuthority,
@@ -337,6 +338,65 @@ test("ready (test fixture): a request narrower than read+write is refused before
   assert.equal(h.erp.requests.length, 0);
 });
 
+test("ready (test fixture): /callback re-checks the stored scope before any provisioning", async (t) => {
+  const h = await fullHost(t);
+  // /authorize never stores these, so the state is written directly.
+  for (const scope of [["read"], ["read", "write", "admin"]]) {
+    const stateKey = crypto.randomUUID();
+    await storeOAuthState(h.env.OAUTH_STATE as never, stateKey, JSON.stringify({
+      responseType: "code", clientId: "synthetic-client", redirectUri: REDIRECT_URI, scope, state: "s",
+    }));
+    const result = await h.callback(h.ready, stateKey, await mintIdToken());
+    assert.equal(result.status, 400, JSON.stringify(scope));
+    assert.equal(result.body.error, "invalid_scope");
+  }
+  assert.equal(h.erp.requests.length, 0);
+  assert.equal(h.completions.length, 0);
+});
+
+test("production /token: a Full code or refresh request cannot narrow the scope of a read+write key", async (t) => {
+  t.mock.method(console, "log", () => undefined);
+  t.mock.method(console, "warn", () => undefined);
+  register(new URL("./support/production-index-loader.mjs", import.meta.url));
+  const production = await import("../index.ts") as unknown as {
+    default: { fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> };
+  };
+  // The recorder stands in for the OAuth library: what reaches it is echoed back.
+  const recorder = globalThis as unknown as { __recordedOAuthProviderFetch?: unknown };
+  recorder.__recordedOAuthProviderFetch = async (_options: unknown, request: Request) => new Response(await request.text());
+  t.after(() => delete recorder.__recordedOAuthProviderFetch);
+  const token = (body: string, contentType = "application/x-www-form-urlencoded") => production.default.fetch(
+    new Request("https://mcp.frihet.io/token", { method: "POST", headers: { "Content-Type": contentType }, body }),
+    { FRIHET_OPENAI_MODE: "false", FRIHET_CLAUDE_MODE: "false" },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+  const refused = async (response: Response, label: string) => {
+    assert.equal(response.status, 400, label);
+    assert.equal((await response.json() as Record<string, unknown>).error, "invalid_scope", label);
+    assert.equal(response.headers.get("Cache-Control"), "no-store", label);
+  };
+  for (const grant of ["authorization_code", "refresh_token"]) {
+    for (const scope of ["scope=read", "scope=write", "scope=read+write+admin", "scope=read+read", "scope=+", "scope=read&scope=write"]) {
+      await refused(await token(`grant_type=${grant}&${scope}`), `${grant} ${scope}`);
+    }
+    // Omitted or empty (RFC 6749 3.2) keeps the grant's scope; the body reaches the library intact.
+    for (const scope of ["", "&scope=", "&scope=read+write", "&scope=write+read"]) {
+      const response = await token(`grant_type=${grant}&client_id=c${scope}`);
+      assert.equal(response.status, 200, `${grant} ${scope}`);
+      assert.equal(await response.text(), `grant_type=${grant}&client_id=c${scope}`);
+    }
+  }
+  // The library only requires the content type to CONTAIN urlencoded, then calls formData().
+  const multipart = ["grant_type", "refresh_token", "scope", "read"];
+  await refused(await token(
+    `--b\r\nContent-Disposition: form-data; name="${multipart[0]}"\r\n\r\n${multipart[1]}\r\n`
+      + `--b\r\nContent-Disposition: form-data; name="${multipart[2]}"\r\n\r\n${multipart[3]}\r\n--b--\r\n`,
+    "multipart/form-data; boundary=b; x=application/x-www-form-urlencoded",
+  ), "multipart");
+  // Revocation is not issuance.
+  assert.equal((await token("token=t&scope=read")).status, 200);
+});
+
 for (const [label, overrides] of [
   ["missing", { FRIHET_FULL_OAUTH_API_KEY: undefined }],
   ["too short", { FRIHET_FULL_OAUTH_API_KEY: "short" }],
@@ -345,9 +405,11 @@ for (const [label, overrides] of [
   test(`ready (test fixture): a ${label} Full binding answers like OAUTH_SERVICE_UNAVAILABLE (retry), sends nothing, never uses FRIHET_OAUTH_API_KEY`, async (t) => {
     const h = await fullHost(t, overrides);
     const stateKey = await h.login();
+    const eventsAfterLogin = h.events.length;
     const result = await h.callback(h.ready, stateKey, await mintIdToken());
     assert.equal(result.status, 503);
     assert.deepEqual(result.body, { error: "Frihet is temporarily unavailable. Please try again in a moment." });
+    assert.equal(h.events.length, eventsAfterLogin, "no login attempt is spent");
     assert.equal(h.erp.requests.length, 0, "nothing sent with any credential");
     assert.equal(h.completions.length, 0);
     assert.ok(h.logs.some((line) => line.includes('"level":"error"') && line.includes('"operation":"oauth_callback"')));
@@ -356,48 +418,54 @@ for (const [label, overrides] of [
 }
 
 // Every ERP code, as the Full authority would send it on provision, mapped to
-// the Worker outcome. Written out by hand from the ERP runbook table
-// (docs/runbooks/oauth-mcp-provisioning-contract.md, ERP origin/main): never
-// derived from the Worker's own table.
+// the Worker outcome. Both columns are written out by hand, never derived from
+// the Worker's own table: `erp` is the HTTP status at the emission sites in ERP
+// functions/src/oauthApiKey.ts (@ f89a5c97), `expected` follows the runbook
+// table (docs/runbooks/oauth-mcp-provisioning-contract.md).
 const RETRY = { status: 503, body: { error: "Frihet is temporarily unavailable. Please try again in a moment." } };
 const RECONNECT = { status: 401, body: { error: "Your sign-in expired. Please sign in again." } };
-const stopAt = (status: number) => [400, 401, 403, 429].includes(status)
-  ? { status, body: { error: "Failed to provision API key", upstreamStatus: status } }
-  : { status: 502, body: { error: "Failed to provision API key", upstreamStatus: status } };
-const FULL_PROVISION_OUTCOMES: Record<string, { status: number; body: Record<string, unknown> }> = {
-  OAUTH_METHOD_NOT_ALLOWED: stopAt(405),
-  OAUTH_SERVICE_UNAVAILABLE: RETRY,
-  OAUTH_SERVICE_UNAUTHORIZED: stopAt(401),
-  FIREBASE_TOKEN_REQUIRED: RECONNECT,
-  FIREBASE_TOKEN_INVALID: RECONNECT,
-  FIREBASE_TOKEN_REVOKED: RECONNECT,
-  FIREBASE_TOKEN_EXPIRED: RECONNECT,
-  FIREBASE_USER_DISABLED: stopAt(401),
-  FIREBASE_USER_UNAVAILABLE: stopAt(401),
-  FIREBASE_AUTH_UNAVAILABLE: RETRY,
-  OAUTH_REQUEST_INVALID: stopAt(400),
-  OAUTH_USER_BINDING_MISMATCH: stopAt(403),
-  OAUTH_CORRELATION_INVALID: stopAt(400),
+const stopAt = (status: number) => ({
+  status: [400, 401, 403, 429].includes(status) ? status : 502,
+  body: { error: "Failed to provision API key", upstreamStatus: status },
+});
+const stop = (erp: number) => ({ erp, expected: stopAt(erp) });
+const FULL_PROVISION_OUTCOMES: Record<string, { erp: number; expected: { status: number; body: Record<string, unknown> } }> = {
+  OAUTH_METHOD_NOT_ALLOWED: stop(405),
+  OAUTH_SERVICE_UNAVAILABLE: { erp: 503, expected: RETRY },
+  OAUTH_SERVICE_UNAUTHORIZED: stop(401),
+  FIREBASE_TOKEN_REQUIRED: { erp: 401, expected: RECONNECT },
+  FIREBASE_TOKEN_INVALID: { erp: 401, expected: RECONNECT },
+  FIREBASE_TOKEN_REVOKED: { erp: 401, expected: RECONNECT },
+  FIREBASE_TOKEN_EXPIRED: { erp: 401, expected: RECONNECT },
+  FIREBASE_USER_DISABLED: stop(401),
+  FIREBASE_USER_UNAVAILABLE: stop(401),
+  FIREBASE_AUTH_UNAVAILABLE: { erp: 503, expected: RETRY },
+  OAUTH_REQUEST_INVALID: stop(400),
+  OAUTH_USER_BINDING_MISMATCH: stop(403),
+  OAUTH_CORRELATION_INVALID: stop(400),
   // Not a provision code: stop.
-  OAUTH_REVOCATION_REQUEST_INVALID: stopAt(400),
-  OAUTH_RENEWAL_REQUEST_INVALID: stopAt(400),
-  OAUTH_CORRELATION_CONSUMED: stopAt(409),
+  OAUTH_REVOCATION_REQUEST_INVALID: stop(400),
+  OAUTH_RENEWAL_REQUEST_INVALID: stop(400),
+  OAUTH_CORRELATION_CONSUMED: stop(409),
   // Another profile's code: stop.
-  CLAUDE_QA_UNAVAILABLE: stopAt(503),
-  CLAUDE_QA_UNAUTHORIZED: stopAt(403),
-  FULL_OAUTH_EMAIL_UNVERIFIED: RECONNECT,
-  OAUTH_KEY_NOT_FOUND: stopAt(404),
-  OAUTH_KEY_NOT_RENEWABLE: stopAt(409),
-  OAUTH_PROVISION_FAILED: RETRY,
-  OAUTH_REVOKE_FAILED: stopAt(500),
-  OAUTH_RENEW_FAILED: stopAt(500),
+  CLAUDE_QA_UNAVAILABLE: stop(503),
+  CLAUDE_QA_UNAUTHORIZED: stop(403),
+  FULL_OAUTH_EMAIL_UNVERIFIED: { erp: 403, expected: RECONNECT },
+  OAUTH_KEY_NOT_FOUND: stop(404),
+  OAUTH_KEY_NOT_RENEWABLE: stop(409),
+  OAUTH_PROVISION_FAILED: { erp: 500, expected: RETRY },
+  OAUTH_REVOKE_FAILED: stop(500),
+  OAUTH_RENEW_FAILED: stop(500),
 };
 
 test("ready (test fixture): every R3 code on a Full provision maps to a defined Worker outcome; unknown and code-less fail closed", async (t) => {
-  assert.deepEqual(Object.keys(FULL_PROVISION_OUTCOMES).sort(), Object.keys(OAUTH_AUTHORITY_CODES).sort());
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(OAUTH_AUTHORITY_CODES).map(([code, entry]) => [code, entry.status])),
+    Object.fromEntries(Object.entries(FULL_PROVISION_OUTCOMES).map(([code, { erp }]) => [code, erp])),
+  );
   const cases: Array<{ label: string; status: number; body: unknown; expected: { status: number; body: Record<string, unknown> } }> = [
-    ...Object.entries(OAUTH_AUTHORITY_CODES).map(([code, entry]) => ({
-      label: code, status: entry.status, body: { error: "synthetic", code }, expected: FULL_PROVISION_OUTCOMES[code]!,
+    ...Object.entries(FULL_PROVISION_OUTCOMES).map(([code, { erp, expected }]) => ({
+      label: code, status: erp, body: { error: "synthetic", code }, expected,
     })),
     // A retry code on the wrong status, an unknown code, and the entry point's code-less answers.
     { label: "OAUTH_SERVICE_UNAVAILABLE@500", status: 500, body: { code: "OAUTH_SERVICE_UNAVAILABLE" }, expected: stopAt(500) },

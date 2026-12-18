@@ -87,8 +87,10 @@ authority. The full profile has its own:
 - R3 error codes: the full profile honours codes and requires one. An unknown
   code, a code on the wrong status, or a failure without a code is `stop`.
 - Scope: every full key is read+write, so the full host accepts only scope
-  `read write`. Any other request gets 400 `invalid_scope` before a state is
-  stored or a key is requested.
+  `read write`. Any other `/authorize` request gets 400 `invalid_scope` before a
+  state is stored or a key is requested. On `/token`, a code or refresh request
+  that names any other scope gets the same error; omitting `scope` keeps the
+  grant's. This `/token` rule does not depend on the release contract.
 
 `/authorize` and `/callback` open only when
 `workers/remote-mcp/full-oauth-release-contract.json` passes
@@ -111,6 +113,8 @@ Not handled by the Worker for full grants yet, and needed before step 2:
 
 - The state alarm cannot reconcile an unknown full attempt.
   `revokeBackendCorrelation` still throws for `full`. A retry of the same login
-  state does reconcile it.
+  state does reconcile it, but only within the state's TTL (10 minutes from
+  `/authorize`) and its 5 attempts. After that an orphan key lives until it
+  expires (30 days).
 - Full grants carry no key binding for revoking the key on refresh-family
   replay or grant replacement. The 30-day key expires on its own.

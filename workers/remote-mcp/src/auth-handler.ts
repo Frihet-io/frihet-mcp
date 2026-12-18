@@ -94,7 +94,8 @@ function isFullOAuthHeld(c: { get(key: "fullOAuthReady"): boolean | undefined })
 /**
  * Every full-profile key is read+write (ERP FULL_OAUTH_PROVISIONING_CONTRACT
  * permissions), so the full host grants exactly `read write` and refuses any
- * other request: a read-only request is never upgraded.
+ * other request at /authorize, /callback and /token: a read-only request is
+ * never upgraded, and a read+write key never gets a narrower token label.
  */
 function isExactFullScope(scope: unknown): boolean {
   return Array.isArray(scope)
@@ -103,14 +104,37 @@ function isExactFullScope(scope: unknown): boolean {
     && scope.includes("write");
 }
 
-function fullScopeRejectedResponse(): Response {
+function fullScopeRejectedResponse(
+  remedy = "Request scope \"read write\". No permissions have been granted.",
+): Response {
   return Response.json({
     error: "invalid_scope",
-    error_description: "The general Frihet MCP grants read and write access together. Request scope \"read write\". No permissions have been granted.",
+    error_description: `The general Frihet MCP grants read and write access together. ${remedy}`,
   }, {
     status: 400,
     headers: { "Cache-Control": "no-store", Pragma: "no-cache" },
   });
+}
+
+/**
+ * The /token half of the exact-scope rule. The OAuth library narrows a token to
+ * the requested scope while it still carries the read+write key, so a full-host
+ * code or refresh request naming any other scope is refused. An omitted or empty
+ * scope (RFC 6749 3.2) keeps the grant's scope. formData() is the library's own
+ * parser, so both read the same values.
+ */
+export async function rejectNarrowedFullTokenRequest(request: Request): Promise<Response | undefined> {
+  const form = await request.clone().formData().catch(() => undefined);
+  const grantType = form?.get("grant_type");
+  if (grantType !== "authorization_code" && grantType !== "refresh_token") return undefined;
+  const scopes: unknown[] = form!.getAll("scope");
+  const [scope] = scopes;
+  const unchanged = scopes.length === 0 || (
+    scopes.length === 1
+    && typeof scope === "string"
+    && (scope === "" || isExactFullScope(scope.split(" ").filter(Boolean)))
+  );
+  return unchanged ? undefined : fullScopeRejectedResponse("Request scope \"read write\" or omit it. No token was issued.");
 }
 
 /**
@@ -379,7 +403,22 @@ app.get("/authorize", async (c) => {
 // ---------------------------------------------------------------------------
 
 app.post("/callback", async (c) => {
-  if (resolveWorkerAccessProfile(c.env) === "full" && isFullOAuthHeld(c)) return fullOAuthUnavailableResponse();
+  if (resolveWorkerAccessProfile(c.env) === "full") {
+    if (isFullOAuthHeld(c)) return fullOAuthUnavailableResponse();
+    // A missing, short or shared FRIHET_FULL_OAUTH_API_KEY is answered as the
+    // authority's own OAUTH_SERVICE_UNAVAILABLE (retry), before a login attempt
+    // is leased or a token verified. Never with another profile's credential.
+    try {
+      resolveOAuthServiceSecret(c.env, "full");
+    } catch {
+      log({
+        level: "error",
+        message: "OAuth callback: Full API-key lifecycle credential is unavailable",
+        operation: "oauth_callback",
+      });
+      return authorityActionResponse(OAUTH_AUTHORITY_CODES.OAUTH_SERVICE_UNAVAILABLE.action)!;
+    }
+  }
   let body: {
     stateKey: string;
     idToken: string;
@@ -558,20 +597,6 @@ app.post("/callback", async (c) => {
     try {
       oauthServiceSecret = resolveOAuthServiceSecret(c.env, accessProfile);
     } catch {
-      if (accessProfile === "full") {
-        // Missing, short or shared FRIHET_FULL_OAUTH_API_KEY: answered as the
-        // authority's own OAUTH_SERVICE_UNAVAILABLE (retry). Nothing is sent,
-        // and never with another profile's credential.
-        log({
-          level: "error",
-          message: "OAuth callback: Full API-key lifecycle credential is unavailable",
-          operation: "oauth_callback",
-        });
-        return {
-          settlement: "clean",
-          response: authorityActionResponse(OAUTH_AUTHORITY_CODES.OAUTH_SERVICE_UNAVAILABLE.action)!,
-        };
-      }
       return { settlement: "clean", response: c.json({ error: "OAuth credential lifecycle is unavailable" }, 503) };
     }
     if (
