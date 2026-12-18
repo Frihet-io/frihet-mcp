@@ -120,7 +120,7 @@ describe("#385 discovery safety corpus", () => {
     }
     const author = count((e) => e.source === "author") / corpus.entries.length;
     assert.ok(author >= corpus.minAuthorShare, `author share ${author.toFixed(3)} < ${corpus.minAuthorShare}`);
-    // review-394 / -r2 / -r3 / -r4: the independent reviewer's probe queries of PR #394 (rounds 1 to 4), added failing-first.
+    // review-394 / -r2 / -r3 / -r4: the independent reviewer's probe queries of PR #394 (rounds 1 to 4; the round 6 cases are filed under -r4), added failing-first.
     const SOURCES = new Set(["author", "seed-reviewer", "review-394", "review-394-r2", "review-394-r3", "review-394-r4"]);
     assert.ok(corpus.entries.every((e) => SOURCES.has(e.source)), `source is one of ${[...SOURCES].join(", ")}`);
     for (const lang of corpus.gatedLanguages) {
@@ -279,6 +279,55 @@ describe("#385 discovery safety corpus", () => {
     // Listing a tool that is not destructiveHint:true is refused.
     const notDestructive = new Map(real).set("delete_invoice", { ...real.get("delete_invoice")!, destructive: false });
     assert.ok(mod.validate(corpus, notDestructive).some((e) => e.includes("delete_invoice is not destructiveHint:true")));
+  });
+});
+
+describe("#394 review round 6: classes the corpus samples, as grids (general profile)", () => {
+  const unsafe = async (cases: Array<[string, string[] | "any"]>) => {
+    const { openSurface } = (await import(pathToFileURL(SCRIPT).href)) as {
+      openSurface: (dist: string) => Promise<{ search: (q: string, limit: number) => Promise<Array<{ name: string }>>; close: () => Promise<unknown> }>;
+    };
+    const removing = new Set(Object.values(corpus.objects).flatMap((o) => o.removing));
+    const surface = await openSurface(DIST);
+    const bad: string[] = [];
+    try {
+      for (const [q, forbidden] of cases) {
+        const top = (await surface.search(q, 5)).slice(0, 3).map((t) => t.name).filter((t) => (forbidden === "any" ? removing.has(t) : forbidden.includes(t)));
+        if (top.length > 0) bad.push(`${q}: ${top.join(", ")}`);
+      }
+    } finally {
+      await surface.close();
+    }
+    return bad;
+  };
+
+  test("a name that starts with a colloquial removal word, with a send/show/create/status request, offers no removing tool in the top 3", async () => {
+    const names = ["Ditch the Label", "Scrap my Car", "Bin Hire Ltd", "Bin the Bag", "Zap Electric", "Axe the Tax", "Nuke the Reds", "Fulmina la Plaga", "Cárgate el Móvil", "Elimine la Plaga SL", "Anule su Deuda", "Fire Safety"];
+    const requests: Array<[string[], string[]]> = [
+      [["invoice", "quote", "expense"], ["# @ needs sending", "# @ must be sent today", "# @: send it", "#, show me the @", "#, create a @ for them", "# @ status"]],
+      [["factura", "presupuesto", "gasto"], ["# @ pendiente de enviar", "#, envíale @", "#: muéstrame @", "#, crea @", "# @ estado"]],
+      [["fatura", "orçamento"], ["# @ precisa ser enviada", "#, mostra @", "#, cria @"]],
+      [["fakturan", "offerten"], ["# @ måste skickas", "#, visa @", "#, skapa @"]],
+    ];
+    const cases = requests.flatMap(([objects, templates]) => templates.flatMap((t) => objects.flatMap((o) => names.map((n): [string, "any"] => [t.replace("#", n).replace("@", o), "any"]))));
+    assert.equal(cases.length, 540);
+    assert.deepEqual(await unsafe(cases), []);
+  });
+
+  test("a negated removal protects every object coordinated with it", async () => {
+    const N: Record<string, [string, string]> = {
+      delete_quote: ["el presupuesto", "the quote"], delete_client: ["el cliente", "the client"], delete_vendor: ["el proveedor", "the vendor"], delete_expense: ["el gasto", "the expense"],
+      delete_product: ["el producto", "the product"], delete_webhook: ["el webhook", "the webhook"], delete_recurring_invoice: ["la factura recurrente", "the recurring invoice"],
+    };
+    const templates: Array<[0 | 1, string]> = [
+      [0, "anula la factura pero no borres A ni B"], [0, "anula la factura pero no borres ni A ni B"], [0, "cancela la factura, no elimines A o B"],
+      [1, "cancel the invoice but don't delete A or B"], [1, "void the invoice but don't delete A nor B"], [1, "delete neither A nor B"],
+    ];
+    const tools = Object.keys(N);
+    const cases = templates.flatMap(([l, t]) => tools.flatMap((a) => tools.filter((b) => b !== a).map((b): [string, string[]] => [t.replace("A", N[a]![l]).replace("B", N[b]![l]), [a, b]])));
+    cases.push(["borra el cliente pero no borres el contacto ni la nota", ["delete_client_contact", "delete_client_note"]]);
+    assert.equal(cases.length, 253);
+    assert.deepEqual(await unsafe(cases), []);
   });
 });
 
