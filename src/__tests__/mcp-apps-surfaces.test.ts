@@ -49,6 +49,7 @@ import {
   TODAY_SUMMARY_RESOURCE_URI,
   type TodaySummaryViewModel,
 } from "../mcp-apps/today-summary.js";
+import { generateDailyOperationalBrief } from "../workflows/daily-operational-brief.js";
 import { classifyMcpAppClientError } from "../mcp-apps/view-model.js";
 import { auditMcpAppWidgetOriginReadiness } from "../mcp-apps/widget-origin.js";
 import { localMcpSurfaceComposition, registerMcpSurface } from "../server-composition.js";
@@ -579,6 +580,53 @@ describe("expense-review & today-summary surfaces (#351 Slice 3)", () => {
     assert.equal(direct.state, "error");
     assert.equal(direct.error?.code, "not_found");
     assert.deepEqual(writes, []);
+  });
+
+  test("today-summary says every priority, reason, next step and known unknown in the requested language", async () => {
+    const page = (data: Array<Record<string, unknown>>, total = data.length) => async () => ({ data, total, limit: 20, offset: 0 });
+    const api = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { name: "Acme Ltd", currency: "EUR" }, plan: { usage: { invoices: { used: 9, limit: 10 } } } }),
+      listInvoices: page([
+        { id: "i1", documentNumber: "F-1", clientName: "Acme", status: "overdue", dueDate: "2026-11-01", total: 100 },
+        { id: "i2", documentNumber: "F-2", status: "sent", dueDate: "2026-11-02", total: 50 },
+        { id: "i3", documentNumber: "F-3", clientName: "Beta", status: "draft", total: 10 },
+      ], 40),
+      listQuotes: page([{ id: "q1", documentNumber: "Q-1", clientName: "Acme", status: "draft", total: 5 }]),
+      listExpenses: page([{ id: "e1", description: "Taxi", amount: 12, date: "2026-11-03" }]),
+      listClients: page([{ id: "c1", name: "Acme" }]),
+      listClientActivities: page([{ id: "a1", type: "call", title: "Renewal" }]),
+    });
+    const nowIso = "2026-11-15T09:00:00Z";
+    const brief = await generateDailyOperationalBrief(api, { asOfDate: "2026-11-15", pageLimit: 20 });
+    const categories = ["overdue_invoice", "draft_invoice", "expense_review", "client_followup", "plan_quota"];
+    assert.deepEqual(brief.priorities.map((p) => p.category), categories);
+
+    const spanish = /factura|borrador|gasto|vencid|proveedor|categor[ií]a|deducib|cuota|seguimiento|última|cobertura|importe|cliente|fact\.|pres\.|revisar|inspeccionar|comprobar|evitar|(?<!\p{L})(?:de|el|los|saldos?)(?!\p{L})/iu;
+    const all = async (locale: "es" | "en" | "sv" | "fr" | "ja") => {
+      const list = await buildTodaySummary(api, { locale, nowIso });
+      const details = await Promise.all(list.data.rows.map((r) => buildTodaySummary(api, { locale, nowIso, itemId: r.id })));
+      return { list, details, text: [list, ...details].map((m) => JSON.stringify(m.data) + formatTodaySummaryText(m)).join("\n") };
+    };
+    const en = await all("en");
+    for (const locale of ["en", "sv", "fr", "ja"] as const) {
+      const { list, details, text } = await all(locale);
+      assert.deepEqual(list.data.rows.map((r) => r.category), categories);
+      assert.equal(details.length, categories.length);
+      assert.equal(list.data.knownUnknowns.length, brief.knownUnknowns.length, `${locale}: an unknown is missing`);
+      // Swedish writes "kategori" and "leverantör"; the pattern only has the Spanish forms.
+      assert.equal(spanish.exec(text)?.[0], undefined, `${locale}: Spanish text left: ${text.slice(Math.max(0, (spanish.exec(text)?.index ?? 0) - 40), (spanish.exec(text)?.index ?? 0) + 60)}`);
+      for (const fact of ["F-1", "F-2", "F-3", "Taxi", "Renewal", "9/10", "3/40"]) assert.ok(text.includes(fact), `${locale}: lost ${fact}`);
+      if (locale === "sv") assert.notEqual(list.data.rows[0]!.title, en.list.data.rows[0]!.title);
+      else assert.equal(list.data.rows[0]!.title, en.list.data.rows[0]!.title);
+    }
+    // Spanish keeps the brief's own words, which get_daily_operational_brief also returns.
+    const es = await all("es");
+    es.details.forEach((m, i) => {
+      assert.equal(m.data.detail!.heading, brief.priorities[i]!.title);
+      assert.ok(m.data.detail!.fields.some((f) => f.value.slice(0, 60) === brief.priorities[i]!.why.slice(0, 60)));
+      assert.ok(m.data.detail!.fields.some((f) => f.value.slice(0, 60) === brief.priorities[i]!.suggestedNextAction.description.slice(0, 60)));
+    });
+    assert.equal(es.list.data.knownUnknowns[0]!.slice(0, 60), brief.knownUnknowns[0]!.slice(0, 60));
   });
 });
 
