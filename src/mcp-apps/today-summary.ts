@@ -148,11 +148,18 @@ interface PriorityText {
   readonly nextAction: string;
 }
 
-/** The brief puts Spanish placeholders in its labels when a name is missing. */
-function refLabel(label: string, locale: McpAppLocale): string {
-  return label
-    .replace(/\(sin proveedor\)$/u, `(${trLocale(locale, { es: "sin proveedor", en: "no vendor", sv: "ingen leverantör" })})`)
-    .replace(/\(Cliente sin nombre\)$/u, `(${trLocale(locale, { es: "Cliente sin nombre", en: "unnamed customer", sv: "namnlös kund" })})`);
+/** The brief ends the label of an expense or a document with a Spanish placeholder, or nothing, when the name is missing. */
+function refLabel({ type, label }: BriefPriorityItem["recordRefs"][number], locale: McpAppLocale): string {
+  if (locale === "es") return label;
+  if (type === "expense") return label.replace(/\((?:sin proveedor)?\)$/u, `(${trLocale(locale, { es: "", en: "no vendor", sv: "ingen leverantör" })})`);
+  if (type === "invoice" || type === "quote") return label.replace(/\(Cliente sin nombre\)$/u, `(${trLocale(locale, { es: "", en: "unnamed customer", sv: "namnlös kund" })})`);
+  return label;
+}
+
+/** "invoices: 9/10" -> 90 */
+function quotaPercent(label: string): number {
+  const [, used, limit] = /(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/u.exec(label) ?? [];
+  return Math.round((Number(used) / Number(limit)) * 100);
 }
 
 type TextInput = { readonly n: number; readonly refs: string; readonly first: string; readonly second: string; readonly asOfDate: string };
@@ -166,12 +173,12 @@ const PRIORITY_TEXT: Record<BriefPriorityItem["category"], Record<"en" | "sv", (
     en: ({ n, refs, asOfDate }) => ({
       title: n === 1 ? "1 issued invoice overdue or past due" : `${n} issued invoices overdue or past due`,
       why: `Due before ${asOfDate} or marked overdue: ${refs}. Nominal amounts; partial payments are not known.`,
-      nextAction: "Open the invoice with get_invoice and log the follow-up with log_client_activity (asks for confirmation).",
+      nextAction: "Open the invoice with get_invoice. Ask for confirmation before you log the follow-up with log_client_activity.",
     }),
     sv: ({ n, refs, asOfDate }) => ({
       title: n === 1 ? "1 förfallen utfärdad faktura" : `${n} förfallna utfärdade fakturor`,
       why: `Förföll före ${asOfDate} eller är markerade som förfallna: ${refs}. Nominella belopp; delbetalningar är inte kända.`,
-      nextAction: "Öppna fakturan med get_invoice och registrera uppföljningen med log_client_activity (kräver bekräftelse).",
+      nextAction: "Öppna fakturan med get_invoice. Be om bekräftelse innan du registrerar uppföljningen med log_client_activity.",
     }),
   },
   draft_invoice: {
@@ -214,22 +221,22 @@ const PRIORITY_TEXT: Record<BriefPriorityItem["category"], Record<"en" | "sv", (
     en: ({ first, second }) => ({
       title: `Activity logged with ${first}`,
       why: `Latest activity: ${second}. Check if it needs a reply, a quote or a follow-up note.`,
-      nextAction: "Read the notes and contacts with list_client_notes / list_client_contacts before you log a new activity.",
+      nextAction: "Read the notes and contacts with list_client_notes / list_client_contacts. Ask for confirmation before you log a new activity.",
     }),
     sv: ({ first, second }) => ({
       title: `Registrerad aktivitet med ${first}`,
       why: `Senaste aktivitet: ${second}. Kontrollera om den kräver svar, offert eller en uppföljande anteckning.`,
-      nextAction: "Läs anteckningar och kontakter med list_client_notes / list_client_contacts innan du registrerar en ny aktivitet.",
+      nextAction: "Läs anteckningar och kontakter med list_client_notes / list_client_contacts. Be om bekräftelse innan du registrerar en ny aktivitet.",
     }),
   },
   plan_quota: {
     en: ({ first }) => ({
-      title: `Monthly plan quota at 80% or more · ${first}`,
+      title: `Monthly quota at ${quotaPercent(first)}% · ${first}`,
       why: `get_business_context reports this monthly usage: ${first}.`,
       nextAction: "Avoid test records that use up the monthly quota before the period closes.",
     }),
     sv: ({ first }) => ({
-      title: `Månadskvoten förbrukad till minst 80 % · ${first}`,
+      title: `Månadskvoten förbrukad till ${quotaPercent(first)} % · ${first}`,
       why: `get_business_context rapporterar denna månadsanvändning: ${first}.`,
       nextAction: "Undvik testposter som förbrukar månadskvoten innan perioden stängs.",
     }),
@@ -238,7 +245,7 @@ const PRIORITY_TEXT: Record<BriefPriorityItem["category"], Record<"en" | "sv", (
 
 function priorityText(item: BriefPriorityItem, locale: McpAppLocale, asOfDate: string): PriorityText {
   if (locale === "es") return { title: item.title, why: item.why, nextAction: item.suggestedNextAction.description };
-  const labels = item.recordRefs.map((r) => refLabel(r.label, locale));
+  const labels = item.recordRefs.map((r) => refLabel(r, locale));
   return PRIORITY_TEXT[item.category][locale === "sv" ? "sv" : "en"]({
     n: labels.length,
     refs: labels.join(", "),
@@ -345,7 +352,7 @@ function buildDetailBlock(
     ...item.recordRefs.map((ref) => ({
       kind: ref.type,
       reference: ref.id,
-      detail: truncateBoundedText(refLabel(ref.label, locale), 120),
+      detail: truncateBoundedText(refLabel(ref, locale), 120),
     })),
     ...knownUnknowns.slice(0, 4).map((u, idx) => ({
       kind: locale === "es" ? `incógnita_${idx + 1}` : locale === "sv" ? `okänd_${idx + 1}` : `unknown_${idx + 1}`,
