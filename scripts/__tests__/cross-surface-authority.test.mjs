@@ -882,7 +882,7 @@ test("--update refuses to pin what it cannot read (exit 2)", () => {
   assert.equal(readFileSync(join(tree, "scripts/cross-surface-authority.required.json"), "utf8"), REAL_REQUIRED);
 });
 
-/* Three keywords reject a field depending on what is written around them. None is in the committed spec today. */
+/* A body that uses a keyword the gate cannot compare alone is pinned as a whole. None in the committed spec does today. */
 const text = { type: "string" };
 const CONTEXT = [
   ["a field moves out of reach of an additionalProperties schema", 1,
@@ -898,19 +898,59 @@ const CONTEXT = [
     { type: "object", unevaluatedProperties: false, properties: { a: text, b: text }, anyOf: [{ required: ["a"] }, { $ref: "#/components/schemas/Branch" }] },
     { type: "object", unevaluatedProperties: false, properties: { a: text }, anyOf: [{ required: ["a"] }, { $ref: "#/components/schemas/Branch" }] },
     { required: ["b"] }, { required: ["b"], properties: { b: text } }],
-  ["only annotations change next to the three keywords", 0,
+  ["a field leaves only the alternative behind a $ref", 1,
+    { type: "object", unevaluatedProperties: false, properties: { a: text }, anyOf: [{ required: ["a"] }, { $ref: "#/components/schemas/Branch" }] },
+    { type: "object", unevaluatedProperties: false, properties: { a: text }, anyOf: [{ required: ["a"] }, { $ref: "#/components/schemas/Branch" }] },
+    { properties: { b: text } }, {}],
+  ["the wider of two additionalProperties alternatives is withdrawn", 1,
+    { type: "object", anyOf: [{ properties: { a: text }, additionalProperties: text }, { properties: { a: text }, additionalProperties: { type: "number" } }] },
+    { type: "object", anyOf: [{ properties: { a: text }, additionalProperties: text }] }],
+  ["the wider of two maxProperties alternatives is withdrawn", 1,
+    { type: "object", properties: { a: text }, anyOf: [{ required: ["a"], maxProperties: 1 }, { required: ["a"], maxProperties: 5 }] },
+    { type: "object", properties: { a: text }, anyOf: [{ required: ["a"], maxProperties: 1 }] }],
+  ["one of two not alternatives is withdrawn", 1,
+    { type: "object", properties: { a: text, b: text }, anyOf: [{ not: { required: ["a"] } }, { not: { required: ["b"] } }] },
+    { type: "object", properties: { a: text, b: text }, anyOf: [{ not: { required: ["a"] } }] }],
+  ["a list loses minContains: 0", 1,
+    { type: "array", contains: { required: ["a"] }, minContains: 0 },
+    { type: "array", contains: { required: ["a"] } }],
+  ["a list loses prefixItems next to items: false", 1,
+    { type: "array", prefixItems: [{}], items: false },
+    { type: "array", items: false }],
+  ["a list stops accepting any element", 1, { type: "array", items: {} }, { type: "array", items: false }],
+  ["a field that only patternProperties accepted leaves another part", 1,
+    { type: "object", allOf: [{ additionalProperties: false, patternProperties: { "^x_": text } }, { additionalProperties: false, properties: { x_c: text } }] },
+    { type: "object", allOf: [{ additionalProperties: false, patternProperties: { "^x_": text } }, { additionalProperties: false, properties: {} }] }],
+  ["a field leaves one of two closed alternatives", 1,
+    { type: "object", anyOf: [{ required: ["name"], properties: { name: text, notes: text }, additionalProperties: false }, { required: ["company"], properties: { company: text, notes: text }, additionalProperties: false }] },
+    { type: "object", anyOf: [{ required: ["name"], properties: { name: text }, additionalProperties: false }, { required: ["company"], properties: { company: text, notes: text }, additionalProperties: false }] }],
+  ["a schema behind a $ref inside then loses a name", 1,
+    { type: "object", unevaluatedProperties: false, properties: { a: text }, if: { required: ["a"] }, then: { $ref: "#/components/schemas/Branch" } },
+    { type: "object", unevaluatedProperties: false, properties: { a: text }, if: { required: ["a"] }, then: { $ref: "#/components/schemas/Branch" } },
+    { properties: { b: text } }, {}],
+  ["a forbidden field called type is allowed again", 0,
+    { type: "object", properties: { a: text, type: false } },
+    { type: "object", properties: { a: text, type: text } }],
+  ["key order changes in a body pinned as a whole", 0,
+    { type: "object", additionalProperties: text, properties: { title: text, b: text } },
+    { properties: { b: text, title: text }, additionalProperties: text, type: "object" }],
+  ["a limit that can be compared alone is dropped", 0,
+    { type: "object", minProperties: 1, maxProperties: 3, properties: { a: text } },
+    { type: "object", properties: { a: text } }],
+  // Harmless, but the gate does not compare inside a body pinned as a whole: the reviewer decides.
+  ["only annotations change in a body pinned as a whole", 1,
     { type: "object", additionalProperties: text, patternProperties: { "^x_": text }, unevaluatedProperties: false, properties: { title: text, b: text } },
     { type: "object", description: "new", "x-note": 1, additionalProperties: text, patternProperties: { "^x_": text }, unevaluatedProperties: false, properties: { b: { ...text, description: "new" }, title: text } }],
   ["an additionalProperties schema that points to itself is readable", 0,
     { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch" } },
-    { type: "object", title: "new", additionalProperties: { $ref: "#/components/schemas/Branch" } },
+    { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch" } },
     { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch" } }, { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch" } }],
-  ["an additionalProperties schema is dropped", 0,
+  ["an additionalProperties schema is dropped", 1,
     { type: "object", additionalProperties: text, properties: { a: text } },
     { type: "object", properties: { a: text } }],
 ];
 for (const [name, status, before, after, branchBefore = {}, branchAfter = {}] of CONTEXT) {
-  test(`context-dependent keywords: ${name} → exit ${status}`, () => {
+  test(`body pinned as a whole, or not: ${name} → exit ${status}`, () => {
     const projection = (schema, Branch) => JSON.stringify({
       openapi: "3.1.0", info: { title: "t", version: "1" }, components: { schemas: { Branch } },
       paths: { "/v1/things": { post: { operationId: "createThing", requestBody: { content: { "application/json": { schema } } }, responses: { 200: { description: "ok" } } } } },

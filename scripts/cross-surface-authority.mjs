@@ -23,13 +23,16 @@
  *      pins every operationId the projection had at the last `--update`, not
  *      only the ones the MCP client calls, with: method and path, accepted
  *      credentials, response codes, the names the request accepts (parameters
- *      and top-level JSON body fields), what it demands, and every top-level
- *      body keyword the gate does not interpret (`minProperties`, `not`…),
- *      kept as it is written.
- *      NOT compared: annotations (the NEUTRAL list below, `readOnly` among
- *      them, and `x-` keys), the types, formats and nested content of each
- *      field, parameter schemas, response bodies, `servers`, and whether a
- *      `oneOf` rejects two branches sent together.
+ *      and top-level JSON body fields), what it demands, and the top-level
+ *      body limits it can compare one by one (the ALONE list below).
+ *      A body that uses any other keyword (`not`, `patternProperties`…), or
+ *      that closes or limits only one branch of a `oneOf`/`anyOf`, is also
+ *      pinned as a whole: any change in it is red, a description included.
+ *      NOT compared in the other bodies: annotations (the NEUTRAL list below,
+ *      `readOnly` among them, and `x-` keys), the types, formats and nested
+ *      content of each field. Never compared: parameter schemas, response
+ *      bodies, `servers`, and whether a `oneOf` rejects two branches sent
+ *      together.
  *
  *   4. FAIL-CLOSED. No graceful skip in `--check`. A missing or unparseable
  *      file exits 2. A missing operation, a credential that stops working, a
@@ -230,17 +233,20 @@ const NEUTRAL = [
   "title", "description", "default", "example", "examples", "deprecated", "readOnly", "writeOnly", "externalDocs", "xml",
   "$comment", "$schema", "$anchor", "$defs", "definitions", "format", "items",
 ];
-/** Uninterpreted keywords whose effect depends on what is written around them: pinned with the whole node (`layout`). */
-const CONTEXTUAL = ["additionalProperties", "patternProperties", "unevaluatedProperties"];
+const WHOLE = "body as a whole";
+/** Limits that do not depend on what is written around them: a new one is red, and without one a body accepts more (`type` apart). */
+const ALONE = ["type", "minProperties", "maxProperties", "minItems", "maxItems", "uniqueItems", "dependentRequired"];
 
-/** A node without annotations, with the names of its properties instead of their schemas, and its `$ref` and parts read too. */
-function layout(node, root) {
-  if (!node || typeof node !== "object") return node;
-  return Object.fromEntries(Object.entries(node).filter(([key]) => !NEUTRAL.includes(key) && !key.startsWith("x-")).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, value]) => {
-    if (key === "properties") return [key, Object.keys(value).sort()];
-    if (key === "$ref") return [key, layout(resolveRef(value, root), root)];
-    return [key, ["allOf", "oneOf", "anyOf"].includes(key) ? value.map((part) => layout(part, root)) : value];
-  }));
+/** Fingerprint of a body as it is written, with every schema that its `$ref`s reach. */
+function wholeBody(schema, root) {
+  const targets = {};
+  const visit = (value) => {
+    if (!value || typeof value !== "object") return;
+    if (typeof value.$ref === "string" && !Object.hasOwn(targets, value.$ref)) visit(targets[value.$ref] = resolveRef(value.$ref, root));
+    Object.values(value).forEach(visit);
+  };
+  visit(schema);
+  return fingerprint({ schema, targets });
 }
 
 /**
@@ -250,13 +256,13 @@ function layout(node, root) {
  *     so it also rejects the fields that other parts declare;
  *   - sufficient: every minimal set of names that is enough. `required: [items]`
  *     plus `anyOf: [{required: [a]}, {required: [b]}]` gives [["a", "items"], ["b", "items"]];
- *   - constraints: the keywords it does not interpret, with their place and value
- *     (the `CONTEXTUAL` ones, with the node around them).
+ *   - constraints: the `ALONE` limits, closed parts and forbidden fields, with their place and value;
+ *   - opaque: the places it cannot compare one by one. With one, the body is pinned as a whole.
  * In OpenAPI 3.1 the keys next to a `$ref` count, so the target is one more
  * part, like the ones in `allOf`.
  */
 function objectShape(schema, root, place = "body", refs = []) {
-  if (schema === undefined || schema === true) return { names: [], closures: [], sufficient: [[]], constraints: [] };
+  if (schema === undefined || schema === true) return { names: [], closures: [], sufficient: [[]], constraints: [], opaque: [] };
   if (schema === false) throw new Error(`${place} accepts nothing`);
   expect(schema, "object", place);
   const properties = expect(schema.properties, "object", `${place}.properties`) ?? {};
@@ -264,17 +270,18 @@ function objectShape(schema, root, place = "body", refs = []) {
   const names = new Set([...Object.keys(properties), ...required]);
   const closures = schema.additionalProperties === false ? [Object.keys(properties)] : [];
   const constraints = [];
+  const opaque = [];
   for (const [name, value] of Object.entries(properties)) {
     if (value === false) constraints.push(`${place}.properties.${name}: false`);
     else if (value !== true) expect(value, "object", `${place}.properties.${name}`);
   }
   for (const [key, value] of Object.entries(schema)) {
-    if (READ.includes(key) || NEUTRAL.includes(key) || key.startsWith("x-")) continue;
+    if (READ.includes(key) || (NEUTRAL.includes(key) && !(key === "items" && value === false)) || key.startsWith("x-")) continue;
     if (key === "type" && [value].flat().includes("object")) continue;
     if (key === "additionalProperties" && value === true) continue;
     // A closed part (`additionalProperties: false`) is compared by its names, in `closures`.
-    const contextual = CONTEXTUAL.includes(key) && !(key === "additionalProperties" && value === false);
-    constraints.push(`${place}.${key}: ${JSON.stringify(contextual ? layout(schema, root) : value)}`);
+    if (ALONE.includes(key) || (key === "additionalProperties" && value === false)) constraints.push(`${place}.${key}: ${JSON.stringify(value)}`);
+    else opaque.push(`${place}.${key}`);
   }
 
   const parts = [];
@@ -290,11 +297,14 @@ function objectShape(schema, root, place = "body", refs = []) {
     if (!branches) continue;
     if (branches.length === 0) throw new Error(`${place}.${key} is empty`);
     const accepted = branches.flatMap((b) => b.names);
+    // A limit on one branch depends on the other branches: without the wider one, the body accepts less.
+    if (branches.some((b) => b.constraints.length > 0 || b.opaque.length > 0)) opaque.push(`${place}.${key}`);
     parts.push({
       names: accepted,
       closures: branches.every((b) => b.closures.length > 0) ? [accepted] : [],
       sufficient: branches.flatMap((b) => b.sufficient),
       constraints: branches.flatMap((b) => b.constraints),
+      opaque: [],
     });
   }
   let sufficient = [required];
@@ -302,9 +312,10 @@ function objectShape(schema, root, place = "body", refs = []) {
     for (const n of part.names) names.add(n);
     closures.push(...part.closures);
     constraints.push(...part.constraints);
+    opaque.push(...part.opaque);
     sufficient = minimalOptions(sufficient.flatMap((a) => part.sufficient.map((b) => [...new Set([...a, ...b])].sort())));
   }
-  return { names: [...names].filter((n) => closures.every((c) => c.includes(n))), closures, sufficient, constraints };
+  return { names: [...names].filter((n) => closures.every((c) => c.includes(n))), closures, sufficient, constraints, opaque };
 }
 
 /** What a request accepts and what it demands. This is the `request` block of the contract. */
@@ -323,6 +334,7 @@ function requestShape({ operation, pathItem }, root) {
   expect(requestBody?.required, "boolean", "requestBody.required");
   const json = expect(expect(requestBody?.content, "object", "requestBody.content")?.["application/json"], "object", "the JSON content");
   const body = json ? objectShape(json.schema, root) : null;
+  if (body?.opaque.length > 0) body.constraints.push(`${WHOLE} (it uses ${body.opaque.join(", ")}): ${wholeBody(json.schema, root)}`);
   return {
     requiredQueryParams: named("query"),
     requiredPathParams: named("path"),
@@ -618,9 +630,9 @@ function detectSchemaDrift(opId, shape, pinned) {
       if (i >= 0) reviewed.splice(i, 1); // the same keyword twice is a new constraint
       else fail(`has a constraint this gate does not interpret: ${constraint.slice(0, 200)}. Review it, then run --update`);
     }
-    // A lost constraint lets more through, with two exceptions: without its type a body may be a list, and without
-    // patternProperties a closed body rejects the fields that matched.
-    for (const lost of reviewed.filter((c) => /^[^:]*\.(type|patternProperties): /.test(c))) fail(`no longer has ${lost.slice(0, 200)}`);
+    // A lost limit lets more through, with two exceptions: without its type a body may be a list, and a body pinned as a
+    // whole may change in any way.
+    for (const lost of reviewed.filter((c) => c.startsWith(WHOLE) || /^[^:]*(?<!\.properties)\.type: /.test(c))) fail(`no longer has ${lost.slice(0, 200)}`);
   }
   for (const had of pinned.sufficientBodies ?? []) {
     if (!shape.sufficientBodies.some((asked) => within(asked, had))) {
