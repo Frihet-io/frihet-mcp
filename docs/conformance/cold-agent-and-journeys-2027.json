@@ -301,12 +301,12 @@
             "errorCount": 0,
             "coldCount": 1,
             "warmCount": 23,
-            "p50Ms": 1.2292500000000928,
-            "p95Ms": 7.534208999999919,
-            "coldP95Ms": 7.534208999999919,
-            "warmP95Ms": 4.006250000000136,
-            "totalMs": 53.24337500000047,
-            "maxMs": 11.845125000000053
+            "p50Ms": 0.5959589999997661,
+            "p95Ms": 7.669125000000349,
+            "coldP95Ms": 7.669125000000349,
+            "warmP95Ms": 2.1064579999997477,
+            "totalMs": 33.4399999999996,
+            "maxMs": 7.762584000000061
           },
           "domain_fiscal_transform": {
             "count": 0,
@@ -337,12 +337,12 @@
             "errorCount": 0,
             "coldCount": 1,
             "warmCount": 23,
-            "p50Ms": 0.011958000000049651,
-            "p95Ms": 0.03449999999997999,
-            "coldP95Ms": 0.02624999999989086,
-            "warmP95Ms": 0.03449999999997999,
-            "totalMs": 0.3658349999991515,
-            "maxMs": 0.03787499999998545
+            "p50Ms": 0.008041999999932159,
+            "p95Ms": 0.02395799999976589,
+            "coldP95Ms": 0.022457999999915046,
+            "warmP95Ms": 0.02395799999976589,
+            "totalMs": 0.23708299999907467,
+            "maxMs": 0.030749999999898137
           }
         },
         "dominantStage": "upstream_api"
@@ -366,7 +366,7 @@
       "stepsSucceeded": 5,
       "passed": true,
       "payloadBytesTotal": 22231,
-      "coldProcessSessionMs": 477.712,
+      "coldProcessSessionMs": 474.678,
       "steps": [
         {
           "toolName": "get_business_context",
@@ -1294,8 +1294,8 @@
       "maxStepBytes": 4514,
       "estimatedTokens": 2714,
       "estimatedCostUsd": 0.008142,
-      "p50Ms": 5.798,
-      "p95Ms": 7.409
+      "p50Ms": 44.846,
+      "p95Ms": 201.363
     },
     {
       "id": "J2",
@@ -1309,8 +1309,8 @@
       "maxStepBytes": 1571,
       "estimatedTokens": 775,
       "estimatedCostUsd": 0.002325,
-      "p50Ms": 3.848,
-      "p95Ms": 7.633
+      "p50Ms": 3.925,
+      "p95Ms": 7.17
     },
     {
       "id": "J3",
@@ -1324,8 +1324,8 @@
       "maxStepBytes": 1163,
       "estimatedTokens": 802,
       "estimatedCostUsd": 0.002406,
-      "p50Ms": 1.858,
-      "p95Ms": 3.768
+      "p50Ms": 1.343,
+      "p95Ms": 5.078
     },
     {
       "id": "J4",
@@ -1339,8 +1339,8 @@
       "maxStepBytes": 2596,
       "estimatedTokens": 1257,
       "estimatedCostUsd": 0.003771,
-      "p50Ms": 4.913,
-      "p95Ms": 8.068
+      "p50Ms": 4.771,
+      "p95Ms": 4.997
     },
     {
       "id": "J5",
@@ -1354,8 +1354,8 @@
       "maxStepBytes": 3179,
       "estimatedTokens": 1353,
       "estimatedCostUsd": 0.004059,
-      "p50Ms": 4.772,
-      "p95Ms": 6.719
+      "p50Ms": 7.79,
+      "p95Ms": 11.388
     },
     {
       "id": "J6",
@@ -1369,8 +1369,8 @@
       "maxStepBytes": 1020,
       "estimatedTokens": 435,
       "estimatedCostUsd": 0.001305,
-      "p50Ms": 3.598,
-      "p95Ms": 6.354
+      "p50Ms": 1.598,
+      "p95Ms": 2.784
     },
     {
       "id": "J7",
@@ -1384,8 +1384,8 @@
       "maxStepBytes": 2971,
       "estimatedTokens": 849,
       "estimatedCostUsd": 0.002547,
-      "p50Ms": 2.11,
-      "p95Ms": 2.821
+      "p50Ms": 1.68,
+      "p95Ms": 3.521
     },
     {
       "id": "J8",
@@ -1399,8 +1399,8 @@
       "maxStepBytes": 5274,
       "estimatedTokens": 1602,
       "estimatedCostUsd": 0.004806,
-      "p50Ms": 6.599,
-      "p95Ms": 8
+      "p50Ms": 10.22,
+      "p95Ms": 25.182
     }
   ]
 }
