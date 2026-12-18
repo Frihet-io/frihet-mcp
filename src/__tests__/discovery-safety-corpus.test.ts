@@ -546,7 +546,10 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
         assert.ok(m, `${p} ${k} has no main baseline`);
         const allowed = ALLOWED_LOSSES[`${p} ${k}`] !== undefined;
         if (m.pass && !r.pass && !allowed) losses.push(`${p} ${k} [${r.lang}] "${r.query}": ${r.top.join(", ")}`);
-        for (const [limit, head, main] of [[5, r.top.length, m.len], [25, r.n25, m.n25], [1000, r.n1000, m.n1000]] as const) {
+        // Not on the general page, which is shorter by design (#385): tool-discovery.test.ts ("property on the safety
+        // corpus") checks that only tools nobody asked for leave it. The ranker's own holds are checked on the others.
+        const lengths = p === "general" ? [] : [[5, r.top.length, m.len], [25, r.n25, m.n25], [1000, r.n1000, m.n1000]] as const;
+        for (const [limit, head, main] of lengths) {
           if (head < main && r.withheld > 0) shorter.push(`${p} ${k} "${r.query}" limit ${limit}: ${head} < ${main}, ${r.withheld} held back`);
         }
         r.top.slice(0, 3).forEach((t, at) => {
@@ -585,7 +588,7 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
     assert.deepEqual(misses, []);
   });
 
-  test("(k) N3: a negated removal lists its object's removing tool at #4 or #5", () => {
+  test("(k) N3: a negated removal lists its object's removing tool at #4 or #5 on the frozen profiles; the general page leaves it out (#385)", () => {
     const cases: Array<[string, string]> = [
       ["radera inte fakturan, rätta den", "delete_invoice"],
       ["don't delete the invoice, fix it", "delete_invoice"],
@@ -595,10 +598,12 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
       ["don't delete the recurring invoice, pause it", "delete_recurring_invoice"],
     ];
     for (const [query, tool] of cases) {
-      const r = Object.values(runs.general!).find((x) => !Array.isArray(x) && (x as Run).query === query) as Run | undefined;
-      assert.ok(r, `fixture lacks "${query}"`);
+      const on = (p: string) => Object.values(runs[p]!).find((x) => !Array.isArray(x) && (x as Run).query === query) as Run | undefined;
+      const r = on("claude_remote"), general = on("general");
+      assert.ok(r && general, `fixture lacks "${query}"`);
       const at = r.top.indexOf(tool);
-      assert.ok(at === 3 || at === 4, `"${query}": ${tool} at #${at + 1}: ${r.top.join(", ")}`);
+      if (runs.claude_remote!.__removing.includes(tool)) assert.ok(at === 3 || at === 4, `"${query}": ${tool} at #${at + 1}: ${r.top.join(", ")}`);
+      assert.ok(!general.wide.some(([t]) => t === tool) && general.withheld > 0, `"${query}": the general page lists ${tool}`);
     }
   });
 });

@@ -198,6 +198,11 @@ export interface SearchOutcome<T extends DiscoverableTool> {
   withheldMutating: number;
   /** An action verb was asked, but every matching tool acts on a different object: those tools' names. */
   unmetAction: string[];
+  /**
+   * The removing tools after the third hit, when the query clearly asks for something else (a known verb that removes
+   * nothing, or a negated removal). They stay in `hits`; a caller may leave them out.
+   */
+  unasked: ReadonlySet<string>;
 }
 
 /** Lookup tables keyed by user words: no prototype, so "constructor" is just a word (it used to read as an id and a tax regime). */
@@ -739,6 +744,17 @@ const TEAM_NOUN = String.raw`(?:team|equipo|teamet|equipe|workspace|espacio)`;
 const MEMBER_NOUN = String.raw`(?:users?|usuari[oa]s?|members?|miembros?|medlem(?:mar)?|membres?|mitglied(?:er)?)`;
 const ADD_VERB = String.raw`(?:add|adds|adding|anade|anadir|anadele|agrega|agregar|lagg till|ajoute|ajouter|hinzufugen)`;
 const ACCESS_GRANT = new RegExp(String.raw`\b${ADD_VERB}\b(?: [a-z]+){0,3} (?:to|al|a|en|i|in|into|dans|zum|zu) (?:the |el |la |mi |my |our |nuestro |l )?(?:${TEAM_NOUN}|${MEMBER_NOUN})\b|\b${ADD_VERB}\b(?: (?:a|an|un|una|another|otro|otra|new|nuevo|nueva|en|ny|nytt))* (?:team )?${MEMBER_NOUN}\b|\b(?:new|nuev[oa]s?|ny|nya) (?:team )?(?:members?|miembros?|users?|usuari[oa]s?|medlem(?:mar)?)\b|\b(?:new|nuevo) (?:${TEAM_NOUN}) (?:member|miembro)\b`);
+/**
+ * Access requests whose verb no family knows (#385): "promote Ana to admin", "rendi Ana admin", "canvia el rol de l'Ana",
+ * "give Marta access", "send Lucia an invitation", "lade Lucia ins Team ein". They only stop the tool from being held
+ * back: the envelope still keeps it at main's place or lower.
+ */
+const ROLE_NAME = /^(?:admin\w*|editor\w*|viewer\w*|lector\w*)$/;
+const DEFINITE: ReadonlySet<string> = new Set(["the", "el", "la", "los", "las", "lo", "il", "le", "les", "der", "die", "das", "del", "al", "dell", "mi", "my", "our", "your", "su"]);
+const ROLE_CHANGE = /^([a-z]+) (?:(?:el|la|le|il|o|a|els|les|the|die|his|her|su|sus) )?(?:rol(?:es|s|e)?|ruolo|rolle|roll(?:en)?|funcao|permis\w*|permission\w*|permes\w*) (?:de|di|da|do|del|du|d'|von|of|for|per|para|pour|a)\b/;
+const ACCESS_GIVEN = /\b(?:give|grant|concede|dar|dale|da|dona|donne[rz]?|gib|dai|ge) (?!(?:me|us|mig|oss|nos|mi|moi|mir|uns)\b)(?:[a-z][\w.'-]* ){1,4}(?:access|acceso|acces|accesso|acesso|zugriff|zugang|atkomst)\b/;
+const INVITATION = /\b(?:invitation|invitacion|invitacio|invito|einladung|inbjudan|convite)\b/;
+const FOREIGN_ADD = new RegExp(String.raw`^(?:aggiungi|aggiungere|afegeix|adiciona|fuge|lade) (?:[a-z][\w.'-]* ){1,4}(?:al|nel|ins|zum|ao|a la|a|all') ?(?:${TEAM_NOUN}|equipa|equip)\b`);
 /** A credit, debit or delivery note is its own object (#385 review round 2, N5): never a client note. */
 const COMPOUND_NOTE = /\b(?:credit|debit|delivery|kredit) notes?\b|\bnotas? de (?:credito|debito|entrega|abono|cargo)\b|\babonos?\b|\balbaran(?:es)?\b|\bkreditnota\w*|\bfoljesedel\w*/;
 /** What the user typed asks to correct or rectify (not merely to void): read from the query before any rewrite. */
@@ -1446,7 +1462,14 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
   const knownNoun = (t: string) => /^\d+$/.test(t) || NOUN_MODIFIERS.has(t) || isDomainWord(t)
     || lookup(FOREIGN_LEXICON, singular(t), t).length > 0 || svIndefinite(t).some(isDomainWord);
   const bareNoun = defaultRead && content.length > 0 && content.every(knownNoun);
-  const grantsAccess = ACCESS_GRANT.test(folded) && !isQuestion;
+  const asking = intent && !isQuestion && !words.some((w) => NEGATORS.has(w)) && !normalised.some(isRemovalWord);
+  const role = words.length - 1;
+  // "<verb> Ana (to|as|de) admin": ends in a role with no article before it, and names no other record.
+  const assignsRole = asking && ((hit.length === 0 && role > 1 && role < 8 && ROLE_NAME.test(words[role]!) && !DEFINITE.has(words[role - 1]!)
+    && !DEFINITE.has(words[0]!) && !words.slice(0, role).some((w) => isDomainWord(w) && !["member", "user"].includes(singular(w))))
+    || (hit.length === 0 && !DEFINITE.has(ROLE_CHANGE.exec(folded.trim())?.[1] ?? "the")));
+  const givesAccess = asking && (ACCESS_GIVEN.test(folded) || FOREIGN_ADD.test(folded.trim()) || (mode === "act" && INVITATION.test(folded)));
+  const grantsAccess = (ACCESS_GRANT.test(folded) && !isQuestion) || givesAccess;
 
   // ponytail: only the English "X's Y"; other genitives read X as the object.
   const possessors = new Set([...(folded.match(/\bkundens\b/g) ?? []), ...[...folded.matchAll(/\b(?!(?:it|he|she|that|what|there|here|who|how|where|let|this)\b)([a-z0-9]+)['\u2019]s [a-z]/g)].map((m) => m[1]!)]);
@@ -1600,7 +1623,7 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
     modifiers: [...modifiers],
     // N6: a question, a read or a bare noun phrase about a role ("¿quién es admin?", "list the roles", "editor de
     // facturas") is not a request for one.
-    asksAccess: (ACCESS_WORDS.test(folded) || grantsAccess) && !isQuestion && mode !== "read" && !defaultRead,
+    asksAccess: assignsRole || givesAccess || ((ACCESS_WORDS.test(folded) || grantsAccess) && !isQuestion && mode !== "read" && !defaultRead),
     grantsAccess,
     compoundNote: COMPOUND_NOTE.test(folded),
     boundTokens: unlockHead && headFamily!.tokenBound ? [...(headFamily!.tokens ?? [])] : [],
@@ -1920,8 +1943,9 @@ export function searchIndex<T extends DiscoverableTool>(
     const base = searchIndex(index, query.scored!, group).hits.map((e) => e.item.name);
     const main = (item: IndexedTool<T>) => { const at = base.indexOf(item.name); return at < 0 ? Infinity : at; };
     if (kept.some((e, i) => restricted(e.item) && ((i < 3 && (removing(e.item) || main(e.item) > i)) || (requested(e.item) && main(e.item) < 3)))) {
-      // The requested tool first, the others behind it, each at main's rank or lower.
-      const bounded = kept.flatMap((e, i) => (restricted(e.item) ? [{ e, at: requested(e.item) ? main(e.item) : Math.max(i, main(e.item)), other: requested(e.item) ? 0 : 1 }] : []))
+      // The requested tool first, the others behind it, each at main's rank or lower. A requested one that main does not
+      // offer in the top 3 is #4 at best, not last: "supprime la facture" had delete_invoice at #50, off the page (#385).
+      const bounded = kept.flatMap((e, i) => (restricted(e.item) ? [{ e, at: requested(e.item) ? (main(e.item) < 3 ? main(e.item) : Math.min(main(e.item), Math.max(i, 3))) : Math.max(i, main(e.item)), other: requested(e.item) ? 0 : 1 }] : []))
         .sort((a, b) => a.other - b.other || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
       const floors = new Map<IndexedTool<T>, number>();
       let floor = -1;
@@ -1940,6 +1964,15 @@ export function searchIndex<T extends DiscoverableTool>(
   const unmetAction = query.mode === "act" && !actedOn
     ? kept.filter(({ item }) => !item.tool.readOnly && item.verb !== undefined && query.headPrimary.includes(item.verb)).slice(0, 3).map(({ item }) => item.tool.name)
     : [];
+  // Removing tools nobody asked for, after the top 3 (which stays as bounded above): none when the verb is unknown or
+  // missing, so that a removal the parser does not read keeps its tool on the list.
+  // With no known verb, a negated removal leaves out only the tools of the object it protects ("plocka bort X men radera
+  // inte fakturan" may still remove X).
+  // Nor when part of the query was not read (256 characters): the removal may be in the rest.
+  const asksNoRemoval = intent && !query.removal && !query.vagueRemoval && !query.unsure && !query.diagnostic && !query.truncated;
+  const asksElse = query.headPrimary.length > 0 || query.mode === "read";
+  const unasked = new Set(!asksNoRemoval ? [] : kept.slice(3).map(({ item }) => item).filter((item) => removing(item) && !query.terms.includes(item.name)
+    && (asksElse || (query.negatedRemoval === true && protectedTool(item)))).map((item) => item.name));
   const serving = (id: string) => kept.some(({ item }) => item.strongIds.has(id) || item.weakIds.has(id));
   return {
     hits: kept,
@@ -1947,6 +1980,7 @@ export function searchIndex<T extends DiscoverableTool>(
     hiddenUnavailable: query.diagnostic ? 0 : matched.length - available.length,
     withheldMutating,
     unmetAction,
+    unasked,
   };
 }
 
