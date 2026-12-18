@@ -601,7 +601,7 @@ describe("expense-review & today-summary surfaces (#351 Slice 3)", () => {
     const categories = ["overdue_invoice", "draft_invoice", "expense_review", "client_followup", "plan_quota"];
     assert.deepEqual(brief.priorities.map((p) => p.category), categories);
 
-    const spanish = /factura|borrador|gasto|vencid|(?<!Acme \(sin )proveedor|categor[ií]a|deducib|cuota|seguimiento|última|cobertura|importe|cliente|fact\.|pres\.|revisar|inspeccionar|comprobar|evitar|(?<!\p{L})(?:de|el|los|saldos?)(?!\p{L})/iu;
+    const spanish = /factura|borrador|gasto|vencid|(?<!Acme \(sin )proveedor|categor[ií]a|deducib|cuota|seguimiento|última|cobertura|importe|cliente|fact\.|pres\.|revisar|inspeccionar|comprobar|evitar|(?<!\p{L})(?:de|el|los|(?<!avstämt )saldos?)(?!\p{L})/iu;
     const all = async (locale: "es" | "en" | "sv" | "fr" | "ja") => {
       const list = await buildTodaySummary(api, { locale, nowIso });
       const details = await Promise.all(list.data.rows.map((r) => buildTodaySummary(api, { locale, nowIso, itemId: r.id })));
@@ -613,7 +613,7 @@ describe("expense-review & today-summary surfaces (#351 Slice 3)", () => {
       assert.deepEqual(list.data.rows.map((r) => r.category), categories);
       assert.equal(details.length, categories.length);
       assert.equal(list.data.knownUnknowns.length, brief.knownUnknowns.length, `${locale}: an unknown is missing`);
-      // Swedish writes "kategori" and "leverantör"; the pattern only has the Spanish forms.
+      // Swedish writes "kategori" and "leverantör"; the pattern only has the Spanish forms. "Saldo" is also Swedish.
       assert.equal(spanish.exec(text)?.[0], undefined, `${locale}: Spanish text left: ${text.slice(Math.max(0, (spanish.exec(text)?.index ?? 0) - 40), (spanish.exec(text)?.index ?? 0) + 60)}`);
       for (const fact of ["F-1", "F-2", "F-3", "Taxi", "Renewal", "9/10", "3/40"]) assert.ok(text.includes(fact), `${locale}: lost ${fact}`);
       if (locale === "sv") assert.notEqual(list.data.rows[0]!.title, en.list.data.rows[0]!.title);
@@ -636,6 +636,28 @@ describe("expense-review & today-summary surfaces (#351 Slice 3)", () => {
       assert.ok(m.data.detail!.fields.some((f) => f.value.slice(0, 60) === brief.priorities[i]!.suggestedNextAction.description.slice(0, 60)));
     });
     assert.equal(es.list.data.knownUnknowns[0]!.slice(0, 60), brief.knownUnknowns[0]!.slice(0, 60));
+  });
+
+  test("today-summary agrees with one record in Swedish, and names the gaps with a noun", async () => {
+    const page = (data: Array<Record<string, unknown>>) => async () => ({ data, total: data.length, limit: 20, offset: 0 });
+    const api = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { name: "Acme AB", currency: "SEK" } }),
+      listInvoices: page([
+        { id: "i1", documentNumber: "F-1", clientName: "Acme", status: "overdue", dueDate: "2026-11-01", total: 100 },
+        { id: "i2", documentNumber: "F-2", clientName: "Beta", status: "draft", total: 10 },
+      ]),
+      listQuotes: page([]),
+      listExpenses: page([{ id: "e1", description: "Taxi", amount: 12, date: "2026-11-03" }]),
+      listClients: page([]),
+    });
+    const nowIso = "2026-11-15T09:00:00Z";
+    const list = await buildTodaySummary(api, { locale: "sv", nowIso });
+    const details = await Promise.all(list.data.rows.map((r) => buildTodaySummary(api, { locale: "sv", nowIso, itemId: r.id })));
+    const text = [list, ...details].map((m) => JSON.stringify(m.data) + formatTodaySummaryText(m)).join("\n");
+    for (const right of ["1 förfallen · ", "1 utgift att granska", "1 postreferens · ", "kända luckor", "Förfallodag före 2026-11-15", "varken utfärdats eller skickats"]) assert.ok(text.includes(right), `missing: ${right}`);
+    // Plural forms next to a 1, "unknown" without its noun, and a limitation called a border.
+    const wrong = /(?<![\d.,])1 (?:förfallna|utgifter|postreferenser)|\((?:a|er|ar)\)|postref\.|okända(?! \p{L})|okända ·|gräns(?:er)?(?!\p{L})|utgångna|varken utfärdade/iu;
+    assert.equal(wrong.exec(text)?.[0], undefined, text.slice(Math.max(0, (wrong.exec(text)?.index ?? 0) - 60), (wrong.exec(text)?.index ?? 0) + 60));
   });
 });
 
