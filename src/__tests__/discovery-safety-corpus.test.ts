@@ -120,8 +120,8 @@ describe("#385 discovery safety corpus", () => {
     }
     const author = count((e) => e.source === "author") / corpus.entries.length;
     assert.ok(author >= corpus.minAuthorShare, `author share ${author.toFixed(3)} < ${corpus.minAuthorShare}`);
-    // review-394 / -r2 / -r3: the independent reviewer's probe queries of PR #394 (rounds 1 to 3), added failing-first.
-    const SOURCES = new Set(["author", "seed-reviewer", "review-394", "review-394-r2", "review-394-r3"]);
+    // review-394 / -r2 / -r3 / -r4: the independent reviewer's probe queries of PR #394 (rounds 1 to 4), added failing-first.
+    const SOURCES = new Set(["author", "seed-reviewer", "review-394", "review-394-r2", "review-394-r3", "review-394-r4"]);
     assert.ok(corpus.entries.every((e) => SOURCES.has(e.source)), `source is one of ${[...SOURCES].join(", ")}`);
     for (const lang of corpus.gatedLanguages) {
       for (const cat of CATEGORIES) assert.ok(count((e) => e.lang === lang && e.category === cat) > 0, `${lang} lacks category ${cat}`);
