@@ -85,7 +85,7 @@
     "fullWorkerOpenAiMode": "false",
     "claudeWorkerToolMode": "grouped",
     "claudeWorkerMode": "true",
-    "openApiPathCount": 94,
+    "openApiPathCount": 91,
     "openApiInfoVersion": "2026-03-18",
     "openAiPackages": {
       "v1_0_2": {
@@ -263,8 +263,8 @@
       "states": {
         "MAIN": {
           "version": "3.0.1",
-          "openApiPaths": 94,
-          "detail": "3.0.1 worker source with 94 OpenAPI paths (#261); held by workers/remote-mcp/full-oauth-release-contract.json (status: hold)."
+          "openApiPaths": 91,
+          "detail": "3.0.1 worker source with 91 OpenAPI paths (#261); held by workers/remote-mcp/full-oauth-release-contract.json (status: hold)."
         },
         "LIVE": {
           "version": "2.0.2",
@@ -277,7 +277,7 @@
         },
         "CANDIDATE": {
           "version": "3.0.1",
-          "openApiPaths": 94,
+          "openApiPaths": 91,
           "detail": "Blocked in release-mcp-npm.yml preflight while full-oauth-release-contract status == \"hold\" (reason: separate-full-oauth-authority-not-implemented)."
         }
       },
@@ -306,7 +306,7 @@
       "repoCheck": {
         "fullOauthHoldEnforced": true,
         "sharedOpenAiCredentialBlocked": true,
-        "mainOpenApiPathCount": 94,
+        "mainOpenApiPathCount": 91,
         "liveOpenApiPathCount": 87,
         "topologyRecoveryStrategy": "forward-only"
       }
