@@ -191,7 +191,8 @@ function requiredForProjection(projection) {
 
 function runInTree(tree, mode = "--check") {
   const scriptPath = join(tree, "scripts/cross-surface-authority.mjs");
-  return spawnSync(process.execPath, [scriptPath, mode], { encoding: "utf8" });
+  // A gate that hangs is red too: the timeout gives status null.
+  return spawnSync(process.execPath, [scriptPath, mode], { encoding: "utf8", timeout: 10_000 });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -669,14 +670,25 @@ function checkMutated(mutate) {
   return runInTree(buildTree({ projection: JSON.stringify(projection), requiredJson: REAL_REQUIRED }));
 }
 const jsonBody = (op) => op.requestBody.content["application/json"];
+const oauth = (d) => { d.components.securitySchemes.OAuth2 = { type: "oauth2", flows: {} }; return d; };
+/** The schema a body points to, and the list of alternatives ("clientId or clientName") inside it. */
+const target = (d, op) => d.components.schemas[jsonBody(op).schema.$ref.split("/").pop()];
+function alternatives(node) {
+  if (!node || typeof node !== "object") return undefined;
+  const list = node.anyOf ?? node.oneOf;
+  if (Array.isArray(list) && JSON.stringify(list).includes('"clientId"')) return list;
+  for (const child of Object.values(node)) { const hit = alternatives(child); if (hit) return hit; }
+  return undefined;
+}
 
 test("committed contract: every operation pins its request names, its mandatory inputs and its security schemes", () => {
   for (const entry of JSON.parse(REAL_REQUIRED).required) {
-    assert.ok(Array.isArray(entry.request?.mandatory), `${entry.operationId} pins no mandatory inputs`);
-    for (const key of ["requiredQueryParams", "requiredPathParams", "requiredHeaders", "requiredBodyFields"]) {
+    assert.equal(typeof entry.request?.bodyRequired, "boolean", `${entry.operationId} does not say if a body is mandatory`);
+    assert.ok(entry.request.sufficientBodies === null || entry.request.sufficientBodies.length > 0, `${entry.operationId} pins no sufficient body`);
+    for (const key of ["requiredQueryParams", "requiredPathParams", "requiredHeaders", "requiredBodyFields", "mandatoryParams"]) {
       assert.ok(Array.isArray(entry.request[key]), `${entry.operationId} pins no ${key}`);
     }
-    assert.ok(Array.isArray(entry.effectiveSecuritySchemes), `${entry.operationId} pins no security schemes`);
+    assert.ok(entry.acceptedCredentials?.length > 0, `${entry.operationId} pins no credentials`);
   }
 });
 
@@ -688,10 +700,28 @@ const BREAKING = [
   ["a field behind $ref and allOf is removed", "SCHEMA", (d) => { dropEverywhere(d.components.schemas, "notes"); }],
   ["an optional query parameter becomes mandatory", "SCHEMA", (d) => { d.components.parameters.Limit.required = true; }],
   ["a shared $ref parameter is renamed", "SCHEMA", (d) => { d.components.parameters.Cursor.name = "pageToken"; }],
-  ["the root switches from ApiKey to OAuth", "SECURITY", (d) => { d.security = [{ OAuth2: [] }]; }],
-  ["one operation switches from ApiKey to OAuth", "SECURITY", (_d, op) => { op("listInvoices").security = [{ OAuth2: [] }]; }],
-  ["OAuth is demanded on top of ApiKey", "SECURITY", (_d, op) => { op("listInvoices").security = [{ ApiKeyAuth: [], OAuth2: [] }]; }],
+  ["the root switches from ApiKey to OAuth", "SECURITY", (d) => { oauth(d).security = [{ OAuth2: [] }]; }],
+  ["one operation switches from ApiKey to OAuth", "SECURITY", (d, op) => { oauth(d); op("listInvoices").security = [{ OAuth2: [] }]; }],
+  ["OAuth is demanded on top of ApiKey", "SECURITY", (d, op) => { oauth(d); op("listInvoices").security = [{ ApiKeyAuth: [], OAuth2: [] }]; }],
   ["a key needs a new scope", "SECURITY", (_d, op) => { op("listInvoices").security = [{ ApiKeyAuth: ["invoices:read"] }]; }],
+  ["the key moves to another header", "SECURITY", (d) => { d.components.securitySchemes.ApiKeyAuth.name = "X-New-Key"; }],
+  ["the key moves to the query", "SECURITY", (d) => { d.components.securitySchemes.ApiKeyAuth.in = "query"; }],
+  ["the key scheme becomes OAuth under the same name", "SECURITY", (d) => { d.components.securitySchemes.ApiKeyAuth = { type: "oauth2", flows: {} }; }],
+  ["the security schemes are deleted", "UNREADABLE", (d) => { delete d.components.securitySchemes; }],
+  ["the path item demands a query parameter", "SCHEMA", (d) => { d.paths["/v1/invoices"].parameters = [{ name: "workspaceId", in: "query", required: true }]; }],
+  ["a field is demanded next to the $ref", "SCHEMA", (_d, op) => { jsonBody(op("createClient")).schema.required = ["taxId"]; }],
+  ["an allOf next to the $ref demands a field", "SCHEMA", (_d, op) => { jsonBody(op("createClient")).schema.allOf = [{ required: ["taxId"] }]; }],
+  ["one of two alternatives is withdrawn", "SCHEMA", (d, op) => { alternatives(target(d, op("createInvoice"))).pop(); }],
+  ["an optional body becomes mandatory", "SCHEMA", (_d, op) => { op("listInvoices").requestBody = { required: true, content: { "application/json": { schema: { type: "object" } } } }; }],
+  ["a body without named fields stops being JSON", "SCHEMA", (_d, op) => { const c = op("batchCreate").requestBody.content; c["multipart/form-data"] = c["application/json"]; delete c["application/json"]; }],
+  ["an operation moves to another path", "METHOD/PATH", (d) => { d.paths["/v9/invoices"] = d.paths["/v1/invoices"]; delete d.paths["/v1/invoices"]; }],
+  ["a new parameter points nowhere", "UNREADABLE", (_d, op) => { op("listInvoices").parameters.push({ $ref: "#/components/parameters/Nowhere" }); }],
+  ["a new parameter has no name", "UNREADABLE", (_d, op) => { op("listInvoices").parameters.push({ in: "query", required: true }); }],
+  ["a new allOf part points outside the document", "UNREADABLE", (d, op) => { const t = target(d, op("createClient")); t.allOf = [...(t.allOf ?? []), { $ref: "other.json#/X" }]; }],
+  ["a schema contains itself", "UNREADABLE", (d, op) => { const ref = { $ref: jsonBody(op("createClient")).schema.$ref }; target(d, op("createClient")).allOf = [ref, ref, ref]; }],
+  ["an unnamed body points nowhere", "UNREADABLE", (_d, op) => { jsonBody(op("batchCreate")).schema = { $ref: "#/components/schemas/Nowhere" }; }],
+  ["the parameters are not a list", "UNREADABLE", (_d, op) => { op("listInvoices").parameters = {}; }],
+  ["the security is not a list", "UNREADABLE", (_d, op) => { op("listInvoices").security = {}; }],
 ];
 for (const [name, category, mutate] of BREAKING) {
   test(`committed contract: ${name} → exit 1`, () => {
@@ -706,9 +736,23 @@ const BENIGN = [
   ["a new optional body field", (_d, op) => { jsonBody(op("refundPosSale")).schema.properties.brandNewField = { type: "string" }; }],
   ["a new optional query parameter", (_d, op) => { op("listInvoices").parameters.push({ name: "brandNew", in: "query", schema: { type: "string" } }); }],
   ["a mandatory field becomes optional", (d) => { for (const schema of Object.values(d.components.schemas)) delete schema.required; }],
-  ["OAuth is accepted as an alternative to ApiKey", (_d, op) => { op("listInvoices").security = [{ ApiKeyAuth: [] }, { OAuth2: [] }]; }],
+  ["OAuth is accepted as an alternative to ApiKey", (d, op) => { oauth(d); op("listInvoices").security = [{ ApiKeyAuth: [] }, { OAuth2: [] }]; }],
   ["an inherited security is written out", (d, op) => { op("createClient").security = d.security; }],
   ["a $ref body is written inline", (d, op) => { const b = jsonBody(op("createClient")); b.schema = d.components.schemas[b.schema.$ref.split("/").pop()]; }],
+  ["one more alternative is accepted", (d, op) => { alternatives(target(d, op("createInvoice"))).push({ required: ["clientEmail"] }); }],
+  ["a mandatory field becomes one of two", (d, op) => {
+    const t = target(d, op("createClient"));
+    assert.ok(t.required.includes("name"));
+    t.required = t.required.filter((n) => n !== "name");
+    t.anyOf = [{ required: ["name"] }, { required: ["taxId"] }];
+  }],
+  ["a new optional body has a mandatory field of its own", (_d, op) => { op("listInvoices").requestBody = { content: { "application/json": { schema: { type: "object", required: ["x"], properties: { x: {} } } } } }; }],
+  ["a parameter moves from the operation to its path", (d, op) => { d.paths["/v1/invoices"].parameters = op("listInvoices").parameters.splice(0, 1); }],
+  ["an operation stops asking for a scope", (_d, op) => { op("refundPosSale").security = [{ ApiKeyAuth: [] }]; }],
+  ["the scheme is renamed inside the document", (d) => {
+    d.components.securitySchemes.ApiKey = d.components.securitySchemes.ApiKeyAuth;
+    d.security = [{ ApiKey: [] }, ...d.security];
+  }],
   ["a new operation", (d) => { d.paths["/v1/brand-new"] = { get: { operationId: "brandNew", responses: { 200: { description: "ok" } } } }; }],
 ];
 for (const [name, mutate] of BENIGN) {
@@ -717,6 +761,27 @@ for (const [name, mutate] of BENIGN) {
     assert.equal(r.status, 0, r.stdout + r.stderr);
   });
 }
+
+test("committed contract: a new operation is named in the output", () => {
+  const r = checkMutated((d) => { d.paths["/v1/brand-new"] = { get: { operationId: "brandNew", responses: {} } }; });
+  assert.match(r.stdout, /not pinned.*brandNew/);
+});
+
+test("two operations with the same operationId fail closed (exit 2)", () => {
+  const r = checkMutated((d, op) => { d.paths["/v1/twin"] = { get: op("listInvoices") }; });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /listInvoices/);
+});
+
+test("--update refuses to pin what it cannot read (exit 2)", () => {
+  const projection = JSON.parse(REAL_PROJECTION);
+  projection.paths["/v1/invoices"].get.parameters.push({ $ref: "#/components/parameters/Nowhere" });
+  const tree = buildTree({ projection: JSON.stringify(projection), requiredJson: REAL_REQUIRED });
+  const r = runInTree(tree, "--update");
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /listInvoices.*Nowhere/);
+  assert.equal(readFileSync(join(tree, "scripts/cross-surface-authority.required.json"), "utf8"), REAL_REQUIRED);
+});
 
 /** Removes a property name from every schema, at any depth. */
 function dropEverywhere(node, name) {
