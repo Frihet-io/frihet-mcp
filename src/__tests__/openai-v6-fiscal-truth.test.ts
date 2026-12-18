@@ -126,6 +126,29 @@ describe("OpenAI v6 authoritative net payable & withholding truth (#4541, #321)"
     assert.equal(amountOnlyIrpf.irpfAmount, 140);
     assert.equal(amountOnlyIrpf.netTotal, 2000);
 
+    // Without a stored total, a stored amount that disagrees with the lines and rates leaves the total unavailable (#400)
+    const line100 = { items: [{ quantity: 1, unitPrice: 100 }], taxRate: 21 };
+    const derivedTotal = (fields: Record<string, unknown>) =>
+      computeAuthoritativeDocumentBreakdown({ ...line100, ...fields }, { isPartialProjection: false }).netTotal;
+    for (const disagreeing of [
+      { irpfRate: 0, irpfAmount: 15 },
+      { irpfRate: 15, irpfAmount: 99 },
+      { irpfRate: 15, irpfAmount: 0 },
+      { equivalenceSurchargeRate: 5.2, surchargeAmount: 9 },
+      { taxAmount: 5 },
+      { taxRate: undefined, taxAmount: 21 },
+      { subtotal: 500 },
+    ]) {
+      assert.equal(derivedTotal(disagreeing), null, JSON.stringify(disagreeing));
+    }
+    assert.equal(derivedTotal({}), 121);
+    assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15, taxAmount: 21, subtotal: 100 }), 106);
+    assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15.01 }), 106);
+    assert.equal(derivedTotal({ equivalenceSurchargeRate: 5.2, surchargeAmount: 5.2 }), 126.2);
+    assert.equal(derivedTotal({ discountRate: 10, subtotal: 90 }), 108.9);
+    assert.equal(derivedTotal({ discountRate: 10, subtotal: 100 }), 108.9);
+    assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 99, total: 106 }), 106);
+
     // Partial projection without total or IRPF must not fabricate netTotal or list row total
     const partialUnknown = computeAuthoritativeDocumentBreakdown(
       {

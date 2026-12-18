@@ -246,7 +246,19 @@ export function computeAuthoritativeDocumentBreakdown(
     };
   }
 
-  if (contradictoryIrpf || contradictorySurcharge) {
+  // Nothing confirms a derived total, so every stored amount must agree with the lines and rates (as in the ERP importer).
+  const differs = (stored: number | null, computed: number): boolean =>
+    stored !== null && Math.abs(roundCurrency(stored - computed)) > 0.01;
+  const storedSubtotal = finiteNumberOrNull(doc.subtotal);
+  if (
+    contradictoryIrpf ||
+    contradictorySurcharge ||
+    (rawIrpfRate !== null && differs(rawIrpfAmount, rateComputedIrpf)) ||
+    (rawSurchargeRate !== null && differs(rawSurchargeAmount, rateComputedSurcharge)) ||
+    differs(finiteNumberOrNull(doc.taxAmount), totalTax) ||
+    // The subtotal can be stored before or after the document discount.
+    (differs(storedSubtotal, subtotal) && differs(storedSubtotal, subtotalBeforeDiscount))
+  ) {
     return {
       currency,
       subtotal,
