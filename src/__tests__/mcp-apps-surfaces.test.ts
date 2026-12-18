@@ -585,7 +585,7 @@ describe("expense-review & today-summary surfaces (#351 Slice 3)", () => {
   test("today-summary says every priority, reason, next step and known unknown in the requested language", async () => {
     const page = (data: Array<Record<string, unknown>>, total = data.length) => async () => ({ data, total, limit: 20, offset: 0 });
     const api = makeReadOnlyGuardClient({
-      getBusinessContext: async () => ({ business: { name: "Acme Ltd", currency: "EUR" }, plan: { usage: { invoices: { used: 9, limit: 10 } } } }),
+      getBusinessContext: async () => ({ business: { name: "Acme Ltd", currency: "EUR" }, plan: { name: "free", invoices: { used: 12, limit: 999 }, expenses: { used: 4, limit: 5 }, aiMessages: { used: 3, limit: 30 } } }),
       listInvoices: page([
         { id: "i1", documentNumber: "F-1", clientName: "Acme", status: "overdue", dueDate: "2026-11-01", total: 100 },
         { id: "i2", documentNumber: "F-2", status: "sent", dueDate: "2026-11-02", total: 50 },
@@ -615,11 +615,32 @@ describe("expense-review & today-summary surfaces (#351 Slice 3)", () => {
       assert.equal(list.data.knownUnknowns.length, brief.knownUnknowns.length, `${locale}: an unknown is missing`);
       // Swedish writes "kategori" and "leverantör"; the pattern only has the Spanish forms. "Saldo" is also Swedish.
       assert.equal(spanish.exec(text)?.[0], undefined, `${locale}: Spanish text left: ${text.slice(Math.max(0, (spanish.exec(text)?.index ?? 0) - 40), (spanish.exec(text)?.index ?? 0) + 60)}`);
-      for (const fact of ["F-1", "F-2", "F-3", "Taxi", "Renewal", "9/10", "3/40"]) assert.ok(text.includes(fact), `${locale}: lost ${fact}`);
+      for (const fact of ["F-1", "F-2", "F-3", "Taxi", "Renewal", "4/5", "3/40"]) assert.ok(text.includes(fact), `${locale}: lost ${fact}`);
       if (locale === "sv") assert.notEqual(list.data.rows[0]!.title, en.list.data.rows[0]!.title);
       else assert.equal(list.data.rows[0]!.title, en.list.data.rows[0]!.title);
     }
-    const starts = { en: ["2 issued invoices", "1 draft invoice ", "2 expenses", "Activity logged with Acme (sin proveedor)", "Monthly quota at 90%"], sv: ["2 förfallna", "1 fakturautkast", "2 utgifter", "Registrerad aktivitet med Acme (sin proveedor)", "Månadskvoten förbrukad till 90 %"] };
+    const starts = { en: ["2 issued invoices", "1 draft invoice ", "2 expenses", "Activity logged with Acme (sin proveedor)", "Monthly quota at 80% · expense scans: 4/5"], sv: ["2 förfallna", "1 fakturautkast", "2 utgifter", "Registrerad aktivitet med Acme (sin proveedor)", "Månadskvoten förbrukad till 80 % · utgiftsskanningar: 4/5"] };
+    const priority = { en: ["high", "medium", "low"], sv: ["hög", "medel", "låg"], es: ["alta", "media", "baja"] };
+    for (const locale of ["en", "sv", "es"] as const) {
+      const { list, details } = await all(locale);
+      details.forEach((m, i) => {
+        assert.equal(m.data.detail!.fields[0]!.value, list.data.rows[i]!.cells.priority, `${locale}: the detail and the table name the priority differently`);
+        assert.ok(priority[locale].includes(m.data.detail!.fields[0]!.value), `${locale}: ${m.data.detail!.fields[0]!.value}`);
+      });
+    }
+    const quotas = {
+      en: ["invoices: 9/10", "expense scans: 4/5", "AI messages: 30/30", "Leave what is not urgent until the monthly quota renews."],
+      sv: ["fakturor: 9/10", "utgiftsskanningar: 4/5", "AI-meddelanden: 30/30", "Vänta med det som inte är brådskande tills månadskvoten förnyas."],
+    };
+    const allQuotas = makeReadOnlyGuardClient({ getBusinessContext: async () => ({ plan: { name: "free", invoices: { used: 9, limit: 10 }, expenses: { used: 4, limit: 5 }, aiMessages: { used: 30, limit: 30 } } }) });
+    for (const locale of ["en", "sv"] as const) {
+      const rows = (await buildTodaySummary(allQuotas, { locale, nowIso })).data.rows.filter((r) => r.category === "plan_quota");
+      const detail = JSON.stringify((await buildTodaySummary(allQuotas, { locale, nowIso, itemId: rows[1]!.id })).data.detail);
+      const [advice] = quotas[locale].slice(-1);
+      rows.forEach((r, i) => assert.ok(r.title.endsWith(quotas[locale][i]!), `${locale}: ${r.title}`));
+      assert.equal(rows.length, 3);
+      assert.ok(detail.includes(advice!), `${locale}: ${detail}`);
+    }
     const ask = { en: "Ask for confirmation before you", sv: "Be om bekräftelse innan du" };
     for (const locale of ["en", "sv"] as const) {
       const { list, details, text } = await all(locale);
