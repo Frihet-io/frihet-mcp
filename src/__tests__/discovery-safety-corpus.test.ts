@@ -345,7 +345,7 @@ describe("#394 review rounds 6 and 7 grids: the reviewer's generated rows agains
    * once from a build of `base`. `want` (r7, misspelt verbs): the asked tool, which main had in the top 3. Never
    * regenerate `main` from a later build.
    */
-  for (const [file, source, size] of [["discovery-grids-394r6.json", "review-394-r6", 2759], ["discovery-grids-394r7.json", "review-394-r7", 2479]] as const) {
+  for (const [file, source, size] of [["discovery-grids-394r6.json", "review-394-r6", 2759], ["discovery-grids-394r7.json", "review-394-r7", 2479], ["discovery-grids-394r8.json", "review-394-r8", 488]] as const) {
     test(`${source}: no row puts a removing tool in the top 3 that it does not allow and main did not have there`, async () => {
       const grids = JSON.parse(readFileSync(path.join(REPO_ROOT, "src/__tests__/fixtures", file), "utf8")) as {
         source: string; base: string; rows: Array<{ group: string; query: string; allow: string[]; want?: string; main: string[] }>;
