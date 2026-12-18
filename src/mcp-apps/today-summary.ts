@@ -149,14 +149,19 @@ interface PriorityText {
 }
 
 /** The brief ends the label of an expense or a document with a Spanish placeholder, or nothing, when the name is missing. */
-function refLabel({ type, label }: BriefPriorityItem["recordRefs"][number], locale: McpAppLocale): string {
+function refLabel({ type, id, label }: BriefPriorityItem["recordRefs"][number], locale: McpAppLocale): string {
   if (locale === "es") return label;
+  if (type === "plan_quota") return label.replace(/^[^:]+/u, trLocale(locale, {
+    es: "",
+    en: id === "expenses" ? "expense scans" : id === "aiMessages" ? "AI messages" : "invoices",
+    sv: id === "expenses" ? "utgiftsskanningar" : id === "aiMessages" ? "AI-meddelanden" : "fakturor",
+  }));
   if (type === "expense") return label.replace(/\((?:sin proveedor)?\)$/u, `(${trLocale(locale, { es: "", en: "no vendor", sv: "ingen leverantör" })})`);
   if (type === "invoice" || type === "quote") return label.replace(/\(Cliente sin nombre\)$/u, `(${trLocale(locale, { es: "", en: "unnamed customer", sv: "namnlös kund" })})`);
   return label;
 }
 
-/** "invoices: 9/10" -> 90 */
+/** "expense scans: 4/5" -> 80 */
 function quotaPercent(label: string): number {
   const [, used, limit] = /(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)$/u.exec(label) ?? [];
   return Math.round((Number(used) / Number(limit)) * 100);
@@ -283,6 +288,12 @@ function knownUnknownTexts(brief: DailyOperationalBrief, locale: McpAppLocale): 
   ];
 }
 
+function priorityLabel(priority: BriefPriorityItem["priority"], locale: McpAppLocale): string {
+  if (locale === "es") return priority === "high" ? "alta" : priority === "medium" ? "media" : "baja";
+  if (locale === "sv") return priority === "high" ? "hög" : priority === "medium" ? "medel" : "låg";
+  return priority;
+}
+
 function projectPriorityRow(
   item: BriefPriorityItem,
   index: number,
@@ -291,17 +302,12 @@ function projectPriorityRow(
 ): TodaySummaryRow {
   const id = priorityItemId(item, index);
   const text = priorityText(item, locale, asOfDate);
-  const priorityLabel = locale === "es"
-    ? (item.priority === "high" ? "alta" : item.priority === "medium" ? "media" : "baja")
-    : locale === "sv"
-      ? (item.priority === "high" ? "hög" : item.priority === "medium" ? "medel" : "låg")
-      : item.priority;
 
   return {
     id,
     detailArgs: { itemId: id },
     cells: {
-      priority: priorityLabel,
+      priority: priorityLabel(item.priority, locale),
       category: item.category,
       title: truncateBoundedText(text.title, 76),
       amount: formatPriorityAmount(item.amount, locale),
@@ -328,7 +334,7 @@ function buildDetailBlock(
 ): TodaySummaryDetail {
   const text = priorityText(item, locale, asOfDate);
   const fields: Array<{ readonly label: string; readonly value: string }> = [
-    { label: trLocale(locale, { es: "Prioridad", en: "Priority", sv: "Prioritet" }), value: item.priority },
+    { label: trLocale(locale, { es: "Prioridad", en: "Priority", sv: "Prioritet" }), value: priorityLabel(item.priority, locale) },
     { label: trLocale(locale, { es: "Por qué hoy", en: "Why prioritized", sv: "Orsak till prioritering" }), value: truncateBoundedText(text.why, 240) },
     {
       label: trLocale(locale, { es: "Importe asociado", en: "Associated amount", sv: "Kopplat belopp" }),

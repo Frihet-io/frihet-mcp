@@ -161,6 +161,29 @@ describe("Daily Operational Brief — '¿Qué debería revisar hoy en mi negocio
     assert.ok(brief.markdown.includes("2/47 (parcial)"));
   });
 
+  test("plan quota: warns from 80% of the limits the API sends (#402)", async () => {
+    // The shape of GET /v1/context: plan.{invoices,expenses,aiMessages}: {used, limit}; a plan without a limit sends "unlimited".
+    const free = { name: "free", invoices: { used: 12, limit: 999 }, expenses: { used: 2, limit: 5 }, aiMessages: { used: 3, limit: 30 } };
+    const cases: Array<[string, unknown, string[]]> = [
+      ["free, low usage", free, []],
+      ["just under 80%", { ...free, invoices: { used: 799, limit: 999 }, aiMessages: { used: 23, limit: 30 } }, []],
+      ["exactly 80%", { ...free, expenses: { used: 4, limit: 5 }, aiMessages: { used: 24, limit: 30 } }, ["Cuota mensual de escaneos de gastos al 80% (4/5)", "Cuota mensual de mensajes de IA al 80% (24/30)"]],
+      ["pro: no limit on invoices, scans over the limit", { name: "pro", invoices: { used: 1200, limit: "unlimited" }, expenses: { used: 53, limit: 50 }, aiMessages: { used: 10, limit: 100 } }, ["Cuota mensual de escaneos de gastos al 106% (53/50)"]],
+      ["enterprise: no limits", { name: "enterprise", invoices: { used: 9000, limit: "unlimited" }, expenses: { used: 900, limit: "unlimited" }, aiMessages: { used: 900, limit: "unlimited" } }, []],
+      ["invoices near the limit", { ...free, invoices: { used: 900, limit: 999 } }, ["Cuota mensual de facturas al 90% (900/999)"]],
+      ["unreadable values", { name: "free", invoices: { used: "9", limit: 10 }, expenses: { used: 9 }, aiMessages: null }, []],
+      ["a zero limit", { ...free, aiMessages: { used: 1, limit: 0 } }, []],
+      ["no plan", undefined, []],
+    ];
+    for (const [name, plan, titles] of cases) {
+      const client = { ...buildScenario1CompleteWorkspaceClient([]), getBusinessContext: async () => ({ business: { name: "Acme", currency: "EUR" }, plan }) };
+      const brief = await generateDailyOperationalBrief(client, { asOfDate: "2026-10-29", pageLimit: 20 });
+      const quota = brief.priorities.filter((p) => p.category === "plan_quota");
+      assert.deepEqual(quota.map((p) => p.title), titles, name);
+      assert.ok(quota.every((p) => p.why.includes("reportado")), name);
+    }
+  });
+
   test("Golden Counterexample 1: missing amount ({}) returns unavailable (amount: null), never 0 EUR", () => {
     const emptyDoc = resolveDocumentAmount({});
     assert.equal(emptyDoc.amount, null);
