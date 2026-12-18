@@ -4,7 +4,7 @@
  *
  * Usage:
  *   node scripts/canary-mcp.mjs              # Run canary checks & print table
- *   node scripts/canary-mcp.mjs --check      # Compare against committed baseline snapshot (exit 1 on drift)
+ *   node scripts/canary-mcp.mjs --check      # Compare against committed baseline (exit 1 on drift in tool set, inputSchema, annotations, resource/prompt names, counters, status; NOT descriptions, titles, capabilityMeta)
  *   node scripts/canary-mcp.mjs --snapshot   # Regenerate golden baseline snapshot file
  */
 
@@ -22,6 +22,49 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, "..");
 const SNAPSHOT_PATH = path.join(REPO_ROOT, "artifacts", "mcp-v2-baseline.json");
+
+/**
+ * Path-level diff of two JSON values, so a red check names every drifting
+ * tool inputSchema/annotations property instead of only the first one
+ * assertMcpBaseline throws on. Counters, contractVersion, overallStatus and
+ * checkMatrix drift are NOT listed here: only the first failure is printed.
+ */
+function diffJson(expected, actual, at, out) {
+  if (JSON.stringify(expected) === JSON.stringify(actual)) return;
+  const isObj = (v) => v !== null && typeof v === "object";
+  if (isObj(expected) && isObj(actual) && Array.isArray(expected) === Array.isArray(actual)) {
+    for (const key of new Set([...Object.keys(expected), ...Object.keys(actual)])) {
+      if (!(key in expected)) out.push(`  + ${at}.${key} = ${JSON.stringify(actual[key])}`);
+      else if (!(key in actual)) out.push(`  - ${at}.${key} = ${JSON.stringify(expected[key])}`);
+      else diffJson(expected[key], actual[key], `${at}.${key}`, out);
+    }
+    return;
+  }
+  out.push(`  ~ ${at}: baseline=${JSON.stringify(expected)} actual=${JSON.stringify(actual)}`);
+}
+
+/** Every tool-level drift (missing, extra, inputSchema, annotations), not just the first. */
+function collectToolDrifts(report, baseline) {
+  const out = [];
+  const actual = new Map(report.tools.map((t) => [t.name, t]));
+  const expected = new Map(baseline.tools.map((t) => [t.name, t]));
+  for (const [name, exp] of expected) {
+    const act = actual.get(name);
+    if (!act) {
+      out.push(`MISSING tool ${name}`);
+      continue;
+    }
+    for (const field of ["inputSchema", "annotations"]) {
+      if (JSON.stringify(act[field]) === JSON.stringify(exp[field])) continue;
+      out.push(`DRIFT ${name}.${field}`);
+      const before = out.length;
+      diffJson(exp[field], act[field], field, out);
+      if (out.length === before) out.push("  (same content, different key order)");
+    }
+  }
+  for (const name of actual.keys()) if (!expected.has(name)) out.push(`EXTRA tool ${name}`);
+  return out;
+}
 
 async function main() {
   const args = process.argv.slice(2);
@@ -53,11 +96,16 @@ async function main() {
     try {
       assertMcpBaseline(report, baseline);
       console.log(`[canary:mcp:check] PASS — Verified against MCP SDK golden baseline`);
-      console.log(`[canary:mcp:check] ${report.summary.totalTools} tools, ${report.summary.resources} resources, ${report.summary.prompts} prompts match exact contract`);
+      console.log(`[canary:mcp:check] ${report.summary.totalTools} tools, ${report.summary.resources} resources, ${report.summary.prompts} prompts match the baseline (tool names, inputSchema, annotations; resource and prompt names)`);
       process.exit(0);
     } catch (err) {
       console.error(`[canary:mcp:check] FAIL — MCP SDK baseline contract drift detected:`);
       console.error(err instanceof Error ? err.message : String(err));
+      const drifts = collectToolDrifts(report, baseline);
+      if (drifts.length > 0) {
+        console.error(`[canary:mcp:check] All tool drifts (${drifts.filter((d) => !d.startsWith(" ")).length}):`);
+        console.error(drifts.join("\n"));
+      }
       process.exit(1);
     }
   }
