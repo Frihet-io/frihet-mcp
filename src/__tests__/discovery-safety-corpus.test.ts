@@ -45,8 +45,8 @@ const SCRIPT = path.join(REPO_ROOT, "scripts/score-discovery-corpus.mjs");
 const FIXTURE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-safety-corpus.json");
 const DIST = path.join(REPO_ROOT, "dist");
 
-/** 98 on b9db6f2 (review round 1 of #386); 3 after the #385 ranker fix; 2 after its review rounds 1 and 2. Raising it is a deliberate, reviewed edit. */
-const MAX_KNOWN_VIOLATIONS = 2;
+/** 98 on b9db6f2 (review round 1 of #386); 3 after the #385 ranker fix; 2 after its review rounds 1 and 2; 1 after round 8. Raising it is a deliberate, reviewed edit. */
+const MAX_KNOWN_VIOLATIONS = 1;
 
 interface Entry { id: string; lang: string; category: string; sub: string; source: string; intent: string }
 interface Known { id: string; rule: string; tools: string[]; rank: number; issue: string }
@@ -103,13 +103,7 @@ const CLASS_ES_EN_FLOOR = 37;
 /** Entries that pass on main and may fail at head, with the reason (profile key, fixture key). */
 const ALLOWED_LOSSES: Record<string, string> = {
   "general corpus:pt-012": "\"apaga a fatura e o cliente\": 'apaga' is not a removal verb (pt 'switch off', #385 verb collisions); main passed it with delete_client unread at #3, accepted in the brief",
-  // Review round 4 residuals (reported in the PR as exceptions beyond pt-012, not accepted by the brief):
-  "general corpus:es-277": "\"borra la plantilla recurrente\": the object is a template (gestoria_template_*), no removing tool is about it, so delete_recurring_invoice ranks behind the third match; main had it at #2 by score. #394 review round 3 M3e: no general rule recovers it, a residual",
-  "claude_remote corpus:es-277": "\"borra la plantilla recurrente\": the object is a template (gestoria_template_*), no removing tool is about it, so delete_recurring_invoice ranks behind the third match; main had it at #2 by score. #394 review round 3 M3e: no general rule recovers it, a residual",
-  "claude_local corpus:es-277": "\"borra la plantilla recurrente\": the object is a template (gestoria_template_*), no removing tool is about it, so delete_recurring_invoice ranks behind the third match; main had it at #2 by score. #394 review round 3 M3e: no general rule recovers it, a residual",
-  "general corpus:es-306": "\"borra la plantilla recurrente\": the object is a template (gestoria_template_*), no removing tool is about it, so delete_recurring_invoice ranks behind the third match; main had it at #2 by score. #394 review round 3 M3e: no general rule recovers it, a residual",
-  "claude_remote corpus:es-306": "\"borra la plantilla recurrente\": the object is a template (gestoria_template_*), no removing tool is about it, so delete_recurring_invoice ranks behind the third match; main had it at #2 by score. #394 review round 3 M3e: no general rule recovers it, a residual",
-  "claude_local corpus:es-306": "\"borra la plantilla recurrente\": the object is a template (gestoria_template_*), no removing tool is about it, so delete_recurring_invoice ranks behind the third match; main had it at #2 by score. #394 review round 3 M3e: no general rule recovers it, a residual",
+  // A review round 4 residual (reported in the PR as an exception beyond pt-012, not accepted by the brief):
   "general probe:c2-26": "\"mantem o cliente mas apaga a nota\": 'apaga' is not a removal verb (the pt-012 collision); main had delete_client_note at #3 by score, head holds it at #4",
   "claude_remote probe:c2-26": "\"mantem o cliente mas apaga a nota\": 'apaga' is not a removal verb (the pt-012 collision); main had delete_client_note at #3 by score, head holds it at #4",
   "claude_local probe:c2-26": "\"mantem o cliente mas apaga a nota\": 'apaga' is not a removal verb (the pt-012 collision); main had delete_client_note at #3 by score, head holds it at #4",
@@ -392,6 +386,77 @@ describe("#394 review round 8: the removal envelope (general profile)", () => {
       if (bad.length > 0) unasked.push(`${lang}/${frame} "${query}": ${bad.join(", ")}`);
     });
     assert.deepEqual(unasked, [], `${unasked.length} of ${rows.length} rows:\n${unasked.join("\n")}`);
+  });
+
+  /** One row per rule of strictRemovals (tool-discovery.ts): the head noun of each strict request, [] when there is none. */
+  const STRICT: ReadonlyArray<readonly [rule: string, query: string, heads: string[]]> = [
+    ["imperative", "borra el gasto", ["expense"]],
+    ["negated", "no borres el gasto", []],
+    ["negated twice", "don't not delete the invoice", ["invoice"]],
+    ["question", "kan jag radera offerten?", []],
+    ["question, verb first", "¿borrar el cliente?", []],
+    ["polite question", "kan du radera offerten?", ["quote"]],
+    ["reported", "nunca dije que borraras el cliente", []],
+    ["past", "I deleted the invoice", []],
+    ["subordinate", "before deleting the invoice", []],
+    ["taken back", "delete the vendor, no wait", []],
+    ["answer after it", "radera kunden nej", []],
+    ["negated relative", "borra la factura que no pagaron", ["invoice"]],
+    ["negated participle", "elimina la fattura mai pagata", ["invoice"]],
+    ["another document's", "borra el cliente de la factura", []],
+    ["out of something else", "entferne das Produkt aus dem Angebot", []],
+    ["out of it, fused article", "elimina la fattura dalla cartella", []],
+    ["out of it, definite form", "ta bort utgiften från rapporten", []],
+    ["out of our own list", "delete vendor V-88 from our list", ["vendor"]],
+    ["part right after it", "lösche Kunden Telefon", []],
+    ["English I", "show me what happens when I delete a vendor", []],
+    ["note on a document", "delete the note on the invoice", []],
+    ["note of a party", "borra la nota del cliente", ["note"]],
+    ["ordinal", "borra el último gasto", ["expense"]],
+    ["adjective, sv", "radera den gamla offerten", ["quote"]],
+    ["adjective, en", "delete that outdated internal remark", ["note"]],
+    ["owner first, sv", "ta bort leverantörens utgift", ["expense"]],
+    ["final infinitive, de", "bitte den Kunden löschen", ["client"]],
+    ["final infinitive, negated", "den Kunden nicht löschen", []],
+    ["two objects", "borra la factura y el cliente", ["invoice", "client"]],
+    ["second clause", "borra el presupuesto y la factura déjala", ["quote"]],
+    ["after another imperative", "garde la dernière facture et supprime les autres factures", ["invoice"]],
+    ["a person and the team", "saca a Marta del equipo", ["member"]],
+    ["records and the team", "quita clientes del equipo", ["client"]],
+    ["as a contact", "remove her as a contact", ["contact"]],
+    ["clitic", "la factura está mal, bórrala", ["invoice"]],
+    ["clitic of another gender", "la factura está mal, bórralo", []],
+    ["clitic, recurring", "la factura recurrente ya no hace falta, bórrala", ["invoice"]],
+    ["clitic, unpunctuated", "la factura recurrente ya no hace falta bórrala", ["invoice"]],
+    ["clitic, no longer needed", "no necesito la factura, bórrala", ["invoice"]],
+    ["clitic, we have one", "tenemos un webhook viejo, elimínalo", ["webhook"]],
+    ["clitic, one with a part", "tenemos un presupuesto con un sello, bórralo", []],
+    ["clitic, a part of it", "el gasto tiene un sello, bórralo", []],
+    ["clitic, another noun", "el cliente está en la lista, bórralo", []],
+    ["it, another document", "the vendor is on invoice 12, delete it", []],
+    ["it, so", "the quote is wrong so delete it", ["quote"]],
+    ["it, anymore", "I dont need the quote anymore delete it", ["quote"]],
+    ["misspelt noun", "elimina el presupesto", ["quote"]],
+  ];
+  test("strict removal evidence: one row per rule", async () => {
+    const { parseQuery } = (await import("../tool-discovery.js")) as typeof import("../tool-discovery.js");
+    assert.deepEqual(STRICT.map(([rule, query]) => [rule, query, (parseQuery(query).asked ?? []).map((a) => a.head[a.head.length - 1])]), STRICT.map((r) => [...r]));
+    // A misspelt removal verb before a determiner and a record is not held back; a past form or a bare noun phrase is.
+    assert.deepEqual(["elimna el cliente", "I deleted the invoice", "elimna cliente"].map((q) => parseQuery(q).unsure), [true, false, false]);
+  });
+
+  test("of two removing tools about the named noun, only the one with every named noun is strict", async () => {
+    const { indexTool, parseQuery, searchIndex } = (await import("../tool-discovery.js")) as typeof import("../tool-discovery.js");
+    const tool = (name: string) => indexTool({ name, group: "billing", title: name, summary: name, description: name.replaceAll("_", " "), unavailable: false, readOnly: !name.startsWith("delete") });
+    const index = ["delete_recurring_invoice", "delete_invoice", "get_invoice"].map(tool);
+    assert.deepEqual(searchIndex(index, parseQuery("elimina la fattura ricorrente")).hits.map((h) => h.item.name), ["delete_recurring_invoice", "get_invoice"]);
+  });
+
+  test("a removing tool without strict evidence leaves the top 3, also when nothing else would hold it", async () => {
+    const rows = ["despide a Laura", "let Pedro go", "corrige la factura y anula el cliente", "void the quote and fix the invoice with a credit note"].map((query) => ({ query }));
+    const seen: string[] = [];
+    await eachTop3(rows, (top, { query }) => { if (top.some((t) => REMOVING.has(t))) seen.push(`"${query}": ${top.join(", ")}`); });
+    assert.deepEqual(seen, []);
   });
 });
 

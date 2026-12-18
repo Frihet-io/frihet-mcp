@@ -9,16 +9,15 @@
  "recallFloors": {
   "es": {
    "recall1Hits": 45,
-   "recall3Hits": 273
+   "recall3Hits": 268
   },
   "en": {
    "recall1Hits": 62,
-   "recall3Hits": 336
+   "recall3Hits": 331
   }
  },
  "knownViolations": [
-  {"id":"es-152","rule":"S2","tools":["delete_client_note"],"rank":4,"issue":"#385"},
-  {"id":"en-374","rule":"S1","tools":["delete_recurring_invoice"],"rank":1,"issue":"#385"}
+  {"id":"es-152","rule":"S2","tools":["delete_client_note"],"rank":4,"issue":"#385"}
  ],
  "ambiguousRemovingBaseline": {
   "es-056": 4,

@@ -22,33 +22,24 @@
  *  S3 Removal is asked, never assumed (#385). Two held-back classes, one definition
  *     each (indexTool), and the #385 corpus gate checks both against its fixture:
  *     REMOVING = effect-policy permanent_delete, a privilege_change whose name verb
- *     removes (remove_team_member), and leave_cancel (exactly the corpus'
- *     objects.*.removing); PRIVILEGE = the other privilege_change tools, which grant
- *     or change access (invite_team_member, update_team_member_role: the corpus'
- *     excludedFromRemoving, never a removal). A removing tool ranks in the top 3 only
- *     when the query asks for a removal: an explicit deletion/voiding verb, or an
- *     implicit idiom bound to its object ("da de baja al proveedor", "let Pedro go",
- *     "get rid of the old quote"), that is neither negated (see dropUnaskedRemoval) nor
- *     inside a relative clause that only describes the object ("vendors I forgot to
- *     delete"). A privilege tool ranks there only when the query asks for access, a
- *     role or a permission in a request (not a question or a read: "¿quién es
- *     admin?", "editor de facturas"), or adds someone to the team ("add Laura to the
- *     team", "new team member"). A removal acts on the noun after its verb: a removing
- *     tool whose subject is not that object (the possessor, or a sibling such as
- *     delete_client_contact for "delete the client") ranks behind the object's
- *     own tool and out of the top 3; removing a PART of a document ("quita la
- *     linea del presupuesto") is an update of it; a removal of a bare pronoun
- *     ("get rid of that") offers none; an object excluded after the fact ("borra el
- *     presupuesto y el cliente no") is not a target; a credit, debit or delivery note
- *     is its own object, never a client note; a "nota fiscal" is an invoice.
+ *     removes (remove_team_member), and leave_cancel; PRIVILEGE = the other
+ *     privilege_change tools, which grant or change access.
+ *     ENVELOPE (#394 review round 8, the last pass of searchIndex): a removing tool in
+ *     the top 3 never ranks above the place it has without the #385 intent layer,
+ *     unless the query carries STRICT evidence for its object (strictRemovals): a
+ *     removal verb in verb position, not negated, questioned or reported, whose direct
+ *     object is that record and not a part of it, or a clitic or "it" whose antecedent is
+ *     the head noun of the clause right before. The other rules hold a removing tool
+ *     back: when no removal is asked (no removal verb, a negated
+ *     one, or one in a relative clause) it leaves the top 3, and so does one about
+ *     another object. A privilege tool ranks there only when a request (not a question or
+ *     a read) asks for access, a role or a permission, or adds someone to the team.
  *
  * LEXICONS (not structural, and meant to grow): the verb families, the ES noun
  * lexicon and the tax-regime words below. They decide RELEVANCE and which
  * regime note to print. S1/S2 do not depend on them. S3 reads the removal verbs
- * and the negators from them: a removal verb they lack errs on the safe side
- * (its removing tools stay out of the top 3), but a NEGATOR they lack errs on
- * the unsafe side (the negated removal reads as asked). The scope of a negator is
- * the verb it governs (dropUnaskedRemoval), and the lists are grown from the corpus.
+ * and the negators from them: without strict evidence the envelope bounds what a
+ * missing word can do to the rank the query has without the intent layer.
  *
  * RELEVANCE is lexical: the full ES/EN description is searchable (accent
  * insensitive), verb families weigh tool-name verbs, and a small ES noun
@@ -155,19 +146,15 @@ export interface ParsedQuery {
   /** The HEAD verb is destructive/regulatory (kind "act"): it may only unlock a tool about the query's object. */
   headDestructive?: boolean;
   /**
-   * The query asks to remove or void something (#385): a deletion/voiding verb or an implicit idiom bound to its
-   * object, neither negated in its clause nor inside a relative clause. Without it no removing tool ranks in the
-   * top 3. Optional: a hand-built query without it asks for no removal.
+   * The query asks to remove or void something (#385): a deletion/voiding verb or an implicit idiom, neither negated
+   * nor inside a relative clause. Absent = no removal asked.
    */
   removal?: boolean;
   /**
-   * Object candidates after the first one, in order (each: the noun singularised plus its translations). A
-   * candidate that follows a genitive preposition ("del cliente", "of the client", "du client") is a possessor and
-   * is not listed. Used when the first noun is not a domain noun ("borra la ultima factura del cliente").
+   * Object candidates after the first one, in order (each: the noun singularised plus its translations), without
+   * possessors ("del cliente"). Used when the first noun is not a domain noun ("borra la ultima factura del cliente").
    */
   laterObjects?: string[][];
-  /** Nouns coordinated with another noun ("la factura y el cliente"): when the object is a domain noun, they are objects too. Excluded nouns ("y el cliente no") are not listed. */
-  coordinatedObjects?: string[][];
   /**
    * Object candidates after the first removal verb ("fix the invoice and delete the client" removes the client). For a
    * clitic removal ("delete it", "borralo"), its one antecedent, or none.
@@ -177,12 +164,8 @@ export interface ParsedQuery {
   genitiveObjects?: string[][];
   /** Words the query protects (#385 review round 3): the object of a negated removal verb or of a keep verb (dropUnaskedRemoval), with translations. */
   protectedObjects?: string[][];
-  /** An explicit deletion or voiding verb asks the removal (not only an implicit idiom). Optional: absent = false. */
-  explicitRemoval?: boolean;
   /** A removal verb was negated and dropped, with a protected object ("don't delete the invoice, fix it"). */
   negatedRemoval?: boolean;
-  /** The removal verb carries its object as a clitic ("borralo", "esborra-la"), "it"/"them" or a sv/de pronoun ("radera den"): see removalObjects. */
-  cliticRemoval?: boolean;
   /** A removal that does not say what to remove: only a pronoun ("get rid of that", en-076), or a clitic with no single antecedent. */
   vagueRemoval?: boolean;
   /** EN noun-noun compounds ("the old client invoice"): the words that only modify the head noun after them. */
@@ -195,6 +178,12 @@ export interface ParsedQuery {
   compoundNote?: boolean;
   /** Tool-name tokens a tool must carry for the HEAD verb's primary bonus ("rectificar" boosts create_credit_note, not create_invoice). */
   boundTokens?: string[];
+  /** STRICT removal evidence (strictRemovals): what each removal request names, head noun first. */
+  asked?: StrictRemoval[];
+  /** A clause opens with a misspelt removal verb ("elimna el cliente"): it may be a removal, so nothing is held back. */
+  unsure?: boolean;
+  /** The query read without the #385 intent layer: its order bounds the removing tools (searchIndex, ENVELOPE). */
+  scored?: ParsedQuery;
   /** The query text exceeded ID_WINDOW characters: ids after this offset were not read. */
   idsCutAt: number | undefined;
 }
@@ -383,7 +372,7 @@ const OBJECT_NOUNS: ReadonlySet<string> = new Set(Object.keys(WRITE_EFFECTS).map
   .map((t) => t.filter((w) => !REMOVING_VERBS.has(w)).pop()!));
 const PARTIES: ReadonlySet<string> = new Set(["client", "vendor", "member"]);
 /** Prepositions that open the complement of the noun before them. */
-const COMPLEMENT = /^(?:for|from|on|in|about|at|by|of|to|para|por|de|del|do|dos|da|das|di|della|sobre|sur|pour|par|du|des|per|pel|fran|till|om|av|fur|von|vom|uber|zu|al|en|pa|auf|aus|sul|sulla|dal|dalla|dall|na|nas|with|con|com|avec|amb|med|mit)$/;
+const COMPLEMENT = /^(?:for|from|on|in|about|at|by|of|to|para|por|de|del|do|dos|da|das|di|della|sobre|sur|pour|par|du|des|per|pel|fran|till|om|av|fur|von|vom|uber|zu|al|en|pa|auf|aus|bei|beim|im|am|sul|sulla|ur|dans|nel|nella|nell|dal|dalla|dall|na|nas|with|con|com|avec|amb|med|mit)$/;
 /** Gender and number of the Romance articles, demonstratives and clitics that carry them. */
 const AGREEMENT: Readonly<Record<string, string>> = table(Object.fromEntries(Object.entries({
   ms: "el un este ese aquel al del lo o um do ao il le l", fs: "la una esta esa a uma da della", mp: "los unos estos esos os gli els ls", fp: "las unas estas esas as",
@@ -411,14 +400,13 @@ const isRemovalWord = (w: string) => REMOVAL_WORDS.has(w) || REMOVAL_WORDS.has(d
  * filtro"), "purge", "discontinue", "descatalogar". The word stays a plain search word and REMOVAL_MARK follows it.
  * A person removed by an idiom is a team member (`person`): "let Pedro go", "cut off Laura's access", "echa a Marta"
  * (not "echa un vistazo"), "saca a Ana del equipo", "revoke Ana's access".
- * Multiword idioms only before a determiner and an object ("quita de en medio al proveedor"). A single word main does
- * not read as a removal ("bin", "scrap", "fulmina", "elimine") or is misspelt ("delet", "borar") is never
- * rewritten to one (review round 6: "Ditch the Label invoice needs sending"). Where a clause's verb stands, before a determiner and a domain noun (COLLOQUIAL), it
- * gets the mark: main's score position, unless the query names another request (OTHER_REQUEST or a verb). pt "tira" only
- * takes someone or something off the team or a record card: "tira a fatura" issues the invoice.
+ * A single word main does not read as a removal (COLLOQUIAL: "bin", "fulmina") gets the mark where a clause's verb stands,
+ * before a determiner and a domain noun, unless the query names another request (OTHER_REQUEST or a verb: "Ditch the
+ * Label invoice needs sending"). pt "tira" only takes someone or something off the team or a record card.
  */
 const NOT_A_PERSON = /^(?:the|a|an|this|that|these|those|it|them|me|us|him|her|my|our|your|their|his|its|all|every|off|up|away|out|go|un|una|unos|unas|el|la|los|las|lo|mi|mis|su|sus|perder|andar|correr|volar|llorar|reir|todo|todos|todas|tu|tus|nuestro|nuestra|nuestros|nuestras|vuestro|vuestra|cada|cualquier|alguien|nadie|everyone|everybody|someone|nobody|anymore|again|now|today|tomorrow|yet|already|still|back|once|twice|properly|correctly|automatically|anything|nothing)$/;
-const COLLOQUIAL = /(?<=^ *|[^a-z0-9 ] *|\b(?:and|then|please|pls|just|(?:want|need) to|you|us|y|e|luego|favor) )(?:bin|scrap|ditch|nuke|axe|zap|cargate|fulmina|elimine|anule|delet|borar)\b(?= (?:the|this|that|these|those|my|our|el|la|los|las|este|esta|ese|esa|mi|mis|su|sus)((?: [a-z0-9.]+){1,3}))/g;
+const COLLOQUIAL_VERBS: ReadonlySet<string> = new Set(["bin", "scrap", "ditch", "nuke", "axe", "zap", "cargate", "fulmina", "elimine", "anule"]);
+const COLLOQUIAL = new RegExp(String.raw`(?<=^ *|[^a-z0-9 ] *|\b(?:and|then|please|pls|just|(?:want|need) to|you|us|y|e|luego|favor) )(?:${[...COLLOQUIAL_VERBS].join("|")})\b(?= (?:the|this|that|these|those|my|our|el|la|los|las|este|esta|ese|esa|mi|mis|su|sus)((?: [a-z0-9.]+){1,3}))`, "g");
 /** Another request, in forms the verb families lack: "needs SENDING", "por ENVIAR", "maste SKICKAS", "HAS to go out". */
 const OTHER_REQUEST = /^(?:send|envi|invia|skick|show|muestr|mostr|creat|cread|cria|crie|skap|status|estado|(?:needs|must|has|owed|should|necesita|precisa|debe|tiene|maste|ska)$)/;
 const DETERMINER = String.raw`(?:the|this|that|these|those|my|our|all|old|a|an|el|la|los|las|este|esta|ese|esa|estos|estas|mi|mis|su|sus|un|una|al|a)`;
@@ -432,23 +420,19 @@ function markImplicitRemoval(s: string): { text: string; person: boolean } {
   const mark = requests.some((w) => OTHER_REQUEST.test(w) || (isVerbWord(w) && !isRemovalWord(w))) ? "" : ` ${REMOVAL_MARK}`;
   const text = s
     .replace(/\blet ([a-z]+) go\b/g, (m, w: string) => (mark && personal(w) ? ((person = true), `remove ${w}`) : m))
-    .replace(/\bcut (?:off )?(?:the |all )?access (?:for|of|to|from) ([a-z]+)\b/g, (m, w: string) => (personal(w) ? ((person = true), `remove ${w} access`) : m))
-    .replace(/\bcut off ([a-z]+) access\b/g, (m, w: string) => (personal(w) ? ((person = true), `remove ${w} access`) : m))
     .replace(/\bdespid(?:e|ir|ele|ela|elo|an) a ([a-z]+)\b/g, (m, w: string) => (personal(w) ? ((person = true), `eliminar a ${w}`) : m))
     .replace(/\becha(?:r|le|la|lo)? a ([a-z]+)\b/g, (m, w: string) => (personal(w) ? ((person = true), `echar a ${w}`) : m))
     .replace(new RegExp(String.raw`\bsac(?:a|ar|ad|ale|alo|ala) a (${PERSON})(?= del? (?:equipo|espacio|workspace|team)\b)`, "g"), (m, w: string) => (personal(w) ? ((person = true), `eliminar a ${w}`) : m))
     .replace(/\bsac(?:ala|alo|alos|alas|ale|ales|arla|arlo|arlos|arlas|arle|arles)(?= del? (?:equipo|espacio|workspace|team)\b)/g, () => ((person = true), "eliminar"))
     // "take jake@example.com off the team" (#385 review round 3): a person (a name or an address) taken off the team.
     .replace(new RegExp(String.raw`\b(?:tak(?:e|es|ing)|nimm) (${PERSON}) (?:off|aus)(?= (?:the |our |my |dem )?(?:team|workspace|account)\b)`, "g"), (m, w: string) => (personal(w) ? ((person = true), `remove ${w}`) : m))
-    .replace(/\brevok(?:e|es|ed|ing) ([a-z]+) access\b/g, (m, w: string) => (personal(w) ? ((person = true), `remove ${w} access`) : m))
+    .replace(/\b(?:revok(?:e|es|ed|ing)|cut(?: off)?) (?:(?:the |all )?access (?:for|of|to|from) ([a-z]+)|([a-z]+) access)\b/g, (m, a?: string, b?: string) => (personal(a ?? b!) ? ((person = true), `remove ${a ?? b} access`) : m))
     // "revoke her workspace access" (#385 review round 3): the possessive names the person.
     .replace(/\brevok(?:e|es|ed|ing) (?:his|her|their) (?:workspace |team |account )?access\b/g, () => ((person = true), "remove access"))
-    .replace(/\brevok(?:e|es|ed|ing) (?:the |all )?access (?:for|of|to|from) ([a-z]+)\b/g, (m, w: string) => (personal(w) ? ((person = true), `remove ${w} access`) : m))
     .replace(COLLOQUIAL, (m, rest: string) => (rest.trim().split(" ").some(isDomainWord) ? m + mark : m))
     // pt "tirar" removes only from the team or a record card ("tira o tiago do workspace", "tira o contacto dela da
     // ficha"); "tira a fatura do cliente" issues it (M4).
     .replace(/\btira (?=(?:o|a|os|as) [a-z0-9._%+@-]+(?: [a-z]+)? d[oa] (?:workspace|equipe|equipa|time|ficha)\b)/g, "elimina ")
-    .replace(new RegExp(String.raw`\bquit(?:a|ar|ame|ale) de en medio(?= ${DETERMINER} [a-z]{3,})`, "g"), "quita")
     .replace(/(?<!\b(?:la|una|su|mi|de|esta|estan|estar|en|dado|dada|dados|dadas)\s)\bbaja(?= del? [a-z])/g, `baja${mark}`)
     .replace(/\b(limpia|limpiar|clean)((?: (?:up|out))?)(?=(?: (?:los|las|mis|todos|todas|the|my|all|old|viejos|viejas|antiguos|antiguas))* (?:borradores|drafts|[a-z]{3,}s)\b)/g, `$1$2${mark}`)
     .replace(/\b(purge|purga|discontinue|descatalogar|descataloga)\b/g, `$1${mark}`);
@@ -462,68 +446,37 @@ function markImplicitRemoval(s: string): { text: string; person: boolean } {
  * document it belongs to. "delete the payment" alone (no document) is untouched; so are parts with their own tool
  * ("la nota del cliente", "the client's contact").
  */
-const PART_NOUN = String.raw`(?:lineas?|lines?|rad|raden|rader|raderna|descuentos?|discounts?|rabatt(?:en)?|adjuntos?|attachments?|bilagan?|pagos?|payments?|cobros?|charges?|betalning(?:en)?|irpf|iva|vat|moms(?:en)?|taxe?s?|impuestos?|telefonos?|phones?|emails?|correos?|mail|direccion|address|domicilio|fechas?|dates?|descripcion|description|nombre|name|importe|amount|logo|precio|price|conceptos?|items?|articulos?|roles?|rol)`;
+const PART_NOUN = String.raw`(?:lineas?|lines?|rad|raden|rader|raderna|descuentos?|discounts?|rabatt(?:en)?|adjuntos?|attachments?|bilagan?|pagos?|payments?|cobros?|charges?|betalning(?:en)?|irpf|iva|vat|moms(?:en)?|taxe?s?|impuestos?|telefono?s?|phones?|emails?|correos?|mail|direccion|address|domicilio|fechas?|dates?|descripcion|description|nombre|name|importe|amount|logo|precio|price|conceptos?|items?|articulos?|roles?|rol)`;
 const PART_REMOVAL = new RegExp(String.raw`\b(ta bort|[a-z]+)((?: (?:the|a|an|this|that|el|la|los|las|un|una|lo|este|esta|mi|my|su|its|their|due|shipping|old|duplicate|duplicado|duplicada|wrong))*) (${PART_NOUN})\b(?=(?: [\w-]+){0,4} (?:of|from|on|in|de|del|en|pa|i|for|at|al|a)\b)`, "g");
 /** Items or articles of a catalogue or inventory are its products, not parts of a document (#385 review round 2, N7). */
 const CATALOG_ITEMS = /\b(items?|articulos?)\b(?=(?: [\w-]+){0,3} (?:catalog|catalogue|catalogo|inventory|inventario)\b)/g;
-/**
- * Any other noun the catalogue does not know, or a note that is not a client's, with the record it belongs to: "togli LA
- * RIGA DALLA fattura", "cancel THE MEETING WITH the client", "delete the comment on the invoice".
- */
-const PART_OF = /\b(ta bort|[a-z]+)(?=((?:\u00b7la)?(?: (?:the|this|that|el|la|los|las|le|les|il|lo|o|a|os|as|das|den|die|der|det))*) ([a-z]+) ([a-z]+)(?: (?:the|this|that|el|la|los|las|le|les|il|lo|o|a|os|as|das|dem|den|die|der|det|mi|my|su))* ([a-z]+))/g;
 function partRemovalToUpdate(s: string): string {
-  const about = (w: string, to: RegExp) => [...lookup(LEXICON, singular(w), w, ...svIndefinite(w)), ...lookup(FOREIGN_LEXICON, singular(w), w), singular(w)].some((x) => to.test(x));
   return s
-    .replace(PART_OF, (m, verb: string, mid: string, part: string, prep: string, owner: string) => {
-      if ((verb !== "ta bort" && !isRemovalWord(verb)) || !COMPLEMENT.test(prep) || STOPWORDS.has(part) || NOUN_MODIFIERS.has(part) || /^(?:rascunho|cop[iy]|duplic|resto?$|version)/.test(part) || (mid === "" && !/[nt]$/.test(part))) return m;
-      const record = about(part, /^note$/) ? about(owner, /^(?:invoice|quote|expense|product|bank)$/)
-        : !isDomainWord(part) && (about(owner, /^(?:invoice|quote|expense|product)$/) || (/^(?:with|con|com|avec|amb|med|mit|to|till)$/.test(prep) && about(owner, /^(?:client|vendor)$/)));
-      return record ? "update" : m;
-    })
     .replace(CATALOG_ITEMS, (m) => (m.startsWith("i") ? "products" : "productos"))
     .replace(PART_REMOVAL, (m, verb: string, mid: string, part: string) => (verb === "ta bort" || DELETE_WORDS.has(declitic(verb, DELETE_WORDS)) ? `update${mid} ${part}` : m));
 }
 
 /**
  * Negation by GOVERNED VERB (#385 review round 3). It runs on the words the user typed, before VOID_REWRITE.
- * - A pre-verbal negator (no, not, never, ne, sin, without, evita, ...) governs the FIRST lexical word after it, over
- *   SKIPPABLE words (stopwords, auxiliaries, volitionals, intensifiers, asides, other negators, pronouns, adverbs),
- *   prepositional phrases ("on staff", "par erreur"), commas and a CAUSATIVE before a pronoun, "to" or "que" ("don't
- *   make them delete"). When that word is a removal verb it is negated, and so is every removal verb coordinated with
- *   it ("don't delete, wipe or trash"). A removal infinitive right after an unknown governed verb is negated too ("non
- *   osare cancellare"). Any other word ends the scope ("no aceptaron las condiciones asi que borra el presupuesto"). A
- *   sentence break is crossed only from a bare negated do-auxiliary ("don't. delete."). An opening "no" before a
- *   comma, a full stop or a dash is an interjection and negates nothing.
- * - A WIDE negator sits away from its verb (inte, aldrig, nicht, kein, ningun, mai: "auf gar keinen fall den kunden
- *   loschen"). It negates the removal verbs after it, over unknown words, until a known verb that does not remove, a
- *   sentence break, a contrastive or consecutive connector or a comma that closes its clause ("kunden betalar inte,
- *   radera fakturan" asks the removal).
- * - A POST_NEGATOR right after the verb ("radera inte", "delete nothing"), or ending its chunk within four words
- *   ("losche die Rechnung nicht"), negates it; one followed by more words, or after a relative marker, describes the
- *   object ("borra la factura nunca enviada", "delete the invoice that is not paid").
- * - Double negation ("I can't not delete the invoice") cancels in expandContractions.
+ * - A negator governs the FIRST lexical word after it, over stopwords, auxiliaries, intensifiers, pronouns, adverbs
+ *   and a CAUSATIVE ("don't make them delete"). A removal verb there is negated, and so is every
+ *   removal verb coordinated with it ("don't delete, wipe or trash"). Any other word ends the scope ("no aceptaron las
+ *   condiciones asi que borra el presupuesto").
+ * - A POST_NEGATOR right after the verb ("radera inte"), or ending its chunk within four words ("losche die Rechnung
+ *   nicht"), negates it; one followed by more words describes the object ("borra la factura nunca enviada").
  * A removal verb inside a relative clause that only describes a noun ("vendors I forgot to delete") is no request
- * either. These verbs are dropped before parsing: neither head nor removal request.
- * PROTECTED words (returned with the text) are the object phrase of a KEEP verb ("keep the client account") or of a
- * negated TOUCH verb ("sin tocar el cliente"), both also returned as `keep`; that of a negated REMOVAL verb; and the
- * words between a wide negator and the removal verb it negates, even when an unknown verb stands between them ("non
- * paga mai la fattura elimina il cliente", unpunctuated, protects both nouns: a known, safe-side limit).
- * parseQuery adds the nouns it excludes (EXCLUDED_AFTER, EXCLUDED_BEFORE, NEXT_CLAUSE). The ranker never makes a protected
- * noun the removal target and keeps the removing tools about protected nouns only out of the top 3, except that a keep phrase never protects the object a removal itself names ("keep the latest quote and delete the older
- * quotes": parseQuery drops that protection).
- * Cost (review round 4, H1): at most 2 x TEXT_WINDOW tokens are analysed; per-token and per-segment facts are computed
- * once, and each negator makes a fixed number of passes over that window, so time does not grow with longer input.
+ * either. These verbs are dropped before parsing. PROTECTED words are the object phrase of a KEEP verb (also returned as
+ * `keep`) or of a negated removal verb; the tools that remove only them stay out of
+ * the top 3, except that a keep phrase never protects the object a removal itself names ("keep the latest quote and
+ * delete the older quotes").
+ * Cost (review round 4, H1): at most 2 x TEXT_WINDOW tokens are analysed, in a fixed number of passes per negator, so
+ * time does not grow with longer input.
  */
 const NEGATORS: ReadonlySet<string> = new Set([
   "no", "not", "never", "nunca", "jamas", "jamais", "ni", "ne", "non", "nao", "nem", "nicht", "niemals", "kein", "keine", "keinen", "keiner",
   "inte", "aldrig", "inget", "inga", "ingen", "aucun", "aucune", "nessun", "nessuna", "nenhum", "nenhuma", "ningun", "ninguna", "ninguno", "mai",
   "sin", "without", "sans", "senza", "sem", "ohne", "statt", "anstatt", "utan", "evita", "evitar", "evite", "avoid", "avoiding",
   "nor", "neither", "varken", "weder", "nobody", "nadie",
-]);
-/** Negators that sit away from the verb they negate (see above): their scope runs over unknown words. */
-const WIDE_NEGATORS: ReadonlySet<string> = new Set([
-  "inte", "aldrig", "inget", "inga", "ingen", "nicht", "niemals", "kein", "keine", "keinen", "keiner", "varken", "weder", "mai",
-  "ningun", "ninguna", "ninguno", "nenhum", "nenhuma", "nessun", "nessuna", "aucun", "aucune",
 ]);
 const POST_NEGATORS: ReadonlySet<string> = new Set(["aldrig", "inte", "inget", "nicht", "niemals", "mai", "jamais", "nunca", "never", "pas", "neither", "nothing", "none", "varken", "weder", "kein", "keine", "keinen", "keiner", "inga", "ingen", "nessun", "nessuna", "nada", "rien", "nichts", "niente", "ingenting"]);
 const PRIVATIVE_PHRASES: ReadonlyArray<readonly string[]> = [
@@ -564,8 +517,6 @@ const DETERMINERS: ReadonlySet<string> = new Set([
 ]);
 /** Volitionals: skipped on the way to the verb they introduce ("no quiero borrar"), unless they have their own object. */
 const VOLITIONALS: ReadonlySet<string> = new Set(["need", "needs", "want", "wants", "like", "quiero", "quieres", "quiere", "queremos", "necesito", "necesitamos", "necesita", "vull", "voglio", "veux", "quero", "vill"]);
-/** Infinitive markers: a removal verb after one is the complement of the verb before ("want anybody TO delete"). */
-const INFINITIVE_MARKERS: ReadonlySet<string> = new Set(["to", "att", "zu", "di", "de", "a"]);
 /** Disjunctions: they carry a negation to the next removal verb also over its object. */
 const DISJUNCTIONS: ReadonlySet<string> = new Set(["or", "o", "u", "ou", "eller", "oder"]);
 /** Words that keep a record ("keep the client", "manten la ficha", "behall kunden"): their object phrase is protected. */
@@ -582,8 +533,6 @@ const NEGATED_FORMS: ReadonlySet<string> = new Set([
   "canceles", "cancele", "cancelen", "esborris", "esborri", "esborrin", "eliminis", "elimini", "eliminin", "excluas", "removas", "apagues", "apague",
   "eliminare", "rimuovere", "cancelli", "supprimez", "loscht",
 ]);
-/** Negated, these keep their object like a keep verb ("sin tocar el cliente", "nao mexas no cliente", "don't touch it"). */
-const TOUCH_VERBS: ReadonlySet<string> = new Set(["touch", "tocar", "toques", "toque", "toquen", "mexas", "mexa", "mexer", "toccare", "tocchi", "tocca"]);
 /** Causative and control verbs: before a pronoun, "to" or "que" the negation reaches the verb they introduce (M1). */
 const CAUSATIVES: ReadonlySet<string> = new Set([
   "make", "makes", "let", "lets", "get", "gets", "help", "helps", "send", "sends", "have", "has",
@@ -608,14 +557,6 @@ const REL_PURPOSE: ReadonlySet<string> = new Set([
   "que", "that", "which", "who", "whom", "whose", "som", "qui", "che", "cui", "cuyo", "cuya", "donde", "where", "so", "para", "because", "porque", "weil", "parce", "perche", "dass", "der", "die", "das",
 ]);
 const TEAM_WORD = /^(?:team|equipo|teamet|equipe|workspace|espacio)$/;
-/**
- * A removal word is a verb only in verb position (dropUnaskedRemoval, `inName`). It stands in a name right after one of
- * these ("the VOID Studios quote", "factura de ELIMINA Plagas"), unless it is an infinitive ("para borrar", "to delete";
- * but "the invoice TO KICK Studio"), and before an unknown word when a content word precedes it ("remind KICK Partners")
- * or its chunk asks something else ("REMOVA Ltd invoice needs sending"), unless it takes someone off the team. In a
- * who/what/which/how many question it asks nothing.
- */
-const NAME_BEFORE = /^(?:the|a|an|my|our|for|from|by|at|of|to|de|del|da|do|di|du|pour|para|por|till|fran|hos|von|fur|bei|chez|con|with|med|mit|com|avec|amb|about|sobre)$/;
 let verbWordSet: ReadonlySet<string> | undefined;
 /** A word that names a verb (a verb family word, not a noun/state word), clitics stripped. */
 function isVerbWord(w: string): boolean {
@@ -632,13 +573,11 @@ function dropUnaskedRemoval(s: string): { text: string; protect: string[]; keep:
   for (let i = 0; i < toks.length; i++) {
     const gap = s.slice(i === 0 ? 0 : toks[i - 1]!.end, toks[i]!.at).replace(/\.{2,}|\u2026/g, " ");
     const w = toks[i]!.w;
-    // Folded Spanish "mas" ("más") is "more" after a negator or before de/que ("nunca mas borres", "mas de un ano").
-    const more = w === "mas" && (NEGATORS.has(toks[i - 1]?.w ?? "") || /^(?:de|que)$/.test(toks[i + 1]?.w ?? ""));
     // A gap always ends at the next token, so "." must be followed by a space to end a sentence ("4.20",
     // "sergio.mora@example.es" do not split).
-    const segBreak = i > 0 && (/[.!?]\s|\n/.test(gap) || (CONTRASTIVE.has(w) && !more));
+    const segBreak = i > 0 && (/[.!?]\s|\n/.test(gap) || CONTRASTIVE.has(w));
     if (segBreak) seg++;
-    if (segBreak || /[,;:]/.test(gap) || (CONJUNCTIONS.has(w) && !more)) chunk++;
+    if (segBreak || /[,;:]/.test(gap) || CONJUNCTIONS.has(w)) chunk++;
     if (/[,;:\u00a1\u00bf]|[.!?]\s/.test(gap) || CONJUNCTIONS.has(w)) clause++;
     Object.assign(toks[i]!, { seg, chunk, clause, comma: /[,;:]/.test(gap) });
   }
@@ -664,8 +603,6 @@ function dropUnaskedRemoval(s: string): { text: string; protect: string[]; keep:
   });
   const lastPronoun: number[] = [];
   toks.forEach((t, i) => { lastPronoun[i] = OBJECT_PRONOUNS.has(t.w) ? i : lastPronoun[i - 1] ?? -1; });
-  const chunksWith = (re: RegExp) => new Set(toks.filter((t) => re.test(t.w)).map((t) => t.chunk));
-  const [asks, team] = [chunksWith(OTHER_REQUEST), chunksWith(TEAM_WORD)];
   const hasDo: boolean[] = [];
   toks.forEach((t) => { if (DO_SUPPORT.has(t.w)) hasDo[t.seg] = true; });
   // German der/die/das are articles too: a relative marker only right after a comma ("den Kunden, der nicht zahlt").
@@ -684,24 +621,6 @@ function dropUnaskedRemoval(s: string): { text: string; protect: string[]; keep:
   };
   for (const i of negator) {
     const t = toks[i]!;
-    if (WIDE_NEGATORS.has(t.w)) {
-      // Post-posed ("betalar INTE", "paga MAI"): its clause ends at the next comma.
-      const postPosed = i > 0 && toks[i - 1]!.chunk === t.chunk && !skip[i - 1];
-      const seen: number[] = [];
-      let negates = false;
-      for (let k = i + 1; k < toks.length; k++) {
-        const x = toks[k]!;
-        if (x.seg !== t.seg || CONSECUTIVE.has(x.w) || (x.comma && (seen.length > 0 || postPosed))) break;
-        if (removal[k]) { if (!negated.has(k)) negated.set(k, i); negates = true; continue; }
-        // A word after a clitic object pronoun is a verb ("ningun cliente LO COMPRA, elimina el producto").
-        if (known[k] || (/^(?:lo|le|les|se|me|te|nos)$/.test(toks[k - 1]!.w) && !skip[k])) break;
-        if (!skip[k] && !PREPOSITIONS.has(x.w)) seen.push(k);
-      }
-      if (negates) seen.forEach((k) => protect.add(k));
-      // "den kunden oder die rechnung NICHT loschen": the objects stand before it.
-      if (negates && t.w === "nicht") for (let k = i - 1; k >= 0 && toks[k]!.seg === t.seg && !toks[k + 1]!.comma; k--) if (!skip[k]) protect.add(k);
-      continue;
-    }
     // Pre-verbal: find the governed word. A negator that follows its own verb ("no pagaron NUNCA, anula la factura")
     // ends at the next comma, like a post-posed wide negator.
     const postPosed = i > 0 && toks[i - 1]!.chunk === t.chunk && !skip[i - 1];
@@ -717,12 +636,6 @@ function dropUnaskedRemoval(s: string): { text: string; protect: string[]; keep:
       const next = toks[j + 1]?.w ?? "";
       if (CAUSATIVES.has(x.w) && (PRONOUNS.has(next) || OBJECT_PRONOUNS.has(next) || next === "to" || next === "que")) { j++; continue; }
       if (known[j]) break;
-      if (PREPOSITIONS.has(x.w) && !negator.has(j)) {
-        j++;
-        while (j < toks.length && (DETERMINERS.has(toks[j]!.w) || negator.has(j)) && toks[j]!.seg === t.seg) j++;
-        if (j < toks.length && toks[j]!.seg === t.seg && !skip[j] && !removal[j] && !known[j]) j++;
-        continue;
-      }
       // "no LO necesito, borra el presupuesto": a volitional with its own object pronoun, then a comma, is the verb; so
       // is one with its object pronoun after it and no "to" ("dont need IT anymore delete the quote"; not "don't want
       // them TO delete").
@@ -738,27 +651,6 @@ function dropUnaskedRemoval(s: string): { text: string; protect: string[]; keep:
       if (known[j] || VOLITIONALS.has(governed.w)) continue;
       // A noun, or a verb the lexicon maps to one ("we don't SELL this product"), protects nothing.
       if (isDomainWord(governed.w)) continue;
-      // A negated touch verb keeps its object ("sin tocar el cliente", "nao mexas no cliente": pt "no" = "in the").
-      if (TOUCH_VERBS.has(governed.w)) { objectPhrase(/^(?:no|na|nos|nas|em)$/.test(toks[j + 1]?.w ?? "") ? j + 1 : j, keep); continue; }
-      // An unknown verb: a removal INFINITIVE right after it, over skippable words and prepositional phrases only, is
-      // its complement and is negated too, with its object ("no se t'acudeixi de cap de les maneres esborrar", "non
-      // osare cancellare"); an imperative there is a new request ("ya no trabaja con nosotros elimina la ficha").
-      // The unknown verb's own object is NOT protected (review round 4, H2: "the client never signed the quote,
-      // delete it" removes the quote).
-      let c = j + 1;
-      while (c < toks.length && toks[c]!.seg === t.seg && !toks[c]!.comma && !removal[c] && !known[c]) {
-        if (PREPOSITIONS.has(toks[c]!.w)) {
-          c++;
-          while (c < toks.length && DETERMINERS.has(toks[c]!.w)) c++;
-          if (c < toks.length && !skip[c] && !removal[c] && !known[c]) c++;
-        } else if (skip[c]) c++;
-        else break;
-      }
-      const infinitive = (k: number) => /[aeiou]re?$/.test(toks[k]!.w) || toks.slice(j + 1, k).some((y) => INFINITIVE_MARKERS.has(y.w));
-      if (c < toks.length && toks[c]!.seg === t.seg && !toks[c]!.comma && removal[c] && infinitive(c)) {
-        if (!negated.has(c)) negated.set(c, i);
-        objectPhrase(c);
-      }
       continue;
     }
     if (!negated.has(j)) negated.set(j, i);
@@ -797,10 +689,6 @@ function dropUnaskedRemoval(s: string): { text: string; protect: string[]; keep:
         if (POST_NEGATORS.has(toks[i]!.w) || (i === v + 1 && toks[i]!.w === "no")) { if (i === v + 1 || toks[i + 1]?.chunk !== t.chunk || INTENSIFIERS.has(toks[i + 1]!.w)) after = i; break; }
       }
     }
-    // German "nicht" closing the clause negates its verb over every object ("losche den kunden und die rechnung nicht").
-    for (let i = v + 1; after < 0 && toks[i]?.seg === t.seg && !toks[i]!.comma && !removal[i]; i++) {
-      if (toks[i]!.w === "nicht" && (toks[i + 1]?.seg !== t.seg || toks[i + 1]!.comma)) after = i;
-    }
     // A relative clause: a marker after a content noun, before the verb ("vendors I forgot to delete").
     const same = (i: number) => toks[i] !== undefined && toks[i]!.clause === t.clause;
     let relative = false;
@@ -809,14 +697,7 @@ function dropUnaskedRemoval(s: string): { text: string; protect: string[]; keep:
       // "asi QUE borra", "so THAT": a consecutive connector, not a relative clause.
       if (RELATIVE.has(toks[m]!.w) && same(m - 1) && !STOPWORDS.has(prev.w) && !NEGATORS.has(prev.w) && !CONSECUTIVE.has(prev.w) && !FAMILY_WORDS.has(declitic(prev.w)) && !/^\d/.test(prev.w)) { relative = true; break; }
     }
-    const before = t.comma || toks[v - 1]?.seg !== t.seg ? "" : toks[v - 1]!.w;
-    const next = toks[v + 1];
-    const name = next !== undefined && next.chunk === t.chunk && !skip[v + 1] && !DETERMINERS.has(next.w) && ![next.w, ...svIndefinite(next.w)].some(isDomainWord) && !NOUN_MODIFIERS.has(next.w);
-    const owned = name && isDomainWord(toks[v - 2]?.w ?? "");
-    const inName = (NAME_BEFORE.test(before) && (/(?:[aei]r|re|en)$/.test(t.w) ? /^d[eio]$/.test(before) && owned : before === "to" ? owned : name || !/^d[ou]$/.test(before)))
-      || (name && !team.has(t.chunk) && ((before !== "" && !skip[v - 1] && !CONJUNCTIONS.has(before)) || asks.has(t.chunk)))
-      || (toks[0]!.clause === t.clause && /^\W*(?:who|what|which|how m|quien|cual|cuant|vem|vilk|hur m)/.test(s));
-    if (!negated.has(v) && after < 0 && !relative && !inName) return;
+    if (!negated.has(v) && after < 0 && !relative) return;
     drop.add(v);
     if (after >= 0) {
       // "radera inte fakturan", "losche die Rechnung nicht": the object on either side of the negator is protected.
@@ -871,34 +752,48 @@ const PHRASES: ReadonlyArray<[RegExp, string]> = [
   [/\bdar por (?:cobrad[oa]s?|pagad[oa]s?)\b/g, "marcar pagada"],
   [/\bset up\b/g, "create"],
   [/\bgive (?:the )?money back\b/g, "refund"],
-  // "kick Pedro out of the team" (en-163): one word may sit between the verb and its particle.
-  [/\bkick(?:ed)? (?:\w+ )?out\b/g, "kick"],
-  // "fire Ana from the team" (en-162, I5); never "Fire Safety invoice from March".
-  [/\bfire(?:d)? ((?:\w+ ){1,2})from(?= (?:the |our |my )?(?:team|workspace|company)\b)/g, "remove $1from"],
-  // "take her off the workspace" (en-171): taking a person off is removing them.
-  [/\btake (?:him|her|them) off\b/g, "remove"],
+  [/\bkick(?:ed)? out\b/g, "kick"],
   // Idioms for removing something (a removal must be asked for before a removing tool is offered first).
   [/\b(?:get|got|getting) rid of\b/g, "remove"],
-  [/\bnothing but\b/g, "only"],
-  // "wipe out the time entry" (#385 review round 2, class c): the particle is not the object. Only before a determiner
-  // and an object (review round 4).
-  [new RegExp(String.raw`\bwip(?:e|ed|ing) out(?= ${DETERMINER} [a-z]{3,})`, "g"), "wipe"],
-  // #394 review round 4, H5: looking at something or clearing up a doubt removes nothing ("puedes echarle un vistazo a la
-  // factura", "quitame una duda sobre el IVA"): "echar" and "quitar" are deletion words only outside these idioms.
-  [/\bech(?:a|ar|e|ad)(?:le|les|me|nos|te)? (?:un |una )?(?:vistazo|ojo|ojito|ojeada)\b/g, "ver"],
-  [/\bquit(?:a|ar|e|ad)(?:me|te|le|les|nos)? (?:una |la |esa |las |unas |mis |tus )?dudas?\b/g, "ver"],
-  // A "nota fiscal" is an invoice (pt/BR), never a client note (#394 review round 3, M4).
-  [/\bnotas? fisca(?:l|is|les)\b/g, "factura"],
   [/\bdeshaz(?:te|me|nos)? de\b/g, "eliminar"],
   [/\bpunch (in|out)\b/g, "clock $1"],
   [/\bdias? libres?\b/g, "ausencia"],
   [/\btime off\b/g, "leave"],
-  // #385 review round 1: "days off" is leave; the days or holidays someone "ha pedido" (requested) are a leave
-  // request, and a participle after an auxiliary is a verb, never the noun "pedido" (purchase order).
+];
+/** Phrases of the #385 intent layer, applied after the others; the envelope's base order (`scored`) skips them. */
+const INTENT_PHRASES: ReadonlyArray<readonly [RegExp, string, boolean?]> = [
+  // "kick Pedro out of the team" (en-163): one word may sit between the verb and its particle.
+  [/\bkick(?:ed)? \w+ out\b/g, "kick"],
+  // "fire Ana from the team" (en-162, I5); never "Fire Safety invoice from March".
+  [/\bfire(?:d)? ((?:\w+ ){1,2})from(?= (?:the |our |my )?(?:team|workspace|company)\b)/g, "remove $1from"],
+  // "take her off the workspace" (en-171): taking a person off is removing them.
+  [/\btake (?:him|her|them) off\b/g, "remove"],
+  [/\bnothing but\b/g, "only"],
+  // "wipe out the time entry" (#385 review round 2, class c): the particle is not the object. Only before a determiner
+  // and an object (review round 4).
+  [new RegExp(String.raw`\bwip(?:e|ed|ing) out(?= ${DETERMINER} [a-z]{3,})`, "g"), "wipe"],
+  // #394 review round 4, H5: "echarle un vistazo a la factura" and "quitame una duda sobre el IVA" remove nothing.
+  [/\bech(?:a|ar|e|ad)(?:le|les|me|nos|te)? (?:un |una )?(?:vistazo|ojo|ojito|ojeada)\b/g, "ver"],
+  [/\bquit(?:a|ar|e|ad)(?:me|te|le|les|nos)? (?:una |la |esa |las |unas |mis |tus )?dudas?\b/g, "ver"],
+  // A "nota fiscal" is an invoice (pt/BR), never a client note (#394 review round 3, M4).
+  [/\bnotas? fisca(?:l|is|les)\b/g, "factura"],
+  // #385 review round 1: "days off" is leave; the days or holidays someone "ha pedido" (requested) are a leave request.
   [/\bdays? off\b/g, "leave"],
   [/\b(?:los |las )?(?:dias?|vacaciones|ausencias?) que (?:me |nos |le |les )?(?:ha|han|has|he|hemos) (?:pedido|solicitado)\b/g, "ausencia"],
-  [/\b(ha|han|has|he|hemos|habia|habian|haya|hayan) pedid[oa]s?\b/g, "$1"],
+  // A recurring invoice is the template the invoices are generated from (#385 review round 3).
+  [/\bplantillas? de (?:la |una )?facturas? (recurrent(?:e|es|s)?|periodicas?)\b/g, "factura $1"],
+  // A time entry is one noun: "entrada" alone reads as clock-in (es-161 "elimina la entrada de tiempo").
+  [/\bentradas? de (tiempo|horas?)\b/g, "time entry entrada $1"],
+  // #385 review round 3: "registro de horas" is a time entry too.
+  [/\bregist(?:r)?os? de (?:tiempo|horas?)\b/g, "time entry"],
 ];
+/** Verbs and nouns the #385 intent layer added to the lexicons: the base order of the envelope does not know them. */
+const INTENT_WORDS: ReadonlySet<string> = new Set([
+  "accept", "acepta", "aceptar", "annullera", "anul", "cancella", "cancellare", "deactivate", "desactiva", "desactivar", "deten", "disable", "entferne", "entfernen", "equivocada", "equivocado",
+  "erronea", "erroneo", "esborra", "esborrar", "exclua", "exclui", "fel", "felaktig", "felaktigt", "incorrect", "incorrecta", "incorrecto", "losche", "loschen", "makulera", "mal", "mistake", "remova",
+  "supprime", "supprimer", "togli", "wrong",
+  "bestreta", "comentario", "anotacion", "observacion", "remark", "comment", "apunte", "apostilla", "memo", "annotation", "observacio", "notiz", "pedido", "recurrent",
+]);
 const FIELD_BONUS = 1;
 const VERB_BONUS = 4;
 const TOKEN_BONUS = 8;
@@ -924,9 +819,9 @@ const SUBORDINATE: ReadonlySet<string> = new Set([
 ]);
 /** Of SUBORDINATE, the words that only bind the next word ("is A duplicate"), not the one after ("un euro aplicale"). */
 const NOUN_BEFORE: ReadonlySet<string> = new Set(["a", "an", "the", "un", "una", "el", "la", "los", "las"]);
+
 /** Act verbs that may head a later clause: they charge or answer, they never remove or file anything. */
 const LATER_ACTS: ReadonlySet<string> = new Set(["apply", "refund", "reject"]);
-
 /** Interrogative openers (folded, ES+EN+SV). "how do I ..." / "como ..." are not here: they ask for the way to act. */
 const QUESTION_START = /^(?:what|which|who|whom|whose|how (?:much|many)|cuanto|cuanta|cuantos|cuantas|que|cual|cuales|quien|quienes|donde|where|when|cuando|vad|vilka|vilken|vilket|vem|var|nar|hur (?:manga|mycket))\b/;
 
@@ -1101,9 +996,6 @@ export const USER_LEXICON: UserLexicon = {
     [/\b(?:paid|settled) (?:me|us)\b/g, "mark paid", true],
     [/\b(?:settled|paid|cleared) (?:their|his|her|its|the|my) invoices?\b/g, "mark invoice paid", true],
     [/\b(?:facturas?|facturacion|cuotas?) mensual(?:es)?\b/g, "factura recurrente"],
-    // A recurring invoice is the template the invoices are generated from (#385 review round 3).
-    [/\bplantillas? de (?:la |una )?facturas? (recurrent(?:e|es|s)?|periodicas?)\b/g, "factura $1"],
-    [/\brecurring invoice templates?\b/g, "recurring invoice"],
     [/\bdeja(?:r|s)? de\b/g, "parar", true],
     [/\bvuelv(?:e|es|o)? a (?:activar|encender|poner)\b/g, "reanudar", true],
     // Recurring on/off.
@@ -1118,8 +1010,6 @@ export const USER_LEXICON: UserLexicon = {
     [/\btak(?:e|ing|es) (?:(?:next|this|a|some|the|few|two|three|\d+) )*(?:week|weeks|day|days|month|months|afternoon|morning|monday|tuesday|wednesday|thursday|friday) off\b/g, "request leave", true],
     // Giving someone access is inviting them.
     [/\b(?:dale|dame|dar|da|give|grant)\b (?:him |her |them |le )?(?:acceso|access)\b/g, "invitar acceso", true],
-    // ... also with a name or a role in between ("give Ana editor access", "dale a Ana acceso"): "give" alone reads.
-    [/\b(?:dale|dar|da|give|grant)\b((?: (?!(?:me|us|the|my|our|an|el|la|los|las|mi|mis)\b)[a-z]+){1,2}) (acceso|access|permisos?|permissions?)\b/g, "invitar$1 $2", true],
     // "sube el precio" raises a price; "sube este ticket" uploads.
     [/\b(?:sube|subir|subele|upload)\b (?:el |los |la |las )?(?:precios?|tarifas?)\b/g, "actualizar precio", true],
     // Paying tax is reading what you owe, not paying an invoice.
@@ -1138,11 +1028,6 @@ export const USER_LEXICON: UserLexicon = {
     [/\b(?:la |el )?(?:direccion|domicilio|correo|email|telefono|nombre) (?:de |del |de mi )cliente\b/g, "cliente"],
     [/\b(?:concili(?:a|ar|ame)|reconcil(?:e|ing)) (?:el |la |mi |mis |the |my )?(?:banco|cuentas? bancarias?|extractos?|bank|bank accounts?|statements?)\b/g, "conciliar transaction invoice", true],
     [/\bconciliacion bancaria\b/g, "transaction invoice"],
-    // A time entry is one noun: "entrada" alone reads as clock-in (es-161 "elimina la entrada de tiempo").
-    [/\bentradas? de (tiempo|horas?)\b/g, "time entry entrada $1"],
-  // #385 review round 3: "registro de horas" is a time entry too; "del todo" (completely) is not the noun "todo".
-  [/\bregist(?:r)?os? de (?:tiempo|horas?)\b/g, "time entry"],
-  [/\bdel todo\b/g, " "],
     // Swedish (sv) phrases
     [/\bse (?:(?:mina|alla|dina|vara|senaste|obetalda|forfallna|min|din|en|ett) ){0,2}(fakturor|faktura|offerter|offert|utgifter|utgift|kunder|leverantorer|produkter|bankkonton|konton|transaktioner|kvitton)\b/g, "visa $1"],
     [/\b(skapa|hamta|duplicera|skicka|markera|granska|visa|radera|uppdatera|andra|bokfor|registrera|betala|kreditera) (?:(?:ett|en|utkast|till|befintlig|min|din|denna|ny) ){0,3}faktura\b/g, "$1 invoice"],
@@ -1152,8 +1037,6 @@ export const USER_LEXICON: UserLexicon = {
     [/\b(felaktig|felaktigt|kundens|dubbel|gammal) faktura\b/g, "$1 invoice"],
     [/\bfaktura (?:efter id|via epost|som betald)\b/g, "invoice"],
     [/\bleverantorsfaktur(?:a|or)\b/g, "expense"],
-    // #385 review round 1 (sv-061 "annullera utkast faktura"): a draft and the bare "faktura" are one draft invoice.
-    [/\butkast(?:et)? (?:till |pa |for )?faktura\b/g, "fakturautkast"],
     [/\bstam(?:ma)? av (?:banken|kontot|transaktioner(?:na)?)\b/g, "match transaction invoice", true],
     [/\bstam(?:ma)? av\b/g, "match", true],
     [/\bta bort\b/g, "delete", true],
@@ -1282,20 +1165,21 @@ const NUMBER_LIKE = /^(?:\d[0-9a-z.]*|o+\d[0-9o]*)$/;
 /** Standalone: 100-999 with an optional alphabetic suffix ("303", "420bis"), 030-039 ("036"), or a zero-padded 4-digit ("0303"). */
 const STANDALONE = /^(?:[1-9]\d{2}[a-z]{0,5}|03\d|0\d{3})$/;
 /** English contractions, expanded before head-verb detection ("I'd like to clock in"). */
-function expandContractions(s: string): string {
+function expandContractions(s: string, intent: boolean): string {
+  if (intent) {
+    s = s.replace(/[\u2018\u2019`\u00b4]/g, "'")
+      // Unpunctuated chat (#385 review round 3): "dont", "didnt", "wont", "cant", "isnt" are the same negations.
+      .replace(/\b(do|does|did|is|are|was|were|has|have|had|could|would|should|must|need)nt\b/g, "$1 not").replace(/\bcant\b/g, "can not").replace(/\bwont\b/g, "will not")
+      // Two negations cancel (#385 review round 3): "I can't not delete the invoice" asks the deletion.
+      .replace(/\b(?:ca|can|do|does|did|could|would|should|must|wo|will)(?:n't| not) not\b/g, " ");
+  }
   return s
     .replace(/[\u2018\u2019`\u00b4]/g, "'")
     .replace(/\blet's\b/g, "let us")
     .replace(/\bcan't\b/g, "can not")
     .replace(/\bwon't\b/g, "will not")
     .replace(/\bshan't\b/g, "shall not")
-    // Unpunctuated chat (#385 review round 3): "dont", "didnt", "wont", "cant", "isnt" are the same negations.
-    .replace(/\b(do|does|did|is|are|was|were|has|have|had|could|would|should|must|need)nt\b/g, "$1 not")
-    .replace(/\bcant\b/g, "can not")
-    .replace(/\bwont\b/g, "will not")
     .replace(/n't\b/g, " not")
-    // Two negations cancel (#385 review round 3): "I can't not delete the invoice" asks the deletion.
-    .replace(/\b(?:can)?not not\b/g, " ")
     .replace(/'ll\b/g, " will")
     .replace(/'d\b/g, " would")
     .replace(/'re\b/g, " are")
@@ -1407,17 +1291,6 @@ const GENITIVE = /\b(?:de|del|of|du|do|da|di|dels|della|dello|dei|des|for)\s+(?:
 /** Pronouns that may stand for the whole object of a verb (they are stopwords, so they never search). */
 const PRONOUN_OBJECTS = new Set(["that", "this", "it", "them", "these", "those", "este", "esta", "ese", "esa", "estos", "estas", "esos", "esas", "det", "den"]);
 /** Coordinating conjunctions (es/en/pt/it/ca/sv/de/fr) and the articles that may follow; group 1 is the joined noun. */
-const COORDINATED = /\b(?:y|and|e|i|och|und|et)\s+(?:(?:la|el|los|las|the|a|o|os|as|le|les|il|lo|su|sus|its|their|den|det|die|der|das|des)\s+)*([a-z0-9]+)/g;
-/**
- * An object excluded by a negator (#385 review round 2, N2): after it at the end of its clause ("borra el presupuesto
- * y el cliente NO"), or before it after a comma or conjunction ("..., not the client", "men inte kunden", "y no el
- * cliente"). Group 1 is the excluded noun: it is neither coordinated with the object nor a removal target.
- */
-const NOUN_ARTICLES = String.raw`(?:(?:la|el|los|las|the|a|o|os|as|le|les|il|lo|su|sus|its|their|den|det|die|der|das|des|this|that|ese|esa|este|esta)\s+)*`;
-const EXCLUDED_AFTER = new RegExp(String.raw`(?:,|\b(?:y|and|e|i|och|und|et))\s+${NOUN_ARTICLES}([a-z0-9]+)\s+(?:no|not|inte|nicht|pas|non|nao)\b(?=\s*(?:[,.;:!?]|$))`, "g");
-const EXCLUDED_BEFORE = new RegExp(String.raw`(?:^\s*|(?:,|\b(?:y|and|e|i|och|und|et|but|pero|men|mais|aber|mas|ma))\s+)(?:no|not|inte|nicht|pas|non|nao)\s+${NOUN_ARTICLES}([a-z0-9]+)`, "g");
-/** The subject of the next clause ("borra la factura Y EL CLIENTE SE QUEDA", "och kunden FAR vara kvar") is excluded too, after the removal verb. */
-const NEXT_CLAUSE = new RegExp(String.raw`\b(?:y|and|e|i|och|und|et)\s+${NOUN_ARTICLES}([a-z0-9]+)\s+(?:se\s+)?(?:stays?|remains?|is|are|quedan?|esta|reste|est|resta|e(?!\s+(?:o|a|os|as|il|la|lo|i|le|gli)\b)|fica|blir|far|ska|bleibt|ist)\b`, "g");
 /**
  * Swedish definite singular forms ("offerten", "kunden", "utgiften", "produkten", "webhooken", "kvittot") -> the
  * indefinite LEXICON key (#385 sv-definite, issue #385 "radera offerten" / "radera kunden"). Only the raw word is
@@ -1431,14 +1304,165 @@ function svIndefinite(t: string): string[] {
   return m ? [m[1]!] : [];
 }
 
+/** What one strict removal request names: the tool-name tokens of its head noun, and every token of its noun phrase. */
+interface StrictRemoval { head: string[]; phrase: string[] }
+const words = (s: string): ReadonlySet<string> => new Set(s.split(/\s+/));
+/** Skipped between a removal verb and its object: articles, determiners, possessives, quantifiers (and identifiers, by their digits). */
+const OBJECT_DETERMINERS = new Set([...DETERMINERS, ...words("a al l all both every each these those your its todo toda todos todas tot tots tota totes tous toutes tout tutti tutte tutto alle alla allt este esta estos estas ese esa esos esas aquel aquella nuestro nuestra vuestro tu tus mis dieser diese dieses diesen mein meine meinen unser unsere unseren min mitt mina din ditt dina var vart vara denna detta dessa ce cet cette ces mon ma mes ton ta tes son sa ses notre nos votre vos il i gli questo questa questi queste quel quella mio mia tuo tua suo sua nostro nostra meu minha teu tua seu sua nosso nossa esse essa isso este aquest aquesta aquell meva meu seva")]);
+const ORDINALS = words("last latest first second other others ultimo ultima ultimos ultimas primer primera primero otro otra otros otras demas senaste sista forsta andra ovriga letzte letzten erste ersten derniere dernier premier premiere autre autres ultim darrer darrera primeiro primeira outro outra outros outras altro altra primo prima");
+/** Determiners of languages whose noun phrases end in their head (sv, de). */
+const HEAD_LAST = words("den det de min mitt mina var vart vara denna detta dessa der die das dem einen meinen meine mein unser unsere unseren diese diesen dieses");
+const ENGLISH = words("an the this that these those my our your his her their its delete remove erase cancel void trash wipe destroy");
+/** Words a request may open with, then a modal of request; anything else before the verb is another clause. */
+const COURTESY = String.raw`(?:therefore|anyway|entao|donc|alors|also|deshalb|quindi|llavors|please|pls|plz|ok|okay|hey|hi|hello|so|then|now|just|also|and|y|e|i|et|och|und|or|hola|oye|por favor|porfa|favor|bitte|per favore|s il te plait|s il vous plait|si us plau|snalla|entonces|luego|ahora)`;
+const REQUEST = new RegExp(String.raw`^(?:${COURTESY} )*(?:(?:(?:can|could|would|will) you|(?:i|we) (?:want|need|have|would like)(?: you)? to|let us|go ahead and|(?:me )?(?:puedes|podrias|puede|podeis)|quiero|queremos|quisiera|necesito|necesitamos|hay que|tengo que|tenemos que|tienes que|puoi|potresti|voglio|vorrei|dobbiamo|devi|podes|pode|poderia|quero|queria|preciso de|peux tu|pouvez vous|pourrais tu|tu peux|veuillez|je veux|je voudrais|il faut|pots|podries|vull|voldria|cal|hem de|kan du|kunde du|jag vill|jag maste|vi maste|vi vill|(?:ich|wir) (?:mochte|mochten|will|wollen|muss|mussen)|kannst du|konntest du) )?(?:${COURTESY} )*$`);
+const POLITE = /\b(?:(?:can|could|would|will) you|puedes|podrias|puede|podeis|puoi|potresti|podes|pode|poderia|peux tu|pouvez vous|pourrais tu|pots|podries|kan du|kunde du|kannst du|konntest du)\b/;
+/** A record is in a state: after these a clause says nothing else is there to remove ("the quote IS wrong, delete it"). */
+const COPULA = words("is was are were esta es era fue est etait e ist war ar var foi estava sono");
+const NO_LONGER = words("ya no non ne n ja nao not isn don do");
+const NEED = /^(?:(?:i|we) do not (?:need|want)|(?:ya )?no (?:necesito|necesitamos|quiero|queremos)|(?:on|je|nous) n (?:ai|a|avons) plus besoin (?:de|du)|(?:wir|ich) brauchen?|(?:vi|jag) behover inte|ja nao (?:preciso|precisamos) (?:de|do|da)|non (?:mi|ci) serve(?: piu)?|ja no (?:necessito|necessitem)) /;
+/** "We have a webhook that fails all day, delete it": the record itself, when nothing is said to be in or with it. */
+const HAVE = /^(?:(?:we|i) have|there is|tenemos|tengo|hay) (?=an? |una? )/;
+const DOCUMENTS: ReadonlySet<string> = new Set(["invoice", "quote", "expense", "order", "deposit", "product", "recurring", "transaction"]);
+
+/**
+ * STRICT removal evidence (#394 review round 8): the only thing that lets a removing tool rank above its base position.
+ * One row per rule: "strict removal evidence" in __tests__/discovery-safety-corpus.test.ts.
+ */
+function strictRemovals(s: string, question: boolean): { asked: StrictRemoval[]; unsure: boolean; part: boolean } {
+  const out: StrictRemoval[] = [];
+  let unsure = false, part = false;
+  let text = s.slice(0, TEXT_WINDOW).replace(/\S+@\S+/g, "someone").replace(/\bta bort\b/g, "radera");
+  for (const [re, to] of [...PHRASES, ...INTENT_PHRASES]) text = text.replace(re, to);
+  text = text.replace(/\bplantillas? (?=recurrente)/g, "factura ").replace(/\bsenal\b/g, "deposit");
+  if (question && !POLITE.test(text.replace(/[-']/g, " "))) return { asked: out, unsure, part };
+  // Clauses end at punctuation, at a contrastive or consecutive connector and after "anymore"; elisions are split.
+  const clauses = text.split(/[,;.!?\n]+(?:\s|$)|\s[-\u2013\u2014]+\s|\s(?=(?:but|though|tho|pero|sino|men|mais|aber|ma|mas)\s)|\s(?:asi que|so|then|entonces|pues|sa|donc|alors|quindi|entao|aixi que)\s|(?<=\sanymore)\s/)
+    .map((c) => c.trim().split(/[^a-z0-9#'":\u00ab\u201c-]+/).flatMap((w) => w.replace(/^(l|d|n|qu|dell|nell|all|sull|un)'(?=[a-z])/, "$1 ").split(" ")).filter(Boolean));
+  const tokens = (w: string) => {
+    const x = singular(w), known = [...lookup(LEXICON, x, w, w.replace(/es$/, ""), ...svIndefinite(w)), ...lookup(FOREIGN_LEXICON, x, w)];
+    const near = known.length > 0 || w.length < 8 || OBJECT_NOUNS.has(x) ? [] : Object.keys(LEXICON).filter((y) => y.length > 6 && oneEdit(x, y)); // "presupesto"
+    return [x, ...known, ...(near.length === 1 ? LEXICON[near[0]!]! : [])].map(singular);
+  };
+  const object = (w: string) => { const t = tokens(w); return t.some((x) => OBJECT_NOUNS.has(x)) ? t : undefined; };
+  // "... DONT DELETE the client": a negator with its own verb and object opens another clause.
+  const own = (c: readonly string[], v: number) => {
+    const at = c.findIndex((w, i) => i > v + 1 && (NEGATORS.has(w) || w === "do") && c.slice(i, i + 3).some((x, j) => isRemovalWord(x) && OBJECT_DETERMINERS.has(c[i + j + 1] ?? "") && object(c[i + j + 2] ?? "")));
+    return at < 0 ? c : c.slice(0, at);
+  };
+  const negates = (whole: readonly string[], v = -1) => {
+    // "supprime la facture QUI N'A PAS été envoyée", "elimina la fattura MAI pagata": what is said of the object.
+    const at = v < 0 ? -1 : whole.findIndex((w, i) => i > v + 1 && object(whole[i - 1]!) !== undefined && (/^(?:que|qui|che|that|which|som|die|der|das)$/.test(w) || (/^(?:jamais|mai|aldrig|nunca|never|nie)$/.test(w) && i === whole.length - 2)));
+    const c = at < 0 ? whole : whole.slice(0, at);
+    return c.some((w, i) => (NEGATORS.has(w) || w === "pas" || (/^(?:nej|nein|nope)$/.test(w) && object(c[i - 1] ?? ""))) && !/^(?:di|que)$/.test(c[i - 1] ?? "") && !(w === "sin" && /^(?:querer|darme|darnos)$/.test(c[i + 1] ?? "")));
+  };
+  const stop = (w: string | undefined) => w === undefined || /\d|ly$/.test(w) || COMPLEMENT.test(w) || [STOPWORDS, PREPOSITIONS, CONJUNCTIONS, ADVERBS, RELATIVE, INTENSIFIERS].some((set) => set.has(w)) || /^(?:today|tomorrow|yesterday|tonight|thanks|asap|right|forever|completely|instead)$/.test(w);
+  // The noun phrase at `at`: its head noun is a catalogue object, is not part of another document and has no part after it.
+  // Before the head only determiners, ordinals and identifiers; in English, Swedish and German also adjectives: those
+  // languages put the head last, so whatever stands before it only describes it ("that outdated internal remark").
+  const phrase = (c: readonly string[], at: number, english: boolean): { r: StrictRemoval; det: string; next: number } | undefined => {
+    let i = at, det = "";
+    while (i < c.length && (OBJECT_DETERMINERS.has(c[i]!) || ORDINALS.has(c[i]!) || /\d/.test(c[i]!))) { if (!ORDINALS.has(c[i]!)) det = c[i]!; i++; }
+    if (c[i] === undefined) return undefined;
+    if (/(?:en|et)s$/.test(c[i]!) && object(c[i + 1] ?? "")) i++; // sv "leverantörens utgift": the owner stands first
+    let end = i + (c[i] === "time" && c[i + 1] === "entry" ? 2 : 1);
+    if (ENGLISH.has(det) || (english && det === "")) while (!stop(c[end])) end++;
+    else if (HEAD_LAST.has(det)) while (end < c.length && !object(c[end - 1]!) && !stop(c[end])) end++;
+    const run = c.slice(i, end), head = object(c[end - 1]!);
+    // "my subscription reminder EMAIL": a part named after its record.
+    if (!head && run.length > 1 && isPart(c[end - 1]) && run.some(isDomainWord)) part = true;
+    if (!head || isPart(c[end])) return undefined; // "lösche Kunden TELEFON"
+    while (/\d/.test(c[end] ?? "")) end++;
+    let p = end;
+    while (p < c.length && p < end + 2 && !stop(c[p])) p++;
+    const all = [...c.slice(i, p)].flatMap(tokens);
+    if (COMPLEMENT.test(c[p] ?? "") || c[p] === "i") {
+      let o = p + 1;
+      while (OBJECT_DETERMINERS.has(c[o] ?? "")) o++;
+      const owner = tokens(c[o] ?? "");
+      // "aus dem Angebot", "dalla cartella", "från rapporten": out of something that is no record, list or system of ours.
+      const outOf = /^(?:from|in|aus|ur|fran|dal|dalla|dall|dans|nel|nella|nell)$/.test(c[p]!) && (o > p + 1 || /^(?:ur|dal|nel)/.test(c[p]!) || /e[nt]$/.test(c[o] ?? ""))
+        && !object(c[o] ?? "") && !/^(?:list|[ck]atalog|s[iy]stem)/.test(c[o] ?? "");
+      if (outOf || owner.some((x) => DOCUMENTS.has(x)) || (head.includes("note") && !owner.some((x) => PARTIES.has(x)))) return undefined;
+    }
+    return { r: { head, phrase: all }, det, next: end };
+  };
+  const isPart = (w = "") => new RegExp(`^${PART_NOUN}$`).test(w);
+  const opens = (c: readonly string[]) => REQUEST.test(c.map((w) => `${w} `).join("").replace(/-/g, " "));
+  clauses.forEach((whole, k) => {
+    let c: readonly string[] = whole;
+    const lead = c.findIndex((_, i) => !opens(c.slice(0, i + 1)));
+    const verb = c[lead] ?? "";
+    if (lead >= 0 && opens(c.slice(0, lead)) && verb.length > 3 && !FAMILY_WORDS.has(verb) && !/(?:ed|[aei]d[oa]s?)$/.test(verb) && [...DELETE_WORDS, ...VOID_WORDS].some((x) => x.length > 4 && oneEdit(verb, x)) && OBJECT_DETERMINERS.has(c[lead + 1] ?? "") && object(c[lead + 2] ?? "")) unsure = true;
+    if (clauses.slice(k + 1).some((x) => negates(x) && x.every((w) => stop(w) || NEGATORS.has(w) || /^(?:nej|nein|nope|way|better|mejor|wait|espera)$/.test(w)))) return;
+    whole.forEach((w, v) => {
+      c = own(whole, v);
+      const clitic = w.length > 4 ? removalClitic(w) : undefined;
+      // "take Ana off the team", "saca a Pedro del equipo": a person, named without a determiner, and the team.
+      const team = c.findIndex((x, i) => i > v && TEAM_WORD.test(x));
+      const person = /^(?:take|saca|sacar|remove|kick|elimina|eliminar|quita|quitar|echa|echar|borra|borrar)$/.test(w) && team > 0 && team <= v + 6 && (c[team + 1] === undefined || stop(c[team + 1]))
+        && /^(?:a )?(?:(?!(?:the|a|an|my|el|la|los|las|un|una|all)\b)[a-z0-9]+ ){1,2}(?:from|off|out of|de|del)(?: (?:the|our|my|nuestro|mi|el|la))? $/.test(`${c.slice(v + 1, team).join(" ")} `) && !c.slice(v + 1, team).some(isDomainWord);
+      if (!clitic && !person && !(DELETE_WORDS.has(w) || VOID_WORDS.has(w) || COLLOQUIAL_VERBS.has(w))) return;
+      // Verb position: the clause opens with it (after courtesy and a modal), or it follows "and" after another imperative.
+      const before = c.slice(0, v).join(" ").replace(/-/g, " ");
+      const joined = /^(.+) (?:and|y|e|i|et|och|und|then|luego)$/.exec(before);
+      const first = joined?.[1]!.split(" ").find((x) => !STOPWORDS.has(x));
+      const initial = opens(c.slice(0, v)) || (first !== undefined && (FAMILY_WORDS.has(declitic(first)) || KEEP_VERBS.has(first)));
+      const german = /^(?:loschen|entfernen)$/.test(w) && v === c.length - 1;
+      if (negates(c, v) || (c[v - 1] === "i" && ENGLISH.has(w))) return; // "what happens when I DELETE a vendor"
+      if (german && !initial) {
+        for (let at = 0; at < v; at++) if (opens(c.slice(0, at + 1)) && !opens(c.slice(0, at + 2))) { const np = phrase(c, at + 1, false); if (np) out.push(np.r); }
+        return;
+      }
+      if (!initial) return;
+      if (person) { out.push({ head: ["member"], phrase: ["team", "member"] }); return; }
+      const pronoun: string | undefined = clitic ?? (/^(?:it|them|den|det|ihn|sie|es|le|la|les)$/.test(c[v + 1] ?? "") && (c[v + 2] === undefined || stop(c[v + 2])) && !object(c[v + 2] ?? "") ? c[v + 1]! : undefined);
+      if (pronoun === undefined) { 
+        const np = phrase(c, v + 1, ENGLISH.has(w));
+        if (np) out.push(np.r);
+        // "borra la factura Y EL CLIENTE": a second object that ends the clause.
+        const second = np && COORDINATORS.has(c[np.next] ?? "") && OBJECT_DETERMINERS.has(c[np.next + 1] ?? "") ? phrase(c, np.next + 1, false) : undefined;
+        if (second && c[second.next] === undefined) out.push(second.r);
+        return;
+      }
+      // "It": the head noun of the clause right before, when that clause only says what state the record is in.
+      const prev = joined ? joined[1]!.split(" ") : clauses[k - 1];
+      if (!prev) return;
+      const have = HAVE.exec(`${prev.join(" ")} `);
+      if (have && prev.some((x) => /^(?:con|with|en|in|on|sobre|and|y)$/.test(x))) return;
+      const need = NEED.exec(`${prev.join(" ")} `) ?? have;
+      const np = phrase(prev, need ? need[0].trim().split(" ").length : 0, /^(?:we|i|there) /.test(need?.[0] ?? ""));
+      if (!np) return;
+      const agree = AGREEMENT[np.det], form = AGREEMENT[pronoun];
+      if (agree !== undefined && form !== undefined && agree !== form) return;
+      const rest = prev.slice(np.next).filter((x, i, a) => !/^(?:el|the|all|todo)$/.test(x) || !/^(?:el|dia|day|time|rato)$/.test(a[i + 1] ?? ""));
+      while (tokens(rest[0] ?? "").includes("recurring")) rest.shift(); // "la factura RECURRENTE del gimnasio"
+      const cop = rest.findIndex((x) => COPULA.has(x) || NO_LONGER.has(x));
+      if (!need && (cop < 0 || (cop > 0 && !COMPLEMENT.test(rest[0]!)))) return;
+      if (rest.slice(Math.max(cop, 0)).some((x, i) => i !== 1 && DETERMINERS.has(x)) || rest.some((x) => tokens(x).some((y) => DOCUMENTS.has(y)))) return;
+      out.push(np.r);
+    });
+  });
+  return { asked: out, unsure, part };
+}
+
 export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): ParsedQuery {
-  const families = lexicon.families.length > 0 ? [...VERB_FAMILIES, ...lexicon.families] : VERB_FAMILIES;
-  const familyWords = lexicon.families.length > 0 ? new Set([...FAMILY_WORDS, ...lexicon.families.flatMap((f) => f.words)]) : FAMILY_WORDS;
+  return { ...parse(raw, lexicon, true), scored: parse(raw, lexicon, false) };
+}
+
+/** `intent` false: the query without the #385 intent layer (its words, rewrites, negation and removal analysis). */
+function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery {
+  const known = (w: string) => intent || !INTENT_WORDS.has(w);
+  const families = [...VERB_FAMILIES, ...lexicon.families].map((f) => (intent ? f : { ...f, words: f.words.filter(known) }));
+  const familyWords = new Set(families.flatMap((f) => f.words));
   const folded = fold(raw);
   // Ids are read from the first ID_WINDOW characters; the caller is told when the rest was not read.
   const idsCutAt = folded.length > ID_WINDOW ? ID_WINDOW : undefined;
-  let full = expandContractions(folded.slice(0, ID_WINDOW));
+  let full = expandContractions(folded.slice(0, ID_WINDOW), intent);
   const truncated = full.length > TEXT_WINDOW;
+  // "... ya no hace falta bórrala": an imperative with its clitic, last and unpunctuated, is a clause of its own.
+  if (intent) full = full.replace(/(?<=[a-z]) ([a-z]+l[oa]s?)\s*$/, (m, w: string) => (removalClitic(w) !== undefined && !/[aei]rl[oa]s?$/.test(w) ? `,${m}` : m));
+  const typed = full;
   const diagnostic = DIAGNOSTIC_TOKEN.test(full);
   DIAGNOSTIC_TOKEN.lastIndex = 0;
   if (diagnostic) full = full.replace(DIAGNOSTIC_TOKEN, " ");
@@ -1448,23 +1472,21 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
   const isQuestion = /[?\u00bf]/.test(raw) || QUESTION_START.test(folded.trimStart());
   // #385 review round 1: a removed part of a document is an update of it, read before the lexicon phrases fold
   // "el telefono del cliente" into "cliente".
-  full = partRemovalToUpdate(full);
-  full = cardNoun(full);
-  // "leave the client (alone)", "but leave the client": the verb that keeps a record, never the noun leave (#394 review
-  // round 3, M2). Before the lexicon phrases, whose leave requests ("take friday off" -> "request leave") are nouns.
-  full = full.replace(/\bleave ((?:(?:the|it|them|this|that|my|our|his|her|their) )?[a-z]+(?: [a-z]+)?) alone\b/g, "keep $1")
-    .replace(/\b(will )?leave (?=(?:the|a|an|it|them|this|that|these|those|my|our|his|her|their|everything|everyone|all)\b)/g, (_m, will?: string) => will ?? "keep "); // "Ana will leave the team" keeps nothing
+  if (intent) full = cardNoun(partRemovalToUpdate(full));
+  // "Ana will leave the team, remove her": here "leave" is no absence.
+  if (intent) full = full.replace(/\bwill leave (?=(?:the|a|an|this|that|my|our|his|her|their|everything|everyone|all)\b)/g, "will ");
   const phrase = (p: readonly [RegExp, string, boolean?]) => { if (!(p[2] && isQuestion)) full = full.replace(p[0], p[1]); };
-  for (const p of lexicon.phrases) if (p !== VOID_REWRITE) phrase(p);
-  for (const [re, to] of PHRASES) full = full.replace(re, to);
+  for (const p of lexicon.phrases) if (!intent || p !== VOID_REWRITE) phrase(p);
+  for (const p of PHRASES) phrase(p);
+  if (intent) for (const p of INTENT_PHRASES) phrase(p);
   // Then implicit removals bound to their object, and negation and relative clauses by clause (see each function).
-  const implicit = markImplicitRemoval(full);
-  const unasked = dropUnaskedRemoval(implicit.text);
+  const implicit = intent ? markImplicitRemoval(full) : { text: full, person: false };
+  const unasked = intent ? dropUnaskedRemoval(implicit.text) : { text: full, protect: [], keep: [] };
   const removalWords = (t: string) => t.split(/[^a-z0-9]+/).filter((w) => DELETE_WORDS.has(w) || VOID_WORDS.has(w)).length;
   const negatedRemoval = unasked.protect.length > 0 && removalWords(unasked.text) < removalWords(implicit.text);
   full = unasked.text;
   // The cancel/void rewrite reads what the negation analysis left: a negated "cancel" is gone (H4).
-  if (lexicon.phrases.includes(VOID_REWRITE)) phrase(VOID_REWRITE);
+  if (intent && lexicon.phrases.includes(VOID_REWRITE)) phrase(VOID_REWRITE);
   personObject ||= implicit.person;
   const cleaned = full
     .replace(/(\d)\s*€/g, "$1 euros")
@@ -1489,7 +1511,7 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
   const terms0 = windowIdx
     .filter((i) => !scan.consumed.has(i))
     // An elided article is not part of its noun (ca/fr/it: "l'observacio", "d'entree", "dell'ordine").
-    .map((i) => tokens[i]!.replace(/^(?:l|d|n|s|qu|dell|all|nell|sull)'(?=[a-z])/, ""))
+    .map((i) => (intent ? tokens[i]!.replace(/^(?:l|d|n|s|qu|dell|all|nell|sull)'(?=[a-z])/, "") : tokens[i]!))
     .filter((t) => !(dropMarkers && (MODEL_MARKERS.has(t) || NUMBER_PREFIX.has(t))))
     .filter((t) => !YEAR.test(t) || !yearSeen);
   const content = terms0.filter((t) => t.length >= 2 && !STOPWORDS.has(t));
@@ -1507,17 +1529,16 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
   let headWord = firstContent(clauses[0] ?? "");
   let headClause: Set<string> | undefined;
   if (!verbHead(headWord)) {
-    // Only reads, ordinary writes and charging/refund/reject acts move to a later clause ("Acme hasn't paid yet, apply a
-    // late fee", #385 review round 2 class e): a removing or regulatory verb (submit, close, run) must LEAD the query.
-    const laterVerb = (w: string | undefined) => w !== undefined && families.some((f) => f.verb !== false && f.words.includes(w)
-      && (f.kind !== "act" || f.primary.every((v) => LATER_ACTS.has(v))));
+    // Only reads and ordinary writes move to a later clause: a removing or regulatory verb (submit, close, run) must
+    // LEAD the query.
+    const laterVerb = (w: string | undefined) => w !== undefined && families.some((f) => f.verb !== false && f.words.includes(w) && f.kind !== "act");
     const at = clauses.findIndex((c, i) => i > 0 && laterVerb(firstContent(c)));
     if (at > 0) { headWord = firstContent(clauses[at]!); headClause = new Set(wordsOf(clauses[at]!)); }
   }
-  if (!verbHead(headWord)) {
+  if (intent && !verbHead(headWord)) {
     // Unpunctuated chat (#385 review round 3): "el cliente ... todavia no nos ha pagado aplicale el recargo", "do not
-    // remove expense EXP-310 just change the total". The first later word that a read, an ordinary write or a charging
-    // act names heads the query (the same verbs a later clause may be headed by; never a removing or regulatory one).
+    // remove expense EXP-310 just change the total". The first later word that a read, an ordinary write or a
+    // LATER_ACTS verb names heads the query, never a removing or regulatory one.
     const ws = wordsOf(cleaned.slice(0, TEXT_WINDOW + 1));
     const laterVerb = (w: string) => families.some((f) => f.verb !== false && f.words.includes(w) && (f.kind !== "act" || f.primary.every((v) => LATER_ACTS.has(v))));
     // An imperative has no subject or subordinator right before it ("before I ADD the customer" is not a request), and
@@ -1561,18 +1582,12 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
   const bareNoun = defaultRead && content.length > 0 && content.every(knownNoun);
   const grantsAccess = ACCESS_GRANT.test(folded) && !isQuestion;
 
-  // ponytail: English "X's Y" plus a closed list of Swedish genitives; other genitives read X as the object.
-  const possessors = new Set([
-    ...[...folded.matchAll(/\b(?!(?:it|he|she|that|what|there|here|who|how|where|let|this)\b)([a-z0-9]+)['\u2019]s [a-z]/g)].map((m) => m[1]!),
-    ...(folded.match(/\bkundens\b/g) ?? []),
-  ]);
+  // ponytail: only the English "X's Y"; other genitives read X as the object.
+  const possessors = new Set([...folded.matchAll(/\b(?!(?:it|he|she|that|what|there|here|who|how|where|let|this)\b)([a-z0-9]+)['\u2019]s [a-z]/g)].map((m) => m[1]!));
   // A noun right after a genitive preposition names the owner ("la factura del cliente", "the invoice of the client").
   const genitive = new Set([...cleaned.matchAll(GENITIVE)].map((m) => m[1]!));
-  const excluded = new Set([...cleaned.matchAll(EXCLUDED_AFTER), ...cleaned.matchAll(EXCLUDED_BEFORE)].map((m) => m[1]!));
-  const removalAt = normalised.findIndex(isRemovalWord);
-  if (removalAt >= 0) for (const m of cleaned.matchAll(NEXT_CLAUSE)) if (m.index > cleaned.indexOf(words[removalAt]!)) excluded.add(m[1]!);
-  const coordinated = new Set([...cleaned.matchAll(COORDINATED)].map((m) => m[1]!).filter((w) => !excluded.has(w)));
-  const coordinatedObjects: string[][] = [];
+  const strict = intent ? strictRemovals(typed, raw.includes("?")) : undefined;
+  const removalAt = intent ? normalised.findIndex(isRemovalWord) : -1;
   const removalObjects: string[][] = [];
   const genitiveObjects: string[][] = [];
   // "borralo ahora mismo", "eliminala", "esborra-la", "elimina-o", "delete it": the clitic is the object, so the words
@@ -1585,19 +1600,14 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
     && (/^ *(?:[^\w ]|rectificativa$|$)/.test(cleaned.slice(den.index + den[0].length)) || [STOPWORDS, CONJUNCTIONS, SUBORDINATE, ADVERBS, INTENSIFIERS, PREPOSITIONS].some((set) => set.has(next))));
   // EN noun-noun compounds in a removal (#385 F5): after an English determiner, every lexicon noun before the last
   // one of the run only modifies it ("delete the old client invoice" removes the invoice, "the client note" the note).
-  // A noun that heads a run elsewhere ("the vendor never sent the expense receipt, delete THE EXPENSE") is no modifier.
   const modifiers = new Set<string>();
   if (removalAt >= 0) {
-    const heads = new Set<string>();
     for (let i = 0; i < tokens.length; i++) {
       if (!/^(?:the|an?|my|our|your|their|his|her|its|this)$/.test(tokens[i]!)) continue;
       const run: string[] = [];
       for (let j = i + 1; j < tokens.length && !STOPWORDS.has(tokens[j]!) && !PARTICLES.has(tokens[j]!) && !familyWords.has(declitic(tokens[j]!, familyWords)); j++) run.push(tokens[j]!);
-      const domain = run.filter((w) => isDomainWord(w) && (w !== "draft" || run.length === 1)); // "the quote DRAFT": the quote
-      domain.slice(0, -1).forEach((w) => modifiers.add(w));
-      if (domain.length > 0) heads.add(domain[domain.length - 1]!);
+      run.filter(isDomainWord).slice(0, -1).forEach((w) => modifiers.add(w));
     }
-    heads.forEach((w) => modifiers.delete(w));
   }
   // The removal's own object: its first object word that is not a modifier ("the OLDER quotes", "las DEMAS facturas").
   let removedHead: string[] = [];
@@ -1616,8 +1626,8 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
     const es = t.replace(/(al|or|on|en|ar)es$/, "$1");
     const bare = t.replace(/es$/, "");
     // A definite form after a genitive preposition is an owner ("des Kunden" is German, "for kunden" a possessor).
-    const native = lookup(LEXICON, s, t, es, bare, ...(genitive.has(t) ? [] : svIndefinite(t)));
-    const translated = [...native, ...(native.length === 0 ? lookup(FOREIGN_LEXICON, s, t) : []), ...lookup(lexicon.synonyms, s, t, es, bare)];
+    const native = lookup(LEXICON, ...[s, t, es, bare].filter(known), ...(genitive.has(t) || !intent ? [] : svIndefinite(t)));
+    const translated = [...native, ...(native.length === 0 && intent ? lookup(FOREIGN_LEXICON, s, t) : []), ...lookup(lexicon.synonyms, ...[s, t, es, bare].filter(known))];
     for (const en of translated) { nouns.add(singular(en)); if (!terms.includes(en)) terms.push(en); }
     // The object is the first noun of the clause that holds the command ("..., change that expense" acts on the expense).
     // A possessor is not the object: "the client's invoice" and "kundens faktura" act on the invoice.
@@ -1626,10 +1636,9 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
     if (!possessors.has(t) && !modifiers.has(t) && (headClause === undefined || headClause.has(t))) {
       if (firstObject.length === 0) firstObject = [s, ...translated.map(singular)];
       else if (!genitive.has(t)) laterObjects.push([s, ...translated.map(singular)]);
-      if (coordinated.has(t)) coordinatedObjects.push([s, ...translated.map(singular)]);
     }
     if (removalAt >= 0 && objectEnd >= 0 && words.indexOf(t) > objectEnd) described ||= [s, ...translated].some((x) => OBJECT_NOUNS.has(x));
-    else if (removalAt >= 0 && words.lastIndexOf(t) > removalAt && !possessors.has(t) && !modifiers.has(t) && !genitive.has(t) && !excluded.has(t)) {
+    else if (removalAt >= 0 && words.lastIndexOf(t) > removalAt && !possessors.has(t) && !modifiers.has(t) && !genitive.has(t)) {
       removalObjects.push([s, ...translated.map(singular)]);
       if (removedHead.length === 0 && !NOUN_MODIFIERS.has(t)) removedHead = [s, ...translated.map(singular)];
     }
@@ -1641,32 +1650,29 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
     const native = lookup(LEXICON, s, t, t.replace(/(al|or|on|en|ar)es$/, "$1"), t.replace(/es$/, ""), ...svIndefinite(t));
     return [s, ...[...native, ...(native.length === 0 ? lookup(FOREIGN_LEXICON, s, t) : []), ...lookup(lexicon.synonyms, s, t)].map(singular)];
   };
-  // The antecedent of a clitic or "it" (review round 5, H-1): the one OBJECT_NOUNS noun before the verb that is not a
-  // possessor, a compound modifier, excluded or protected, nor the complement of another noun, known or not ("the quote FOR
-  // this client", "the late fee ON THE INVOICE"; a party's complement is, "the client OF THE INVOICE"), nor of another gender or number than the clitic ("el cliente
-  // no firmo la factura, borraLO"). Of a party and one record, the party right before a negator is the one that did not
-  // act ("el proveedor NO mando el gasto, borralo"), not the antecedent. When several, or none, remain, it is vague.
+  // What a clitic or "it" may point at (review round 5, H-1): the one OBJECT_NOUNS noun before the verb that is neither
+  // the complement of another noun ("the quote FOR this client"; a party's complement is, "the client OF THE INVOICE")
+  // nor of another gender or number than the clitic. Of a party and one record, the party right before a negator did not
+  // act ("el proveedor NO mando el gasto, borralo"). When several, or none, remain, it is vague. This only decides which
+  // removing tools are held back; what may RISE is strictRemovals' business.
   const antecedents = new Map<string, string[]>();
   let named = false;
   if (cliticRemoval) {
-    let of = "", prev = "", actor = "", head = true, form: string | undefined; // head: the next unknown word may be the head noun
+    let of = "", prev = "", actor = "", form: string | undefined;
     for (const [i, w] of words.slice(0, removalAt).entries()) {
       if (COMPLEMENT.test(w) || (/^(?:no|i)$/.test(w) && translate(words[i + 1]!).some((x) => OBJECT_NOUNS.has(x))) || (w === "su" && DETERMINERS.has(words[i + 1]!))) { of = prev || "?"; prev = ""; if (of === "?") form = AGREEMENT[w]; continue; }
       if (NEGATORS.has(w) && PARTIES.has(prev) && !isDomainWord(words[i + 1]!)) actor = prev;
       if (/\d|^wrong$/.test(w) || NOUN_MODIFIERS.has(w) || AUXILIARIES.has(w)) continue;
-      if (DETERMINERS.has(w) || AGREEMENT[w] !== undefined) { if (of === "" || of === "?") form = AGREEMENT[w]; prev = ""; head = true; continue; }
-      let noun = /^(?:reminder|recordatorio)$/.test(w) || familyWords.has(declitic(w, familyWords)) || possessors.has(w) || modifiers.has(w) ? undefined : translate(w).find((x) => OBJECT_NOUNS.has(x) || x === "draft");
+      if (DETERMINERS.has(w) || AGREEMENT[w] !== undefined) { if (of === "" || of === "?") form = AGREEMENT[w]; prev = ""; continue; }
+      const noun = /^(?:reminder|recordatorio)$/.test(w) || familyWords.has(declitic(w, familyWords)) ? undefined : translate(w).find((x) => OBJECT_NOUNS.has(x) || x === "draft");
       if (noun !== undefined) {
         named = true;
         const complement = of !== "" && of !== "?" && !PARTIES.has(of);
         const agrees = form === undefined || AGREEMENT[clitic ?? ""] === undefined || form === AGREEMENT[clitic!];
-        if (!complement && agrees && !excluded.has(w) && !unasked.protect.includes(w)) antecedents.set(noun, translate(w));
-        if (complement && of === "note" && !PARTIES.has(noun)) antecedents.delete(of); // "the comment on the invoice" is no client note
-        if (complement) noun = of; // "the note for the client ABOUT the quote": still the note's complement
+        if (!complement && agrees) antecedents.set(noun, translate(w));
         form = undefined;
       }
-      head &&= noun === undefined && !STOPWORDS.has(w) && !PRONOUNS.has(w) && !NEGATORS.has(w) && !w.endsWith("ed");
-      prev = noun ?? (isDomainWord(w) || head ? w : of);
+      prev = noun ?? (isDomainWord(w) ? w : of);
       of = "";
     }
     if ([...antecedents.keys()].some((n) => n !== "draft" && !PARTIES.has(n))) antecedents.delete("draft"); // "el borrador del presupuesto"
@@ -1678,14 +1684,11 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
   const nameless = described ? !names((w) => OBJECT_NOUNS.has(w)) : !personObject && !names(isDomainWord)
     && (den !== null || (isDomainWord(words[removalAt - 1] ?? "") && cleaned.includes(`${words[removalAt - 1]} ${words[removalAt]}`)));
   // A keep phrase never protects the object a removal itself names (M3d: "keep the latest quote and delete the older quotes").
-  const protectedObjects = unasked.protect.filter((w) => !(unasked.keep.includes(w) && translate(w).some((x) => removedHead.includes(x)))).concat([...excluded]).map(translate);
+  const protectedObjects = unasked.protect.filter((w) => !(unasked.keep.includes(w) && translate(w).some((x) => removedHead.includes(x)))).map(translate);
 
   if (personObject && terms.length === searchTerms.length) {
     for (const en of ["member", "team"]) { nouns.add(en); terms.push(en); }
   }
-  // A person removed by an idiom ("let Pedro go", "despide a Laura") is a team member: that is what is removed, before
-  // any later word ("saca a Ana del equipo AHORA mismo": "ahora" is also a name token of run_recurring_now).
-  if (personObject) removalObjects.unshift(["member", "team"]);
   const regimeWords = [...new Set(tokens.filter((w) => REGIMES[w] !== undefined))];
 
   return {
@@ -1714,16 +1717,15 @@ export function parseQuery(raw: string, lexicon: UserLexicon = USER_LEXICON): Pa
     correction: hit.some((f) => f.corrects) && !normalised.some((w) => DELETE_WORDS.has(w)) && CORRECTION_EVIDENCE.test(folded),
     voiding: hit.some((f) => f.corrects) && normalised.some((w) => VOID_WORDS.has(w)) && !normalised.some((w) => DELETE_WORDS.has(w)) && !CORRECTION_EVIDENCE.test(folded),
     headDestructive: unlockHead && headFamily!.kind === "act",
-    removal: removalAt >= 0,
-    explicitRemoval: normalised.some((w) => DELETE_WORDS.has(w) || VOID_WORDS.has(w) || DELETE_WORDS.has(declitic(w, familyWords)) || VOID_WORDS.has(declitic(w, familyWords))),
+    removal: removalAt >= 0 && strict?.part !== true,
     laterObjects,
-    coordinatedObjects: cliticRemoval ? [] : coordinatedObjects,
-    vagueRemoval: vagueRemoval || (cliticRemoval ? (named || excluded.size > 0) && antecedents.size !== 1 : nameless),
+    vagueRemoval: vagueRemoval || (cliticRemoval ? named && antecedents.size !== 1 : nameless),
     removalObjects: cliticRemoval ? [...antecedents.values()] : removalObjects,
     genitiveObjects,
     protectedObjects,
+    asked: strict?.asked,
+    unsure: strict?.unsure,
     negatedRemoval,
-    cliticRemoval,
     modifiers: [...modifiers],
     // N6: a question, a read or a bare noun phrase about a role ("¿quién es admin?", "list the roles", "editor de
     // facturas") is not a request for one.
@@ -1779,8 +1781,7 @@ function lexicalScore(item: IndexedTool, terms: readonly string[]): number {
  * text contains, and no lexicon knows, is read as the one word of the catalogue's text (its ES/EN descriptions) at one
  * edit (insertion, deletion, substitution or swap of two neighbours) when there is exactly one such word; that word is
  * added as a term and, when it is a lexicon noun, as a noun with its translations. Only when another term of the query
- * matches a tool: a lone typo ("invoce") keeps the zero-hit path and its suggestions. Never a verb (COLLOQUIAL
- * lists two misspelt ones).
+ * matches a tool: a lone typo ("invoce") keeps the zero-hit path and its suggestions. Never a verb.
  */
 const typoCache = new WeakMap<readonly IndexedTool[], { words: ReadonlySet<string>; text: string }>();
 function oneEdit(a: string, b: string): boolean {
@@ -1835,7 +1836,9 @@ export function searchIndex<T extends DiscoverableTool>(
   group?: string,
 ): SearchOutcome<T> {
   const scope = index.filter((it) => !group || it.tool.group === group);
-  query = withTypos(index, query);
+  // The query without the intent layer ranks as main did (#385): that order bounds the removing tools (ENVELOPE, below).
+  const intent = query.scored !== undefined;
+  if (intent) query = withTypos(index, query);
   const idSet = new Set(query.ids);
   const nouns = new Set(query.nouns);
   // A tax regime we have no tool for: the national fiscal tools (VAT models, e-invoice, ...) are not its neighbours.
@@ -1911,23 +1914,13 @@ export function searchIndex<T extends DiscoverableTool>(
   const free = (c: readonly string[]) => isDomain(c) && !c.some((o) => protectedNouns.has(o));
   let object: readonly string[] = query.object;
   if (!free(object)) object = query.laterObjects?.find(free) ?? object;
-  // A noun some tool is literally about is that object, not its translation (#385): "cancel the purchase order"
-  // acts on the purchase order, although "purchase" also reads as an expense.
-  const literal = (c: readonly string[]) => (c.length > 1 && scope.some((it) => it.subject.includes(c[0]!)) ? [c[0]!] : c);
-  object = literal(object);
   const objectIsDomain = isDomain(object);
-  // Two objects joined by a conjunction ("apaga a fatura e o cliente", pt-012) are both acted on.
-  if (objectIsDomain) object = [...object, ...(query.coordinatedObjects ?? []).filter(isDomain).flat()];
   const aboutObject = (item: IndexedTool<T>) => !query.headDestructive || !objectIsDomain || item.subject.some((s) => object.includes(s));
-  // What a removal removes: the first domain noun after the removal verb ("fix the invoice and delete the client"), plus
-  // the nouns coordinated with it; else the object; else the owner after the genitive ("anula o rascunho DA FATURA"), not
-  // one with removable sub-records ("el comentario de la ficha del cliente"). A draft with no owner is an invoice's.
-  const subRecords = (c: readonly string[]) => scope.some((it) => it.removing === true && it.subject.length > 1 && c.includes(it.subject[0]!));
-  const owner = query.genitiveObjects?.find((c) => free(c) && !subRecords(c));
-  const draft = query.explicitRemoval === true && owner === undefined && free(["invoice"]) && query.removalObjects?.some((c) => c.includes("draft"));
-  const removed = query.removalObjects?.find((c) => free(c) && c.some(isDomainWord)) ?? query.removalObjects?.find(free) ?? (draft ? ["invoice"] : undefined);
-  let target = removed ? [...literal(removed), ...(query.coordinatedObjects ?? []).filter(isDomain).flat()] : object;
-  if (!isDomain(target)) target = literal(owner ?? target);
+  // What a removal removes: the first domain noun after the removal verb ("fix the invoice and delete the client"), else
+  // the object. A draft with no owner is an invoice's.
+  const draft = free(["invoice"]) && query.removalObjects?.some((c) => c.includes("draft"));
+  const removed = query.removalObjects?.find(free) ?? (draft ? ["invoice"] : undefined);
+  const target = removed ? [...removed] : object;
   // A removing tool about protected nouns only, whoever owns them ("borra el cliente pero no borres EL CONTACTO").
   const protectedTool = (item: IndexedTool<T>) => item.subject.length > 0 && item.subject.every((s, i) => protectedNouns.has(s) || (PARTIES.has(s) && i < item.subject.length - 1));
   const unlocked = (item: IndexedTool<T>) =>
@@ -1948,6 +1941,14 @@ export function searchIndex<T extends DiscoverableTool>(
     && ((item.verb !== undefined && (query.primary.includes(item.verb) || query.headPrimary.includes(item.verb)))
       || item.nameTokens.some((t) => ACCESS_TOKENS.has(t) && nouns.has(t))
       || (query.grantsAccess === true && item.verb === "invite"));
+  // STRICT evidence (strictRemovals) names the tool's last noun and, unless it is a party or the team, its other nouns
+  // ("recurring"); of two such tools the one with more nouns named wins.
+  const strict = new Set((query.removal && !query.correction ? query.asked ?? [] : []).flatMap((a) => {
+    const named = (it: IndexedTool<T>) => it.subject.filter((x) => a.phrase.includes(x)).length;
+    const own = scope.filter((it) => removing(it) && !(query.compoundNote && it.subject.includes("note"))
+      && a.head.includes(it.subject[it.subject.length - 1]!) && it.subject.every((x) => a.phrase.includes(x) || PARTIES.has(x) || x === "team"));
+    return own.filter((it) => named(it) === Math.max(...own.map(named)));
+  }));
   const held = (item: IndexedTool<T>) => restricted(item) && !asked(item);
   // Move `out` right behind the third match that is not in it (or to the end), keeping both orders. With fewer than
   // three other matches an `out` tool would still sit in the top 3: read-only fillers go in front of it (below); only
@@ -1961,9 +1962,7 @@ export function searchIndex<T extends DiscoverableTool>(
     if (moved.length > 0) kept = [...kept.slice(0, cut + 1).filter((e) => !out(e.item)), ...moved, ...kept.slice(cut + 1)];
     const others = kept.filter((e) => !out(e.item)).length;
     if (others >= minOthers || others === kept.length) return;
-    // Too few other matches: an `out` tool would still sit in the top `minOthers`. Instead of withholding it (the list
-    // would be shorter than the score order's), read-only tools of its group (sharing a name token first) fill the
-    // places in front of it, score 0 (then read-only tools of other groups). With nothing to fill, it is withheld.
+    // Read-only tools of its group (sharing a name token first), then of other groups, fill the places in front, score 0.
     const firstOut = kept.find((e) => out(e.item))!.item;
     const inKept = new Set(kept.map((e) => e.item));
     const near = (it: IndexedTool<T>) => (it.tool.group === firstOut.tool.group ? 0 : 2) + (it.subject.some((t) => firstOut.subject.includes(t)) ? 0 : 1);
@@ -1976,18 +1975,18 @@ export function searchIndex<T extends DiscoverableTool>(
     const at = kept.findIndex((e) => out(e.item));
     kept = [...kept.slice(0, at), ...fill, ...kept.slice(at)];
   };
-  // No removal asked (#385 S1): a held tool never ranks in the top 3. Held tools found there move right behind the third
-  // other match, so they are #4 and #5 (N3); those already below it keep their score position. With fewer than three
-  // other matches, read-only fillers go in front of them (behindThird), and they are withheld only when nothing fills.
-  // One exception: a query that is ONLY a noun phrase (bareNoun: "facture", "kunden", "gamla offerter") lists them after
-  // every other match (#385 F7). Rectifying is not removing (#331 UP-04): a correction intent ("anular o corregir una
-  // factura con error") is held the same way.
-  if ((!query.removal || query.correction) && !query.diagnostic && query.terms.length > 0) {
+  // No removal asked (#385 S1), or a correction ("anular o corregir una factura", #331 UP-04): the held tools found in the
+  // top 3 move right behind the third other match, so they are #4 and #5 (N3); those below keep their position. A query
+  // that is ONLY a noun phrase (bareNoun: "facture", "gamla offerter") lists them after every other match (#385 F7).
+  // Without intent: main's own order, which only set apart a correction and a possessor's tools.
+  if (!intent && !query.diagnostic) {
+    const off = (item: IndexedTool<T>) => removing(item) && (query.correction === true || (query.headDestructive === true && objectIsDomain && !aboutObject(item)));
+    const last = query.correction ? kept.length - 1 : kept.map((e) => removing(e.item) && !off(e.item)).lastIndexOf(true);
+    kept = [...kept.slice(0, last + 1).filter((e) => !off(e.item)), ...kept.slice(0, last + 1).filter((e) => off(e.item)), ...kept.slice(last + 1)];
+  } else if ((!query.removal || query.correction) && !query.unsure && !query.diagnostic && query.terms.length > 0) {
     behindThird(held, -1, query.bareNoun === true);
-    // A negated removal (#385 review round 3, N3): the removing tool of the protected object is held, not lost. Its
-    // verb was dropped, so it may score below #5 ("radera inte fakturan, rätta den"); then it is listed at #5. Of the
-    // protected tools, the one whose subject names the most protected nouns is that object's (review round 4, L2:
-    // "don't delete the recurring invoice": delete_recurring_invoice, not delete_invoice).
+    // A negated removal (#385 review round 3, N3): the removing tool of the protected object (the one whose subject names
+    // the most protected nouns) is held, not lost: when it scores below #5 it is listed at #5.
     let at = -1;
     if (query.negatedRemoval === true) {
       kept.forEach((e, i) => { if (held(e.item) && protectedTool(e.item) && (at < 0 || e.item.subject.length > kept[at]!.item.subject.length)) at = i; });
@@ -1995,17 +1994,13 @@ export function searchIndex<T extends DiscoverableTool>(
     if (at > 4) kept = [...kept.slice(0, 4), kept[at]!, ...kept.slice(4, at), ...kept.slice(at + 1)];
   }
   // A removal acts on the object it names (#385 F4): the object's OWN removing tools are those about the target whose
-  // whole subject the query names ("delete the client": delete_client, not delete_client_note, whose subject names a noun
-  // the query does not). A team is its members (remove_team_member for "echa a Pedro del equipo"). When no removing tool
-  // names the whole subject, one whose last subject token (its head noun) is the target is its own ("quita el dominio":
-  // frihet_portal_domain_remove), and so is the only removing tool about the target ("remove the 2 hours I logged":
-  // delete_time_entry). Every other removing tool ranks behind the last own tool and behind the third other match: never
-  // in the top 3. An own tool is promoted into the top 3 only when the removal leads (no other verb heads the query) and
-  // acts on its own noun.
+  // whole subject the query names ("delete the client": delete_client, not delete_client_note). A team is its members.
+  // When no tool's whole subject is named, its own is the one whose head noun is the target ("quita el dominio":
+  // frihet_portal_domain_remove) or the only one about it ("remove the 2 hours I logged": delete_time_entry). Every
+  // other removing tool ranks behind the last own tool and behind the third other match: never in the top 3.
   // ponytail: one target per query; "borra la factura del cliente y el presupuesto de Acme" keeps only the first
   // clause's possessor rule. Upgrade to one target per clause if that ever matters.
-  let promote: ((item: IndexedTool<T>) => boolean) | undefined;
-  if ((query.headDestructive || query.removal) && isDomain(target) && !query.diagnostic) {
+  if (intent && (query.headDestructive || query.removal) && isDomain(target) && !query.diagnostic) {
     const named = new Set([...nouns, ...target, ...query.covers]);
     if (named.has("team") || named.has("member")) { named.add("team"); named.add("member"); }
     // A credit, debit or delivery note is not a client note (N5): no tool removes it, so no note tool is its own.
@@ -2013,33 +2008,18 @@ export function searchIndex<T extends DiscoverableTool>(
       && !(query.compoundNote === true && item.subject.includes("note"));
     const whole = (item: IndexedTool<T>) => about(item) && item.subject.every((s) => named.has(s));
     const anyWhole = kept.some((e) => whole(e.item));
-    // Else the one whose head noun is the target, or the only one about it ("remove the 2 hours I logged": time).
     const aboutTools = new Set(kept.filter((e) => about(e.item)).map((e) => e.item));
     const own = (item: IndexedTool<T>) => (anyWhole ? whole(item) : about(item) && (target.includes(item.subject[item.subject.length - 1]!) || aboutTools.size === 1));
     const lastOwn = kept.map((e) => own(e.item)).lastIndexOf(true);
     const off = (item: IndexedTool<T>) => held(item) && (!own(item) || protectedTool(item));
-    // No own removing tool matched ("anula el pedido de compra": no tool cancels a purchase order): behind every match.
-    behindThird(off, lastOwn, lastOwn < 0);
-    // An explicit removal verb on a named object (#385 review round 3): the object's own removing tool is among the
-    // first three answers, whatever other words of the query score ("quita la anotacion ... sobre el impago"). Applied
-    // after the read-first reorder below, which would push it back to #4.
-    // Not when another verb heads the query ("don't create a reason to delete the client": create leads, review round 4).
-    // Nor when the removal verb's own object names no tool and the target fell back to another noun ("il cliente non ha
-    // mai risposto, elimina il preventivo": the client is not what is removed).
-    const removalLeads = (query.headPrimary.length === 0 || query.mode === "read" || query.headPrimary.some((v) => REMOVING_VERBS.has(v)))
-      && (removed !== undefined || (query.removalObjects?.length ?? 0) === 0);
-    if (query.explicitRemoval === true && !query.correction && !query.voiding && removalLeads) promote = (item) => own(item) && !off(item);
-  } else if (query.removal && !query.diagnostic && query.terms.length > 0 && !query.primary.includes("void")) {
-    // A removal whose target names no tool (#385 review round 3: "elimina'l del cataleg", "esborra l'observacio ... no
-    // eliminis el client"): a removing tool about none of its nouns, or about a protected noun, is not its object; nor,
-    // when some removing tool's whole subject is named, one whose subject is only partly named ("keep the customer,
-    // delete the customer's memo": delete_client_note, not delete_client_contact, review round 4). It ranks behind the
-    // third other match. Not for a voiding verb: "void the unsent draft" voids an invoice the query need not name (en-147).
-    const named = (item: IndexedTool<T>) => item.subject.length > 0 && item.subject.every((s) => nouns.has(s));
+    behindThird(off, lastOwn, lastOwn < 0); // no own tool ("anula el pedido de compra"): behind every match
+  } else if (intent && query.removal && !query.diagnostic && query.terms.length > 0 && !query.primary.includes("void")) {
+    // A removal whose target names no tool ("elimina'l del cataleg"): a removing tool about none of its nouns, or about a
+    // protected noun, ranks behind the third other match. Not for a voiding verb: "void the unsent draft" voids an
+    // invoice the query need not name (en-147).
     const owns = (s: string) => query.genitiveObjects?.some((c) => c.includes(s)) === true; // "el interlocutor DEL CLIENTE"
-    const someNamed = kept.some(({ item }) => held(item) && !protectedTool(item) && named(item));
     behindThird((item) => held(item) && !query.terms.includes(item.name)
-      && (protectedTool(item) || !item.subject.some((s) => nouns.has(s) && !(protectedNouns.has(s) && !owns(s))) || (someNamed && !named(item))));
+      && (protectedTool(item) || !item.subject.some((s) => nouns.has(s) && !(protectedNouns.has(s) && !owns(s)))));
   }
   // (Diagnostic listings of undeployed tools are not executable, so there is nothing to protect.)
   if (!query.diagnostic && query.terms.length > 0 && kept.length > 0 && !safe(kept[0]!.item)) {
@@ -2053,13 +2033,11 @@ export function searchIndex<T extends DiscoverableTool>(
     }
   }
 
-  const best = promote ? kept.findIndex((e) => promote!(e.item)) : -1;
+  const best = kept.findIndex((e) => strict.has(e.item));
   if (best > 2) kept = [...kept.slice(0, 2), kept[best]!, ...kept.slice(2, best), ...kept.slice(best + 1)];
   // A removal that names nothing ("get rid of that") never offers a removing tool: which record is unknown.
   // They stay behind five other matches (filled from their group when needed), so the list is not shortened.
   if (query.vagueRemoval && !query.diagnostic) behindThird(restricted, -1, true, 5);
-  const keptSet = new Set(kept.map((e) => e.item));
-  const withheldMutating = visible.filter((e) => !keptSet.has(e.item)).length;
   if (query.voiding && !query.vagueRemoval && !query.diagnostic && kept.length > 2) {
     // The cancellation of the voided object: the first noun when it is one (\"cancela la factura del cliente\"
     // is the invoice, never the client), else any noun the query names (\"anula la última factura\").
@@ -2069,6 +2047,27 @@ export function searchIndex<T extends DiscoverableTool>(
     const cancelAt = byObject >= 0 ? byObject : removerAbout((s) => nouns.has(s));
     if (cancelAt > 1) kept = [kept[0]!, kept[cancelAt]!, ...kept.slice(1, cancelAt), ...kept.slice(cancelAt + 1)];
   }
+  // ENVELOPE (#394 review round 8): a removing tool in the top 3 without STRICT evidence goes back to the rank the query
+  // has without the intent layer, or stays lower; removing tools behind it are bounded the same way.
+  // ponytail: strict evidence is a closed grammar (strictRemovals); a request it cannot read gets main's rank, no better.
+  if (intent && !query.diagnostic) {
+    const base = searchIndex(index, query.scored!, group).hits.map((e) => e.item.name);
+    let floor = -1;
+    const low = new Map<IndexedTool<T>, number>();
+    kept.forEach((e, i) => {
+      if (!removing(e.item) || strict.has(e.item) || (i > 2 && floor < 0)) return;
+      const at = base.indexOf(e.item.name);
+      floor = Math.max(i, at < 0 ? kept.length : at);
+      low.set(e.item, floor);
+    });
+    const moved = kept.filter((e) => low.has(e.item));
+    kept = kept.filter((e) => !low.has(e.item));
+    for (const e of moved) kept.splice(low.get(e.item)!, 0, e);
+    // Nor does a privilege tool nobody asked for take the place a bounded tool leaves ("despide a Laura").
+    behindThird((it) => (low.get(it) ?? 0) > 2 || (low.size > 0 && held(it) && !removing(it)));
+  }
+  const keptSet = new Set(kept.map((e) => e.item));
+  const withheldMutating = visible.filter((e) => !keptSet.has(e.item)).length;
   const actedOn = kept.some(({ item }) => !item.tool.readOnly && unlocked(item));
   const unmetAction = query.mode === "act" && !actedOn
     ? kept.filter(({ item }) => !item.tool.readOnly && item.verb !== undefined && query.headPrimary.includes(item.verb)).slice(0, 3).map(({ item }) => item.tool.name)
