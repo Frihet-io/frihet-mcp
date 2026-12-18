@@ -18,8 +18,13 @@
       "method": "POST",
       "path": "/v1/deposits/{depositId}/apply",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -42,12 +47,16 @@
           "invoiceId",
           "invoiceNumber"
         ],
-        "mandatory": [
-          "body",
-          "body amount",
-          "body invoiceId",
-          "body invoiceNumber",
+        "mandatoryParams": [
           "path depositId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "amount",
+            "invoiceId",
+            "invoiceNumber"
+          ]
         ]
       }
     },
@@ -56,8 +65,13 @@
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/late-fee",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -78,8 +92,12 @@
           "amount",
           "daysOverdue"
         ],
-        "mandatory": [
+        "mandatoryParams": [
           "path invoiceId"
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -88,8 +106,13 @@
       "method": "POST",
       "path": "/v1/expenses/{expenseId}/attachments",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -116,9 +139,12 @@
           "size",
           "sizeBytes"
         ],
-        "mandatory": [
-          "body",
+        "mandatoryParams": [
           "path expenseId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -127,8 +153,13 @@
       "method": "POST",
       "path": "/v1/{resource}/batch",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -146,9 +177,12 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
-          "body",
+        "mandatoryParams": [
           "path resource"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -157,8 +191,13 @@
       "method": "PATCH",
       "path": "/v1/banking/transactions/{transactionId}/categorize",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -178,10 +217,14 @@
           "category",
           "notes"
         ],
-        "mandatory": [
-          "body",
-          "body category",
+        "mandatoryParams": [
           "path transactionId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "category"
+          ]
         ]
       }
     },
@@ -190,9 +233,23 @@
       "method": "POST",
       "path": "/v1/pos/cash-sessions/{id}/close",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth(pos:*)",
-        "ApiKeyAuth(pos:write)"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": [
+              "pos:*"
+            ]
+          }
+        ],
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": [
+              "pos:write"
+            ]
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -214,11 +271,15 @@
           "declaredCashCents",
           "notes"
         ],
-        "mandatory": [
-          "body",
-          "body declaredCardCents",
-          "body declaredCashCents",
+        "mandatoryParams": [
           "path id"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "declaredCardCents",
+            "declaredCashCents"
+          ]
         ]
       }
     },
@@ -227,8 +288,13 @@
       "method": "POST",
       "path": "/v1/quotes/{quoteId}/convert",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -251,8 +317,12 @@
           "Idempotency-Key"
         ],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path quoteId"
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -261,8 +331,13 @@
       "method": "POST",
       "path": "/v1/banking/transactions",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -287,12 +362,15 @@
           "description",
           "reference"
         ],
-        "mandatory": [
-          "body",
-          "body accountId",
-          "body amount",
-          "body date",
-          "body description"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "accountId",
+            "amount",
+            "date",
+            "description"
+          ]
         ]
       }
     },
@@ -301,8 +379,13 @@
       "method": "POST",
       "path": "/v1/channels",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -321,10 +404,13 @@
           "status",
           "type"
         ],
-        "mandatory": [
-          "body",
-          "body name",
-          "body propertyId"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "name",
+            "propertyId"
+          ]
         ]
       }
     },
@@ -333,8 +419,13 @@
       "method": "POST",
       "path": "/v1/clients",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -358,9 +449,12 @@
           "phone",
           "taxId"
         ],
-        "mandatory": [
-          "body",
-          "body name"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "name"
+          ]
         ]
       }
     },
@@ -369,8 +463,13 @@
       "method": "POST",
       "path": "/v1/clients/{clientId}/activities",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -393,11 +492,15 @@
           "title",
           "type"
         ],
-        "mandatory": [
-          "body",
-          "body title",
-          "body type",
+        "mandatoryParams": [
           "path clientId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "title",
+            "type"
+          ]
         ]
       }
     },
@@ -406,8 +509,13 @@
       "method": "POST",
       "path": "/v1/clients/{clientId}/contacts",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -431,10 +539,14 @@
           "phone",
           "role"
         ],
-        "mandatory": [
-          "body",
-          "body name",
+        "mandatoryParams": [
           "path clientId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "name"
+          ]
         ]
       }
     },
@@ -443,8 +555,13 @@
       "method": "POST",
       "path": "/v1/clients/{clientId}/notes",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -464,10 +581,14 @@
         "requiredBodyFields": [
           "content"
         ],
-        "mandatory": [
-          "body",
-          "body content",
+        "mandatoryParams": [
           "path clientId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "content"
+          ]
         ]
       }
     },
@@ -476,8 +597,13 @@
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/credit-note",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -503,11 +629,15 @@
           "reason",
           "reasonDescription"
         ],
-        "mandatory": [
-          "body",
-          "body reason",
+        "mandatoryParams": [
           "header Idempotency-Key",
           "path invoiceId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "reason"
+          ]
         ]
       }
     },
@@ -516,8 +646,13 @@
       "method": "POST",
       "path": "/v1/deposits",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -541,13 +676,16 @@
           "paymentReference",
           "receivedDate"
         ],
-        "mandatory": [
-          "body",
-          "body amount",
-          "body clientId",
-          "body clientName",
-          "body description",
-          "body receivedDate"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "amount",
+            "clientId",
+            "clientName",
+            "description",
+            "receivedDate"
+          ]
         ]
       }
     },
@@ -556,8 +694,13 @@
       "method": "POST",
       "path": "/v1/expenses",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -588,10 +731,13 @@
           "taxDeductible",
           "vendor"
         ],
-        "mandatory": [
-          "body",
-          "body amount",
-          "body description"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "amount",
+            "description"
+          ]
         ]
       }
     },
@@ -600,8 +746,13 @@
       "method": "POST",
       "path": "/v1/expenses/attachments/uploads",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -623,11 +774,14 @@
           "fileName",
           "sizeBytes"
         ],
-        "mandatory": [
-          "body",
-          "body contentType",
-          "body fileName",
-          "body sizeBytes"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "contentType",
+            "fileName",
+            "sizeBytes"
+          ]
         ]
       }
     },
@@ -636,8 +790,13 @@
       "method": "POST",
       "path": "/v1/invoices",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -677,10 +836,17 @@
           "status",
           "taxRate"
         ],
-        "mandatory": [
-          "body",
-          "body items",
-          "body one of (clientId | clientName)"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "clientName",
+            "items"
+          ],
+          [
+            "clientId",
+            "items"
+          ]
         ]
       }
     },
@@ -689,9 +855,23 @@
       "method": "POST",
       "path": "/v1/pos/sales",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth(pos:*)",
-        "ApiKeyAuth(pos:write)"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": [
+              "pos:*"
+            ]
+          }
+        ],
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": [
+              "pos:write"
+            ]
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -721,13 +901,17 @@
           "terminalId",
           "tipCents"
         ],
-        "mandatory": [
-          "body",
-          "body cashSessionId",
-          "body lines",
-          "body paymentMethod",
-          "body terminalId",
+        "mandatoryParams": [
           "header Idempotency-Key"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "cashSessionId",
+            "lines",
+            "paymentMethod",
+            "terminalId"
+          ]
         ]
       }
     },
@@ -736,8 +920,13 @@
       "method": "POST",
       "path": "/v1/products",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -757,10 +946,13 @@
           "taxRate",
           "unitPrice"
         ],
-        "mandatory": [
-          "body",
-          "body name",
-          "body unitPrice"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "name",
+            "unitPrice"
+          ]
         ]
       }
     },
@@ -769,8 +961,13 @@
       "method": "POST",
       "path": "/v1/quotes",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -796,10 +993,17 @@
           "status",
           "validUntil"
         ],
-        "mandatory": [
-          "body",
-          "body items",
-          "body one of (clientId | clientName)"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "clientName",
+            "items"
+          ],
+          [
+            "clientId",
+            "items"
+          ]
         ]
       }
     },
@@ -808,8 +1012,13 @@
       "method": "POST",
       "path": "/v1/recurring/invoices",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -836,12 +1045,15 @@
           "taxRate",
           "templateName"
         ],
-        "mandatory": [
-          "body",
-          "body clientId",
-          "body frequency",
-          "body lineItems",
-          "body templateName"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "clientId",
+            "frequency",
+            "lineItems",
+            "templateName"
+          ]
         ]
       }
     },
@@ -850,8 +1062,13 @@
       "method": "POST",
       "path": "/v1/stay/reservations",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "401",
@@ -864,7 +1081,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -872,8 +1091,13 @@
       "method": "POST",
       "path": "/v1/vendors",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -894,9 +1118,12 @@
           "phone",
           "taxId"
         ],
-        "mandatory": [
-          "body",
-          "body name"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "name"
+          ]
         ]
       }
     },
@@ -905,8 +1132,13 @@
       "method": "POST",
       "path": "/v1/webhooks",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -928,11 +1160,14 @@
           "status",
           "url"
         ],
-        "mandatory": [
-          "body",
-          "body events",
-          "body name",
-          "body url"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "events",
+            "name",
+            "url"
+          ]
         ]
       }
     },
@@ -941,8 +1176,13 @@
       "method": "DELETE",
       "path": "/v1/channels/{channelId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "204",
@@ -957,9 +1197,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path channelId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -967,8 +1209,13 @@
       "method": "DELETE",
       "path": "/v1/clients/{clientId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "204",
@@ -985,9 +1232,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path clientId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -995,8 +1244,13 @@
       "method": "DELETE",
       "path": "/v1/clients/{clientId}/contacts/{contactId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "204",
@@ -1014,10 +1268,12 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path clientId",
           "path contactId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1025,8 +1281,13 @@
       "method": "DELETE",
       "path": "/v1/clients/{clientId}/notes/{noteId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "204",
@@ -1044,10 +1305,12 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path clientId",
           "path noteId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1055,8 +1318,13 @@
       "method": "DELETE",
       "path": "/v1/deposits/{depositId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "204",
@@ -1073,9 +1341,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path depositId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1083,8 +1353,13 @@
       "method": "DELETE",
       "path": "/v1/expenses/{expenseId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "204",
@@ -1102,9 +1377,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path expenseId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1112,8 +1389,13 @@
       "method": "DELETE",
       "path": "/v1/invoices/{invoiceId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1132,9 +1414,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path invoiceId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1142,8 +1426,13 @@
       "method": "DELETE",
       "path": "/v1/products/{productId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "204",
@@ -1160,9 +1449,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path productId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1170,8 +1461,13 @@
       "method": "DELETE",
       "path": "/v1/quotes/{quoteId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1189,9 +1485,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path quoteId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1199,8 +1497,13 @@
       "method": "DELETE",
       "path": "/v1/recurring/invoices/{templateId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "204",
@@ -1218,9 +1521,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path templateId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1228,8 +1533,13 @@
       "method": "DELETE",
       "path": "/v1/vendors/{vendorId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "204",
@@ -1246,9 +1556,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path vendorId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1256,8 +1568,13 @@
       "method": "DELETE",
       "path": "/v1/webhooks/{webhookId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "204",
@@ -1274,9 +1591,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path webhookId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1284,8 +1603,13 @@
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/einvoice/export",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1317,10 +1641,14 @@
           "serviceDate",
           "signed"
         ],
-        "mandatory": [
-          "body",
-          "body format",
+        "mandatoryParams": [
           "path invoiceId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "format"
+          ]
         ]
       }
     },
@@ -1329,8 +1657,13 @@
       "method": "POST",
       "path": "/v1/gestoria/aging",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1346,9 +1679,12 @@
           "bustCache",
           "workspaceIds"
         ],
-        "mandatory": [
-          "body",
-          "body workspaceIds"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "workspaceIds"
+          ]
         ]
       }
     },
@@ -1357,8 +1693,13 @@
       "method": "GET",
       "path": "/v1/banking/accounts/{accountId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1374,9 +1715,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path accountId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1384,8 +1727,13 @@
       "method": "GET",
       "path": "/v1/banking/transactions/{transactionId}/suggestions",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1403,9 +1751,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path transactionId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1413,8 +1763,13 @@
       "method": "GET",
       "path": "/v1/context",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1427,7 +1782,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1435,8 +1792,13 @@
       "method": "GET",
       "path": "/v1/clients/{clientId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1454,9 +1816,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path clientId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1464,8 +1828,13 @@
       "method": "GET",
       "path": "/v1/clients/{clientId}/activities/{activityId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1482,10 +1851,12 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path activityId",
           "path clientId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1493,8 +1864,13 @@
       "method": "GET",
       "path": "/v1/clients/{clientId}/contacts/{contactId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1511,10 +1887,12 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path clientId",
           "path contactId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1522,8 +1900,13 @@
       "method": "GET",
       "path": "/v1/clients/{clientId}/notes/{noteId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1540,10 +1923,12 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path clientId",
           "path noteId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1551,8 +1936,13 @@
       "method": "GET",
       "path": "/v1/deposits/{depositId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1570,9 +1960,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path depositId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1580,8 +1972,13 @@
       "method": "GET",
       "path": "/v1/expenses/{expenseId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1599,9 +1996,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path expenseId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1609,8 +2008,13 @@
       "method": "GET",
       "path": "/v1/invoices/{invoiceId}/face/status",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1628,9 +2032,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path invoiceId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1638,8 +2044,13 @@
       "method": "GET",
       "path": "/v1/guests/{guestId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1655,9 +2066,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path guestId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1665,8 +2078,13 @@
       "method": "GET",
       "path": "/v1/invoices/{invoiceId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1684,9 +2102,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path invoiceId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1694,8 +2114,13 @@
       "method": "GET",
       "path": "/v1/invoices/{invoiceId}/payment-link",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1711,9 +2136,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path invoiceId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1721,8 +2148,13 @@
       "method": "GET",
       "path": "/v1/invoices/{invoiceId}/pdf",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1740,9 +2172,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path invoiceId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1750,8 +2184,13 @@
       "method": "GET",
       "path": "/v1/invoices/{invoiceId}/xml",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1767,9 +2206,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path invoiceId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1777,8 +2218,13 @@
       "method": "GET",
       "path": "/v1/kitchen/tickets/{id}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1793,9 +2239,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path id"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1803,8 +2251,13 @@
       "method": "GET",
       "path": "/v1/monthly",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1820,7 +2273,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1828,8 +2283,13 @@
       "method": "GET",
       "path": "/v1/pos/sales/{id}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1844,9 +2304,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path id"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1854,8 +2316,13 @@
       "method": "GET",
       "path": "/v1/products/{productId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1873,9 +2340,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path productId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1883,8 +2352,13 @@
       "method": "GET",
       "path": "/v1/properties/{propertyId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1900,9 +2374,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path propertyId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1910,8 +2386,13 @@
       "method": "GET",
       "path": "/v1/quarterly",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1927,7 +2408,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1935,8 +2418,13 @@
       "method": "GET",
       "path": "/v1/quotes/{quoteId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1954,9 +2442,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path quoteId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1964,8 +2454,13 @@
       "method": "GET",
       "path": "/v1/quotes/{quoteId}/pdf",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -1981,9 +2476,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path quoteId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -1991,8 +2488,13 @@
       "method": "GET",
       "path": "/v1/recurring/invoices/{templateId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2009,9 +2511,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path templateId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2019,8 +2523,13 @@
       "method": "GET",
       "path": "/v1/reservations/{reservationId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2036,9 +2545,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path reservationId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2046,8 +2557,13 @@
       "method": "GET",
       "path": "/v1/stay/reservations/{id}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2062,9 +2578,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path id"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2072,8 +2590,13 @@
       "method": "GET",
       "path": "/v1/summary",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2090,7 +2613,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2098,8 +2623,13 @@
       "method": "GET",
       "path": "/v1/invoices/{invoiceId}/ticketbai/status",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2116,9 +2646,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path invoiceId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2126,8 +2658,13 @@
       "method": "GET",
       "path": "/v1/vendors/{vendorId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2145,9 +2682,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path vendorId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2155,8 +2694,13 @@
       "method": "GET",
       "path": "/v1/fiscal/verifactu/{invoiceId}/status",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2174,9 +2718,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path invoiceId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2184,8 +2730,13 @@
       "method": "GET",
       "path": "/v1/webhooks/{webhookId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2201,9 +2752,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path webhookId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2211,8 +2764,13 @@
       "method": "GET",
       "path": "/v1/search/global",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2231,9 +2789,11 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "query q"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2241,8 +2801,13 @@
       "method": "POST",
       "path": "/v1/team/members/invite",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -2262,10 +2827,13 @@
           "name",
           "role"
         ],
-        "mandatory": [
-          "body",
-          "body email",
-          "body role"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "email",
+            "role"
+          ]
         ]
       }
     },
@@ -2274,8 +2842,13 @@
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/issue",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2296,9 +2869,13 @@
           "Idempotency-Key"
         ],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "header Idempotency-Key",
           "path invoiceId"
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -2307,8 +2884,13 @@
       "method": "GET",
       "path": "/v1/banking/accounts",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2326,7 +2908,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2334,8 +2918,13 @@
       "method": "GET",
       "path": "/v1/banking/transactions",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2358,7 +2947,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2366,8 +2957,13 @@
       "method": "GET",
       "path": "/v1/channels",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2385,7 +2981,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2393,8 +2991,13 @@
       "method": "GET",
       "path": "/v1/clients/{clientId}/activities",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2410,9 +3013,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path clientId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2420,8 +3025,13 @@
       "method": "GET",
       "path": "/v1/clients/{clientId}/contacts",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2437,9 +3047,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path clientId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2447,8 +3059,13 @@
       "method": "GET",
       "path": "/v1/clients/{clientId}/notes",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2464,9 +3081,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path clientId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2474,8 +3093,13 @@
       "method": "GET",
       "path": "/v1/clients",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2498,7 +3122,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2506,8 +3132,13 @@
       "method": "GET",
       "path": "/v1/deposits",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2530,7 +3161,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2538,8 +3171,13 @@
       "method": "GET",
       "path": "/v1/expenses",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2563,7 +3201,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2571,8 +3211,13 @@
       "method": "GET",
       "path": "/v1/guests",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2590,7 +3235,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2598,8 +3245,13 @@
       "method": "GET",
       "path": "/v1/invoices",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2624,7 +3276,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2632,8 +3286,13 @@
       "method": "GET",
       "path": "/v1/series",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2646,7 +3305,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2654,8 +3315,13 @@
       "method": "GET",
       "path": "/v1/kitchen/menuItems",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2671,7 +3337,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2679,8 +3347,13 @@
       "method": "GET",
       "path": "/v1/kitchen/menu-items",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2696,7 +3369,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2704,8 +3379,13 @@
       "method": "GET",
       "path": "/v1/kitchen/stations",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2721,7 +3401,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2729,8 +3411,13 @@
       "method": "GET",
       "path": "/v1/kitchen/tickets",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2746,7 +3433,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2754,8 +3443,13 @@
       "method": "GET",
       "path": "/v1/pos/sales",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2771,7 +3465,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2779,8 +3475,13 @@
       "method": "GET",
       "path": "/v1/pos/terminals",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2796,7 +3497,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2804,8 +3507,13 @@
       "method": "GET",
       "path": "/v1/products",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2828,7 +3536,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2836,8 +3546,13 @@
       "method": "GET",
       "path": "/v1/properties",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2856,7 +3571,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2864,8 +3581,13 @@
       "method": "GET",
       "path": "/v1/quotes",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2890,7 +3612,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2898,8 +3622,13 @@
       "method": "GET",
       "path": "/v1/recurring/invoices",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2917,7 +3646,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2925,8 +3656,13 @@
       "method": "GET",
       "path": "/v1/reservations",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2947,7 +3683,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2955,8 +3693,13 @@
       "method": "GET",
       "path": "/v1/stay/properties",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2972,7 +3715,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -2980,8 +3725,13 @@
       "method": "GET",
       "path": "/v1/stay/reservations",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -2997,7 +3747,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -3005,8 +3757,13 @@
       "method": "GET",
       "path": "/v1/team/members",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3025,7 +3782,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -3033,8 +3792,13 @@
       "method": "GET",
       "path": "/v1/vendors",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3056,7 +3820,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -3064,8 +3830,13 @@
       "method": "GET",
       "path": "/v1/webhooks",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3078,7 +3849,9 @@
         "requiredPathParams": [],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": []
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -3086,8 +3859,13 @@
       "method": "POST",
       "path": "/v1/expenses/{expenseId}/billable",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3108,10 +3886,14 @@
           "clientId",
           "markup"
         ],
-        "mandatory": [
-          "body",
-          "body clientId",
+        "mandatoryParams": [
           "path expenseId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "clientId"
+          ]
         ]
       }
     },
@@ -3120,8 +3902,13 @@
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/paid",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3145,8 +3932,12 @@
         "requiredBodyFields": [
           "paidDate"
         ],
-        "mandatory": [
+        "mandatoryParams": [
           "path invoiceId"
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -3155,8 +3946,13 @@
       "method": "POST",
       "path": "/v1/banking/transactions/{transactionId}/match",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3178,11 +3974,15 @@
           "documentType",
           "notes"
         ],
-        "mandatory": [
-          "body",
-          "body documentId",
-          "body documentType",
+        "mandatoryParams": [
           "path transactionId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "documentId",
+            "documentType"
+          ]
         ]
       }
     },
@@ -3191,8 +3991,13 @@
       "method": "PATCH",
       "path": "/v1/clients/{clientId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3219,10 +4024,14 @@
           "phone",
           "taxId"
         ],
-        "mandatory": [
-          "body",
-          "body name",
+        "mandatoryParams": [
           "path clientId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "name"
+          ]
         ]
       }
     },
@@ -3231,8 +4040,13 @@
       "method": "PATCH",
       "path": "/v1/deposits/{depositId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3259,14 +4073,18 @@
           "paymentReference",
           "receivedDate"
         ],
-        "mandatory": [
-          "body",
-          "body amount",
-          "body clientId",
-          "body clientName",
-          "body description",
-          "body receivedDate",
+        "mandatoryParams": [
           "path depositId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "amount",
+            "clientId",
+            "clientName",
+            "description",
+            "receivedDate"
+          ]
         ]
       }
     },
@@ -3275,8 +4093,13 @@
       "method": "PATCH",
       "path": "/v1/expenses/{expenseId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3311,11 +4134,15 @@
           "taxDeductible",
           "vendor"
         ],
-        "mandatory": [
-          "body",
-          "body amount",
-          "body description",
+        "mandatoryParams": [
           "path expenseId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "amount",
+            "description"
+          ]
         ]
       }
     },
@@ -3324,8 +4151,13 @@
       "method": "PATCH",
       "path": "/v1/invoices/{invoiceId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3369,9 +4201,12 @@
           "status",
           "taxRate"
         ],
-        "mandatory": [
-          "body",
+        "mandatoryParams": [
           "path invoiceId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -3380,8 +4215,13 @@
       "method": "PATCH",
       "path": "/v1/products/{productId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3404,11 +4244,15 @@
           "taxRate",
           "unitPrice"
         ],
-        "mandatory": [
-          "body",
-          "body name",
-          "body unitPrice",
+        "mandatoryParams": [
           "path productId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "name",
+            "unitPrice"
+          ]
         ]
       }
     },
@@ -3417,8 +4261,13 @@
       "method": "PATCH",
       "path": "/v1/quotes/{quoteId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3444,9 +4293,12 @@
           "status",
           "validUntil"
         ],
-        "mandatory": [
-          "body",
+        "mandatoryParams": [
           "path quoteId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -3455,8 +4307,13 @@
       "method": "PATCH",
       "path": "/v1/vendors/{vendorId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3480,10 +4337,14 @@
           "phone",
           "taxId"
         ],
-        "mandatory": [
-          "body",
-          "body name",
+        "mandatoryParams": [
           "path vendorId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "name"
+          ]
         ]
       }
     },
@@ -3492,8 +4353,13 @@
       "method": "PATCH",
       "path": "/v1/webhooks/{webhookId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3518,9 +4384,12 @@
           "status",
           "url"
         ],
-        "mandatory": [
-          "body",
+        "mandatoryParams": [
           "path webhookId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -3529,8 +4398,13 @@
       "method": "POST",
       "path": "/v1/recurring/invoices/{templateId}/pause",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3551,9 +4425,11 @@
           "Idempotency-Key"
         ],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path templateId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -3561,8 +4437,13 @@
       "method": "POST",
       "path": "/v1/deposits/{depositId}/refund",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3582,8 +4463,12 @@
         "requiredBodyFields": [
           "amount"
         ],
-        "mandatory": [
+        "mandatoryParams": [
           "path depositId"
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -3592,9 +4477,23 @@
       "method": "POST",
       "path": "/v1/pos/sales/{id}/refund",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth(pos:*)",
-        "ApiKeyAuth(pos:write)"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": [
+              "pos:*"
+            ]
+          }
+        ],
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": [
+              "pos:write"
+            ]
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3618,10 +4517,13 @@
           "reason",
           "refundMethod"
         ],
-        "mandatory": [
-          "body",
+        "mandatoryParams": [
           "header Idempotency-Key",
           "path id"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -3630,8 +4532,13 @@
       "method": "DELETE",
       "path": "/v1/team/members/{memberId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "204",
@@ -3650,9 +4557,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path memberId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -3660,7 +4569,9 @@
       "method": "POST",
       "path": "/webhooks/resend-inbound",
       "security": "open",
-      "effectiveSecuritySchemes": [],
+      "acceptedCredentials": [
+        []
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -3680,8 +4591,10 @@
           "text",
           "to"
         ],
-        "mandatory": [
-          "body"
+        "mandatoryParams": [],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -3690,8 +4603,13 @@
       "method": "POST",
       "path": "/v1/recurring/invoices/{templateId}/resume",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3712,9 +4630,11 @@
           "Idempotency-Key"
         ],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path templateId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -3722,8 +4642,13 @@
       "method": "POST",
       "path": "/v1/recurring/invoices/{templateId}/run",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "201",
@@ -3746,8 +4671,12 @@
         "requiredBodyFields": [
           "draftOnly"
         ],
-        "mandatory": [
+        "mandatoryParams": [
           "path templateId"
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -3756,8 +4685,13 @@
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/send",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3783,10 +4717,14 @@
           "recipientName",
           "resend"
         ],
-        "mandatory": [
-          "body",
-          "body recipientEmail",
+        "mandatoryParams": [
           "path invoiceId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "recipientEmail"
+          ]
         ]
       }
     },
@@ -3795,8 +4733,13 @@
       "method": "POST",
       "path": "/v1/quotes/{quoteId}/send",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3820,10 +4763,14 @@
           "recipientEmail",
           "recipientName"
         ],
-        "mandatory": [
-          "body",
-          "body recipientEmail",
+        "mandatoryParams": [
           "path quoteId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "recipientEmail"
+          ]
         ]
       }
     },
@@ -3832,8 +4779,13 @@
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/face/submit",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3856,8 +4808,12 @@
           "correo",
           "mode"
         ],
-        "mandatory": [
+        "mandatoryParams": [
           "path invoiceId"
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -3866,8 +4822,13 @@
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/ticketbai/submit",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3888,8 +4849,12 @@
         "requiredBodyFields": [
           "sandbox"
         ],
-        "mandatory": [
+        "mandatoryParams": [
           "path invoiceId"
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -3898,8 +4863,13 @@
       "method": "POST",
       "path": "/v1/channels/{channelId}/sync",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3915,9 +4885,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path channelId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -3925,8 +4897,13 @@
       "method": "POST",
       "path": "/v1/stay/channels/{id}/sync",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "401",
@@ -3941,9 +4918,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path id"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -3951,8 +4930,13 @@
       "method": "DELETE",
       "path": "/v1/expenses/{expenseId}/billable",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -3970,9 +4954,11 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
+        "mandatoryParams": [
           "path expenseId"
-        ]
+        ],
+        "bodyRequired": false,
+        "sufficientBodies": null
       }
     },
     {
@@ -3980,8 +4966,13 @@
       "method": "PUT",
       "path": "/v1/clients/{clientId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -4008,10 +4999,14 @@
           "phone",
           "taxId"
         ],
-        "mandatory": [
-          "body",
-          "body name",
+        "mandatoryParams": [
           "path clientId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "name"
+          ]
         ]
       }
     },
@@ -4020,8 +5015,13 @@
       "method": "PATCH",
       "path": "/v1/clients/{clientId}/contacts/{contactId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -4046,11 +5046,15 @@
           "phone",
           "role"
         ],
-        "mandatory": [
-          "body",
-          "body name",
+        "mandatoryParams": [
           "path clientId",
           "path contactId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "name"
+          ]
         ]
       }
     },
@@ -4059,8 +5063,13 @@
       "method": "PATCH",
       "path": "/v1/clients/{clientId}/notes/{noteId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -4081,11 +5090,15 @@
         "requiredBodyFields": [
           "content"
         ],
-        "mandatory": [
-          "body",
-          "body content",
+        "mandatoryParams": [
           "path clientId",
           "path noteId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "content"
+          ]
         ]
       }
     },
@@ -4094,8 +5107,13 @@
       "method": "PUT",
       "path": "/v1/deposits/{depositId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -4122,14 +5140,18 @@
           "paymentReference",
           "receivedDate"
         ],
-        "mandatory": [
-          "body",
-          "body amount",
-          "body clientId",
-          "body clientName",
-          "body description",
-          "body receivedDate",
+        "mandatoryParams": [
           "path depositId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "amount",
+            "clientId",
+            "clientName",
+            "description",
+            "receivedDate"
+          ]
         ]
       }
     },
@@ -4138,8 +5160,13 @@
       "method": "PUT",
       "path": "/v1/expenses/{expenseId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -4174,11 +5201,15 @@
           "taxDeductible",
           "vendor"
         ],
-        "mandatory": [
-          "body",
-          "body amount",
-          "body description",
+        "mandatoryParams": [
           "path expenseId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "amount",
+            "description"
+          ]
         ]
       }
     },
@@ -4187,8 +5218,13 @@
       "method": "PUT",
       "path": "/v1/invoices/{invoiceId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -4232,11 +5268,19 @@
           "status",
           "taxRate"
         ],
-        "mandatory": [
-          "body",
-          "body items",
-          "body one of (clientId | clientName)",
+        "mandatoryParams": [
           "path invoiceId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "clientName",
+            "items"
+          ],
+          [
+            "clientId",
+            "items"
+          ]
         ]
       }
     },
@@ -4245,8 +5289,13 @@
       "method": "PATCH",
       "path": "/v1/kitchen/tickets/{id}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -4263,9 +5312,12 @@
         ],
         "requiredHeaders": [],
         "requiredBodyFields": [],
-        "mandatory": [
-          "body",
+        "mandatoryParams": [
           "path id"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -4274,8 +5326,13 @@
       "method": "PUT",
       "path": "/v1/products/{productId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -4298,11 +5355,15 @@
           "taxRate",
           "unitPrice"
         ],
-        "mandatory": [
-          "body",
-          "body name",
-          "body unitPrice",
+        "mandatoryParams": [
           "path productId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "name",
+            "unitPrice"
+          ]
         ]
       }
     },
@@ -4311,8 +5372,13 @@
       "method": "PUT",
       "path": "/v1/quotes/{quoteId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -4338,11 +5404,19 @@
           "status",
           "validUntil"
         ],
-        "mandatory": [
-          "body",
-          "body items",
-          "body one of (clientId | clientName)",
+        "mandatoryParams": [
           "path quoteId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "clientName",
+            "items"
+          ],
+          [
+            "clientId",
+            "items"
+          ]
         ]
       }
     },
@@ -4351,8 +5425,13 @@
       "method": "PATCH",
       "path": "/v1/recurring/invoices/{templateId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -4376,9 +5455,12 @@
           "taxRate",
           "templateName"
         ],
-        "mandatory": [
-          "body",
+        "mandatoryParams": [
           "path templateId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          []
         ]
       }
     },
@@ -4387,8 +5469,13 @@
       "method": "PATCH",
       "path": "/v1/team/members/{memberId}/role",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -4408,10 +5495,14 @@
         "requiredBodyFields": [
           "role"
         ],
-        "mandatory": [
-          "body",
-          "body role",
+        "mandatoryParams": [
           "path memberId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "role"
+          ]
         ]
       }
     },
@@ -4420,8 +5511,13 @@
       "method": "PUT",
       "path": "/v1/vendors/{vendorId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -4445,10 +5541,14 @@
           "phone",
           "taxId"
         ],
-        "mandatory": [
-          "body",
-          "body name",
+        "mandatoryParams": [
           "path vendorId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          [
+            "name"
+          ]
         ]
       }
     },
@@ -4457,8 +5557,13 @@
       "method": "PUT",
       "path": "/v1/webhooks/{webhookId}",
       "security": "required",
-      "effectiveSecuritySchemes": [
-        "ApiKeyAuth"
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
       ],
       "responseCodes": [
         "200",
@@ -4483,9 +5588,12 @@
           "status",
           "url"
         ],
-        "mandatory": [
-          "body",
+        "mandatoryParams": [
           "path webhookId"
+        ],
+        "bodyRequired": true,
+        "sufficientBodies": [
+          []
         ]
       }
     }

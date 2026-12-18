@@ -12,23 +12,26 @@
  *
  *   1. SOURCE. Reads `workers/remote-mcp/public/openapi.json` — the public
  *      projection committed to this repo. This is the artifact `scripts/sync-
- *      openapi.mjs` writes when it has verified the live canonical spec. It
- *      cannot describe an API other than the one the producer is shipping.
+ *      openapi.mjs` writes when it has verified the live canonical spec. This
+ *      gate trusts it: an edit by hand of both files passes here.
  *
  *   2. OFFLINE. `--check` does NOT call `fetch()`. Network is irrelevant.
  *      Drift is detected by reading two committed files; nothing else.
  *
  *   3. CONSUMER-SPECIFIC REQUIRED CONTRACT. Each consumer repo carries its
  *      own `scripts/cross-surface-authority.required.json`. In this repo it
- *      pins EVERY operationId of the projection, not only the ones the MCP
- *      client calls, with: security schemes, response codes, the names the
- *      request accepts (parameters and top-level body fields) and which of
- *      them are mandatory. Types, formats and nested fields are not pinned.
+ *      pins every operationId the projection had at the last `--update`, not
+ *      only the ones the MCP client calls, with: method and path, accepted
+ *      credentials, response codes, the names the request accepts (parameters
+ *      and top-level JSON body fields) and what it demands.
+ *      NOT compared: types, formats, enums, nested fields, response bodies,
+ *      `dependentRequired`, `if`/`then`, `not`, and whether a `oneOf` rejects
+ *      two branches sent together.
  *
- *   4. FAIL-CLOSED. No graceful skip in `--check`. Missing files, missing
- *      operations, changed security, lost or newly mandatory inputs, missing
- *      response codes → exit 1 with concrete diagnostics. `--check` cannot pass when
- *      any of these is unresolved.
+ *   4. FAIL-CLOSED. No graceful skip in `--check`. A missing or unparseable
+ *      file exits 2. A missing operation, a credential that stops working, a
+ *      lost or newly demanded input, a lost response code, or a part of a
+ *      pinned operation that cannot be read exits 1, with the operation named.
  *
  * It is intentionally narrower than `scripts/sync-openapi.mjs` (which verifies
  * the committed projection matches the live canonical) and narrower than
@@ -48,9 +51,10 @@
  * ── Exit codes ─────────────────────────────────────────────────────────────
  *   0  OK — required contract matches the projection (within the
  *          consumer-specific subset)
- *   1  DRIFT — operation removed, security changed, request input lost or
- *              newly mandatory, response code removed. An addition the
- *              contract does not pin is reported and exits 0.
+ *   1  DRIFT — operation removed or moved, credential no longer accepted,
+ *              request input lost or newly demanded, response code lost,
+ *              operation unreadable. New operations are listed and exit 0;
+ *              other additions exit 0 and only change the fingerprint.
  *   2  UNAVAILABLE — required files missing or unparseable (fail-closed)
  */
 
@@ -101,9 +105,14 @@ function indexByOperationId(doc) {
       if (!["get", "post", "put", "delete", "patch"].includes(m)) continue;
       if (!op || typeof op !== "object") continue;
       if (typeof op.operationId !== "string") continue;
+      if (out.has(op.operationId)) {
+        console.error(`FAIL: operationId "${op.operationId}" appears twice in the projection: the gate cannot tell which one is pinned.`);
+        process.exit(2);
+      }
       out.set(op.operationId, {
         method: m,
         path,
+        pathItem: methods,
         operation: op,
       });
     }
@@ -152,80 +161,116 @@ function classifySchemes(arr) {
   return { kind: "open" };
 }
 
-/**
- * The alternatives a caller may authenticate with, as comparable strings:
- * `[{A: []}, {B: ["x"], C: []}]` → ["A", "B(x) + C"]. Empty when open.
+/*
+ * The readers below throw on anything they cannot read: a `$ref` that does not
+ * resolve, a list that is not a list. `detectDrift` turns that into a finding,
+ * because the gate cannot vouch for what it did not read.
  */
-function securitySchemes(op, root) {
-  const sec = op.security ?? root?.security ?? [];
-  return sec
-    .filter((alt) => alt && typeof alt === "object")
-    .map((alt) => Object.entries(alt)
-      .map(([name, scopes]) => (scopes?.length ? `${name}(${[...scopes].sort().join(",")})` : name))
-      .sort()
-      .join(" + "))
-    .sort();
+
+function resolveRef(ref, root) {
+  if (typeof ref !== "string" || !ref.startsWith("#/")) throw new Error(`$ref ${JSON.stringify(ref)} is not local`);
+  const target = ref
+    .slice(2)
+    .split("/")
+    .reduce((o, key) => o?.[key.replace(/~1/g, "/").replace(/~0/g, "~")], root);
+  if (!target || typeof target !== "object") throw new Error(`$ref ${ref} does not resolve`);
+  return target;
 }
 
-/** Follows local `$ref`s. A ref that does not resolve gives `undefined`, so what it declared counts as lost. */
+/** For parameters, bodies and security schemes, where a `$ref` replaces the node. */
 function deref(node, root) {
-  for (let hops = 0; node?.$ref && hops < 20; hops++) {
-    node = node.$ref
-      .replace(/^#\//, "")
-      .split("/")
-      .reduce((o, key) => o?.[key.replace(/~1/g, "/").replace(/~0/g, "~")], root);
+  for (let hops = 0; node?.$ref !== undefined; hops++) {
+    if (hops > 20) throw new Error(`$ref ${node.$ref} is circular`);
+    node = resolveRef(node.$ref, root);
   }
-  return node?.$ref ? undefined : node;
+  return node;
+}
+
+const within = (a, b) => a.every((x) => b.includes(x));
+
+/** Drops repeated options and the ones that ask for more than another option. */
+function minimalOptions(options) {
+  const unique = [...new Map(options.map((o) => [JSON.stringify(o), o])).values()];
+  if (unique.length > 500) throw new Error("too many oneOf/anyOf combinations");
+  return unique.filter((o) => !unique.some((other) => other !== o && within(other, o)));
 }
 
 /**
- * Top-level names an object schema accepts and demands, through `$ref` and `allOf`.
- * A `oneOf`/`anyOf` demands one of its branches, written as "one of (a | b+c)";
- * when some branch demands nothing, it demands nothing.
+ * Top-level names an object schema accepts, and every minimal set of names that
+ * is enough: `required: [items]` plus `anyOf: [{required: [a]}, {required: [b]}]`
+ * gives [["a", "items"], ["b", "items"]]. In OpenAPI 3.1 the keys next to a
+ * `$ref` count, so the target is one more part, like the ones in `allOf`.
  */
-function objectNames(schema, root, depth = 0) {
-  const node = deref(schema, root);
-  const names = new Set();
-  const mandatory = new Set();
-  if (!node || typeof node !== "object" || depth > 20) return { names, mandatory };
-  for (const n of Object.keys(node.properties ?? {})) names.add(n);
-  for (const n of node.required ?? []) { names.add(n); mandatory.add(n); }
-  for (const part of node.allOf ?? []) {
-    const sub = objectNames(part, root, depth + 1);
-    for (const n of sub.names) names.add(n);
-    for (const n of sub.mandatory) mandatory.add(n);
+function objectShape(schema, root, refs = []) {
+  if (schema === undefined || schema === true) return { names: new Set(), sufficient: [[]] };
+  if (!schema || typeof schema !== "object" || Array.isArray(schema)) throw new Error(`${JSON.stringify(schema)} is not a schema`);
+  const { $ref, ...own } = schema;
+  const required = [...new Set(own.required ?? [])].sort();
+  const names = new Set([...Object.keys(own.properties ?? {}).filter((n) => own.properties[n] !== false), ...required]);
+  const parts = [];
+  if ($ref !== undefined) {
+    if (refs.includes($ref)) throw new Error(`$ref ${$ref} is circular`);
+    parts.push(objectShape(resolveRef($ref, root), root, [...refs, $ref]));
   }
-  for (const branches of [node.oneOf, node.anyOf]) {
-    if (!Array.isArray(branches) || branches.length === 0) continue;
-    const subs = branches.map((b) => objectNames(b, root, depth + 1));
-    for (const sub of subs) for (const n of sub.names) names.add(n);
-    if (subs.every((sub) => sub.mandatory.size > 0)) {
-      const options = [...new Set(subs.map((sub) => [...sub.mandatory].sort().join("+")))].sort();
-      mandatory.add(options.length === 1 ? options[0] : `one of (${options.join(" | ")})`);
-    }
+  for (const part of own.allOf ?? []) parts.push(objectShape(part, root, refs));
+  for (const key of ["oneOf", "anyOf"]) {
+    if (own[key] === undefined) continue;
+    const branches = [];
+    for (const branch of own[key]) branches.push(objectShape(branch, root, refs));
+    parts.push({ names: branches.flatMap((b) => [...b.names]), sufficient: branches.flatMap((b) => b.sufficient) });
   }
-  return { names, mandatory };
+  let sufficient = [required];
+  for (const part of parts) {
+    for (const n of part.names) names.add(n);
+    sufficient = minimalOptions(sufficient.flatMap((a) => part.sufficient.map((b) => [...new Set([...a, ...b])].sort())));
+  }
+  return { names, sufficient };
 }
 
-/** What a request accepts and what it demands. Names only: no types, no nested fields. */
-function requestShape(op, root) {
-  const params = (op.parameters ?? []).map((p) => deref(p, root)).filter((p) => typeof p?.name === "string");
-  const named = (where) => params.filter((p) => p.in === where).map((p) => p.name).sort();
-  const requestBody = deref(op.requestBody, root);
-  const schema = requestBody?.content?.["application/json"]?.schema;
-  const body = objectNames(schema, root);
+/** What a request accepts and what it demands. This is the `request` block of the contract. */
+function requestShape({ operation, pathItem }, root) {
+  const params = new Map();
+  for (const raw of [...(pathItem.parameters ?? []), ...(operation.parameters ?? [])]) {
+    const p = deref(raw, root);
+    if (typeof p?.name !== "string" || typeof p.in !== "string") throw new Error("a parameter has no name or no location");
+    params.set(`${p.in} ${p.name}`, p); // the operation overrides its path item
+  }
+  const named = (where) => [...params.values()].filter((p) => p.in === where).map((p) => p.name).sort();
+  const requestBody = deref(operation.requestBody, root);
+  const json = requestBody?.content?.["application/json"];
+  const body = json ? objectShape(json.schema, root) : null;
   return {
-    hasJsonBody: Boolean(schema && typeof schema === "object"),
     requiredQueryParams: named("query"),
     requiredPathParams: named("path"),
     requiredHeaders: named("header"),
-    requiredBodyFields: [...body.names].sort(),
-    mandatory: [
-      ...params.filter((p) => p.required).map((p) => `${p.in} ${p.name}`),
-      ...(requestBody?.required ? ["body"] : []),
-      ...[...body.mandatory].map((n) => `body ${n}`),
-    ].sort(),
+    requiredBodyFields: body ? [...body.names].sort() : [],
+    mandatoryParams: [...params].filter(([, p]) => p.required).map(([key]) => key).sort(),
+    bodyRequired: requestBody?.required === true,
+    sufficientBodies: body ? body.sufficient : null,
   };
+}
+
+/**
+ * The alternatives a caller may authenticate with. Each one is the list of
+ * credentials it needs together, described by what the caller sends
+ * ("apiKey header X-API-Key"), not by the name the document gives to it.
+ * An open operation has one alternative that needs nothing.
+ */
+function acceptedCredentials(op, root) {
+  const alternatives = [];
+  for (const alternative of op.security ?? root.security ?? []) {
+    alternatives.push(Object.entries(alternative).map(([name, scopes]) => {
+      const def = deref(root.components?.securitySchemes?.[name], root);
+      if (typeof def?.type !== "string") throw new Error(`security scheme ${name} is not defined`);
+      const sends = [def.type, def.in, def.name, def.scheme].filter(Boolean).join(" ");
+      return { credential: ["apiKey", "http"].includes(def.type) ? sends : `${sends} ${name}`, scopes: [...scopes].sort() };
+    }));
+  }
+  return alternatives.length > 0 ? alternatives : [[]];
+}
+
+function formatCredentials(alternative) {
+  return alternative.map((c) => c.credential + (c.scopes.length > 0 ? ` (${c.scopes.join(", ")})` : "")).join(" + ") || "no credential";
 }
 
 /* ──────────────────────────────────────────────────────────────────────────── */
@@ -341,9 +386,10 @@ function loadRequired() {
  * Categories:
  *   - REMOVED       : operationId missing from the projection
  *   - SECURITY      : operation lost its expected security shape
- *   - SCHEMA        : a pinned request field/parameter is missing, or a new one is mandatory
+ *   - SCHEMA        : a pinned request field/parameter is missing, or the request demands more
  *   - RESPONSE      : a required response code is missing
- *   - METHOD/PATH   : operationId resolved at a different method or path
+ *   - METHOD/PATH   : operationId resolved at a different method or path (placeholder names do not count)
+ *   - UNREADABLE    : some part of the operation cannot be read, so it cannot be compared
  */
 function detectDrift(required, byOp, projection) {
   const findings = [];
@@ -360,37 +406,22 @@ function detectDrift(required, byOp, projection) {
       continue;
     }
 
-    // method/path sanity (defensive — usually matches by construction)
-    if (req.method && found.method.toUpperCase() !== req.method.toUpperCase()) {
+    const samePath = (a, b) => a.replace(/\{[^}]*\}/g, "{}") === b.replace(/\{[^}]*\}/g, "{}");
+    if ((req.method && found.method.toUpperCase() !== req.method.toUpperCase()) || (req.path && !samePath(found.path, req.path))) {
       findings.push({
         op: id,
         category: "METHOD/PATH",
-        message: `operationId "${id}" resolved at ${found.method.toUpperCase()} ${found.path} (expected ${req.method.toUpperCase()})`,
+        message: `operationId "${id}" resolved at ${found.method.toUpperCase()} ${found.path} (expected ${req.method ?? ""} ${req.path ?? ""})`,
       });
     }
 
-    // SECURITY
-    if (req.security) {
-      const actual = effectiveSecurity(found.operation, projection);
-      const expected = req.security;
-      if (!securityMatches(actual, expected)) {
-        findings.push({
-          op: id,
-          category: "SECURITY",
-          message: `operationId "${id}" security drifted: expected ${formatSecurity(expected)}, actual ${formatSecurity(actual)}`,
-        });
+    try {
+      findings.push(...detectSecurityDrift(id, found.operation, req, projection));
+      if (req.request && typeof req.request === "object") {
+        findings.push(...detectSchemaDrift(id, requestShape(found, projection), req.request));
       }
-    }
-    if (Array.isArray(req.effectiveSecuritySchemes)) {
-      const actual = securitySchemes(found.operation, projection);
-      const lost = req.effectiveSecuritySchemes.filter((alt) => !actual.includes(alt));
-      if (lost.length > 0) {
-        findings.push({
-          op: id,
-          category: "SECURITY",
-          message: `operationId "${id}" no longer accepts: ${lost.join(", ")} (now: ${actual.join(", ") || "open"})`,
-        });
-      }
+    } catch (err) {
+      findings.push({ op: id, category: "UNREADABLE", message: `operationId "${id}" cannot be compared: ${err.message}` });
     }
 
     // RESPONSE CODES
@@ -406,13 +437,30 @@ function detectDrift(required, byOp, projection) {
       }
     }
 
-    // SCHEMA (request parameters / body required fields)
-    if (req.request && typeof req.request === "object") {
-      const schemaFindings = detectSchemaDrift(id, found.operation, req.request, projection);
-      findings.push(...schemaFindings);
-    }
   }
 
+  return findings;
+}
+
+/** `security` says whether a key is needed; `acceptedCredentials`, which ones worked. Each must still be enough. */
+function detectSecurityDrift(opId, op, req, root) {
+  const findings = [];
+  const fail = (message) => findings.push({ op: opId, category: "SECURITY", message: `operationId "${opId}" ${message}` });
+  if (req.security) {
+    const actual = effectiveSecurity(op, root);
+    if (!securityMatches(actual, req.security)) {
+      fail(`security drifted: expected ${formatSecurity(req.security)}, actual ${formatSecurity(actual)}`);
+    }
+  }
+  if (Array.isArray(req.acceptedCredentials)) {
+    const now = acceptedCredentials(op, root);
+    const enough = (had, asked) => asked.every((c) => had.some((h) => h.credential === c.credential && within(c.scopes, h.scopes)));
+    for (const had of req.acceptedCredentials) {
+      if (!now.some((asked) => enough(had, asked))) {
+        fail(`no longer accepts ${formatCredentials(had)} (now: ${now.map(formatCredentials).join(" | ")})`);
+      }
+    }
+  }
   return findings;
 }
 
@@ -435,16 +483,12 @@ function formatSecurity(sec) {
 }
 
 /**
- * `request` pins two things:
- *   1. `requiredQueryParams`, `requiredPathParams`, `requiredHeaders`, `requiredBodyFields`:
- *      names the operation must still accept.
- *   2. `mandatory`: everything the operation may demand. Anything else it demands is drift.
- *
- * We do a NAMES-ONLY check, not a deep type diff: a type, a format or a nested
- * field that changes is not seen here.
+ * `pinned` is the `request` block of one operation. Two questions:
+ *   1. Does the operation still accept every pinned name?
+ *   2. Is a request that was enough still enough? A request may carry less than
+ *      before and still pass, so a relaxed demand is not drift.
  */
-function detectSchemaDrift(opId, op, req, root) {
-  const shape = requestShape(op, root);
+function detectSchemaDrift(opId, shape, pinned) {
   const findings = [];
   const fail = (message) => findings.push({ op: opId, category: "SCHEMA", message: `operationId "${opId}" ${message}` });
 
@@ -453,23 +497,30 @@ function detectSchemaDrift(opId, op, req, root) {
     ["requiredPathParams", "path parameter"],
     ["requiredHeaders", "header parameter"],
   ]) {
-    for (const want of req[key] ?? []) {
+    for (const want of pinned[key] ?? []) {
       if (!shape[key].includes(want)) fail(`${label} "${want}" is missing`);
     }
   }
-
-  const wantBody = req.requiredBodyFields ?? [];
-  if (wantBody.length > 0 && !shape.hasJsonBody) {
-    fail(`has no JSON request body — required body fields ${JSON.stringify(wantBody)} cannot be satisfied`);
-  } else {
-    for (const want of wantBody) {
-      if (!shape.requiredBodyFields.includes(want)) fail(`body field "${want}" is missing`);
+  if (pinned.mandatoryParams) {
+    for (const demand of shape.mandatoryParams) {
+      if (!pinned.mandatoryParams.includes(demand)) fail(`now demands ${demand}`);
     }
   }
+  if (pinned.bodyRequired === false && shape.bodyRequired) fail("now demands a body");
 
-  if (Array.isArray(req.mandatory)) {
-    for (const demand of shape.mandatory) {
-      if (!req.mandatory.includes(demand)) fail(`now demands ${demand}`);
+  const wantBody = pinned.requiredBodyFields ?? [];
+  if (!shape.sufficientBodies) {
+    if (wantBody.length > 0 || pinned.sufficientBodies) {
+      fail(`has no JSON request body — required body fields ${JSON.stringify(wantBody)} cannot be satisfied`);
+    }
+    return findings;
+  }
+  for (const want of wantBody) {
+    if (!shape.requiredBodyFields.includes(want)) fail(`body field "${want}" is missing`);
+  }
+  for (const had of pinned.sufficientBodies ?? []) {
+    if (!shape.sufficientBodies.some((asked) => within(asked, had))) {
+      fail(`a body with [${had.join(", ")}] is no longer enough (now: ${shape.sufficientBodies.map((o) => `[${o.join(", ")}]`).join(" or ")})`);
     }
   }
   return findings;
@@ -499,24 +550,21 @@ function regenerate(projection) {
       if (!op || typeof op !== "object") continue;
       if (typeof op.operationId !== "string") continue;
 
-      // `security` says only whether a key is needed: "open" or "required".
-      // `effectiveSecuritySchemes` says which ones are accepted, so a switch
-      // from ApiKeyAuth to OAuth is caught too.
-      const sec = effectiveSecurity(op, projection);
-      const securityTag = sec.kind === "open" ? "open" : "required";
-      const codes = Object.keys(op.responses ?? {}).sort();
-
-      const { hasJsonBody: _, ...request } = requestShape(op, projection);
-      const entry = {
-        operationId: op.operationId,
-        method: m.toUpperCase(),
-        path,
-        security: securityTag,
-        effectiveSecuritySchemes: securitySchemes(op, projection),
-        responseCodes: codes,
-        request,
-      };
-      required.push(entry);
+      try {
+        const entry = {
+          operationId: op.operationId,
+          method: m.toUpperCase(),
+          path,
+          security: effectiveSecurity(op, projection).kind === "open" ? "open" : "required",
+          acceptedCredentials: acceptedCredentials(op, projection),
+          responseCodes: Object.keys(op.responses ?? {}).sort(),
+          request: requestShape({ operation: op, pathItem: methods }, projection),
+        };
+        required.push(entry);
+      } catch (err) {
+        console.error(`FAIL: operationId "${op.operationId}" cannot be pinned: ${err.message}. Nothing was written.`);
+        process.exit(2);
+      }
     }
   }
   required.sort((a, b) => a.operationId.localeCompare(b.operationId));
@@ -578,6 +626,12 @@ function main() {
         `Run \`node scripts/cross-surface-authority.mjs --update\` to refresh the pin ` +
         `(after reviewing the projection diff).`,
     );
+  }
+
+  const pinnedIds = new Set(requiredDoc.required.map((r) => r.operationId));
+  const unpinned = [...byOp.keys()].filter((id) => !pinnedIds.has(id));
+  if (unpinned.length > 0) {
+    console.log(`            ${unpinned.length} operations not pinned: ${unpinned.join(", ")}`);
   }
 
   const findings = detectDrift(requiredDoc.required, byOp, projection);
