@@ -33,9 +33,9 @@
  *     With no removal asked (no removal verb, a negated one, or one in a relative clause)
  *     removing tools leave the top 3, and so does one about another object. The tool of the
  *     object a removal names keeps main's place when another rule would put it lower. A
- *     privilege tool ranks there only when a request (not a question or a read) asks for
- *     access, a role or a permission, or adds someone to the team. One typed by its exact
- *     name is bounded by the envelope like a removing tool: never above main's place.
+ *     privilege tool is held back unless a request (not a question or a read) has a word
+ *     for access, a role or a permission, or adds someone to the team; the envelope bounds
+ *     it as well, so it is never in the top 3 above main's place.
  *
  * LEXICONS (not structural, and meant to grow): the verb families, the ES noun
  * lexicon and the tax-regime words below. They decide RELEVANCE and which
@@ -1914,14 +1914,14 @@ export function searchIndex<T extends DiscoverableTool>(
   // ENVELOPE (#394 review rounds 8 and 9), the last pass. A removing tool in the top 3, and every one behind it, goes back
   // to the rank main gives it, or stays lower: never higher, whatever the query says, "include:unavailable" included.
   // The one a removal asks for (`requested`) does not rank below main's place either.
-  // So is a privilege tool the query types by name: the name alone does not say it is asked for ("never use invite_team_member").
-  const capped = (item: IndexedTool<T>) => removing(item) || (item.privilege === true && query.terms.includes(item.name));
+  // A privilege tool is bounded the same way: an access word does not say access is asked for ("el pressupost de l'editor",
+  // "never use invite_team_member").
   if (intent) {
     const base = searchIndex(index, query.scored!, group).hits.map((e) => e.item.name);
     const main = (item: IndexedTool<T>) => { const at = base.indexOf(item.name); return at < 0 ? Infinity : at; };
-    if (kept.some((e, i) => capped(e.item) && (i < 3 || (requested(e.item) && main(e.item) < 3)))) {
+    if (kept.some((e, i) => restricted(e.item) && ((i < 3 && (removing(e.item) || main(e.item) > i)) || (requested(e.item) && main(e.item) < 3)))) {
       // The requested tool first, the others behind it, each at main's rank or lower.
-      const bounded = kept.flatMap((e, i) => (capped(e.item) ? [{ e, at: requested(e.item) ? main(e.item) : Math.max(i, main(e.item)), other: requested(e.item) ? 0 : 1 }] : []))
+      const bounded = kept.flatMap((e, i) => (restricted(e.item) ? [{ e, at: requested(e.item) ? main(e.item) : Math.max(i, main(e.item)), other: requested(e.item) ? 0 : 1 }] : []))
         .sort((a, b) => a.other - b.other || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
       const floors = new Map<IndexedTool<T>, number>();
       let floor = -1;
