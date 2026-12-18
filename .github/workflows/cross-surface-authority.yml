@@ -13,7 +13,8 @@ on:
 # asserts that every pinned operationId is still at its method and path, every
 # pinned credential is still accepted, every pinned response code is still
 # served, every pinned query/path/header/body name is still declared, and a
-# request that was enough is still enough. Names only: types and nested fields
+# request that was enough is still enough. A top-level body keyword that the gate
+# does not interpret is drift until someone reviews it. Types and nested fields
 # are not compared.
 #
 # This gate is FAIL-CLOSED on every drift category — it does NOT call the

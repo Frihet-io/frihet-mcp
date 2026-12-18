@@ -57,7 +57,8 @@
             "invoiceId",
             "invoiceNumber"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -98,7 +99,8 @@
         "bodyRequired": false,
         "sufficientBodies": [
           []
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -145,6 +147,9 @@
         "bodyRequired": true,
         "sufficientBodies": [
           []
+        ],
+        "otherConstraints": [
+          "body.additionalProperties: false"
         ]
       }
     },
@@ -183,6 +188,11 @@
         "bodyRequired": true,
         "sufficientBodies": [
           []
+        ],
+        "otherConstraints": [
+          "body.maxItems: 50",
+          "body.minItems: 1",
+          "body.type: \"array\""
         ]
       }
     },
@@ -225,7 +235,8 @@
           [
             "category"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -280,7 +291,8 @@
             "declaredCardCents",
             "declaredCashCents"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -323,6 +335,9 @@
         "bodyRequired": false,
         "sufficientBodies": [
           []
+        ],
+        "otherConstraints": [
+          "body.additionalProperties: false"
         ]
       }
     },
@@ -371,7 +386,8 @@
             "date",
             "description"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -411,7 +427,8 @@
             "name",
             "propertyId"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -455,7 +472,8 @@
           [
             "name"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -501,7 +519,8 @@
             "title",
             "type"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -547,7 +566,8 @@
           [
             "name"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -589,7 +609,8 @@
           [
             "content"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -638,7 +659,8 @@
           [
             "reason"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -686,7 +708,8 @@
             "description",
             "receivedDate"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -738,7 +761,8 @@
             "amount",
             "description"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -782,6 +806,9 @@
             "fileName",
             "sizeBytes"
           ]
+        ],
+        "otherConstraints": [
+          "body.additionalProperties: false"
         ]
       }
     },
@@ -847,7 +874,8 @@
             "clientId",
             "items"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -912,7 +940,8 @@
             "paymentMethod",
             "terminalId"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -953,7 +982,8 @@
             "name",
             "unitPrice"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -1004,7 +1034,8 @@
             "clientId",
             "items"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -1054,6 +1085,9 @@
             "lineItems",
             "templateName"
           ]
+        ],
+        "otherConstraints": [
+          "body.additionalProperties: false"
         ]
       }
     },
@@ -1083,7 +1117,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1124,7 +1159,8 @@
           [
             "name"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -1168,7 +1204,8 @@
             "name",
             "url"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -1201,7 +1238,8 @@
           "path channelId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1236,7 +1274,8 @@
           "path clientId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1273,7 +1312,8 @@
           "path contactId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1310,7 +1350,8 @@
           "path noteId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1345,7 +1386,8 @@
           "path depositId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1381,7 +1423,8 @@
           "path expenseId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1418,7 +1461,8 @@
           "path invoiceId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1453,7 +1497,8 @@
           "path productId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1489,7 +1534,8 @@
           "path quoteId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1525,7 +1571,8 @@
           "path templateId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1560,7 +1607,8 @@
           "path vendorId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1595,7 +1643,8 @@
           "path webhookId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1649,6 +1698,9 @@
           [
             "format"
           ]
+        ],
+        "otherConstraints": [
+          "body.additionalProperties: false"
         ]
       }
     },
@@ -1685,7 +1737,8 @@
           [
             "workspaceIds"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -1719,7 +1772,8 @@
           "path accountId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1755,7 +1809,8 @@
           "path transactionId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1784,7 +1839,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1820,7 +1876,8 @@
           "path clientId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1856,7 +1913,8 @@
           "path clientId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1892,7 +1950,8 @@
           "path contactId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1928,7 +1987,8 @@
           "path noteId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -1964,7 +2024,8 @@
           "path depositId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2000,7 +2061,8 @@
           "path expenseId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2036,7 +2098,8 @@
           "path invoiceId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2070,7 +2133,8 @@
           "path guestId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2106,7 +2170,8 @@
           "path invoiceId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2140,7 +2205,8 @@
           "path invoiceId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2176,7 +2242,8 @@
           "path invoiceId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2210,7 +2277,8 @@
           "path invoiceId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2243,7 +2311,8 @@
           "path id"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2275,7 +2344,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2308,7 +2378,8 @@
           "path id"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2344,7 +2415,8 @@
           "path productId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2378,7 +2450,8 @@
           "path propertyId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2410,7 +2483,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2446,7 +2520,8 @@
           "path quoteId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2480,7 +2555,8 @@
           "path quoteId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2515,7 +2591,8 @@
           "path templateId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2549,7 +2626,8 @@
           "path reservationId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2582,7 +2660,8 @@
           "path id"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2615,7 +2694,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2650,7 +2730,8 @@
           "path invoiceId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2686,7 +2767,8 @@
           "path vendorId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2722,7 +2804,8 @@
           "path invoiceId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2756,7 +2839,8 @@
           "path webhookId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2793,7 +2877,8 @@
           "query q"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2834,6 +2919,9 @@
             "email",
             "role"
           ]
+        ],
+        "otherConstraints": [
+          "body.additionalProperties: false"
         ]
       }
     },
@@ -2876,6 +2964,9 @@
         "bodyRequired": false,
         "sufficientBodies": [
           []
+        ],
+        "otherConstraints": [
+          "body.additionalProperties: false"
         ]
       }
     },
@@ -2910,7 +3001,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2949,7 +3041,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -2983,7 +3076,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3017,7 +3111,8 @@
           "path clientId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3051,7 +3146,8 @@
           "path clientId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3085,7 +3181,8 @@
           "path clientId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3124,7 +3221,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3163,7 +3261,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3203,7 +3302,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3237,7 +3337,38 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
+      }
+    },
+    {
+      "operationId": "listInvoiceSeries",
+      "method": "GET",
+      "path": "/v1/series",
+      "security": "required",
+      "acceptedCredentials": [
+        [
+          {
+            "credential": "apiKey header X-API-Key",
+            "scopes": []
+          }
+        ]
+      ],
+      "responseCodes": [
+        "200",
+        "401",
+        "429",
+        "500"
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatoryParams": [],
+        "bodyRequired": false,
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3278,36 +3409,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
-      }
-    },
-    {
-      "operationId": "listInvoiceSeries",
-      "method": "GET",
-      "path": "/v1/series",
-      "security": "required",
-      "acceptedCredentials": [
-        [
-          {
-            "credential": "apiKey header X-API-Key",
-            "scopes": []
-          }
-        ]
-      ],
-      "responseCodes": [
-        "200",
-        "401",
-        "429",
-        "500"
-      ],
-      "request": {
-        "requiredQueryParams": [],
-        "requiredPathParams": [],
-        "requiredHeaders": [],
-        "requiredBodyFields": [],
-        "mandatoryParams": [],
-        "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3339,7 +3442,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3371,7 +3475,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3403,7 +3508,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3435,7 +3541,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3467,7 +3574,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3499,7 +3607,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3538,7 +3647,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3573,7 +3683,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3614,7 +3725,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3648,7 +3760,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3685,7 +3798,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3717,7 +3831,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3749,7 +3864,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3784,7 +3900,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3822,7 +3939,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3851,7 +3969,8 @@
         "requiredBodyFields": [],
         "mandatoryParams": [],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -3894,7 +4013,8 @@
           [
             "clientId"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -3938,7 +4058,8 @@
         "bodyRequired": false,
         "sufficientBodies": [
           []
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -3983,7 +4104,8 @@
             "documentId",
             "documentType"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4032,7 +4154,8 @@
           [
             "name"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4085,7 +4208,8 @@
             "description",
             "receivedDate"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4143,7 +4267,8 @@
             "amount",
             "description"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4207,7 +4332,8 @@
         "bodyRequired": true,
         "sufficientBodies": [
           []
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4253,7 +4379,8 @@
             "name",
             "unitPrice"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4299,7 +4426,8 @@
         "bodyRequired": true,
         "sufficientBodies": [
           []
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4345,7 +4473,8 @@
           [
             "name"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4390,7 +4519,8 @@
         "bodyRequired": true,
         "sufficientBodies": [
           []
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4429,7 +4559,8 @@
           "path templateId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -4469,7 +4600,8 @@
         "bodyRequired": false,
         "sufficientBodies": [
           []
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4524,7 +4656,8 @@
         "bodyRequired": true,
         "sufficientBodies": [
           []
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4561,7 +4694,8 @@
           "path memberId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -4595,7 +4729,8 @@
         "bodyRequired": true,
         "sufficientBodies": [
           []
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4634,7 +4769,8 @@
           "path templateId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -4677,6 +4813,9 @@
         "bodyRequired": false,
         "sufficientBodies": [
           []
+        ],
+        "otherConstraints": [
+          "body.additionalProperties: false"
         ]
       }
     },
@@ -4725,7 +4864,8 @@
           [
             "recipientEmail"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4771,7 +4911,8 @@
           [
             "recipientEmail"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -4814,6 +4955,9 @@
         "bodyRequired": false,
         "sufficientBodies": [
           []
+        ],
+        "otherConstraints": [
+          "body.additionalProperties: false"
         ]
       }
     },
@@ -4855,6 +4999,9 @@
         "bodyRequired": false,
         "sufficientBodies": [
           []
+        ],
+        "otherConstraints": [
+          "body.additionalProperties: false"
         ]
       }
     },
@@ -4889,7 +5036,8 @@
           "path channelId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -4922,7 +5070,8 @@
           "path id"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -4958,7 +5107,8 @@
           "path expenseId"
         ],
         "bodyRequired": false,
-        "sufficientBodies": null
+        "sufficientBodies": null,
+        "otherConstraints": []
       }
     },
     {
@@ -5007,7 +5157,8 @@
           [
             "name"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -5055,7 +5206,8 @@
           [
             "name"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -5099,7 +5251,8 @@
           [
             "content"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -5152,7 +5305,8 @@
             "description",
             "receivedDate"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -5210,7 +5364,8 @@
             "amount",
             "description"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -5281,7 +5436,8 @@
             "clientId",
             "items"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -5318,7 +5474,8 @@
         "bodyRequired": true,
         "sufficientBodies": [
           []
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -5364,7 +5521,8 @@
             "name",
             "unitPrice"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -5417,7 +5575,8 @@
             "clientId",
             "items"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -5461,6 +5620,10 @@
         "bodyRequired": true,
         "sufficientBodies": [
           []
+        ],
+        "otherConstraints": [
+          "body.additionalProperties: false",
+          "body.minProperties: 1"
         ]
       }
     },
@@ -5503,6 +5666,9 @@
           [
             "role"
           ]
+        ],
+        "otherConstraints": [
+          "body.additionalProperties: false"
         ]
       }
     },
@@ -5549,7 +5715,8 @@
           [
             "name"
           ]
-        ]
+        ],
+        "otherConstraints": []
       }
     },
     {
@@ -5594,7 +5761,8 @@
         "bodyRequired": true,
         "sufficientBodies": [
           []
-        ]
+        ],
+        "otherConstraints": []
       }
     }
   ]

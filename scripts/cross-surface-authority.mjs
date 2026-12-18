@@ -23,15 +23,19 @@
  *      pins every operationId the projection had at the last `--update`, not
  *      only the ones the MCP client calls, with: method and path, accepted
  *      credentials, response codes, the names the request accepts (parameters
- *      and top-level JSON body fields) and what it demands.
- *      NOT compared: types, formats, enums, nested fields, response bodies,
- *      `dependentRequired`, `if`/`then`, `not`, and whether a `oneOf` rejects
- *      two branches sent together.
+ *      and top-level JSON body fields), what it demands, and every top-level
+ *      body keyword the gate does not interpret (`additionalProperties`,
+ *      `minProperties`, `not`…), kept as it is written.
+ *      NOT compared: types, formats and nested fields, parameter schemas,
+ *      response bodies, `servers`, and whether a `oneOf` rejects two branches
+ *      sent together.
  *
  *   4. FAIL-CLOSED. No graceful skip in `--check`. A missing or unparseable
  *      file exits 2. A missing operation, a credential that stops working, a
- *      lost or newly demanded input, a lost response code, or a part of a
- *      pinned operation that cannot be read exits 1, with the operation named.
+ *      lost or newly demanded input, a new uninterpreted keyword, a lost
+ *      response code, or a pinned part that cannot be read exits 1 and names
+ *      the operation. When the gate cannot tell if a change is harmless, it
+ *      is red: the reviewer reads the diff of `--update` and decides.
  *
  * It is intentionally narrower than `scripts/sync-openapi.mjs` (which verifies
  * the committed projection matches the live canonical) and narrower than
@@ -55,7 +59,10 @@
  *              request input lost or newly demanded, response code lost,
  *              operation unreadable. New operations are listed and exit 0;
  *              other additions exit 0 and only change the fingerprint.
- *   2  UNAVAILABLE — required files missing or unparseable (fail-closed)
+ *              `--diff` prints the same findings and always exits 0.
+ *   2  UNAVAILABLE — required files missing or unparseable, a path item that
+ *              cannot be read, an operationId used twice, or an operation that
+ *              `--update` cannot pin (it writes nothing)
  */
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
@@ -97,26 +104,39 @@ function fingerprint(doc) {
  */
 function indexByOperationId(doc) {
   const out = new Map();
-  if (!doc || !doc.paths || typeof doc.paths !== "object") return out;
-  for (const [path, methods] of Object.entries(doc.paths)) {
-    if (!methods || typeof methods !== "object") continue;
-    for (const [method, op] of Object.entries(methods)) {
+  const unnamed = [];
+  const stop = (message) => {
+    console.error(`FAIL: ${message}`);
+    process.exit(2);
+  };
+  for (const [path, written] of Object.entries(doc.paths ?? {})) {
+    let pathItem = written;
+    if (written?.$ref !== undefined) {
+      if (Object.keys(written).some((k) => !["$ref", "summary", "description"].includes(k))) {
+        stop(`path ${path} mixes a $ref with its own content: OpenAPI does not say which one wins.`);
+      }
+      try {
+        pathItem = deref(written, doc);
+      } catch (err) {
+        stop(`path ${path} cannot be read: ${err.message}`);
+      }
+    }
+    if (!pathItem || typeof pathItem !== "object") continue;
+    for (const [method, op] of Object.entries(pathItem)) {
       const m = method.toLowerCase();
       if (!["get", "post", "put", "delete", "patch"].includes(m)) continue;
       if (!op || typeof op !== "object") continue;
-      if (typeof op.operationId !== "string") continue;
-      if (out.has(op.operationId)) {
-        console.error(`FAIL: operationId "${op.operationId}" appears twice in the projection: the gate cannot tell which one is pinned.`);
-        process.exit(2);
+      if (typeof op.operationId !== "string") {
+        unnamed.push(`${m.toUpperCase()} ${path}`);
+        continue;
       }
-      out.set(op.operationId, {
-        method: m,
-        path,
-        pathItem: methods,
-        operation: op,
-      });
+      if (out.has(op.operationId)) {
+        stop(`operationId "${op.operationId}" appears twice in the projection: the gate cannot tell which one is pinned.`);
+      }
+      out.set(op.operationId, { method: m, path, pathItem, operation: op });
     }
   }
+  if (unnamed.length > 0) console.log(`            ${unnamed.length} operations have no operationId and are not checked: ${unnamed.join(", ")}`);
   return out;
 }
 
@@ -152,8 +172,7 @@ function classifySchemes(arr) {
     out.push(...Object.keys(entry));
   }
   if (out.length === 0) return { kind: "open" };
-  // Treat any scheme other than "ApiKeyAuth" as "other" so the script
-  // surfaces non-trivial drift (OAuth, OpenID) instead of silently passing.
+  // Only for contracts that carry the `security` tag and no `acceptedCredentials`.
   const hasApiKey = out.includes("ApiKeyAuth");
   const hasOther = out.some((s) => s !== "ApiKeyAuth");
   if (hasApiKey && !hasOther) return { kind: "apiKey", name: "ApiKeyAuth" };
@@ -166,6 +185,13 @@ function classifySchemes(arr) {
  * resolve, a list that is not a list. `detectDrift` turns that into a finding,
  * because the gate cannot vouch for what it did not read.
  */
+
+/** Returns `value` when it is absent or has the expected kind; throws otherwise. */
+function expect(value, kind, what) {
+  const actual = Array.isArray(value) ? "array" : value === null ? "null" : typeof value;
+  if (value !== undefined && actual !== kind) throw new Error(`${what} is ${actual}, not ${kind}`);
+  return value;
+}
 
 function resolveRef(ref, root) {
   if (typeof ref !== "string" || !ref.startsWith("#/")) throw new Error(`$ref ${JSON.stringify(ref)} is not local`);
@@ -195,49 +221,82 @@ function minimalOptions(options) {
   return unique.filter((o) => !unique.some((other) => other !== o && within(other, o)));
 }
 
+/** Keywords read by `objectShape`, and keywords that demand nothing or belong to what the header says is not compared. */
+const READ = ["$ref", "required", "properties", "allOf", "oneOf", "anyOf"];
+const NEUTRAL = [
+  "title", "description", "default", "example", "examples", "deprecated", "readOnly", "writeOnly", "externalDocs", "xml",
+  "$comment", "$id", "$schema", "$anchor", "$defs", "definitions", "discriminator", "format", "items",
+];
+
 /**
- * Top-level names an object schema accepts, and every minimal set of names that
- * is enough: `required: [items]` plus `anyOf: [{required: [a]}, {required: [b]}]`
- * gives [["a", "items"], ["b", "items"]]. In OpenAPI 3.1 the keys next to a
- * `$ref` count, so the target is one more part, like the ones in `allOf`.
+ * Reads the top level of an object schema:
+ *   - names: what it declares or demands;
+ *   - sufficient: every minimal set of names that is enough. `required: [items]`
+ *     plus `anyOf: [{required: [a]}, {required: [b]}]` gives [["a", "items"], ["b", "items"]];
+ *   - constraints: the keywords it does not interpret, with their place and value.
+ * In OpenAPI 3.1 the keys next to a `$ref` count, so the target is one more
+ * part, like the ones in `allOf`.
  */
-function objectShape(schema, root, refs = []) {
-  if (schema === undefined || schema === true) return { names: new Set(), sufficient: [[]] };
-  if (!schema || typeof schema !== "object" || Array.isArray(schema)) throw new Error(`${JSON.stringify(schema)} is not a schema`);
-  const { $ref, ...own } = schema;
-  const required = [...new Set(own.required ?? [])].sort();
-  const names = new Set([...Object.keys(own.properties ?? {}).filter((n) => own.properties[n] !== false), ...required]);
-  const parts = [];
-  if ($ref !== undefined) {
-    if (refs.includes($ref)) throw new Error(`$ref ${$ref} is circular`);
-    parts.push(objectShape(resolveRef($ref, root), root, [...refs, $ref]));
+function objectShape(schema, root, place = "body", refs = []) {
+  if (schema === undefined || schema === true) return { names: [], sufficient: [[]], constraints: [] };
+  if (schema === false) throw new Error(`${place} accepts nothing`);
+  expect(schema, "object", place);
+  const properties = expect(schema.properties, "object", `${place}.properties`) ?? {};
+  const required = [...new Set(expect(schema.required, "array", `${place}.required`) ?? [])].sort();
+  const names = new Set([...Object.keys(properties), ...required]);
+  const constraints = [];
+  for (const [name, value] of Object.entries(properties)) {
+    if (value === false) constraints.push(`${place}.properties.${name}: false`);
+    else if (value !== true) expect(value, "object", `${place}.properties.${name}`);
   }
-  for (const part of own.allOf ?? []) parts.push(objectShape(part, root, refs));
+  for (const [key, value] of Object.entries(schema)) {
+    if (READ.includes(key) || NEUTRAL.includes(key) || key.startsWith("x-")) continue;
+    if (key === "type" && [value].flat().includes("object")) continue;
+    if (key === "additionalProperties" && value === true) continue;
+    constraints.push(`${place}.${key}: ${JSON.stringify(value)}`);
+  }
+
+  const parts = [];
+  if (schema.$ref !== undefined) {
+    if (refs.includes(schema.$ref)) throw new Error(`$ref ${schema.$ref} is circular`);
+    parts.push(objectShape(resolveRef(schema.$ref, root), root, place, [...refs, schema.$ref]));
+  }
+  for (const [i, part] of (expect(schema.allOf, "array", `${place}.allOf`) ?? []).entries()) {
+    parts.push(objectShape(part, root, `${place}.allOf[${i}]`, refs));
+  }
   for (const key of ["oneOf", "anyOf"]) {
-    if (own[key] === undefined) continue;
-    const branches = [];
-    for (const branch of own[key]) branches.push(objectShape(branch, root, refs));
-    parts.push({ names: branches.flatMap((b) => [...b.names]), sufficient: branches.flatMap((b) => b.sufficient) });
+    const branches = expect(schema[key], "array", `${place}.${key}`)?.map((b, i) => objectShape(b, root, `${place}.${key}[${i}]`, refs));
+    if (!branches) continue;
+    parts.push({
+      names: branches.flatMap((b) => b.names),
+      sufficient: branches.flatMap((b) => b.sufficient),
+      constraints: branches.flatMap((b) => b.constraints),
+    });
   }
   let sufficient = [required];
   for (const part of parts) {
     for (const n of part.names) names.add(n);
+    constraints.push(...part.constraints);
     sufficient = minimalOptions(sufficient.flatMap((a) => part.sufficient.map((b) => [...new Set([...a, ...b])].sort())));
   }
-  return { names, sufficient };
+  return { names: [...names], sufficient, constraints };
 }
 
 /** What a request accepts and what it demands. This is the `request` block of the contract. */
 function requestShape({ operation, pathItem }, root) {
   const params = new Map();
-  for (const raw of [...(pathItem.parameters ?? []), ...(operation.parameters ?? [])]) {
-    const p = deref(raw, root);
-    if (typeof p?.name !== "string" || typeof p.in !== "string") throw new Error("a parameter has no name or no location");
-    params.set(`${p.in} ${p.name}`, p); // the operation overrides its path item
+  for (const node of [pathItem, operation]) {
+    for (const raw of expect(node.parameters, "array", "parameters") ?? []) {
+      const p = deref(raw, root);
+      if (typeof p?.name !== "string" || typeof p.in !== "string") throw new Error("a parameter has no name or no location");
+      expect(p.required, "boolean", `${p.in} ${p.name}: required`);
+      params.set(`${p.in} ${p.name}`, p); // the operation overrides its path item
+    }
   }
   const named = (where) => [...params.values()].filter((p) => p.in === where).map((p) => p.name).sort();
-  const requestBody = deref(operation.requestBody, root);
-  const json = requestBody?.content?.["application/json"];
+  const requestBody = expect(deref(operation.requestBody, root), "object", "requestBody");
+  expect(requestBody?.required, "boolean", "requestBody.required");
+  const json = expect(expect(requestBody?.content, "object", "requestBody.content")?.["application/json"], "object", "the JSON content");
   const body = json ? objectShape(json.schema, root) : null;
   return {
     requiredQueryParams: named("query"),
@@ -247,6 +306,7 @@ function requestShape({ operation, pathItem }, root) {
     mandatoryParams: [...params].filter(([, p]) => p.required).map(([key]) => key).sort(),
     bodyRequired: requestBody?.required === true,
     sufficientBodies: body ? body.sufficient : null,
+    otherConstraints: body ? body.constraints.sort() : [],
   };
 }
 
@@ -258,8 +318,8 @@ function requestShape({ operation, pathItem }, root) {
  */
 function acceptedCredentials(op, root) {
   const alternatives = [];
-  for (const alternative of op.security ?? root.security ?? []) {
-    alternatives.push(Object.entries(alternative).map(([name, scopes]) => {
+  for (const alternative of expect(op.security, "array", "security") ?? expect(root.security, "array", "the root security") ?? []) {
+    alternatives.push(Object.entries(expect(alternative, "object", "a security alternative")).map(([name, scopes]) => {
       const def = deref(root.components?.securitySchemes?.[name], root);
       if (typeof def?.type !== "string") throw new Error(`security scheme ${name} is not defined`);
       const sends = [def.type, def.in, def.name, def.scheme].filter(Boolean).join(" ");
@@ -388,7 +448,7 @@ function loadRequired() {
  *   - SECURITY      : operation lost its expected security shape
  *   - SCHEMA        : a pinned request field/parameter is missing, or the request demands more
  *   - RESPONSE      : a required response code is missing
- *   - METHOD/PATH   : operationId resolved at a different method or path (placeholder names do not count)
+ *   - METHOD/PATH   : operationId resolved at a different method or path (placeholder names do not count here; SCHEMA pins them)
  *   - UNREADABLE    : some part of the operation cannot be read, so it cannot be compared
  */
 function detectDrift(required, byOp, projection) {
@@ -442,11 +502,15 @@ function detectDrift(required, byOp, projection) {
   return findings;
 }
 
-/** `security` says whether a key is needed; `acceptedCredentials`, which ones worked. Each must still be enough. */
+/**
+ * `acceptedCredentials` says what worked: each alternative must still be enough,
+ * and an operation that needed a key must still need one. Contracts without it
+ * carry only the `security` tag.
+ */
 function detectSecurityDrift(opId, op, req, root) {
   const findings = [];
   const fail = (message) => findings.push({ op: opId, category: "SECURITY", message: `operationId "${opId}" ${message}` });
-  if (req.security) {
+  if (req.security && !req.acceptedCredentials) {
     const actual = effectiveSecurity(op, root);
     if (!securityMatches(actual, req.security)) {
       fail(`security drifted: expected ${formatSecurity(req.security)}, actual ${formatSecurity(actual)}`);
@@ -460,6 +524,8 @@ function detectSecurityDrift(opId, op, req, root) {
         fail(`no longer accepts ${formatCredentials(had)} (now: ${now.map(formatCredentials).join(" | ")})`);
       }
     }
+    const anonymous = (alternatives) => alternatives.some((a) => a.length === 0);
+    if (anonymous(now) && !anonymous(req.acceptedCredentials)) fail("now accepts calls without a credential");
   }
   return findings;
 }
@@ -483,10 +549,11 @@ function formatSecurity(sec) {
 }
 
 /**
- * `pinned` is the `request` block of one operation. Two questions:
+ * `pinned` is the `request` block of one operation. Three questions:
  *   1. Does the operation still accept every pinned name?
  *   2. Is a request that was enough still enough? A request may carry less than
  *      before and still pass, so a relaxed demand is not drift.
+ *   3. Is there a body keyword the gate does not interpret and nobody reviewed?
  */
 function detectSchemaDrift(opId, shape, pinned) {
   const findings = [];
@@ -518,6 +585,14 @@ function detectSchemaDrift(opId, shape, pinned) {
   for (const want of wantBody) {
     if (!shape.requiredBodyFields.includes(want)) fail(`body field "${want}" is missing`);
   }
+  if (pinned.otherConstraints) {
+    const reviewed = [...pinned.otherConstraints];
+    for (const constraint of shape.otherConstraints) {
+      const i = reviewed.indexOf(constraint);
+      if (i >= 0) reviewed.splice(i, 1); // the same keyword twice is a new constraint
+      else fail(`has a constraint this gate does not interpret: ${constraint.slice(0, 200)}. Review it, then run --update`);
+    }
+  }
   for (const had of pinned.sufficientBodies ?? []) {
     if (!shape.sufficientBodies.some((asked) => within(asked, had))) {
       fail(`a body with [${had.join(", ")}] is no longer enough (now: ${shape.sufficientBodies.map((o) => `[${o.join(", ")}]`).join(" or ")})`);
@@ -542,32 +617,25 @@ function regenerate(projection) {
   const rootSecurity = projection?.security ?? null;
 
   const required = [];
-  for (const [path, methods] of Object.entries(projection.paths ?? {})) {
-    if (!methods || typeof methods !== "object") continue;
-    for (const [method, op] of Object.entries(methods)) {
-      const m = method.toLowerCase();
-      if (!["get", "post", "put", "delete", "patch"].includes(m)) continue;
-      if (!op || typeof op !== "object") continue;
-      if (typeof op.operationId !== "string") continue;
-
-      try {
-        const entry = {
-          operationId: op.operationId,
-          method: m.toUpperCase(),
-          path,
-          security: effectiveSecurity(op, projection).kind === "open" ? "open" : "required",
-          acceptedCredentials: acceptedCredentials(op, projection),
-          responseCodes: Object.keys(op.responses ?? {}).sort(),
-          request: requestShape({ operation: op, pathItem: methods }, projection),
-        };
-        required.push(entry);
-      } catch (err) {
-        console.error(`FAIL: operationId "${op.operationId}" cannot be pinned: ${err.message}. Nothing was written.`);
-        process.exit(2);
-      }
+  for (const [operationId, found] of indexByOperationId(projection)) {
+    const op = found.operation;
+    try {
+      const accepted = acceptedCredentials(op, projection);
+      required.push({
+        operationId,
+        method: found.method.toUpperCase(),
+        path: found.path,
+        security: accepted.some((a) => a.length === 0) ? "open" : "required",
+        acceptedCredentials: accepted,
+        responseCodes: Object.keys(op.responses ?? {}).sort(),
+        request: requestShape(found, projection),
+      });
+    } catch (err) {
+      console.error(`FAIL: operationId "${operationId}" cannot be pinned: ${err.message}. Nothing was written.`);
+      process.exit(2);
     }
   }
-  required.sort((a, b) => a.operationId.localeCompare(b.operationId));
+  required.sort((a, b) => (a.operationId < b.operationId ? -1 : 1));
 
   const payload = {
     consumer: "frihet-mcp",
