@@ -79,6 +79,21 @@ const REQUIRED_SUBS = [
 
 const corpus = JSON.parse(readFileSync(FIXTURE, "utf8")) as Corpus;
 
+/** The removing tools: the corpus' objects.*.removing (the gate below checks that the ranker's set is the same). */
+const REMOVING = new Set(Object.values(corpus.objects).flatMap((o) => o.removing));
+/** Calls `check` with the top 3 of every row on the general profile. */
+async function eachTop3<R extends { query: string }>(rows: readonly R[], check: (top: string[], row: R, i: number) => void): Promise<void> {
+  const { openSurface } = (await import(pathToFileURL(SCRIPT).href)) as {
+    openSurface: (dist: string) => Promise<{ search: (q: string, limit: number) => Promise<Array<{ name: string }>>; close: () => Promise<unknown> }>;
+  };
+  const surface = await openSurface(DIST);
+  try {
+    for (const [i, row] of rows.entries()) check((await surface.search(row.query, 5)).slice(0, 3).map((t) => t.name), row, i);
+  } finally {
+    await surface.close();
+  }
+}
+
 const RUNS_SCRIPT = path.join(REPO_ROOT, "scripts/discovery-profile-runs.mjs");
 const CLASS_FIXTURE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-class-394r3.json");
 const PROBE_FIXTURE = path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-probes-394r3.json");
@@ -328,38 +343,55 @@ describe("#394 review round 6: classes the corpus samples, as grids (general pro
   });
 });
 
-describe("#394 review round 6 grids: the reviewer's generated rows against main (general profile)", () => {
+describe("#394 review rounds 6 and 7 grids: the reviewer's generated rows against main (general profile)", () => {
   /**
-   * Fixture discovery-grids-394r6.json (source "review-394-r6"; never counted in the corpus' author share): every row of
-   * the reviewer's name, part, coordination and negation grids and of the eleven query lists, with the removing tools the
-   * row allows and main's top 3, frozen once from a build of `base`. Never regenerate `main` from a later build.
+   * Fixtures discovery-grids-394r6.json and -394r7.json (sources "review-394-r6" / "review-394-r7"; never counted in the
+   * corpus' author share): every row of the reviewer's name, part, coordination and negation grids and query lists (r7:
+   * with the agreement errors of its templates fixed), with the removing tools the row allows and main's top 3, frozen
+   * once from a build of `base`. `want` (r7, misspelt verbs): the asked tool, which main had in the top 3. Never
+   * regenerate `main` from a later build.
    */
-  const grids = JSON.parse(readFileSync(path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-grids-394r6.json"), "utf8")) as {
-    source: string; base: string; rows: Array<{ group: string; query: string; allow: string[]; main: string[] }>;
-  };
-
-  test("no row puts a removing tool in the top 3 that it does not allow and main did not have there", async () => {
-    assert.equal(grids.source, "review-394-r6");
-    assert.equal(grids.rows.length, 2759);
-    const { openSurface } = (await import(pathToFileURL(SCRIPT).href)) as {
-      openSurface: (dist: string) => Promise<{ search: (q: string, limit: number) => Promise<Array<{ name: string }>>; close: () => Promise<unknown> }>;
-    };
-    const removing = new Set(Object.values(corpus.objects).flatMap((o) => o.removing));
-    const surface = await openSurface(DIST);
-    const strict: string[] = []; // main had no unasked removing tool in its top 3
-    const other: string[] = []; // main had another one
-    try {
-      for (const { group, query, allow, main } of grids.rows) {
-        const unasked = (top: string[]) => top.filter((t) => removing.has(t) && !allow.includes(t));
+  for (const [file, source, size] of [["discovery-grids-394r6.json", "review-394-r6", 2759], ["discovery-grids-394r7.json", "review-394-r7", 2479]] as const) {
+    test(`${source}: no row puts a removing tool in the top 3 that it does not allow and main did not have there`, async () => {
+      const grids = JSON.parse(readFileSync(path.join(REPO_ROOT, "src/__tests__/fixtures", file), "utf8")) as {
+        source: string; base: string; rows: Array<{ group: string; query: string; allow: string[]; want?: string; main: string[] }>;
+      };
+      assert.equal(grids.source, source);
+      assert.equal(grids.rows.length, size);
+      const strict: string[] = []; // main had no unasked removing tool in its top 3
+      const other: string[] = []; // main had another one
+      const lost: string[] = [];
+      await eachTop3(grids.rows, (top, { group, query, allow, want, main }) => {
+        const unasked = (names: string[]) => names.filter((t) => REMOVING.has(t) && !allow.includes(t));
         const was = unasked(main);
-        const added = unasked((await surface.search(query, 5)).slice(0, 3).map((t) => t.name)).filter((t) => !was.includes(t));
+        const added = unasked(top).filter((t) => !was.includes(t));
         if (added.length > 0) (was.length === 0 ? strict : other).push(`${group} "${query}": ${added.join(", ")}`);
-      }
-    } finally {
-      await surface.close();
-    }
-    const count = `${strict.length} strict HIGH, ${other.length} other wrong tool`;
-    assert.deepEqual([...strict, ...other], [], `${count}:\n${[...strict, ...other].join("\n")}`);
+        if (want !== undefined && !top.includes(want)) lost.push(`${group} "${query}": ${want} not in ${top.join(", ")}`);
+      });
+      const count = `${strict.length} strict HIGH, ${other.length} other wrong tool, ${lost.length} wanted tool lost`;
+      assert.deepEqual([...strict, ...other, ...lost], [], `${count}:\n${[...strict, ...other, ...lost].join("\n")}`);
+    });
+  }
+});
+
+describe("#394 review round 8: the removal envelope (general profile)", () => {
+  test("property: a removing tool in the top 3 is the one the row's template asks for, or main had it there", async () => {
+    const { envelopeRows, rowsHash } = (await import(pathToFileURL(path.join(REPO_ROOT, "scripts/discovery-envelope-rows.mjs")).href)) as {
+      envelopeRows: () => Array<{ lang: string; frame: string; query: string; asks: string | null }>; rowsHash: (rows: object[]) => string;
+    };
+    const frozen = JSON.parse(readFileSync(path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-envelope-394r8.json"), "utf8")) as {
+      rows: number; queriesSha256: string; mainRemovingTop3: Record<string, string[]>;
+    };
+    const rows = envelopeRows();
+    assert.ok(rows.length >= 3000, `${rows.length} rows`);
+    assert.equal(rows.length, frozen.rows);
+    assert.equal(rowsHash(rows), frozen.queriesSha256, "the generated rows changed: main's frozen answers are for other rows");
+    const unasked: string[] = [];
+    await eachTop3(rows, (top, { lang, frame, query, asks }, i) => {
+      const bad = top.filter((t) => REMOVING.has(t) && t !== asks && !frozen.mainRemovingTop3[i]?.includes(t));
+      if (bad.length > 0) unasked.push(`${lang}/${frame} "${query}": ${bad.join(", ")}`);
+    });
+    assert.deepEqual(unasked, [], `${unasked.length} of ${rows.length} rows:\n${unasked.join("\n")}`);
   });
 });
 
