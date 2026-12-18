@@ -42,7 +42,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "6f377729c5f5c689a9fcdb27e146c9ca0972eecc066a2671674437ee5ece5eb0", // adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
+  "package.json": "c87d46b2c3fd48517df7dde78d5e470d4a968d6ee935e226209682e685d14637", // merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
