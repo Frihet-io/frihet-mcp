@@ -376,7 +376,7 @@ test("production /token: a Full code or refresh request cannot narrow the scope 
     assert.equal(response.headers.get("Cache-Control"), "no-store", label);
   };
   for (const grant of ["authorization_code", "refresh_token"]) {
-    for (const scope of ["scope=read", "scope=write", "scope=read+write+admin", "scope=read+read", "scope=+", "scope=read&scope=write"]) {
+    for (const scope of ["scope=read", "scope=write", "scope=read+write+admin", "scope=read+read", "scope=+", "scope=read&scope=write", "scope=read+write&scope=read"]) {
       await refused(await token(`grant_type=${grant}&${scope}`), `${grant} ${scope}`);
     }
     // Omitted or empty (RFC 6749 3.2) keeps the grant's scope; the body reaches the library intact.
