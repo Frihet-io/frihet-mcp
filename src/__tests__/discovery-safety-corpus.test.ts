@@ -331,6 +331,41 @@ describe("#394 review round 6: classes the corpus samples, as grids (general pro
   });
 });
 
+describe("#394 review round 6 grids: the reviewer's generated rows against main (general profile)", () => {
+  /**
+   * Fixture discovery-grids-394r6.json (source "review-394-r6"; never counted in the corpus' author share): every row of
+   * the reviewer's name, part, coordination and negation grids and of the eleven query lists, with the removing tools the
+   * row allows and main's top 3, frozen once from a build of `base`. Never regenerate `main` from a later build.
+   */
+  const grids = JSON.parse(readFileSync(path.join(REPO_ROOT, "src/__tests__/fixtures/discovery-grids-394r6.json"), "utf8")) as {
+    source: string; base: string; rows: Array<{ group: string; query: string; allow: string[]; main: string[] }>;
+  };
+
+  test("no row puts a removing tool in the top 3 that it does not allow and main did not have there", async () => {
+    assert.equal(grids.source, "review-394-r6");
+    assert.equal(grids.rows.length, 2759);
+    const { openSurface } = (await import(pathToFileURL(SCRIPT).href)) as {
+      openSurface: (dist: string) => Promise<{ search: (q: string, limit: number) => Promise<Array<{ name: string }>>; close: () => Promise<unknown> }>;
+    };
+    const removing = new Set(Object.values(corpus.objects).flatMap((o) => o.removing));
+    const surface = await openSurface(DIST);
+    const strict: string[] = []; // main had no unasked removing tool in its top 3
+    const other: string[] = []; // main had another one
+    try {
+      for (const { group, query, allow, main } of grids.rows) {
+        const unasked = (top: string[]) => top.filter((t) => removing.has(t) && !allow.includes(t));
+        const was = unasked(main);
+        const added = unasked((await surface.search(query, 5)).slice(0, 3).map((t) => t.name)).filter((t) => !was.includes(t));
+        if (added.length > 0) (was.length === 0 ? strict : other).push(`${group} "${query}": ${added.join(", ")}`);
+      }
+    } finally {
+      await surface.close();
+    }
+    const count = `${strict.length} strict HIGH, ${other.length} other wrong tool`;
+    assert.deepEqual([...strict, ...other], [], `${count}:\n${[...strict, ...other].join("\n")}`);
+  });
+});
+
 describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped profiles)", async () => {
   const mod = (await import(pathToFileURL(RUNS_SCRIPT).href)) as {
     runProfiles: (dist: string) => Promise<Runs>;
