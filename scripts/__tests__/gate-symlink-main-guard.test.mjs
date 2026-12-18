@@ -12,8 +12,9 @@ import { after, test } from "node:test";
 // with the same input: the symlinked run must behave identically, and the real run must
 // prove the input actually reaches main() (non-zero exit, or its marker on stdout).
 //
-// NOT covered, because they have no offline side-effect-free way to run main():
-//   scripts/destination-probe.mjs                  (network GETs)
+// NOT covered here: running their main() does network GETs or writes files unless fetch and
+// fs are stubbed with a --import preload (possible, not done in this test):
+//   scripts/destination-probe.mjs                  (network GETs; not a gate, always exits 0)
 //   scripts/prepare-claude-oauth-provider.mjs      (writes workers/remote-mcp/.wrangler)
 // Their guard is fixed with the same idiom; a later change to it is not caught here.
 
