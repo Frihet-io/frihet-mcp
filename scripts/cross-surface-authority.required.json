@@ -18,6 +18,9 @@
       "method": "POST",
       "path": "/v1/deposits/{depositId}/apply",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -27,13 +30,35 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "depositId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "amount",
+          "invoiceId",
+          "invoiceNumber"
+        ],
+        "mandatory": [
+          "body",
+          "body amount",
+          "body invoiceId",
+          "body invoiceNumber",
+          "path depositId"
+        ]
+      }
     },
     {
       "operationId": "applyLateFee",
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/late-fee",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -42,13 +67,30 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "amount",
+          "daysOverdue"
+        ],
+        "mandatory": [
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "attachExpenseFileReference",
       "method": "POST",
       "path": "/v1/expenses/{expenseId}/attachments",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -57,13 +99,37 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "expenseId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "checksumSha256",
+          "contentType",
+          "fileId",
+          "fileName",
+          "fileReferenceId",
+          "originalName",
+          "size",
+          "sizeBytes"
+        ],
+        "mandatory": [
+          "body",
+          "path expenseId"
+        ]
+      }
     },
     {
       "operationId": "batchCreate",
       "method": "POST",
       "path": "/v1/{resource}/batch",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "207",
@@ -72,13 +138,28 @@
         "403",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "resource"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "body",
+          "path resource"
+        ]
+      }
     },
     {
       "operationId": "categorizeBankTransaction",
       "method": "PATCH",
       "path": "/v1/banking/transactions/{transactionId}/categorize",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -86,26 +167,69 @@
         "403",
         "404",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "transactionId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "category",
+          "notes"
+        ],
+        "mandatory": [
+          "body",
+          "body category",
+          "path transactionId"
+        ]
+      }
     },
     {
       "operationId": "closePosCashSession",
       "method": "POST",
       "path": "/v1/pos/cash-sessions/{id}/close",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth(pos:*)",
+        "ApiKeyAuth(pos:write)"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "403",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "id"
+        ],
+        "requiredHeaders": [
+          "Idempotency-Key"
+        ],
+        "requiredBodyFields": [
+          "declaredCardCents",
+          "declaredCashCents",
+          "notes"
+        ],
+        "mandatory": [
+          "body",
+          "body declaredCardCents",
+          "body declaredCashCents",
+          "path id"
+        ]
+      }
     },
     {
       "operationId": "convertQuote",
       "method": "POST",
       "path": "/v1/quotes/{quoteId}/convert",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "201",
@@ -117,13 +241,29 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "quoteId"
+        ],
+        "requiredHeaders": [
+          "Idempotency-Key"
+        ],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path quoteId"
+        ]
+      }
     },
     {
       "operationId": "createBankTransaction",
       "method": "POST",
       "path": "/v1/banking/transactions",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -132,25 +272,70 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "accountId",
+          "amount",
+          "category",
+          "counterparty",
+          "currency",
+          "date",
+          "description",
+          "reference"
+        ],
+        "mandatory": [
+          "body",
+          "body accountId",
+          "body amount",
+          "body date",
+          "body description"
+        ]
+      }
     },
     {
       "operationId": "createChannel",
       "method": "POST",
       "path": "/v1/channels",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
         "401",
         "403"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "feedUrl",
+          "name",
+          "propertyId",
+          "status",
+          "type"
+        ],
+        "mandatory": [
+          "body",
+          "body name",
+          "body propertyId"
+        ]
+      }
     },
     {
       "operationId": "createClient",
       "method": "POST",
       "path": "/v1/clients",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -159,13 +344,34 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "address",
+          "email",
+          "integrationSource",
+          "name",
+          "nextAction",
+          "phone",
+          "taxId"
+        ],
+        "mandatory": [
+          "body",
+          "body name"
+        ]
+      }
     },
     {
       "operationId": "createClientActivity",
       "method": "POST",
       "path": "/v1/clients/{clientId}/activities",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -174,13 +380,35 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "description",
+          "metadata",
+          "title",
+          "type"
+        ],
+        "mandatory": [
+          "body",
+          "body title",
+          "body type",
+          "path clientId"
+        ]
+      }
     },
     {
       "operationId": "createClientContact",
       "method": "POST",
       "path": "/v1/clients/{clientId}/contacts",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -189,13 +417,35 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "email",
+          "isPrimary",
+          "name",
+          "phone",
+          "role"
+        ],
+        "mandatory": [
+          "body",
+          "body name",
+          "path clientId"
+        ]
+      }
     },
     {
       "operationId": "createClientNote",
       "method": "POST",
       "path": "/v1/clients/{clientId}/notes",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -204,13 +454,31 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "content"
+        ],
+        "mandatory": [
+          "body",
+          "body content",
+          "path clientId"
+        ]
+      }
     },
     {
       "operationId": "createCreditNote",
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/credit-note",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -220,13 +488,37 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [
+          "Idempotency-Key"
+        ],
+        "requiredBodyFields": [
+          "fullCredit",
+          "issueDate",
+          "reason",
+          "reasonDescription"
+        ],
+        "mandatory": [
+          "body",
+          "body reason",
+          "header Idempotency-Key",
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "createDeposit",
       "method": "POST",
       "path": "/v1/deposits",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -234,13 +526,39 @@
         "403",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "amount",
+          "clientId",
+          "clientName",
+          "currency",
+          "description",
+          "paymentMethod",
+          "paymentReference",
+          "receivedDate"
+        ],
+        "mandatory": [
+          "body",
+          "body amount",
+          "body clientId",
+          "body clientName",
+          "body description",
+          "body receivedDate"
+        ]
+      }
     },
     {
       "operationId": "createExpense",
       "method": "POST",
       "path": "/v1/expenses",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -248,13 +566,43 @@
         "403",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "amount",
+          "attachments",
+          "category",
+          "currency",
+          "date",
+          "description",
+          "exchangeRate",
+          "exchangeRateDate",
+          "exchangeRateSource",
+          "functionalAmount",
+          "functionalCurrency",
+          "paidDate",
+          "recurring",
+          "taxDeductible",
+          "vendor"
+        ],
+        "mandatory": [
+          "body",
+          "body amount",
+          "body description"
+        ]
+      }
     },
     {
       "operationId": "createExpenseAttachmentUpload",
       "method": "POST",
       "path": "/v1/expenses/attachments/uploads",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -263,13 +611,34 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "checksumSha256",
+          "contentType",
+          "expenseId",
+          "fileName",
+          "sizeBytes"
+        ],
+        "mandatory": [
+          "body",
+          "body contentType",
+          "body fileName",
+          "body sizeBytes"
+        ]
+      }
     },
     {
       "operationId": "createInvoice",
       "method": "POST",
       "path": "/v1/invoices",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -280,26 +649,96 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "clientAddress",
+          "clientEmail",
+          "clientId",
+          "clientLocation",
+          "clientName",
+          "clientTaxId",
+          "createClientIfMissing",
+          "discountRate",
+          "documentNature",
+          "documentNumber",
+          "dueDate",
+          "fiscalTreatment",
+          "irpfRate",
+          "issueDate",
+          "items",
+          "notes",
+          "operationType",
+          "provisionalDraft",
+          "recurring",
+          "status",
+          "taxRate"
+        ],
+        "mandatory": [
+          "body",
+          "body items",
+          "body one of (clientId | clientName)"
+        ]
+      }
     },
     {
       "operationId": "createPosSales",
       "method": "POST",
       "path": "/v1/pos/sales",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth(pos:*)",
+        "ApiKeyAuth(pos:write)"
+      ],
       "responseCodes": [
         "201",
         "400",
         "401",
         "403",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [
+          "Idempotency-Key"
+        ],
+        "requiredBodyFields": [
+          "cashSessionId",
+          "cashTendered",
+          "clientReferenceId",
+          "customerAddress",
+          "customerEmail",
+          "customerName",
+          "customerNif",
+          "externalCardAttestation",
+          "fiscalSeries",
+          "lines",
+          "paymentMethod",
+          "terminalId",
+          "tipCents"
+        ],
+        "mandatory": [
+          "body",
+          "body cashSessionId",
+          "body lines",
+          "body paymentMethod",
+          "body terminalId",
+          "header Idempotency-Key"
+        ]
+      }
     },
     {
       "operationId": "createProduct",
       "method": "POST",
       "path": "/v1/products",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -307,13 +746,32 @@
         "403",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "description",
+          "name",
+          "taxRate",
+          "unitPrice"
+        ],
+        "mandatory": [
+          "body",
+          "body name",
+          "body unitPrice"
+        ]
+      }
     },
     {
       "operationId": "createQuote",
       "method": "POST",
       "path": "/v1/quotes",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -324,13 +782,35 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "clientId",
+          "clientName",
+          "createClientIfMissing",
+          "items",
+          "notes",
+          "status",
+          "validUntil"
+        ],
+        "mandatory": [
+          "body",
+          "body items",
+          "body one of (clientId | clientName)"
+        ]
+      }
     },
     {
       "operationId": "createRecurringInvoice",
       "method": "POST",
       "path": "/v1/recurring/invoices",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -339,25 +819,62 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [
+          "Idempotency-Key"
+        ],
+        "requiredBodyFields": [
+          "clientId",
+          "clientName",
+          "frequency",
+          "lineItems",
+          "notes",
+          "startDate",
+          "taxRate",
+          "templateName"
+        ],
+        "mandatory": [
+          "body",
+          "body clientId",
+          "body frequency",
+          "body lineItems",
+          "body templateName"
+        ]
+      }
     },
     {
       "operationId": "createStayReservations",
       "method": "POST",
       "path": "/v1/stay/reservations",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "401",
         "403",
         "429",
         "501"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "createVendor",
       "method": "POST",
       "path": "/v1/vendors",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -365,13 +882,32 @@
         "403",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "address",
+          "email",
+          "name",
+          "phone",
+          "taxId"
+        ],
+        "mandatory": [
+          "body",
+          "body name"
+        ]
+      }
     },
     {
       "operationId": "createWebhook",
       "method": "POST",
       "path": "/v1/webhooks",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -379,25 +915,61 @@
         "403",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "events",
+          "metadata",
+          "name",
+          "secret",
+          "status",
+          "url"
+        ],
+        "mandatory": [
+          "body",
+          "body events",
+          "body name",
+          "body url"
+        ]
+      }
     },
     {
       "operationId": "deleteChannel",
       "method": "DELETE",
       "path": "/v1/channels/{channelId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "204",
         "401",
         "403",
         "404"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "channelId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path channelId"
+        ]
+      }
     },
     {
       "operationId": "deleteClient",
       "method": "DELETE",
       "path": "/v1/clients/{clientId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "204",
         "401",
@@ -405,13 +977,27 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path clientId"
+        ]
+      }
     },
     {
       "operationId": "deleteClientContact",
       "method": "DELETE",
       "path": "/v1/clients/{clientId}/contacts/{contactId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "204",
         "401",
@@ -419,13 +1005,29 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId",
+          "contactId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path clientId",
+          "path contactId"
+        ]
+      }
     },
     {
       "operationId": "deleteClientNote",
       "method": "DELETE",
       "path": "/v1/clients/{clientId}/notes/{noteId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "204",
         "401",
@@ -433,13 +1035,29 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId",
+          "noteId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path clientId",
+          "path noteId"
+        ]
+      }
     },
     {
       "operationId": "deleteDeposit",
       "method": "DELETE",
       "path": "/v1/deposits/{depositId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "204",
         "401",
@@ -447,13 +1065,27 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "depositId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path depositId"
+        ]
+      }
     },
     {
       "operationId": "deleteExpense",
       "method": "DELETE",
       "path": "/v1/expenses/{expenseId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "204",
         "401",
@@ -462,13 +1094,27 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "expenseId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path expenseId"
+        ]
+      }
     },
     {
       "operationId": "deleteInvoice",
       "method": "DELETE",
       "path": "/v1/invoices/{invoiceId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "204",
@@ -478,13 +1124,27 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "deleteProduct",
       "method": "DELETE",
       "path": "/v1/products/{productId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "204",
         "401",
@@ -492,13 +1152,27 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "productId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path productId"
+        ]
+      }
     },
     {
       "operationId": "deleteQuote",
       "method": "DELETE",
       "path": "/v1/quotes/{quoteId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "204",
@@ -507,13 +1181,27 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "quoteId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path quoteId"
+        ]
+      }
     },
     {
       "operationId": "deleteRecurringInvoice",
       "method": "DELETE",
       "path": "/v1/recurring/invoices/{templateId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "204",
         "400",
@@ -522,13 +1210,27 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "templateId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path templateId"
+        ]
+      }
     },
     {
       "operationId": "deleteVendor",
       "method": "DELETE",
       "path": "/v1/vendors/{vendorId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "204",
         "401",
@@ -536,13 +1238,27 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "vendorId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path vendorId"
+        ]
+      }
     },
     {
       "operationId": "deleteWebhook",
       "method": "DELETE",
       "path": "/v1/webhooks/{webhookId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "204",
         "401",
@@ -550,13 +1266,27 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "webhookId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path webhookId"
+        ]
+      }
     },
     {
       "operationId": "exportEInvoice",
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/einvoice/export",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -566,140 +1296,322 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "buyerReference",
+          "deliveryCountry",
+          "deliveryDate",
+          "format",
+          "invoicingPeriodEnd",
+          "invoicingPeriodStart",
+          "operationDate",
+          "purchaseOrderReference",
+          "receiverParticipantId",
+          "senderParticipantId",
+          "serviceDate",
+          "signed"
+        ],
+        "mandatory": [
+          "body",
+          "body format",
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "gestoriaAgingConsolidated",
       "method": "POST",
       "path": "/v1/gestoria/aging",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "asOf",
+          "bustCache",
+          "workspaceIds"
+        ],
+        "mandatory": [
+          "body",
+          "body workspaceIds"
+        ]
+      }
     },
     {
       "operationId": "getBankAccount",
       "method": "GET",
       "path": "/v1/banking/accounts/{accountId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "404",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "accountId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path accountId"
+        ]
+      }
     },
     {
       "operationId": "getBankTransactionSuggestions",
       "method": "GET",
       "path": "/v1/banking/transactions/{transactionId}/suggestions",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "404",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "limit"
+        ],
+        "requiredPathParams": [
+          "transactionId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path transactionId"
+        ]
+      }
     },
     {
       "operationId": "getBusinessContext",
       "method": "GET",
       "path": "/v1/context",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "getClient",
       "method": "GET",
       "path": "/v1/clients/{clientId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields"
+        ],
+        "requiredPathParams": [
+          "clientId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path clientId"
+        ]
+      }
     },
     {
       "operationId": "getClientActivity",
       "method": "GET",
       "path": "/v1/clients/{clientId}/activities/{activityId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "activityId",
+          "clientId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path activityId",
+          "path clientId"
+        ]
+      }
     },
     {
       "operationId": "getClientContact",
       "method": "GET",
       "path": "/v1/clients/{clientId}/contacts/{contactId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId",
+          "contactId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path clientId",
+          "path contactId"
+        ]
+      }
     },
     {
       "operationId": "getClientNote",
       "method": "GET",
       "path": "/v1/clients/{clientId}/notes/{noteId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId",
+          "noteId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path clientId",
+          "path noteId"
+        ]
+      }
     },
     {
       "operationId": "getDeposit",
       "method": "GET",
       "path": "/v1/deposits/{depositId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields"
+        ],
+        "requiredPathParams": [
+          "depositId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path depositId"
+        ]
+      }
     },
     {
       "operationId": "getExpense",
       "method": "GET",
       "path": "/v1/expenses/{expenseId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields"
+        ],
+        "requiredPathParams": [
+          "expenseId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path expenseId"
+        ]
+      }
     },
     {
       "operationId": "getFaceInvoiceStatus",
       "method": "GET",
       "path": "/v1/invoices/{invoiceId}/face/status",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
@@ -708,50 +1620,110 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "getGuest",
       "method": "GET",
       "path": "/v1/guests/{guestId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields"
+        ],
+        "requiredPathParams": [
+          "guestId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path guestId"
+        ]
+      }
     },
     {
       "operationId": "getInvoice",
       "method": "GET",
       "path": "/v1/invoices/{invoiceId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields"
+        ],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "getInvoicePaymentLink",
       "method": "GET",
       "path": "/v1/invoices/{invoiceId}/payment-link",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "getInvoicePdf",
       "method": "GET",
       "path": "/v1/invoices/{invoiceId}/pdf",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
@@ -760,126 +1732,268 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "getInvoiceXml",
       "method": "GET",
       "path": "/v1/invoices/{invoiceId}/xml",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "getKitchenTickets",
       "method": "GET",
       "path": "/v1/kitchen/tickets/{id}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "id"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path id"
+        ]
+      }
     },
     {
       "operationId": "getMonthlySummary",
       "method": "GET",
       "path": "/v1/monthly",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "month"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "getPosSales",
       "method": "GET",
       "path": "/v1/pos/sales/{id}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "id"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path id"
+        ]
+      }
     },
     {
       "operationId": "getProduct",
       "method": "GET",
       "path": "/v1/products/{productId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields"
+        ],
+        "requiredPathParams": [
+          "productId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path productId"
+        ]
+      }
     },
     {
       "operationId": "getProperty",
       "method": "GET",
       "path": "/v1/properties/{propertyId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields"
+        ],
+        "requiredPathParams": [
+          "propertyId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path propertyId"
+        ]
+      }
     },
     {
       "operationId": "getQuarterlySummary",
       "method": "GET",
       "path": "/v1/quarterly",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "quarter"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "getQuote",
       "method": "GET",
       "path": "/v1/quotes/{quoteId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields"
+        ],
+        "requiredPathParams": [
+          "quoteId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path quoteId"
+        ]
+      }
     },
     {
       "operationId": "getQuotePdf",
       "method": "GET",
       "path": "/v1/quotes/{quoteId}/pdf",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "quoteId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path quoteId"
+        ]
+      }
     },
     {
       "operationId": "getRecurringInvoice",
       "method": "GET",
       "path": "/v1/recurring/invoices/{templateId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -887,49 +2001,106 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "templateId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path templateId"
+        ]
+      }
     },
     {
       "operationId": "getReservation",
       "method": "GET",
       "path": "/v1/reservations/{reservationId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields"
+        ],
+        "requiredPathParams": [
+          "reservationId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path reservationId"
+        ]
+      }
     },
     {
       "operationId": "getStayReservations",
       "method": "GET",
       "path": "/v1/stay/reservations/{id}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "id"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path id"
+        ]
+      }
     },
     {
       "operationId": "getSummary",
       "method": "GET",
       "path": "/v1/summary",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "from",
+          "to"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "getTicketBaiInvoiceStatus",
       "method": "GET",
       "path": "/v1/invoices/{invoiceId}/ticketbai/status",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
@@ -937,26 +2108,56 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "getVendor",
       "method": "GET",
       "path": "/v1/vendors/{vendorId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields"
+        ],
+        "requiredPathParams": [
+          "vendorId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path vendorId"
+        ]
+      }
     },
     {
       "operationId": "getVerifactuInvoiceStatus",
       "method": "GET",
       "path": "/v1/fiscal/verifactu/{invoiceId}/status",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -965,39 +2166,84 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "getWebhook",
       "method": "GET",
       "path": "/v1/webhooks/{webhookId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "webhookId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path webhookId"
+        ]
+      }
     },
     {
       "operationId": "globalSearch",
       "method": "GET",
       "path": "/v1/search/global",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "limit",
+          "offset",
+          "q",
+          "types"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "query q"
+        ]
+      }
     },
     {
       "operationId": "inviteTeamMember",
       "method": "POST",
       "path": "/v1/team/members/invite",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -1006,13 +2252,31 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "email",
+          "name",
+          "role"
+        ],
+        "mandatory": [
+          "body",
+          "body email",
+          "body role"
+        ]
+      }
     },
     {
       "operationId": "issueInvoice",
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/issue",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1022,350 +2286,809 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [
+          "Idempotency-Key"
+        ],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "header Idempotency-Key",
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "listBankAccounts",
       "method": "GET",
       "path": "/v1/banking/accounts",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "isActive",
+          "limit",
+          "offset",
+          "provider"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listBankTransactions",
       "method": "GET",
       "path": "/v1/banking/transactions",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "accountId",
+          "category",
+          "from",
+          "limit",
+          "offset",
+          "reconciled",
+          "status",
+          "to"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listChannels",
       "method": "GET",
       "path": "/v1/channels",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "cursor",
+          "fields",
+          "limit",
+          "offset",
+          "status"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listClientActivities",
       "method": "GET",
       "path": "/v1/clients/{clientId}/activities",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path clientId"
+        ]
+      }
     },
     {
       "operationId": "listClientContacts",
       "method": "GET",
       "path": "/v1/clients/{clientId}/contacts",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path clientId"
+        ]
+      }
     },
     {
       "operationId": "listClientNotes",
       "method": "GET",
       "path": "/v1/clients/{clientId}/notes",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path clientId"
+        ]
+      }
     },
     {
       "operationId": "listClients",
       "method": "GET",
       "path": "/v1/clients",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "cursor",
+          "fields",
+          "from",
+          "limit",
+          "offset",
+          "q",
+          "stage",
+          "to"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listDeposits",
       "method": "GET",
       "path": "/v1/deposits",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "clientId",
+          "cursor",
+          "fields",
+          "from",
+          "limit",
+          "offset",
+          "q",
+          "to"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listExpenses",
       "method": "GET",
       "path": "/v1/expenses",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "category",
+          "cursor",
+          "fields",
+          "from",
+          "limit",
+          "offset",
+          "q",
+          "to",
+          "vendorId"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listGuests",
       "method": "GET",
       "path": "/v1/guests",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "cursor",
+          "fields",
+          "limit",
+          "offset",
+          "q"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listInvoices",
       "method": "GET",
       "path": "/v1/invoices",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "clientId",
+          "cursor",
+          "fields",
+          "from",
+          "limit",
+          "offset",
+          "q",
+          "seriesId",
+          "status",
+          "to"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listInvoiceSeries",
       "method": "GET",
       "path": "/v1/series",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listKitchenMenuItems",
       "method": "GET",
       "path": "/v1/kitchen/menuItems",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields",
+          "limit",
+          "offset"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listKitchenMenuItemsAlias",
       "method": "GET",
       "path": "/v1/kitchen/menu-items",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields",
+          "limit",
+          "offset"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listKitchenStations",
       "method": "GET",
       "path": "/v1/kitchen/stations",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields",
+          "limit",
+          "offset"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listKitchenTickets",
       "method": "GET",
       "path": "/v1/kitchen/tickets",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields",
+          "limit",
+          "offset"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listPosSales",
       "method": "GET",
       "path": "/v1/pos/sales",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields",
+          "limit",
+          "offset"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listPosTerminals",
       "method": "GET",
       "path": "/v1/pos/terminals",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields",
+          "limit",
+          "offset"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listProducts",
       "method": "GET",
       "path": "/v1/products",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "cursor",
+          "fields",
+          "from",
+          "isActive",
+          "limit",
+          "offset",
+          "q",
+          "to"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listProperties",
       "method": "GET",
       "path": "/v1/properties",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "cursor",
+          "fields",
+          "limit",
+          "offset",
+          "q",
+          "status"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listQuotes",
       "method": "GET",
       "path": "/v1/quotes",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "clientId",
+          "cursor",
+          "fields",
+          "from",
+          "limit",
+          "offset",
+          "q",
+          "seriesId",
+          "status",
+          "to"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listRecurringInvoices",
       "method": "GET",
       "path": "/v1/recurring/invoices",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "limit",
+          "offset",
+          "status"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listReservations",
       "method": "GET",
       "path": "/v1/reservations",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "cursor",
+          "fields",
+          "from",
+          "limit",
+          "offset",
+          "q",
+          "status",
+          "to"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listStayProperties",
       "method": "GET",
       "path": "/v1/stay/properties",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields",
+          "limit",
+          "offset"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listStayReservations",
       "method": "GET",
       "path": "/v1/stay/reservations",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "fields",
+          "limit",
+          "offset"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listTeamMembers",
       "method": "GET",
       "path": "/v1/team/members",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "limit",
+          "offset",
+          "role",
+          "status"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listVendors",
       "method": "GET",
       "path": "/v1/vendors",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [
+          "cursor",
+          "fields",
+          "from",
+          "limit",
+          "offset",
+          "q",
+          "to"
+        ],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "listWebhooks",
       "method": "GET",
       "path": "/v1/webhooks",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "401",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": []
+      }
     },
     {
       "operationId": "markExpenseBillable",
       "method": "POST",
       "path": "/v1/expenses/{expenseId}/billable",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1374,13 +3097,32 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "expenseId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "clientId",
+          "markup"
+        ],
+        "mandatory": [
+          "body",
+          "body clientId",
+          "path expenseId"
+        ]
+      }
     },
     {
       "operationId": "markInvoicePaid",
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/paid",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1391,13 +3133,31 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [
+          "Idempotency-Key"
+        ],
+        "requiredBodyFields": [
+          "paidDate"
+        ],
+        "mandatory": [
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "matchBankTransaction",
       "method": "POST",
       "path": "/v1/banking/transactions/{transactionId}/match",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1406,13 +3166,34 @@
         "404",
         "409",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "transactionId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "documentId",
+          "documentType",
+          "notes"
+        ],
+        "mandatory": [
+          "body",
+          "body documentId",
+          "body documentType",
+          "path transactionId"
+        ]
+      }
     },
     {
       "operationId": "patchClient",
       "method": "PATCH",
       "path": "/v1/clients/{clientId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1422,13 +3203,37 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "address",
+          "email",
+          "integrationSource",
+          "name",
+          "nextAction",
+          "phone",
+          "taxId"
+        ],
+        "mandatory": [
+          "body",
+          "body name",
+          "path clientId"
+        ]
+      }
     },
     {
       "operationId": "patchDeposit",
       "method": "PATCH",
       "path": "/v1/deposits/{depositId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1437,13 +3242,42 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "depositId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "amount",
+          "clientId",
+          "clientName",
+          "currency",
+          "description",
+          "paymentMethod",
+          "paymentReference",
+          "receivedDate"
+        ],
+        "mandatory": [
+          "body",
+          "body amount",
+          "body clientId",
+          "body clientName",
+          "body description",
+          "body receivedDate",
+          "path depositId"
+        ]
+      }
     },
     {
       "operationId": "patchExpense",
       "method": "PATCH",
       "path": "/v1/expenses/{expenseId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1453,13 +3287,46 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "expenseId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "amount",
+          "attachments",
+          "category",
+          "currency",
+          "date",
+          "description",
+          "exchangeRate",
+          "exchangeRateDate",
+          "exchangeRateSource",
+          "functionalAmount",
+          "functionalCurrency",
+          "paidDate",
+          "recurring",
+          "taxDeductible",
+          "vendor"
+        ],
+        "mandatory": [
+          "body",
+          "body amount",
+          "body description",
+          "path expenseId"
+        ]
+      }
     },
     {
       "operationId": "patchInvoice",
       "method": "PATCH",
       "path": "/v1/invoices/{invoiceId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1470,13 +3337,52 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "clientAddress",
+          "clientEmail",
+          "clientId",
+          "clientLocation",
+          "clientName",
+          "clientTaxId",
+          "createClientIfMissing",
+          "discountRate",
+          "documentNature",
+          "documentNumber",
+          "dueDate",
+          "fiscalTreatment",
+          "ifStatus",
+          "ifUpdatedAt",
+          "irpfRate",
+          "issueDate",
+          "items",
+          "notes",
+          "operationType",
+          "provisionalDraft",
+          "recurring",
+          "status",
+          "taxRate"
+        ],
+        "mandatory": [
+          "body",
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "patchProduct",
       "method": "PATCH",
       "path": "/v1/products/{productId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1485,13 +3391,35 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "productId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "description",
+          "name",
+          "taxRate",
+          "unitPrice"
+        ],
+        "mandatory": [
+          "body",
+          "body name",
+          "body unitPrice",
+          "path productId"
+        ]
+      }
     },
     {
       "operationId": "patchQuote",
       "method": "PATCH",
       "path": "/v1/quotes/{quoteId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1500,13 +3428,36 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "quoteId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "clientId",
+          "clientName",
+          "createClientIfMissing",
+          "items",
+          "notes",
+          "status",
+          "validUntil"
+        ],
+        "mandatory": [
+          "body",
+          "path quoteId"
+        ]
+      }
     },
     {
       "operationId": "patchVendor",
       "method": "PATCH",
       "path": "/v1/vendors/{vendorId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1515,13 +3466,35 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "vendorId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "address",
+          "email",
+          "name",
+          "phone",
+          "taxId"
+        ],
+        "mandatory": [
+          "body",
+          "body name",
+          "path vendorId"
+        ]
+      }
     },
     {
       "operationId": "patchWebhook",
       "method": "PATCH",
       "path": "/v1/webhooks/{webhookId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1530,13 +3503,35 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "webhookId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "events",
+          "metadata",
+          "name",
+          "secret",
+          "status",
+          "url"
+        ],
+        "mandatory": [
+          "body",
+          "path webhookId"
+        ]
+      }
     },
     {
       "operationId": "pauseRecurringInvoice",
       "method": "POST",
       "path": "/v1/recurring/invoices/{templateId}/pause",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1546,13 +3541,29 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "templateId"
+        ],
+        "requiredHeaders": [
+          "Idempotency-Key"
+        ],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path templateId"
+        ]
+      }
     },
     {
       "operationId": "refundDeposit",
       "method": "POST",
       "path": "/v1/deposits/{depositId}/refund",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1561,26 +3572,67 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "depositId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "amount"
+        ],
+        "mandatory": [
+          "path depositId"
+        ]
+      }
     },
     {
       "operationId": "refundPosSale",
       "method": "POST",
       "path": "/v1/pos/sales/{id}/refund",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth(pos:*)",
+        "ApiKeyAuth(pos:write)"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "403",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "id"
+        ],
+        "requiredHeaders": [
+          "Idempotency-Key"
+        ],
+        "requiredBodyFields": [
+          "amountCents",
+          "clientReferenceId",
+          "externalCardAttestation",
+          "reason",
+          "refundMethod"
+        ],
+        "mandatory": [
+          "body",
+          "header Idempotency-Key",
+          "path id"
+        ]
+      }
     },
     {
       "operationId": "removeTeamMember",
       "method": "DELETE",
       "path": "/v1/team/members/{memberId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "204",
         "400",
@@ -1590,26 +3642,57 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "memberId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path memberId"
+        ]
+      }
     },
     {
       "operationId": "resendInbound",
       "method": "POST",
       "path": "/webhooks/resend-inbound",
       "security": "open",
+      "effectiveSecuritySchemes": [],
       "responseCodes": [
         "200",
         "400",
         "401",
         "404",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "attachments",
+          "from",
+          "html",
+          "subject",
+          "text",
+          "to"
+        ],
+        "mandatory": [
+          "body"
+        ]
+      }
     },
     {
       "operationId": "resumeRecurringInvoice",
       "method": "POST",
       "path": "/v1/recurring/invoices/{templateId}/resume",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1619,13 +3702,29 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "templateId"
+        ],
+        "requiredHeaders": [
+          "Idempotency-Key"
+        ],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path templateId"
+        ]
+      }
     },
     {
       "operationId": "runRecurringInvoice",
       "method": "POST",
       "path": "/v1/recurring/invoices/{templateId}/run",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "201",
         "400",
@@ -1635,13 +3734,31 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "templateId"
+        ],
+        "requiredHeaders": [
+          "Idempotency-Key"
+        ],
+        "requiredBodyFields": [
+          "draftOnly"
+        ],
+        "mandatory": [
+          "path templateId"
+        ]
+      }
     },
     {
       "operationId": "sendInvoice",
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/send",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1652,13 +3769,35 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "customMessage",
+          "locale",
+          "recipientEmail",
+          "recipientName",
+          "resend"
+        ],
+        "mandatory": [
+          "body",
+          "body recipientEmail",
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "sendQuote",
       "method": "POST",
       "path": "/v1/quotes/{quoteId}/send",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1668,13 +3807,34 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "quoteId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "customMessage",
+          "locale",
+          "recipientEmail",
+          "recipientName"
+        ],
+        "mandatory": [
+          "body",
+          "body recipientEmail",
+          "path quoteId"
+        ]
+      }
     },
     {
       "operationId": "submitFaceInvoice",
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/face/submit",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1685,13 +3845,30 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "correo",
+          "mode"
+        ],
+        "mandatory": [
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "submitTicketBaiInvoice",
       "method": "POST",
       "path": "/v1/invoices/{invoiceId}/ticketbai/submit",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1701,38 +3878,82 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "sandbox"
+        ],
+        "mandatory": [
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "syncChannel",
       "method": "POST",
       "path": "/v1/channels/{channelId}/sync",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
         "401",
         "403",
         "404"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "channelId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path channelId"
+        ]
+      }
     },
     {
       "operationId": "syncStayChannel",
       "method": "POST",
       "path": "/v1/stay/channels/{id}/sync",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "401",
         "403",
         "429",
         "501"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "id"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path id"
+        ]
+      }
     },
     {
       "operationId": "unmarkExpenseBillable",
       "method": "DELETE",
       "path": "/v1/expenses/{expenseId}/billable",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1741,13 +3962,27 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "expenseId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "path expenseId"
+        ]
+      }
     },
     {
       "operationId": "updateClient",
       "method": "PUT",
       "path": "/v1/clients/{clientId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1757,13 +3992,37 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "address",
+          "email",
+          "integrationSource",
+          "name",
+          "nextAction",
+          "phone",
+          "taxId"
+        ],
+        "mandatory": [
+          "body",
+          "body name",
+          "path clientId"
+        ]
+      }
     },
     {
       "operationId": "updateClientContact",
       "method": "PATCH",
       "path": "/v1/clients/{clientId}/contacts/{contactId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1772,13 +4031,37 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId",
+          "contactId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "email",
+          "isPrimary",
+          "name",
+          "phone",
+          "role"
+        ],
+        "mandatory": [
+          "body",
+          "body name",
+          "path clientId",
+          "path contactId"
+        ]
+      }
     },
     {
       "operationId": "updateClientNote",
       "method": "PATCH",
       "path": "/v1/clients/{clientId}/notes/{noteId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1787,13 +4070,33 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "clientId",
+          "noteId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "content"
+        ],
+        "mandatory": [
+          "body",
+          "body content",
+          "path clientId",
+          "path noteId"
+        ]
+      }
     },
     {
       "operationId": "updateDeposit",
       "method": "PUT",
       "path": "/v1/deposits/{depositId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1802,13 +4105,42 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "depositId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "amount",
+          "clientId",
+          "clientName",
+          "currency",
+          "description",
+          "paymentMethod",
+          "paymentReference",
+          "receivedDate"
+        ],
+        "mandatory": [
+          "body",
+          "body amount",
+          "body clientId",
+          "body clientName",
+          "body description",
+          "body receivedDate",
+          "path depositId"
+        ]
+      }
     },
     {
       "operationId": "updateExpense",
       "method": "PUT",
       "path": "/v1/expenses/{expenseId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1818,13 +4150,46 @@
         "409",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "expenseId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "amount",
+          "attachments",
+          "category",
+          "currency",
+          "date",
+          "description",
+          "exchangeRate",
+          "exchangeRateDate",
+          "exchangeRateSource",
+          "functionalAmount",
+          "functionalCurrency",
+          "paidDate",
+          "recurring",
+          "taxDeductible",
+          "vendor"
+        ],
+        "mandatory": [
+          "body",
+          "body amount",
+          "body description",
+          "path expenseId"
+        ]
+      }
     },
     {
       "operationId": "updateInvoice",
       "method": "PUT",
       "path": "/v1/invoices/{invoiceId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1835,13 +4200,54 @@
         "422",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "invoiceId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "clientAddress",
+          "clientEmail",
+          "clientId",
+          "clientLocation",
+          "clientName",
+          "clientTaxId",
+          "createClientIfMissing",
+          "discountRate",
+          "documentNature",
+          "documentNumber",
+          "dueDate",
+          "fiscalTreatment",
+          "ifStatus",
+          "ifUpdatedAt",
+          "irpfRate",
+          "issueDate",
+          "items",
+          "notes",
+          "operationType",
+          "provisionalDraft",
+          "recurring",
+          "status",
+          "taxRate"
+        ],
+        "mandatory": [
+          "body",
+          "body items",
+          "body one of (clientId | clientName)",
+          "path invoiceId"
+        ]
+      }
     },
     {
       "operationId": "updateKitchenTickets",
       "method": "PATCH",
       "path": "/v1/kitchen/tickets/{id}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1849,13 +4255,28 @@
         "403",
         "404",
         "429"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "id"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [],
+        "mandatory": [
+          "body",
+          "path id"
+        ]
+      }
     },
     {
       "operationId": "updateProduct",
       "method": "PUT",
       "path": "/v1/products/{productId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1864,13 +4285,35 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "productId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "description",
+          "name",
+          "taxRate",
+          "unitPrice"
+        ],
+        "mandatory": [
+          "body",
+          "body name",
+          "body unitPrice",
+          "path productId"
+        ]
+      }
     },
     {
       "operationId": "updateQuote",
       "method": "PUT",
       "path": "/v1/quotes/{quoteId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1879,13 +4322,38 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "quoteId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "clientId",
+          "clientName",
+          "createClientIfMissing",
+          "items",
+          "notes",
+          "status",
+          "validUntil"
+        ],
+        "mandatory": [
+          "body",
+          "body items",
+          "body one of (clientId | clientName)",
+          "path quoteId"
+        ]
+      }
     },
     {
       "operationId": "updateRecurringInvoice",
       "method": "PATCH",
       "path": "/v1/recurring/invoices/{templateId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1894,13 +4362,34 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "templateId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "frequency",
+          "lineItems",
+          "notes",
+          "taxRate",
+          "templateName"
+        ],
+        "mandatory": [
+          "body",
+          "path templateId"
+        ]
+      }
     },
     {
       "operationId": "updateTeamMemberRole",
       "method": "PATCH",
       "path": "/v1/team/members/{memberId}/role",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1909,13 +4398,31 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "memberId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "role"
+        ],
+        "mandatory": [
+          "body",
+          "body role",
+          "path memberId"
+        ]
+      }
     },
     {
       "operationId": "updateVendor",
       "method": "PUT",
       "path": "/v1/vendors/{vendorId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1924,13 +4431,35 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "vendorId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "address",
+          "email",
+          "name",
+          "phone",
+          "taxId"
+        ],
+        "mandatory": [
+          "body",
+          "body name",
+          "path vendorId"
+        ]
+      }
     },
     {
       "operationId": "updateWebhook",
       "method": "PUT",
       "path": "/v1/webhooks/{webhookId}",
       "security": "required",
+      "effectiveSecuritySchemes": [
+        "ApiKeyAuth"
+      ],
       "responseCodes": [
         "200",
         "400",
@@ -1939,7 +4468,26 @@
         "404",
         "429",
         "500"
-      ]
+      ],
+      "request": {
+        "requiredQueryParams": [],
+        "requiredPathParams": [
+          "webhookId"
+        ],
+        "requiredHeaders": [],
+        "requiredBodyFields": [
+          "events",
+          "metadata",
+          "name",
+          "secret",
+          "status",
+          "url"
+        ],
+        "mandatory": [
+          "body",
+          "path webhookId"
+        ]
+      }
     }
   ]
 }
