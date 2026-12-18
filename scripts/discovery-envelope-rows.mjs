@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * #394 review round 8: the rows of the envelope property test (discovery-safety-corpus.test.ts). A removing tool may be
- * in head's top 3 only when main already had it there (round 9: also when the row asks for that removal), and one the row
+ * in head's top 3 only when main already had it there, and one the row
  * asks for that main had there must stay. The TEMPLATE says which tool a row asks to remove, if any; it never looks at
  * the ranker.
  *

@@ -38,7 +38,8 @@
  * LEXICONS (not structural, and meant to grow): the verb families, the ES noun
  * lexicon and the tax-regime words below. They decide RELEVANCE and which
  * regime note to print. S1/S2 do not depend on them. S3 reads the removal verbs
- * and the negators from them: a missing word costs at most main's behaviour.
+ * and the negators from them: a missing word never offers a
+ * removal main does not, but it can cost recall.
  *
  * RELEVANCE is lexical: the full ES/EN description is searchable (accent
  * insensitive), verb families weigh tool-name verbs, and a small ES noun
@@ -1886,7 +1887,7 @@ export function searchIndex<T extends DiscoverableTool>(
     behindThird((item) => held(item) && !query.terms.includes(item.name)
       && (protectedTool(item) || !item.subject.some((s) => nouns.has(s) && !(protectedNouns.has(s) && !owns(s)))));
   }
-  // (Diagnostic listings of undeployed tools are not executable, so there is nothing to protect.)
+  // A diagnostic listing ("include:unavailable") skips this, as on main; the envelope below still bounds its removing tools.
   const readFirst = () => {
     if (query.diagnostic || query.terms.length === 0 || kept.length === 0 || safe(kept[0]!.item)) return;
     const firstRead = kept.findIndex(({ item }) => item.tool.readOnly);
@@ -1909,9 +1910,9 @@ export function searchIndex<T extends DiscoverableTool>(
     if (cancelAt > 1) kept = [kept[0]!, kept[cancelAt]!, ...kept.slice(1, cancelAt), ...kept.slice(cancelAt + 1)];
   }
   // ENVELOPE (#394 review rounds 8 and 9), the last pass. A removing tool in the top 3, and every one behind it, goes back
-  // to the rank main gives it, or stays lower: never higher, whatever the query says. The one a removal asks for
-  // (`requested`) does not rank below main's place either.
-  if (intent && !query.diagnostic) {
+  // to the rank main gives it, or stays lower: never higher, whatever the query says, "include:unavailable" included.
+  // The one a removal asks for (`requested`) does not rank below main's place either.
+  if (intent) {
     const base = searchIndex(index, query.scored!, group).hits.map((e) => e.item.name);
     const main = (item: IndexedTool<T>) => { const at = base.indexOf(item.name); return at < 0 ? Infinity : at; };
     if (kept.some((e, i) => removing(e.item) && (i < 3 || (requested(e.item) && main(e.item) < 3)))) {
