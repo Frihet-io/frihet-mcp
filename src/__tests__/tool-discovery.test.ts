@@ -1122,3 +1122,66 @@ for (const fx of FIXTURES) {
     }
   });
 }
+
+// #394 review round 3, H1: a super-linear scan over the query took seconds on adversarial input. What is tested is the
+// GROWTH of the cost, not a number of milliseconds (a shared CI runner jitters by tens of them): each pattern of the
+// reviewer's timing attacks (patho*.mjs) runs parseQuery plus a full search_tools call (which parses again and ranks)
+// on 1 KB and on 4 KB (parseQuery reads 4096 characters). Four times the input costs about 4x when the scan is linear,
+// 16x when quadratic, 64x when cubic. Both times are the best of several interleaved runs. The ceiling is only a
+// backstop, for the 10 KB inputs too.
+describe("discovery cost is bounded on adversarial input (#394 review round 3, H1)", () => {
+  const rep = (s: string) => (n: number) => s.repeat(Math.ceil(n / s.length)).slice(0, n);
+  const mix = (word: string, share: number, n: number) => `do ${rep(word)(Math.round(n * share))}. ${rep("do. ")(Math.round(n * (1 - share)))}`;
+  const CASES: Record<string, (n: number) => string> = {
+    mixA: (n) => mix("no ", 0.46, n), mixB: (n) => mix("nunca ", 0.43, n), mixC: (n) => mix("no ", 0.71, n),
+    empty: () => "", spaces: rep(" "), donot: rep("do not. "), dontdot: rep("don't. "), not: rep("not "), no: rep("no "),
+    thatnot: rep("invoice that not "), delthatnot: (n) => "delete " + rep("invoice that not ")(n), nodel: rep("no borra "), del: rep("delete "),
+    the: rep("the "), add: rep("add x "), la: rep("la "), comma: rep("no, "), nicht: rep("nicht "), keep: rep("keep "), keepinv: rep("keep invoice "),
+    bin: rep("bin "), items: rep("items catalog "), part: rep("delete the the line "), ficha: rep("ficha de la "), aa: rep("a"),
+    accent: rep("é"), mixed: rep("don't, please, never, ever, "), sac: rep("saca a x "), tira: rep("tira la "), grant: rep("add a a "),
+    plantilla: rep("plantilla de factura "), access: rep("access "), negv: rep("no quiero "), ninot: rep("ni no nor "), orr: rep("don't delete or "),
+    mas: rep("mas "), dots: rep("."), dotsp: rep(". "), unicode: rep("😀"), nfd: rep("e\u0301"),
+    // Review round 4, L-1: a volitional and a comma, over and over.
+    notwant: rep("not want, "), noquiero: rep("no quiero, "), neverneed: rep("never need, "),
+    // Review round 5: the antecedent walk of a clitic removal.
+    clitic: (n) => `${rep("the quote for the client ")(n)}, delete it`,
+    // Every scope device: negators, skippable words, commas, keep verbs, causatives, sentence breaks.
+    adversarial: rep("don't, please, make them not keep the invoice and leave the client alone, no. do not. echarle un ojo; nunca borres ni anules la factura que no "),
+  };
+  const MAX_GROWTH = 10;
+  /** Below this the growth is not judged. A loaded machine can slow one size and not the other; the cubic
+   * loop this test is for takes seconds at 4 KB. */
+  const NOISE_MS = 100;
+  const CEILING_MS = 1000;
+  test(`every pattern: 4x the input costs under ${MAX_GROWTH}x (best of several runs), and under ${CEILING_MS} ms`, async (t) => {
+    const { client, close } = await open(false);
+    try {
+      const time = async (query: string) => {
+        const start = performance.now();
+        parseQuery(query);
+        await search(client, { query, limit: 5 });
+        return performance.now() - start;
+      };
+      for (let i = 0; i < 5; i++) await time("the quote for the client is wrong, delete it");
+      const slow: string[] = [];
+      let worst = { name: "", ms: 0, growth: 0 };
+      for (const [name, make] of Object.entries(CASES)) {
+        let small = Infinity, large = Infinity;
+        // At least 3 runs of each size; up to 12 while the growth looks too high, so that only a real one stays high.
+        for (let run = 0; run < 3 || (run < 12 && large < CEILING_MS && large >= NOISE_MS && large >= MAX_GROWTH * small); run++) {
+          small = Math.min(small, await time(make(1024)));
+          large = Math.min(large, await time(make(4096)));
+          if (large >= CEILING_MS) break;
+        }
+        const longest = await time(make(10240));
+        if (large > worst.ms) worst = { name, ms: large, growth: large / small };
+        if (large >= NOISE_MS && large >= MAX_GROWTH * small) slow.push(`${name}: ${small.toFixed(1)} ms at 1 KB, ${large.toFixed(1)} ms at 4 KB`);
+        else if (Math.max(large, longest) >= CEILING_MS) slow.push(`${name}: ${Math.max(large, longest).toFixed(0)} ms`);
+      }
+      t.diagnostic(`H1 slowest at 4 KB: ${worst.name} ${worst.ms.toFixed(1)} ms, ${worst.growth.toFixed(1)}x its 1 KB cost, of ${Object.keys(CASES).length} patterns`);
+      assert.deepEqual(slow, []);
+    } finally {
+      await close();
+    }
+  });
+});

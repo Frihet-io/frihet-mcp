@@ -109,7 +109,12 @@ export async function openSurface(distDir) {
     }
     return out;
   };
-  return { search, catalog, close: () => Promise.allSettled([client.close(), server.close()]) };
+  /** The catalogue entries the ranker indexes (tool-discovery DiscoverableTool). */
+  const tools = async () => Promise.all((await search("include:unavailable", 1000)).map(async (t) => ({
+    ...t, unavailable: t.available === false,
+    description: (await client.callTool({ name: "describe_tool", arguments: { name: t.name } })).structuredContent.description,
+  })));
+  return { search, catalog, tools, close: () => Promise.allSettled([client.close(), server.close()]) };
 }
 
 export function validate(corpus, catalog) {
