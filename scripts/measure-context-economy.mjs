@@ -29,14 +29,16 @@
  *   --check-profile-pins   Compare the live bytes with the fixture (exit 1 on drift in a pinned result)
  *   What is pinned is listed above APPROVED_PROFILE_SURFACES. The two pin flags
  *   cannot be combined with each other or with the report flags (exit 2).
+ *
+ * Any other argument, including a flag written as `--flag=value`, exits 2.
  */
 
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -254,16 +256,19 @@ export function summarize(report) {
  *   - grouped surfaces only: list_tool_groups, search_tools for the TYPICAL_TASKS
  *     queries, and describe_tool for EVERY name tools/list serves (for the fiscal
  *     aliases on claude grouped that is the "No tool named" error, as served)
- * NOT pinned: resources/read, prompts/get, ordinary tool call results,
- * search_tools for any other query.
+ * NOT pinned, among others: resources/read, prompts/get, ordinary tool call
+ * results, search_tools for any other query, local OpenAI grouped mode, the
+ * hosted OpenAI v7 candidate and the hosted Claude full mode.
  *
  * `stdio` surfaces: initialize and the three lists are also read from a spawned
  * `dist/index.js` with that env (the production stdio server), and its tools/list
  * must equal the in-process one.
  *
- * `claude_grouped_remote` is an EQUIVALENCE, not Worker bytes: it is composed
- * here with the root SDK and zod, mirroring the construction in
- * workers/remote-mcp/src/index.ts. The pins test checks that line and that the
+ * `claude_grouped_remote` and `openai_remote` (what the frihet-openai-mcp host,
+ * i.e. ChatGPT, is configured to serve; it sends no instructions) are
+ * EQUIVALENCES, not Worker bytes: they are composed here with the root SDK and
+ * zod, mirroring the construction in workers/remote-mcp/src/index.ts. The pins
+ * test checks those source lines, the OpenAI host's wrangler vars and that the
  * Worker lockfile resolves the same SDK and zod versions; the Worker's `agents`
  * HTTP transport is not exercised.
  */
@@ -271,6 +276,7 @@ export const APPROVED_PROFILE_SURFACES = [
   { id: "openai_reviewed", stdio: { FRIHET_OPENAI_MODE: "true" }, composition: () => localMcpSurfaceComposition(true, false, false) },
   { id: "openai_v7", stdio: { FRIHET_OPENAI_MODE: "true", FRIHET_OPENAI_CANDIDATE_V7: "1" }, composition: () => localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV7: true }) },
   { id: "openai_v8", stdio: { FRIHET_OPENAI_MODE: "true", FRIHET_OPENAI_CANDIDATE_V8: "1" }, composition: () => localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV8: true }) },
+  { id: "openai_remote", composition: () => remoteMcpSurfaceComposition(true, false, false) },
   { id: "claude_full", stdio: { FRIHET_CLAUDE_MODE: "true" }, composition: () => localMcpSurfaceComposition(false, false, true) },
   { id: "claude_grouped_local", stdio: { FRIHET_CLAUDE_MODE: "true", FRIHET_TOOL_MODE: "grouped" }, composition: () => localMcpSurfaceComposition(false, true, true) },
   { id: "claude_grouped_remote", instructions: CLAUDE_CANDIDATE_INSTRUCTIONS, composition: () => remoteMcpSurfaceComposition(false, true, true) },
@@ -419,7 +425,8 @@ export async function pinSurface(surface, { beforeRegister } = {}) {
       }
       // Known gap, pinned as served: fiscal aliases are listed but describe_tool does not know them.
       assert.deepEqual(unknown.filter((name) => !ALIAS_NAMES.has(name)), [], `${surface.id}: describe_tool rejects listed tools`);
-      // Catalogue + 3 meta-tools + rejected aliases = listed names, so describe_tool has no unlisted extra.
+      // describe_tool only answers catalogue and meta-tool names, so the listed names it accepted, minus
+      // the 3 meta-tools, are catalogue entries; an equal count means none of the catalogue is unlisted.
       assert.equal(groups.response.structuredContent.totalTools + 3 + unknown.length, names.size, `${surface.id}: catalogue and tools/list differ`);
       pin.meta = { list_tool_groups: pinOf(groups.json), queries, describeTools };
     }
@@ -434,7 +441,7 @@ export async function computeProfilePins() {
   for (const surface of APPROVED_PROFILE_SURFACES) profiles[surface.id] = await pinSurface(surface);
   return {
     schema: "frihet.approved-profile-pins/v1",
-    note: "sha256 of the JSON-RPC result of initialize (version replaced), tools/list, resources/list and prompts/list per approved profile, plus, on grouped profiles, list_tool_groups, search_tools(limit 5) for 5 fixed queries and describe_tool for every listed name. claude_grouped_remote is computed with the root SDK as an equivalence, not from the Worker. Never edit by hand and never re-snapshot to turn a red test green: regenerate only with `node scripts/measure-context-economy.mjs --write-profile-pins` when an approved-surface change is intended and approved.",
+    note: "sha256 of the JSON-RPC result of initialize (version replaced), tools/list, resources/list and prompts/list per approved profile, plus, on grouped profiles, list_tool_groups, search_tools(limit 5) for 5 fixed queries and describe_tool for every listed name. claude_grouped_remote and openai_remote are computed with the root SDK as equivalences, not from the Worker. Never edit by hand and never re-snapshot to turn a red test green: regenerate only with `node scripts/measure-context-economy.mjs --write-profile-pins` when an approved-surface change is intended and approved.",
     profiles,
   };
 }
@@ -473,11 +480,17 @@ export function changedProfiles(before, after) {
   return changed;
 }
 
-/** Reject combinations where one mode would silently swallow another. */
-export function flagConflict(argv) {
-  const given = (flags) => flags.filter((f) => argv.includes(f));
-  const pinFlags = given(["--write-profile-pins", "--check-profile-pins"]);
-  const reportFlags = given(["--write", "--write-baseline", "--check"]);
+const PIN_FLAGS = ["--write-profile-pins", "--check-profile-pins"];
+const REPORT_FLAGS = ["--write", "--write-baseline", "--check"];
+
+/** Reject what would be silently ignored: unknown arguments, and combinations where one mode swallows another. */
+export function flagConflict(args) {
+  const known = [...PIN_FLAGS, ...REPORT_FLAGS];
+  const unknown = args.filter((a) => !known.includes(a));
+  if (unknown.length > 0) return `unknown argument: ${unknown.join(" ")} (known: ${known.join(" ")})`;
+  const given = (flags) => flags.filter((f) => args.includes(f));
+  const pinFlags = given(PIN_FLAGS);
+  const reportFlags = given(REPORT_FLAGS);
   const conflict = pinFlags.length > 1 || (pinFlags.length > 0 && reportFlags.length > 0)
     || (reportFlags.includes("--check") && reportFlags.length > 1);
   return conflict ? `conflicting flags: ${[...pinFlags, ...reportFlags].join(" ")} (run one mode at a time)` : undefined;
@@ -491,9 +504,11 @@ function readCommitted() {
   }
 }
 
-const isMain = process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href;
+// realpath: through a symlink (macOS /tmp) a literal comparison is false, and every mode would do nothing and exit 0.
+const isMain = process.argv[1] && existsSync(process.argv[1])
+  && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href;
 if (isMain) {
-  const conflict = flagConflict(process.argv);
+  const conflict = flagConflict(process.argv.slice(2));
   if (conflict) {
     console.error(conflict);
     process.exit(2);

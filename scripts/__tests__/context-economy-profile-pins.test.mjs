@@ -5,16 +5,20 @@
  * the sha256 of the JSON-RPC result of: initialize (serverInfo.version replaced),
  * tools/list, resources/list, prompts/list and, on grouped surfaces,
  * list_tool_groups, search_tools for 5 fixed queries and describe_tool for every
- * name tools/list serves. A byte change in one of those fails here. NOT covered:
- * resources/read, prompts/get, ordinary tool results, other search queries, and
- * the Worker's own packages and HTTP transport (claude_grouped_remote is computed
- * with the root SDK; the lockfile test below guards that equivalence).
+ * name tools/list serves. A byte change in one of those fails here. NOT covered,
+ * among others: resources/read, prompts/get, ordinary tool results, other search
+ * queries, local OpenAI grouped mode, the hosted OpenAI v7 candidate, the hosted
+ * Claude full mode, and the Worker's own packages and HTTP transport
+ * (claude_grouped_remote and openai_remote are computed with the root SDK; the
+ * Worker mirror test below guards that equivalence).
  * The only sanctioned regeneration is
  * `node scripts/measure-context-economy.mjs --write-profile-pins`.
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmdirSync, symlinkSync, unlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -102,7 +106,7 @@ test("a describe_tool-only change to one tool is reported by name", async () => 
   assert.deepEqual(Object.fromEntries(changed), { [surface.id]: [`${surface.id}.describe_tool(create_invoice)`] });
 });
 
-test("the Worker resolves the same SDK and zod as the root (else claude_grouped_remote says nothing about it)", () => {
+test("the Worker still matches what the remote pins mirror: SDK, zod, server construction and OpenAI host vars", () => {
   const locked = (path, name) => Object.entries(JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")).packages)
     .filter(([key]) => key.endsWith(`node_modules/${name}`))
     .map(([, entry]) => entry.version);
@@ -113,15 +117,34 @@ test("the Worker resolves the same SDK and zod as the root (else claude_grouped_
     assert.ok(worker.length > 0, `${name}: not found in the Worker lockfile`);
     assert.deepEqual([...new Set(worker)], [root], `${name}: Worker and root differ, the remote pins no longer imply remote byte identity`);
   }
-  // The harness mirrors this construction for claude_grouped_remote.
+  // The harness mirrors these constructions for claude_grouped_remote and openai_remote.
+  const worker = readFileSync(new URL("../../workers/remote-mcp/src/index.ts", import.meta.url), "utf8");
   assert.ok(
-    readFileSync(new URL("../../workers/remote-mcp/src/index.ts", import.meta.url), "utf8")
-      .includes('new McpServer({ name: "Frihet", version: MCP_SERVER_VERSION }, { instructions: CLAUDE_CANDIDATE_INSTRUCTIONS })'),
+    worker.includes('new McpServer({ name: "Frihet", version: MCP_SERVER_VERSION }, { instructions: CLAUDE_CANDIDATE_INSTRUCTIONS })'),
     "the Worker's Claude server construction changed: update pinSurface's mirror of it",
   );
+  assert.match(
+    worker,
+    /\n  server = new McpServer\(\{\s*name: "Frihet",\s*version: MCP_SERVER_VERSION,?\s*\}\);/u,
+    "the Worker's default (OpenAI host) server construction changed: update openai_remote",
+  );
+  assert.deepEqual(
+    worker.match(/if \(\w+\) \{\s*this\.server = |this\.server = /gu),
+    ["if (claudeMode) {\n      this.server = "],
+    "the Worker replaces its server outside Claude mode: openai_remote no longer mirrors it",
+  );
+  assert.ok(
+    worker.includes("...remoteMcpSurfaceComposition(openaiMode, groupedMode, claudeMode),")
+      && worker.includes('const groupedMode = !openaiMode && toolMode === "grouped";'),
+    "the Worker composes its surface differently: update the remote pins",
+  );
+  const openaiVars = readFileSync(new URL("../../workers/remote-mcp/wrangler.toml", import.meta.url), "utf8")
+    .split(/^\[env\.openai\.vars\]$/mu)[1]?.split(/^\[/mu)[0]
+    .split("\n").filter((line) => /^\w+\s*=/u.test(line));
+  assert.deepEqual(openaiVars, ['FRIHET_OPENAI_MODE = "true"', 'FRIHET_TOOL_MODE = "full"'], "frihet-openai-mcp vars changed: update openai_remote");
 });
 
-test("the CLI rejects flag combinations that would swallow a mode", () => {
+test("the CLI rejects unknown arguments and flag combinations that would swallow a mode", () => {
   for (const flags of [
     ["--check", "--check-profile-pins"],
     ["--write", "--check-profile-pins"],
@@ -134,11 +157,33 @@ test("the CLI rejects flag combinations that would swallow a mode", () => {
   for (const flags of [[], ["--check"], ["--write"], ["--check-profile-pins"], ["--write-profile-pins"]]) {
     assert.equal(flagConflict(flags), undefined, flags.join(" "));
   }
-  // Wiring, with a pair that writes nothing even if the rejection regressed.
+  // Wiring, with arguments that write nothing even if the rejection regressed.
   const script = fileURLToPath(new URL("../measure-context-economy.mjs", import.meta.url));
-  const run = spawnSync(process.execPath, [script, "--check", "--check-profile-pins"], { encoding: "utf8", timeout: 60_000 });
-  assert.equal(run.status, 2, run.stderr);
-  assert.match(run.stderr, /conflicting flags/u);
+  for (const [args, message] of [
+    [["--check", "--check-profile-pins"], /conflicting flags/u],
+    [["--check-profile-pins=true"], /unknown argument/u],
+    [["--write-profile-pins=true"], /unknown argument/u],
+    [["--bogus"], /unknown argument/u],
+    [["check-profile-pins"], /unknown argument/u],
+  ]) {
+    const run = spawnSync(process.execPath, [script, ...args], { encoding: "utf8", timeout: 60_000 });
+    assert.equal(run.status, 2, `${args.join(" ")}: ${run.stderr}`);
+    assert.match(run.stderr, message);
+  }
+});
+
+test("the CLI still runs, and still rejects, when invoked through a symlinked path", () => {
+  const dir = mkdtempSync(join(tmpdir(), "profile-pins-"));
+  const link = join(dir, "scripts");
+  symlinkSync(fileURLToPath(new URL("..", import.meta.url)), link, "dir");
+  try {
+    const run = spawnSync(process.execPath, [join(link, "measure-context-economy.mjs"), "--check-profile-pins=true"], { encoding: "utf8", timeout: 60_000 });
+    assert.equal(run.status, 2, `exit ${run.status}: ${run.stderr}`);
+    assert.match(run.stderr, /unknown argument/u);
+  } finally {
+    unlinkSync(link);
+    rmdirSync(dir);
+  }
 });
 
 test("changedProfiles names exactly the profiles whose pinned bytes differ", () => {

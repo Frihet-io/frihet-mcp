@@ -1,6 +1,6 @@
 {
   "schema": "frihet.approved-profile-pins/v1",
-  "note": "sha256 of the JSON-RPC result of initialize (version replaced), tools/list, resources/list and prompts/list per approved profile, plus, on grouped profiles, list_tool_groups, search_tools(limit 5) for 5 fixed queries and describe_tool for every listed name. claude_grouped_remote is computed with the root SDK as an equivalence, not from the Worker. Never edit by hand and never re-snapshot to turn a red test green: regenerate only with `node scripts/measure-context-economy.mjs --write-profile-pins` when an approved-surface change is intended and approved.",
+  "note": "sha256 of the JSON-RPC result of initialize (version replaced), tools/list, resources/list and prompts/list per approved profile, plus, on grouped profiles, list_tool_groups, search_tools(limit 5) for 5 fixed queries and describe_tool for every listed name. claude_grouped_remote and openai_remote are computed with the root SDK as equivalences, not from the Worker. Never edit by hand and never re-snapshot to turn a red test green: regenerate only with `node scripts/measure-context-economy.mjs --write-profile-pins` when an approved-surface change is intended and approved.",
   "profiles": {
     "openai_reviewed": {
       "toolCount": 33,
@@ -42,6 +42,19 @@
       "toolsList": {
         "bytes": 267895,
         "sha256": "58481639fa2aa89973a123d4425d1d1e9aa558566766cc64eac0f62d6ac9bce6"
+      }
+    },
+    "openai_remote": {
+      "toolCount": 33,
+      "initialize": {
+        "bytes": 131,
+        "sha256": "ef565f4c1e009034f6a4c3ff455bd2653dcbf1052d34a2ff8d1b16345f86fb1d"
+      },
+      "resourcesList": "absent",
+      "promptsList": "absent",
+      "toolsList": {
+        "bytes": 82123,
+        "sha256": "076a9e8e74f29654230ffd9ecc1eff4014097a17145086bac98620db48b697a6"
       }
     },
     "claude_full": {
