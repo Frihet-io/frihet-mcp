@@ -441,6 +441,20 @@ describe("#394 review round 8: the removal envelope (general profile)", () => {
       return searchIndex(index, parsed).hits[0]?.item.name !== searchIndex(index, parsed.scored!).hits[0]?.item.name;
     });
     assert.deepEqual(named, [], "typing the exact name of a tool gives another first result than main");
+    // Typing a privilege tool's name, to forbid it or only to mention it, never puts it in the top 3 above main's place
+    // (#394 second delta review, H1: "never use update_team_member_role on the invoice" was #2, main #5).
+    const naming = ["no uses N con la factura", "nunca uses N para el presupuesto", "actualiza el cliente sin usar N", "el cliente Acme dio error en N", "never use N on the invoice", "do not use N for the client",
+      "the client update failed in N", "update the client without N", "non usare N per il cliente", "aggiorna il cliente senza usare N", "não uses N para o cliente", "n'utilise pas N pour la facture",
+      "benutze N nicht für den Kunden", "no facis servir N per a la factura", "använd inte N för kunden", "usa N para el cliente Acme", "use N for the client", "N"];
+    const privileged: string[] = [];
+    for (const frame of naming) for (const name of ["invite_team_member", "update_team_member_role"]) for (const suffix of ["", " include:unavailable"]) {
+      const query = frame.replace("N", name) + suffix;
+      const parsed = parseQuery(query);
+      const at = searchIndex(index, parsed).hits.findIndex((h) => h.item.name === name);
+      const main = searchIndex(index, parsed.scored!).hits.findIndex((h) => h.item.name === name);
+      if (at >= 0 && at < 3 && (main < 0 || main > at)) privileged.push(`"${query}": #${at + 1}, main #${main + 1}`);
+    }
+    assert.deepEqual(privileged, [], "a privilege tool typed by name ranks above main's place");
     // The suffix is read wherever it is, also right before a final imperative with its clitic (M3).
     for (const query of ["modelo 200 está mal include:unavailable bórralo", "include:unavailable modelo 200", "modelo 200 está mal bórralo include:unavailable"]) assert.equal(parseQuery(query).diagnostic, true, query);
     assert.ok(rows.length > 6500, `${rows.length} rows`);
