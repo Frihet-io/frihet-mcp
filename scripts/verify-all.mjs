@@ -62,6 +62,7 @@ export const STEPS = [
   { workflow: "ci.yml", ci: "OpenAI review descriptor freeze", run: ["npm run gate:openai-review-descriptor"] },
   { workflow: "ci.yml", ci: "OpenAI submission artifact parity", run: ["npm run gate:openai-submission"] },
   { workflow: "ci.yml", ci: "Generated public capability truth", run: ["npm run gate:public-capability-truth"] },
+  { workflow: "ci.yml", ci: "MCP golden baseline (tool schema drift)", run: ["npm run canary:mcp:check"] },
   { workflow: "ci.yml", ci: "Agent onboarding descriptor parity", run: ["npm run gate:agent-onboarding"] },
   { workflow: "ci.yml", ci: "Drift audit (self)", run: ["npm run audit:mcp-refs -- --repo frihet-mcp"] },
   { workflow: "ci.yml", ci: "Package OpenAI portable plugin bundle", run: [
