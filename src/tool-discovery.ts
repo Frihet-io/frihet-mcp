@@ -417,8 +417,9 @@ const NOT_A_PERSON = /^(?:the|a|an|this|that|these|those|it|them|me|us|him|her|m
 /**
  * Where a removed thing goes, or how it ends, in words `fold` leaves without accents (#385). "Cancelled" and "void" count
  * only after a connector ("mark it AS cancelled"): "the cancelled invoices" does not match, "invoices marked as cancelled"
- * does. Only the general page reads it, to leave the removing tools where they are: a false match costs that and nothing
- * else. The list is not complete, and has no German: the only German verbs that the parser knows ask for a removal.
+ * does, and so does "a cancelled invoice" ("a" is also the Spanish connector). Only the general page reads it, to leave
+ * the removing tools where they are: a false match costs that and nothing else. The list is not complete, and has no
+ * German: the only German verbs that the parser knows ask for a removal.
  */
 const REMOVAL_OUTCOME = new RegExp(`\\b(?:${[
   "bins?|binned|binning|dustbin|waste ?basket|rubbish|garbage|trash(?:ed)?|recycle|deleted|deletion|removed|removal|erased|discarded|gone|go(?:es)? away|disappear(?:s|ed)?|vanish(?:ed)?|withdrawn",
@@ -2011,9 +2012,9 @@ export function searchIndex<T extends DiscoverableTool>(
   }
   // General page (#385): when the query has a head verb we know (`headPrimary`) and does not read as a removal, the
   // removing tools of #4 to #10 move behind ten others. They are never left out: it may ask for a removal in words the
-  // parser does not know. Without that verb ("invoice for Acme", or a question with "?" whose first verb writes: "can you create an invoice?") or with
-  // `unknownVerb`, only the tools of an object that a negated removal protects move. A typo close to a removal verb moves
-  // nothing (`unsure`, "Por favor Elimna la factura y crea otra").
+  // parser does not know. Without that verb ("invoice for Acme"; a question whose head verb the parser reads as a write,
+  // "can you create an invoice?") or with `unknownVerb`, only the tools of an object that a negated removal protects move.
+  // A typo close to a removal verb moves nothing (`unsure`, "Por favor Elimna la factura y crea otra").
   if (generalPage && intent && !query.removal && !query.unsure) {
     const asksElse = query.unknownVerb !== true && query.headPrimary.length > 0;
     const down = (e: (typeof kept)[number], i: number) => i > 2 && removing(e.item)

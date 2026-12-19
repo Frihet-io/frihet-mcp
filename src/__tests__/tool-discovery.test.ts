@@ -1236,13 +1236,13 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
         ["create the new quote and I want to scrap the old quote", "delete_quote", 5],
         ["show me the quote? scrap it", "delete_quote", 5], ["list my leave requests? withdraw the last one", "leave_cancel", 4], ["can you show me the quotes? scrap the old one", "delete_quote", 7],
         ["can you create the new quote and scrap the old one?", "delete_quote", 5], ["can you bin the old quote?", "delete_quote", 5],
-        // A question with "?" whose first verb writes moves nothing: what it asks for may be a removal.
+        // These questions with "?" move nothing: what they ask for may be a removal.
         ["can you stop keeping invoice 12?", "delete_invoice", 4],
         ["how about tossing the duplicate invoice?", "delete_invoice", 4], ["can the duplicate invoice go in the bin?", "delete_invoice", 4],
         ["can my leave request be withdrawn?", "leave_cancel", 4], ["can you make the client Acme disappear?", "delete_client", 5],
         // Fifth and sixth review: a verb we know, and the removal in where the thing goes or how it ends.
         ["send the old quote to the bin", "delete_quote", 4], ["mark invoice 12 as deleted", "delete_invoice", 5], ["MARK INVOICE 12 AS DELETED", "delete_invoice", 5], ["¿puedes mandar la factura vieja a la papelera?", "delete_invoice", 4],
-        ["manda la factura vieja a la papelera", "delete_invoice", 5], ["marca la factura 12 como eliminada", "delete_invoice", 4], ["change la facture 12 en supprimée", "delete_invoice", 5],
+        ["manda la factura vieja a la papelera", "delete_invoice", 5], ["marca la factura 12 como eliminada", "delete_invoice", 4], ["change la facture 12 en supprimée", "delete_invoice", 5], ["marca la factura 12 como suprimida", "delete_invoice", 5], ["change la facture 12 en annulée", "delete_invoice", 5], ["cambia la fattura 12 in annullata", "delete_invoice", 5],
         ["envia a fatura 12 para a lixeira", "delete_invoice", 5], ["manda la fattura 12 nel cestino", "delete_invoice", 5], ["skicka faktura 12 till papperskorgen", "delete_invoice", 5],
         ["envia la factura a la paperera", "delete_invoice", 5], ["marca la factura com a esborrada", "delete_invoice", 5], ["markera fakturan som borttagen", "delete_invoice", 5],
         ["marca la factura 12 como anulada", "delete_invoice", 5], ["cambia la factura 12 a anulada", "delete_invoice", 5], ["mark the quote as voided", "delete_quote", 4], ["uppdatera faktura 12 till makulerad", "delete_invoice", 5], ["marca a fatura do Oliva excluída", "delete_invoice", 4], ["update invoice 12 to cancelled", "delete_invoice", 5], ["mark my leave request as cancelled", "leave_cancel", 5],
