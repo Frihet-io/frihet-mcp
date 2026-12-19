@@ -25,6 +25,7 @@ import {
   paginatedOutput,
   reservationItemOutput,
   propertyItemOutput,
+  cursorUnsupportedResult,
 } from "./shared.js";
 
 export function registerStayTools(server: McpServer, client: IFrihetClient): void {
@@ -72,6 +73,7 @@ export function registerStayTools(server: McpServer, client: IFrihetClient): voi
     },
     async (args) =>
       withToolLogging("list_reservations", async () => {
+        if (args.after?.trim()) return cursorUnsupportedResult();
         const result = await client.listReservations(args);
         return {
           content: [listContent(formatPaginatedResponse("reservations", result))],
@@ -208,6 +210,7 @@ export function registerStayTools(server: McpServer, client: IFrihetClient): voi
     },
     async (args) =>
       withToolLogging("list_properties", async () => {
+        if (args.after?.trim()) return cursorUnsupportedResult();
         const result = await client.listProperties(args);
         return {
           content: [listContent(formatPaginatedResponse("properties", result))],

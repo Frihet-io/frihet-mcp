@@ -26,6 +26,7 @@ import {
   kitchenStationItemOutput,
   kitchenMenuItemOutput,
   kitchenFlowSummaryItemOutput,
+  cursorUnsupportedResult,
 } from "./shared.js";
 
 export function registerKitchenTools(server: McpServer, client: IFrihetClient): void {
@@ -64,6 +65,7 @@ export function registerKitchenTools(server: McpServer, client: IFrihetClient): 
     },
     async (args) =>
       withToolLogging("list_kitchen_tickets", async () => {
+        if (args.after?.trim()) return cursorUnsupportedResult();
         const result = await client.listKitchenTickets(args);
         return {
           content: [listContent(formatPaginatedResponse("kitchen tickets", result))],
@@ -197,6 +199,7 @@ export function registerKitchenTools(server: McpServer, client: IFrihetClient): 
     },
     async (args) =>
       withToolLogging("list_menu_items", async () => {
+        if (args.after?.trim()) return cursorUnsupportedResult();
         const result = await client.listMenuItems(args);
         return {
           content: [listContent(formatPaginatedResponse("menu items", result))],

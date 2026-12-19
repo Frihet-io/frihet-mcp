@@ -151,6 +151,7 @@ const SAFE_META_FLAGS = [
   "io.frihet/confirmationRequired", "io.frihet/localValidationRejected", "io.frihet/requestRejected",
   "io.frihet/conflict",
   "io.frihet/searchScanTruncated", "io.frihet/cursorWithQueryUnsupported",
+  "io.frihet/cursorUnsupported",
 ] as const;
 
 /** Claude does not expose opaque tool metadata as an actionable error message.
@@ -174,6 +175,9 @@ function claudeErrorText(meta: Record<string, unknown>): string {
   }
   if (meta["io.frihet/cursorWithQueryUnsupported"] === true) {
     return "CURSOR_WITH_QUERY_UNSUPPORTED: Text search ('q') cannot be combined with cursor pagination ('after') because the ERP backend slices search results by 'offset'/'limit' and ignores 'after'. No action was performed. Use 'offset' and 'limit' when searching with 'q', or omit 'q' when paginating with 'after'.";
+  }
+  if (meta["io.frihet/cursorUnsupported"] === true) {
+    return "CURSOR_UNSUPPORTED: This call cannot continue from that 'after'. No action was performed. Repeat it without 'after'; to skip the records already read, use 'offset' if the tool has it.";
   }
   if (meta["io.frihet/searchScanTruncated"] === true) {
     return "SEARCH_SCAN_TRUNCATED: The text search hit the ERP 500-document scan cap (truncated=true) and was withheld so an incomplete scan is never mistaken for an exhaustive list. Narrow 'q' with a more specific term or paginate without 'q' using 'after'.";
@@ -205,6 +209,7 @@ export function claudeToolResult(result: Record<string, unknown>, toolName?: str
     || safeMeta["io.frihet/requestRejected"] === true
     || safeMeta["io.frihet/conflict"] === true
     || safeMeta["io.frihet/cursorWithQueryUnsupported"] === true
+    || safeMeta["io.frihet/cursorUnsupported"] === true
     || safeMeta["io.frihet/searchScanTruncated"] === true
     || safeMeta["io.frihet/operationOutcomeUnknown"] === true
     || safeMeta["io.frihet/transportOutcomeUnknown"] === true
