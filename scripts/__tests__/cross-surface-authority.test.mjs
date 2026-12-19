@@ -907,6 +907,13 @@ const CONTEXT = [
     { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch/properties/first" } },
     { properties: { first: { $ref: "#/components/schemas/Branch/properties/second" }, second: {} } },
     { properties: { first: { $ref: "#/components/schemas/Branch/properties/second" }, second: text } }],
+  ["a body that is just true becomes an object", 1, true, { type: "object" }],
+  ["a $ref inside data is text", 0,
+    { type: "object", additionalProperties: text, example: { $ref: "nowhere" }, properties: { a: { const: { $ref: "nowhere" } } } },
+    { type: "object", additionalProperties: text, example: { $ref: "nowhere" }, properties: { a: { const: { $ref: "nowhere" } } } }],
+  ["a field called example points to a schema that changes", 1,
+    { type: "object", additionalProperties: text, properties: { example: { $ref: "#/components/schemas/Branch" } } },
+    { type: "object", additionalProperties: text, properties: { example: { $ref: "#/components/schemas/Branch" } } }, text, { type: "number" }],
   ["a body of any type becomes an object", 1, { properties: { a: text } }, { type: "object", properties: { a: text } }],
   ["a body that may be a list becomes an object", 1, { type: ["object", "array"], properties: { a: text } }, { type: "object", properties: { a: text } }],
   ["a body of any type gets its type from a part", 1, { properties: { a: text } }, { properties: { a: text }, allOf: [{ type: "object" }] }],
@@ -976,6 +983,12 @@ for (const [name, status, before, after, branchBefore = {}, branchAfter = {}] of
     assert.equal(r.status, status, r.stdout + r.stderr);
   });
 }
+
+test("the message about a body that also accepts null says that it can be harmless", () => {
+  const r = checkMutated((d, op) => { jsonBody(op("createInvoice")).schema = { allOf: [jsonBody(op("createInvoice")).schema], type: ["object", "null"] }; });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout + r.stderr, /createInvoice.*It can be harmless, like a type that also accepts null/);
+});
 
 /** Removes a property name from every schema, at any depth. */
 function dropEverywhere(node, name) {

@@ -56,10 +56,12 @@ jobs:
         #   0 = OK
         #   1 = DRIFT (operation removed or moved, credential no longer
         #              accepted or now optional, request input lost or newly
-        #              demanded, new uninterpreted body keyword, response code
-        #              lost, operation unreadable)
+        #              demanded, new body limit or uninterpreted keyword, a
+        #              change in a body pinned as a whole, response code lost,
+        #              operation unreadable)
         #   2 = UNAVAILABLE (source projection missing/malformed, required
-        #                    contract missing/malformed) — fail-closed
+        #                    contract missing/malformed, path item that cannot
+        #                    be read, operationId used twice) — fail-closed
         run: node scripts/cross-surface-authority.mjs --check
 
       - name: Run cross-surface authority unit tests
