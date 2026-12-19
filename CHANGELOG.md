@@ -4,6 +4,10 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`describe_tool` answers for the fiscal aliases that `tools/list` shows (#395).** On the grouped surfaces, `describe_tool("frihet_modelo_303_summary")` (and 130, 390, 347, plus 180 where it is listed) now returns the canonical tool's description, under its canonical name, instead of an error. An alias that a surface does not list stays unknown there. On `claude_grouped_local` and `claude_grouped_remote` the four `describe_tool` answers for the listed aliases change accordingly; `tools/list` does not change.
+
 ### Changed
 
 - **A search that the API did not finish now says so (#409).** For a text search the API reads at most 500 records and then filters them, and it says when it reached that limit. The server dropped that, so in a company with more records a search could answer "no results", or a total that is too low, as if it were complete. `search_invoices`, `list_products`, `list_clients` and `list_vendors` now keep the results and say, in the text before them and in every profile, that the result is partial. `list_products` with `isActive: true` and no text does the same when one page reads 500 records; its total is right, and `nextCursor` goes on. On the OpenAI v7 and v8 profiles, the text of `search_clients` says it when the recent invoices of the clients come from such a search. The notice is only in the text: no output schema changes, and `structuredContent` has no new field. Without that limit, the answers do not change.

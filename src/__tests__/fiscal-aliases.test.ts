@@ -23,6 +23,8 @@ import { dirname, join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 import { applyFiscalAliases, FISCAL_MODELO_ALIASES } from "../fiscal-aliases.js";
+import { mcpSurface } from "./helpers/erp-parity.js";
+import { remoteMcpSurfaceComposition } from "../server-composition.js";
 import { registerAllTools } from "../tools/register-all.js";
 import type { IFrihetClient } from "../client-interface.js";
 
@@ -68,6 +70,30 @@ describe("fiscal-aliases: applied against the real SDK McpServer", () => {
     const aliasTool = registry["frihet_modelo_303_summary"] as { enabled?: boolean };
     assert.ok(aliasTool, "alias must be present in the registry the SDK dispatches from");
     assert.notEqual(aliasTool.enabled, false, "alias must not be disabled");
+  });
+});
+
+describe("fiscal-aliases: describe_tool on the grouped surface (#395)", () => {
+  test("describes every name of tools/list; an alias answers with its canonical tool", async (t) => {
+    const client = await mcpSurface(t, makeClient(), remoteMcpSurfaceComposition(false, true));
+    const describeTool = async (name: string) => client.callTool({ name: "describe_tool", arguments: { name } });
+    for (const { name } of (await client.listTools()).tools) {
+      assert.ok(!(await describeTool(name)).isError, `${name} is listed but cannot be described`);
+    }
+    for (const [alias, canonical] of Object.entries(FISCAL_MODELO_ALIASES)) {
+      assert.deepEqual((await describeTool(alias)).structuredContent, (await describeTool(canonical)).structuredContent);
+    }
+    assert.equal((await describeTool("frihet_modelo_999_summary")).isError, true);
+    assert.equal((await describeTool("constructor")).isError, true);
+  });
+
+  test("an alias that a surface does not list stays unknown there (180 on Claude grouped)", async (t) => {
+    const client = await mcpSurface(t, makeClient(), remoteMcpSurfaceComposition(false, true, true));
+    const listed = new Set((await client.listTools()).tools.map((tool) => tool.name));
+    assert.ok(listed.has("frihet_modelo_303_summary") && !listed.has("frihet_modelo_180_summary"));
+    const describeTool = async (name: string) => client.callTool({ name: "describe_tool", arguments: { name } });
+    assert.equal((await describeTool("frihet_modelo_180_summary")).isError, true);
+    assert.ok(!(await describeTool("frihet_modelo_303_summary")).isError);
   });
 });
 
