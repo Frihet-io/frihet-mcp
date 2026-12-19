@@ -165,7 +165,7 @@ function readPaidScalarCandidate(doc: Record<string, unknown>): {
 function readOutstandingScalarCandidate(
   doc: Record<string, unknown>,
   total: TriStateAmount,
-): { readonly field: string; readonly amount: number } | null {
+): { readonly field: string; readonly amount: number; readonly exceedsTotal?: boolean } | null {
   const candidates: ReadonlyArray<readonly [string, unknown]> = [
     ["outstandingAmount", doc.outstandingAmount],
     ["amountDue", doc.amountDue],
@@ -176,7 +176,7 @@ function readOutstandingScalarCandidate(
     if (typeof raw !== "number" || !Number.isFinite(raw)) continue;
     const rounded = Math.round(raw * 100) / 100;
     if (rounded < 0) continue;
-    if (total.kind === "value" && rounded > Math.round((total.amount + 0.01) * 100) / 100) continue;
+    if (total.kind === "value" && rounded > Math.round((total.amount + 0.01) * 100) / 100) return { field, amount: rounded, exceedsTotal: true };
     return { field, amount: rounded };
   }
   return null;
@@ -431,7 +431,8 @@ function computeInvoiceUnpaidBalance(
   const outstanding = readOutstandingScalarCandidate(doc, total);
   if (outstanding) {
     if (
-      paidCandidate.validValue !== null
+      outstanding.exceedsTotal
+      || paidCandidate.validValue !== null
       && total.kind === "value"
       && Math.abs((outstanding.amount + paidCandidate.validValue) - total.amount) > 0.02
     ) {
