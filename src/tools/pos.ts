@@ -27,6 +27,7 @@ import {
   posSaleItemOutput,
   cursorUnsupportedResult,
 } from "./shared.js";
+import { pageForTool, pageOfStates, saleForTool, saleStates } from "../stored-records.js";
 
 export function registerPosTools(server: McpServer, client: IFrihetClient): void {
   // -- list_terminals --
@@ -80,7 +81,7 @@ export function registerPosTools(server: McpServer, client: IFrihetClient): void
     },
     async ({ id }) =>
       withToolLogging("get_sale", async () => {
-        const result = await client.getSale(id);
+        const result = saleForTool(await client.getSale(id));
         return {
           content: [getContent(formatRecord("Sale", result))],
           structuredContent: result as unknown as Record<string, unknown>,
@@ -127,7 +128,9 @@ export function registerPosTools(server: McpServer, client: IFrihetClient): void
     async (args) =>
       withToolLogging("list_sales", async () => {
         if (args.after?.trim()) return cursorUnsupportedResult();
-        const result = await client.listSales(args);
+        const { status, limit, offset, ...filters } = args;
+        const result = pageForTool(status === undefined ? await client.listSales(args) : await pageOfStates(saleStates(status), { limit, offset },
+          (stored, page) => client.listSales({ ...filters, ...page, status: stored }), { field: "soldAt", newestFirst: true }), saleForTool);
         return {
           content: [listContent(formatPaginatedResponse("sales", result))],
           structuredContent: result as unknown as Record<string, unknown>,
