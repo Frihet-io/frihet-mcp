@@ -58,7 +58,7 @@ Discovery rules (deterministic lexical index; no embeddings, no network):
 - Read-only first: `annotations.readOnlyHint` is the safety signal. A tool that changes data can lead the results only when the query's head verb (after courtesy and clitic prefixes such as `dame`, `quiero`, `anúlame`, `por favor`) is a write verb for it, or the query names it exactly. Otherwise the best read-only match leads; when no read-only tool matches, mutating matches are withheld and the answer says so. A bare noun (`devoluciones`, `recargos`) or a verb followed by a read noun (`refund status`) never unlocks one.
 - Lexical search works best in English or Spanish; a zero-hit answer says to rephrase in either or to use `list_tool_groups`.
 - Tools registered but not deployed (`NOT_DEPLOYED`) are hidden from search results. Add `include:unavailable` to the query to list them (marked `available: false`).
-- `describe_tool` also describes the three meta-tools. An unknown name, or a zero-hit search, returns close-name suggestions.
+- `describe_tool` also describes the three meta-tools, and a fiscal alias that `tools/list` shows (`frihet_modelo_303_summary`) answers with its canonical tool. An unknown name, or a zero-hit search, returns close-name suggestions.
 - `search_tools` with no query, no group and no explicit `limit` returns a compact orientation instead of an alphabetical slice.
 
 The grouped remote profile serves three meta-tool descriptions plus 162 terse

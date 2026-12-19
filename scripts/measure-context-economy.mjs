@@ -254,8 +254,8 @@ export function summarize(report) {
  *     replaced by a placeholder so a release bump does not move the pin)
  *   - tools/list, resources/list, prompts/list ("absent" without the capability)
  *   - grouped surfaces only: list_tool_groups, search_tools for the TYPICAL_TASKS
- *     queries, and describe_tool for EVERY name tools/list serves (for the fiscal
- *     aliases on claude grouped that is the "No tool named" error, as served)
+ *     queries, and describe_tool for EVERY name tools/list serves (a fiscal alias
+ *     answers with its canonical tool, #395)
  * NOT pinned, among others: resources/read, prompts/get, ordinary tool call
  * results, search_tools for any other query, local OpenAI grouped mode, the
  * hosted OpenAI v7 candidate and the hosted Claude full mode.
@@ -423,11 +423,11 @@ export async function pinSurface(surface, { beforeRegister } = {}) {
         if (described.response.isError) unknown.push(name);
         describeTools[name] = pinOf(described.json).sha256;
       }
-      // Known gap, pinned as served: fiscal aliases are listed but describe_tool does not know them.
-      assert.deepEqual(unknown.filter((name) => !ALIAS_NAMES.has(name)), [], `${surface.id}: describe_tool rejects listed tools`);
-      // describe_tool only answers catalogue and meta-tool names, so the listed names it accepted, minus
-      // the 3 meta-tools, are catalogue entries; an equal count means none of the catalogue is unlisted.
-      assert.equal(groups.response.structuredContent.totalTools + 3 + unknown.length, names.size, `${surface.id}: catalogue and tools/list differ`);
+      assert.deepEqual(unknown, [], `${surface.id}: describe_tool rejects listed tools`);
+      // The listed names are the catalogue, the 3 meta-tools and the fiscal aliases, so an equal count
+      // means that none of the catalogue is unlisted.
+      const listedAliases = [...names].filter((name) => ALIAS_NAMES.has(name)).length;
+      assert.equal(groups.response.structuredContent.totalTools + 3 + listedAliases, names.size, `${surface.id}: catalogue and tools/list differ`);
       pin.meta = { list_tool_groups: pinOf(groups.json), queries, describeTools };
     }
     return pin;
