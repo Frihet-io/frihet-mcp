@@ -300,7 +300,7 @@ function buildDetailBlock(
       value: trLocale(locale, {
         es: "Desactivada (solo revisión comparativa)",
         en: "Disabled (review alternatives only)",
-        sv: "Inaktiverad (endast jämförande granskning)",
+        sv: "Inaktiverat (endast jämförande granskning)",
       }),
     },
     ...(suggestionsErrorNote
@@ -568,7 +568,7 @@ export async function buildReconciliationReview(
       projectTransactionRow(matchedTx, workspaceCurrency, locale, {
         count: suggestionsRes ? suggestionsRes.suggestions.length : null,
         topConfidence: finiteNumberOrNull(suggestionsRes?.suggestions[0]?.confidence),
-        note: suggestionsUnavailableCount > 0 ? trLocale(locale, { es: "No disponible", en: "Unavailable", sv: "Ej tillgänglig" }) : undefined,
+        note: suggestionsUnavailableCount > 0 ? trLocale(locale, { es: "No disponible", en: "Unavailable", sv: "Ej tillgängliga" }) : undefined,
       }),
     ];
     total = 1;
@@ -669,12 +669,12 @@ export async function buildReconciliationReview(
     },
     {
       label: trLocale(locale, { es: "Selección automática", en: "Auto-selection", sv: "Automatval" }),
-      value: trLocale(locale, { es: "Desactivada", en: "Off", sv: "Avstängd" }),
+      value: trLocale(locale, { es: "Desactivada", en: "Off", sv: "Avstängt" }),
       note: suggestionsUnavailableCount > 0
         ? trLocale(locale, {
             es: `${suggestionsUnavailableCount} consulta(s) de sugerencias no disponibles`,
             en: `${suggestionsUnavailableCount} suggestion lookup(s) unavailable`,
-            sv: `${suggestionsUnavailableCount} förslagsuppslagning(ar) ej tillgängliga`,
+            sv: `${suggestionsUnavailableCount} ${suggestionsUnavailableCount === 1 ? "förslagsuppslagning ej tillgänglig" : "förslagsuppslagningar ej tillgängliga"}`,
           })
         : trLocale(locale, { es: "0 escrituras ejecutadas", en: "0 writes executed", sv: "0 ändringar utförda" }),
     },
