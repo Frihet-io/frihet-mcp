@@ -333,7 +333,7 @@ function buildDetailBlock(
     itemColumns: [
       { key: "description", label: trLocale(locale, { es: "Concepto", en: "Description", sv: "Beskrivning" }) },
       { key: "quantity", label: trLocale(locale, { es: "Cant.", en: "Qty", sv: "Antal" }), numeric: true },
-      { key: "unitPrice", label: trLocale(locale, { es: "Precio", en: "Unit price", sv: "Á-pris" }), numeric: true },
+      { key: "unitPrice", label: trLocale(locale, { es: "Precio", en: "Unit price", sv: "À-pris" }), numeric: true },
     ],
     items,
     receiptProvenance: row.receiptProvenance,
@@ -450,6 +450,7 @@ export async function buildExpenseReview(
   const missingVendorCount = rows.filter((r) => r.missingVendor).length;
   const missingCategoryCount = rows.filter((r) => r.missingCategory).length;
   const duplicateCandidateCount = rows.filter((r) => r.duplicateCandidateOf !== null).length;
+  const deductibleCount = rows.filter((r) => r.taxDeductible === true).length;
   const withoutReceiptCount = rows.filter((r) => r.receiptProvenance === "not_recorded").length;
   const coverageComplete = input.expenseId ? true : offset + rows.length >= total;
 
@@ -467,12 +468,12 @@ export async function buildExpenseReview(
       note: trLocale(locale, { es: "Divisas separadas sin conversión", en: "Separate currencies, unconverted", sv: "Valutor åtskilda utan omräkning" }),
     },
     {
-      label: trLocale(locale, { es: "Marcado como deducible", en: "Marked deductible", sv: "Markerad som avdragsgill" }),
+      label: trLocale(locale, { es: "Marcado como deducible", en: "Marked deductible", sv: "Markerat som avdragsgillt" }),
       value: formatBucketLine(deductibleBuckets),
       note: trLocale(locale, {
-        es: `${rows.filter((r) => r.taxDeductible === true).length} gasto(s)`,
-        en: `${rows.filter((r) => r.taxDeductible === true).length} item(s)`,
-        sv: `${rows.filter((r) => r.taxDeductible === true).length} post(er)`,
+        es: `${deductibleCount} gasto(s)`,
+        en: `${deductibleCount} item(s)`,
+        sv: `${deductibleCount} ${deductibleCount === 1 ? "post" : "poster"}`,
       }),
     },
     {
@@ -481,7 +482,7 @@ export async function buildExpenseReview(
       note: trLocale(locale, {
         es: `${missingVendorCount} sin proveedor · ${withoutReceiptCount} sin justificante · ${duplicateCandidateCount} posibles dup.`,
         en: `${missingVendorCount} missing vendor · ${withoutReceiptCount} no receipt · ${duplicateCandidateCount} possible dup.`,
-        sv: `${missingVendorCount} saknar lev. · ${withoutReceiptCount} utan kvitto · ${duplicateCandidateCount} möjliga dub.`,
+        sv: `${missingVendorCount} saknar lev. · ${withoutReceiptCount} utan kvitto · ${duplicateCandidateCount} möjliga dubbletter`,
       }),
     },
   ];
@@ -489,7 +490,7 @@ export async function buildExpenseReview(
   const note = trLocale(locale, {
     es: "Vista de gastos en solo lectura: distingue 0 de sin dato/no disponible, muestra procedencia real del justificante (Original/OCR/Sin adjunto) y señala posibles duplicados sin borrar ni modificar registros.",
     en: "Read-only expense review surface: distinguishes 0 from missing/unavailable, reports real receipt provenance (Original/OCR/None) without fabrication, and flags possible duplicates with zero writes.",
-    sv: "Skrivskyddad utgiftsvy: skiljer 0 från saknas/ej tillgänglig, redovisar verklig kvittokälla (Original/OCR/Saknas) och markerar möjliga dubbletter utan att ändra poster.",
+    sv: "Skrivskyddad utgiftsvy: skiljer 0 från saknas/ej tillgängligt, redovisar verklig kvittokälla (Original/OCR/Saknas) och markerar möjliga dubbletter utan att ändra poster.",
   });
 
   return {
