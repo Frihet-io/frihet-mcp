@@ -13,12 +13,12 @@
       "label": "Full local npm stdio (FRIHET_TOOL_MODE unset = full)",
       "host": "npm @frihet/mcp-server default",
       "toolCount": 168,
-      "toolsListBytes": 366483,
-      "toolsListTokensEst": 91621,
+      "toolsListBytes": 366475,
+      "toolsListTokensEst": 91619,
       "bytesByField": {
         "name": 3246,
         "title": 3902,
-        "description": 76714,
+        "description": 76706,
         "inputSchema": 95477,
         "outputSchema": 123998,
         "annotations": 14984,
@@ -136,8 +136,8 @@
       ],
       "initializeInstructionsBytes": 3154,
       "progressiveDiscovery": false,
-      "coldStartBytes": 369637,
-      "coldStartTokensEst": 92410
+      "coldStartBytes": 369629,
+      "coldStartTokensEst": 92408
     },
     {
       "id": "remote_grouped",
@@ -1026,7 +1026,7 @@
   "current": {
     "full_local": {
       "toolCount": 168,
-      "toolsListBytes": 366483,
+      "toolsListBytes": 366475,
       "initializeInstructionsBytes": 3154
     },
     "remote_grouped": {
