@@ -168,9 +168,9 @@ export interface ParsedQuery {
   protectedObjects?: string[][];
   /** A removal verb was negated and dropped, with a protected object ("don't delete the invoice, fix it"). */
   negatedRemoval?: boolean;
-  /** A word no family knows, or a removal the parser dropped, stands where a verb would in some part of the query ("send it and bin the old one"). */
+  /** A word no family knows, or a removal the parser dropped, stands where a verb would in some part of the query ("send it and bin the old one"). See the scan in `parseQuery` for where it looks. */
   unknownVerb?: boolean;
-  /** Some word negates, French "pas" included. */
+  /** A word of `NEGATORS`, or French "pas" or "n'", is in the query. Other ways to negate are not seen ("rien", "guere" without "ne"). */
   negates?: boolean;
   /** A removal that does not say what to remove: only a pronoun ("get rid of that", en-076), or a clitic with no single antecedent. */
   vagueRemoval?: boolean;
@@ -1467,23 +1467,24 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
     || lookup(FOREIGN_LEXICON, singular(t), t).length > 0 || svIndefinite(t).some(isDomainWord);
   const bareNoun = defaultRead && content.length > 0 && content.every(knownNoun);
   // Is there a word where a verb would be that may ask for a removal in other words? Each part of the query (a separator, a
-  // coordinator or a conjunction opens one) is read up to its first verb. The object may come first: "y la vieja tirala".
+  // coordinator or a conjunction opens one) is read up to its first verb, or up to a noun that is not marked as an object
+  // ("invoice 12"; "y la vieja tirala" goes on). It reads the whole text, also past the limit of the parser.
   let open = true, negated = false, sentence = true, before = "";
-  const unknownVerb = intent && (truncated || (raw.replace(/\b\p{L}+n['\u2019]t\b/giu, "not").match(/[\p{L}\p{N}_]+|[,;.:&+/()!?\n\u2013\u2014]|(?<=\s)-(?=\s)/gu) ?? []).some((word) => {
+  const unknownVerb = intent && (raw.replace(/\b\p{L}+n['\u2019]t\b/giu, "not").match(/[\p{L}\p{N}_]+|[,;.:&+/()!\n\u2013\u2014]|(?<=\s)-(?=\s)/gu) ?? []).some((word) => {
     const w = word.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), last = before, starts = sentence;
-    before = w;
-    sentence = /^[;.:!?\n]$/.test(w);
+    before = /^\d+$/.test(w) && PREPOSITIONS.has(last) ? last : w; // "for 300 EUROS"
+    sentence = /^[;.:!\n]$/.test(w);
     if (!/^[\p{L}\p{N}_]/u.test(w) || COORDINATORS.has(w) || CONJUNCTIONS.has(w)) { open = true; negated = false; return false; }
     if (NEGATORS.has(w)) { negated = true; return false; }
     if (!open || STOPWORDS.has(w) || DETERMINERS.has(w) || PREPOSITIONS.has(w)) return false;
-    if (PREPOSITIONS.has(last) || last === "to") return false; // a complement: "the one FOR ACME bin it"
+    if (PREPOSITIONS.has(last)) return false; // a complement: "the one FOR ACME bin it"
     const verb = stem(w);
     if (negated) { open = negated = false; return false; } // "no BORRES la factura": whatever it is, it is not asked for
     if (isRemovalWord(verb)) return true;
     if (knownNoun(w) || /\d/.test(w)) { open = DETERMINERS.has(last) || NOUN_MODIFIERS.has(last) || NOUN_MODIFIERS.has(w); return false; }
     open = false;
     return !(familyWords.has(verb) || (!starts && /^\p{Lu}\p{Ll}/u.test(word)));
-  }));
+  });
   const asking = intent && !isQuestion && !words.some((w) => NEGATORS.has(w)) && !normalised.some(isRemovalWord);
   const role = words.length - 1;
   // "<verb> Ana (to|as|de) admin": ends in a role with no article before it, and names no other record.
@@ -1643,7 +1644,7 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
     protectedObjects,
     negatedRemoval,
     unknownVerb,
-    negates: words.some((w) => NEGATORS.has(w) || w === "pas"),
+    negates: words.some((w) => NEGATORS.has(w) || w === "pas") || /\bn['\u2019]\p{L}/iu.test(raw),
     modifiers: [...modifiers],
     // N6: a question, a read or a bare noun phrase about a role ("¿quién es admin?", "list the roles", "editor de
     // facturas") is not a request for one.
@@ -1971,8 +1972,9 @@ export function searchIndex<T extends DiscoverableTool>(
     if (kept.some((e, i) => restricted(e.item) && ((i < 3 && (removing(e.item) || main(e.item) > i)) || (requested(e.item) && main(e.item) < 3)))) {
       // The requested tool first, the others behind it, each at main's rank or lower.
       // General page (#385): "supprime la facture" had delete_invoice at #50, off the page, because main does not read
-      // "supprime". The tool of the first object asked for is #4 at best instead of last, unless some word negates
-      // (`negates`). "supprimer la facture serait une erreur" is read as a request.
+      // "supprime". The tool of the first object asked for is #4 at best instead of last, unless the query `negates`.
+      // "supprimer la facture serait une erreur" is read as a request. The tool of an object the query keeps ends up behind
+      // it at main's place or lower: "radera offerten och spara fakturan" has delete_invoice at #5 (main: #1).
       const first = generalPage && query.headDestructive === true && query.negates !== true ? query.removalObjects?.[0] : undefined;
       const lifted = (item: IndexedTool<T>) => first !== undefined && requested(item) && item.subject.every((x) => first.includes(x));
       const bounded = kept.flatMap((e, i) => (restricted(e.item) ? [{ e, at: requested(e.item) && main(e.item) < 3 ? main(e.item) : lifted(e.item) ? Math.min(main(e.item), Math.max(i, 3)) : Math.max(i, main(e.item)), other: requested(e.item) ? 0 : 1 }] : []))
@@ -1988,10 +1990,11 @@ export function searchIndex<T extends DiscoverableTool>(
       for (const n of [1, 2, 3]) behindThird((it) => (floors.get(it) ?? -1) >= n || (held(it) && !removing(it)), -1, false, n);
     }
   }
-  // General page (#385): when the query does not read as a removal, the removing tools of #4 to #10 move behind ten others.
-  // They are never left out: it may ask for a removal in words the parser does not know. With `unknownVerb` only the tools
-  // of an object that a negated removal protects move.
-  if (generalPage && intent && !query.removal) {
+  // General page (#385): when the query has a verb we know and does not read as a removal, the removing tools of #4 to #10
+  // move behind ten others. They are never left out: it may ask for a removal in words the parser does not know. With no
+  // verb ("invoice for Acme") or with `unknownVerb`, only the tools of an object that a negated removal protects move.
+  // A typo close to a removal verb (`unsure`, "por favor Elimna la factura") moves nothing.
+  if (generalPage && intent && !query.removal && !query.unsure) {
     const asksElse = query.unknownVerb !== true && query.headPrimary.length > 0;
     const down = (e: (typeof kept)[number], i: number) => i > 2 && removing(e.item)
       && (asksElse || (query.negatedRemoval === true && protectedTool(e.item)));

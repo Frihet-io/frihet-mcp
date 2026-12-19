@@ -1216,7 +1216,7 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
     } finally { await close(); }
   });
 
-  test("a removal in words the parser does not know, next to another request, stays in the top 5", async () => {
+  test("these removals in words the parser does not know keep their tool where #394 had it: the word stands where a verb would", async () => {
     const { client, close } = await open(false);
     try {
       for (const [query, tool, at] of [
@@ -1229,11 +1229,20 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
         ["create a quote with no discount and bin the old one", "delete_quote", 5], ["crea la factura nueva y la vieja tírala", "delete_invoice", 5],
         ["create the new invoice & bin the old one", "delete_invoice", 5], ["send the new quote - bin the old one", "delete_quote", 5],
         ["crea una factura nova i esborra la vella", "delete_invoice", 5],
+        // Third review: the other separators, a complement or a marked object before the verb, a typo with a capital.
+        ...["?", ";", ":", " +", " /", " (", "!", "\n", " \u2013", " \u2014", " then"].map((sep) => [`create the new quote${sep} bin the old one`, "delete_quote", 5] as const),
+        ["create a quote for Acme and for Globex bin it", "delete_quote", 5], ["create the new invoice and the second invoice scrap it", "delete_invoice", 6],
+        ["crea la factura nueva y la última tírala", "delete_invoice", 5], ["create the new quote and last quote bin it", "delete_quote", 5], ["create the new quote and the quote bin it", "delete_quote", 5],
+        ["Por favor Elimna la factura y crea otra", "delete_invoice", 5],
         // Past the 256 characters the parser reads.
         [`create a quote for Acme ${"as agreed on the phone ".repeat(10)} and then delete the old quote`, "delete_quote", 6],
       ] as const) assert.ok(await place(client, query, tool) > 0 && await place(client, query, tool) <= at, `"${query}": ${tool} at #${await place(client, query, tool)}`);
-      // A proper noun or a number in that place is not a verb.
-      for (const query of ["send the quote to Marta, Globex and Initech", "create an invoice for Acme, 300 euros"]) {
+      // A proper noun, a number, a complement or a function word in that place is not a verb, and a long text is not one either.
+      for (const query of [
+        "send the quote to Marta, Globex and Initech", "create an invoice for Acme, 300 euros", "create an invoice for Acme, for 300 euros",
+        "create an invoice for Acme and these products", "create a quote for Acme, 2nd version", "create a quote, under Acme",
+        "create the invoice and her quote", "crea la fattura e il preventivo", "create an invoice, create a quote, ".repeat(12),
+      ]) {
         const names = (await search(client, { query })).tools.map((t) => t.name);
         assert.ok(names.findIndex((n, i) => i > 2 && isRemoving(n)) >= 10, `"${query}": ${names.slice(0, 11).join(", ")}`);
       }
@@ -1244,12 +1253,13 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
     const { client, close } = await open(false);
     const claude = await open(true);
     try {
-      const asked = [["supprime la facture", "delete_invoice"], ["elimina la fattura", "delete_invoice"], ["exclua a fatura", "delete_invoice"], ["cancella la fattura", "delete_invoice"], ["supprime le devis", "delete_quote"]] as const;
+      const asked = [["supprime la facture", "delete_invoice"], ["elimina la fattura", "delete_invoice"], ["exclua a fatura", "delete_invoice"], ["cancella la fattura", "delete_invoice"], ["supprime le devis", "delete_quote"], ["supprime la facture n°12", "delete_invoice"]] as const;
       for (const [query, tool] of asked) assert.equal(await place(client, query, tool), 4, query);
       for (const [query, tool] of [
         ["envoie la facture de Delete Studio", "delete_invoice"], ["cria um orçamento para Void & Co", "delete_quote"],
         ["le devis ne doit pas être supprimé", "delete_quote"], ["elimina a despesa mas não a fatura", "delete_invoice"],
         ["supprime la dépense et la facture reste", "delete_invoice"], ["supprime la facture pas maintenant", "delete_invoice"],
+        ["supprimer la facture n'est plus nécessaire", "delete_invoice"], ["supprimer la facture n\u2019est guère utile", "delete_invoice"],
       ] as const) { const at = await place(client, query, tool); assert.ok(at === 0 || at > 5, `"${query}": ${tool} at #${at}`); }
       // The frozen Claude profiles keep the order of the ranker.
       for (const [query, tool] of asked) if (tool === "delete_invoice") assert.notEqual(await place(claude.client, query, tool), 4, `claude: ${query}`);
