@@ -141,15 +141,21 @@ export function registerPosTools(server: McpServer, client: IFrihetClient): void
     {
       title: "Refund POS Sale",
       description:
-        "Refund a POS sale in full or partially, the way it was paid. This action is irreversible. " +
-        "A sale paid on an external card terminal (paymentMethod 'card_external') cannot be refunded with this tool: " +
-        "a person refunds it on the terminal and confirms it in the Frihet app. " +
-        "You MUST pass confirm=true to proceed. Optionally specify amountCents for " +
+        "Refund a POS sale in full or partially, except one paid on an external card terminal (paymentMethod 'card_external'). " +
+        "For that one, a person must open the sale in the Frihet app first and follow what it says: the app records only full refunds, " +
+        "and only while the sale's shift is open. Do not refund on the terminal before checking. " +
+        "For a cash sale this only records the refund: a person hands over the cash. " +
+        "Other sales can be refused too, for example one paid by transfer or a cash sale whose shift is closed. " +
+        "If the call fails, do not tell the customer it was refunded; read the sale first. " +
+        "This action is irreversible. You MUST pass confirm=true to proceed. Optionally specify amountCents for " +
         "a partial refund (defaults to full refund). " +
-        "/ Reembolsa una venta POS total o parcialmente, por el medio con que se pagó. Acción irreversible. " +
-        "Una venta cobrada en un datáfono externo (paymentMethod 'card_external') no se puede reembolsar con esta herramienta: " +
-        "una persona la reembolsa en el datáfono y lo confirma en la app de Frihet. " +
-        "Debes pasar confirm=true. Pasa amountCents para reembolso parcial.",
+        "/ Reembolsa una venta POS total o parcialmente, salvo la cobrada en un datáfono externo (paymentMethod 'card_external'). " +
+        "Para esa, una persona debe abrir antes la venta en la app de Frihet y seguir lo que indique: la app solo registra reembolsos totales, " +
+        "y solo mientras el turno de la venta siga abierto. No reembolses en el datáfono antes de comprobarlo. " +
+        "En una venta en efectivo esto solo registra el reembolso: una persona entrega el dinero. " +
+        "Otras ventas también se pueden rechazar, por ejemplo una pagada por transferencia o una en efectivo con el turno cerrado. " +
+        "Si la llamada falla, no digas al cliente que se le ha reembolsado; consulta antes la venta. " +
+        "Acción irreversible. Debes pasar confirm=true. Pasa amountCents para reembolso parcial.",
       annotations: DELETE_ANNOTATIONS,
       inputSchema: {
         id: z.string().describe("Sale ID to refund / ID de venta a reembolsar"),
@@ -192,8 +198,9 @@ export function registerPosTools(server: McpServer, client: IFrihetClient): void
                 type: "text" as const,
                 text:
                   "Error: refund_sale requires confirm=true to proceed. " +
-                  "This action is irreversible: the money goes back to the customer. " +
-                  "/ Se requiere confirm=true. Esta accion es irreversible.",
+                  "This action is irreversible: it records the refund and, for a card charged through Frihet, sends the money back. " +
+                  "/ refund_sale requiere confirm=true para continuar. " +
+                  "Esta acción es irreversible: registra el reembolso y, en una tarjeta cobrada con Frihet, devuelve el dinero.",
                 annotations: { audience: ["user"], priority: 1.0 },
               },
             ],

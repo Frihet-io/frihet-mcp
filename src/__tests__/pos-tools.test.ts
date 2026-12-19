@@ -311,13 +311,45 @@ describe("refund_sale — Trust Area confirmation gate", () => {
     assert.ok(!result.isError, "partial refund should succeed");
   });
 
-  // The API refuses it without `externalCardAttestation`: a person must say that the terminal refunded the card (#399).
-  test("says that a card_external sale is refunded on its terminal, not here", async () => {
+  // An agent relays these sentences to a person who handles money (#399). Refunding on the terminal first can leave
+  // money out with no record: the app may refuse to record it.
+  test("says which sales it cannot refund and what a person must check first, in both languages", async () => {
     const server = await makeServer(makeSuccessClient);
     const description = String(server.tools.get("refund_sale")!.config.description);
-    assert.match(description, /'card_external'[^.]*cannot be refunded with this tool/);
-    assert.match(description, /'card_external'[^.]*no se puede reembolsar con esta herramienta/);
-    assert.doesNotMatch(description, /will receive a refund/);
+    // The grouped surface shows only the first sentence.
+    assert.match(description.split(". ")[0]!, /except one paid on an external card terminal \(paymentMethod 'card_external'\)/);
+    const [en, es] = description.split(" / ");
+    for (const [text, sentences] of [
+      [en!, [
+        "a person must open the sale in the Frihet app first and follow what it says",
+        "the app records only full refunds, and only while the sale's shift is open",
+        "Do not refund on the terminal before checking.",
+        "For a cash sale this only records the refund: a person hands over the cash.",
+        "Other sales can be refused too",
+        "If the call fails, do not tell the customer it was refunded; read the sale first.",
+      ]],
+      [es!, [
+        "salvo la cobrada en un datáfono externo (paymentMethod 'card_external')",
+        "una persona debe abrir antes la venta en la app de Frihet y seguir lo que indique",
+        "la app solo registra reembolsos totales, y solo mientras el turno de la venta siga abierto",
+        "No reembolses en el datáfono antes de comprobarlo.",
+        "En una venta en efectivo esto solo registra el reembolso: una persona entrega el dinero.",
+        "Otras ventas también se pueden rechazar",
+        "Si la llamada falla, no digas al cliente que se le ha reembolsado; consulta antes la venta.",
+      ]],
+    ] as const) {
+      for (const sentence of sentences) assert.ok(text.includes(sentence), sentence);
+    }
+  });
+
+  test("the answer that asks for confirm says what it does in both languages", async () => {
+    const server = await makeServer(makeSuccessClient);
+    const result = await server.tools.get("refund_sale")!.handler({ id: "sale_xyz", confirm: false });
+    assert.equal(result.isError, true);
+    const text = result.content[0]!.text;
+    assert.ok(text.includes("it records the refund and, for a card charged through Frihet, sends the money back."), text);
+    assert.ok(text.includes("registra el reembolso y, en una tarjeta cobrada con Frihet, devuelve el dinero."), text);
+    assert.doesNotMatch(text, /will receive a refund|goes back to the customer/);
   });
 
   test("404 on refund propagates as isError=true", async () => {
