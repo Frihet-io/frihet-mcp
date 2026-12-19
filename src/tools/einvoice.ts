@@ -60,6 +60,9 @@ import {
  *
  * The agent gets the truth ("not available yet"), never fabricated business data.
  */
+const demoLine = (result: object): string =>
+  (result as { _demo?: unknown })._demo === true ? "Simulated answer of the demo mode: no submission was made.\n" : "";
+
 function unavailableResult(opts: {
   tool: string;
   plannedEndpoint: string;
@@ -839,10 +842,10 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
               type: "text" as const,
               text:
                 "Error: ticketbai_submit cannot choose the test environment. The API uses the one set in the workspace, " +
-                "so this submission could be a real one. No request was sent. Check the TicketBAI settings of the workspace, " +
+                "so this submission could be a real one. No request was sent. Ask a person which environment that is, " +
                 "and repeat without 'sandbox' only if the invoice must be sent there. / " +
                 "Error: ticketbai_submit no puede elegir el entorno de pruebas. La API usa el configurado en el espacio de trabajo, " +
-                "así que este envío podría ser real. No se envió ninguna petición. Revisa la configuración de TicketBAI del espacio de trabajo " +
+                "así que este envío podría ser real. No se envió ninguna petición. Pregunta a una persona cuál es ese entorno " +
                 "y repite sin 'sandbox' solo si la factura debe enviarse ahí.",
             }],
             isError: true,
@@ -854,6 +857,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           return {
             content: [
               mutateContent(
+                demoLine(result) +
                 (result.idempotent === true
                   ? `TicketBAI had already accepted this invoice. Nothing was sent again:\n`
                   : `TicketBAI submission ${result.accepted === true ? "accepted" : "answered, not accepted"}:\n`) +
@@ -861,8 +865,10 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
                 `  TBAI ID: ${result.tbaiIdentifier || "N/A"}\n` +
                 `  CSV: ${result.csv || "N/A"}\n` +
                 `  QR URL: ${result.qrUrl || "N/A"}\n` +
-                `  Environment: the one set in the workspace; this answer does not say which\n\n` +
-                `Use ticketbai_status with invoiceId to read the stored submission.`,
+                (result.idempotent === true
+                  ? `  Environment: the one of that earlier submission, which this answer does not say\n\n`
+                  : `  Environment: the one set in the workspace, which this answer does not say\n\n`) +
+                `ticketbai_status reads the stored submission.`,
               ),
             ],
             structuredContent: result as unknown as Record<string, unknown>,
@@ -890,17 +896,13 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     {
       title: "Get TicketBAI Submission Status",
       description:
-        "Poll the hacienda acknowledgement status for a TicketBAI submission. " +
-        "Returns the TBAI identifier, territory, and hacienda's confirmation or rejection state. " +
+        "Read the stored TicketBAI submission of an invoice. " +
+        "Returns estado (the stored state), accepted, the TBAI identifier, the CSV, the QR URL, submittedAt and errors. " +
+        "It does not ask the hacienda again: ticketbai_submit already waits for its answer. " +
         "\n\n" +
-        "Common status values:\n" +
-        "  • submitted — sent, awaiting hacienda response (check again in 30-60s)\n" +
-        "  • accepted — hacienda confirmed the submission (AEAT/foral treasury received)\n" +
-        "  • rejected — hacienda rejected (check rejectionReason for correction guidance)\n" +
-        "  • error — internal processing error (see error field)\n" +
-        "\n" +
-        "/ Consulta el estado de acuse de recibo de la hacienda foral para un envío TicketBAI. " +
-        "Devuelve el identificador TBAI, territorio y estado de confirmación o rechazo.",
+        "/ Lee el envío TicketBAI guardado de una factura. " +
+        "Devuelve estado, accepted, el identificador TBAI, el CSV, la URL del QR, submittedAt y errors. " +
+        "No vuelve a consultar a la hacienda: ticketbai_submit ya espera su respuesta.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         invoiceId: z.string().describe("Frihet invoice ID (same as used in ticketbai_submit) / ID de la factura"),
@@ -915,6 +917,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           return {
             content: [
               getContent(
+                demoLine(result) +
                 `TicketBAI status:\n` +
                 `  Invoice: ${invoiceId}\n` +
                 `  Status: ${result.estado || "N/A"}\n` +
