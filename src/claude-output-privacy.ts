@@ -213,6 +213,7 @@ export function claudeToolResult(result: Record<string, unknown>, toolName?: str
     || safeMeta["io.frihet/conflict"] === true
     || safeMeta["io.frihet/cursorWithQueryUnsupported"] === true
     || safeMeta["io.frihet/cursorUnsupported"] === true
+    || safeMeta["io.frihet/statusUnsupported"] === true
     || safeMeta["io.frihet/searchScanTruncated"] === true
     || safeMeta["io.frihet/operationOutcomeUnknown"] === true
     || safeMeta["io.frihet/transportOutcomeUnknown"] === true

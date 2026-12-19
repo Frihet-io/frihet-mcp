@@ -1,8 +1,8 @@
 /**
  * The tools of sales, reservations, properties, bank transactions and anomalies against rows as the app stores them.
  *
- * Their own tests used rows written with the words of the output schemas ("succeeded", "confirmed", "posted"), which the
- * app never stores, so nothing showed that the SDK rejected every real answer. Here a real FrihetClient talks to a local
+ * Their own tests used rows written with the words of the output schemas ("succeeded", "confirmed", "posted"), so nothing
+ * showed that the SDK rejects an answer with a word that only the app uses. Here a real FrihetClient talks to a local
  * server that returns stored rows and, like the API, compares the status filter with the stored value. The calls go
  * through the SDK client, which validates each answer against the output schema.
  */
