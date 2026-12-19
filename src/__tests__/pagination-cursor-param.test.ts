@@ -184,6 +184,16 @@ for (const claude of [false, true]) {
       }
     });
 
+    // The API skips what is not base64 and stops at the first "=": a cursor copied with its quotes still pages.
+    test("a cursor the API can read is sent as it came", async () => {
+      const accented = Buffer.from('{"__id":"inv_123","name":"Ñandú »?"}').toString("base64");
+      for (const after of [`"${CURSOR_TOKEN}"`, `\`${CURSOR_TOKEN}\``, `<${CURSOR_TOKEN}>`, `${CURSOR_TOKEN}.`, `${CURSOR_TOKEN}===`, accented, accented.replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_")]) {
+        const result = await client.callTool({ name: "list_invoices", arguments: { after } });
+        assert.notEqual(result.isError, true, after);
+        assert.equal(lastRequest().query.get("cursor"), after);
+      }
+    });
+
     // The API slices a text search by `offset` and returns before it reads the cursor.
     test("a text search never takes a cursor, and pages by offset", async () => {
       const searched: string[] = [];

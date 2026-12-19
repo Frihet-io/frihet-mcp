@@ -205,8 +205,10 @@ function apiCursor(after: string | undefined): string | undefined {
   const cursor = after?.trim();
   if (!cursor) return undefined;
   try {
-    // `atob` and not `Buffer`: this file also runs in the Worker.
-    const decoded: unknown = JSON.parse(atob(cursor.replace(/-/g, "+").replace(/_/g, "/")));
+    // Read as the API does, which skips what is not base64 ("'eyJ…'" with its quotes is still the cursor). `atob` and
+    // not `Buffer`: this file also runs in the Worker.
+    const base64 = cursor.split("=")[0]!.replace(/-/g, "+").replace(/_/g, "/").replace(/[^A-Za-z0-9+/]/g, "");
+    const decoded: unknown = JSON.parse(atob(base64.length % 4 === 1 ? base64.slice(0, -1) : base64));
     if (typeof decoded === "object" && decoded !== null) return cursor;
   } catch {
     // Not a cursor of the API.
