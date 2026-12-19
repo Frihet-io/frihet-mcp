@@ -353,21 +353,6 @@ describe("Grouped meta-tools in demoMode (#118) and Claude diagnostic error allo
 
   test("claudeToolResult allowlists static diagnostic reasons without leaking raw provider prose or PII (#228)", () => {
     const leakedProse = "Error: search for B12345678 / secret@acme.io hit 499 matches in workspace_secret_99";
-    const truncOut = claudeToolResult({
-      isError: true,
-      content: [{ type: "text", text: leakedProse }],
-      _meta: {
-        "io.frihet/searchScanTruncated": true,
-        "io.frihet/unallowlistedSecret": "B12345678",
-      },
-    });
-    assert.equal(truncOut.isError, true);
-    assert.equal(truncOut.structuredContent, undefined);
-    const truncText = (truncOut.content as Array<{ text: string }>)[0]!.text;
-    assert.match(truncText, /^SEARCH_SCAN_TRUNCATED:/);
-    assert.doesNotMatch(truncText, /B12345678|secret@acme\.io|499|workspace_secret_99/);
-    assert.deepEqual(truncOut._meta, { "io.frihet/searchScanTruncated": true });
-
     const cursorOut = claudeToolResult({
       isError: true,
       content: [{ type: "text", text: leakedProse }],
@@ -389,7 +374,7 @@ describe("Grouped meta-tools in demoMode (#118) and Claude diagnostic error allo
       content: [{ type: "text", text: leakedProse }],
       _meta: {
         "io.frihet/operationOutcomeUnknown": true,
-        "io.frihet/searchScanTruncated": true,
+        "io.frihet/cursorWithQueryUnsupported": true,
       },
     });
     const uncertainText = (uncertainOut.content as Array<{ text: string }>)[0]!.text;

@@ -559,6 +559,8 @@ describe("2027 Host Acceptance — ES/EN/SV, ChatGPT/Claude/Text Fallback & Secu
       const listInv = await buildInvoiceReview(api, { limit: 10, locale: "es" });
       vmInv.dispatchMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: listInv } });
       assert.equal(vmInv.getEl("status-banner").attrs["data-recovery-state"], "ready");
+      // No Open in Frihet button on a screen that gives no link
+      assert.equal(vmInv.getEl("btn-open-app").hidden, true);
 
       // Multi-row checkbox selection populates real labels and Attach (N) emits ui/update-model-context
       const rowBoxes = vmInv.getEl("table-region").querySelectorAll("input.row-check[data-check-index]");
@@ -696,6 +698,7 @@ describe("2027 Host Acceptance — ES/EN/SV, ChatGPT/Claude/Text Fallback & Secu
       vmMb.dispatchMsg({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent: mbModel } });
       assert.equal(vmMb.getEl("status-banner").attrs["data-recovery-state"], "ready");
       assert.equal(vmMb.getEl("btn-open-app").disabled, false);
+      assert.equal(vmMb.getEl("btn-open-app").hidden, false);
 
       // Clear search filter -> calls setWidgetState, then check row -> calls setWidgetState
       vmMb.getEl("search-input").value = "";

@@ -35,6 +35,7 @@ import {
   withToolLogging,
   getContent,
   formatRecord,
+  partialScanText,
   READ_ONLY_ANNOTATIONS,
 } from "../tools/shared.js";
 import {
@@ -1477,6 +1478,7 @@ export function registerOpenAI103CandidateTools(
         };
 
         const matches: Array<z.infer<typeof matchedClientItemSchema>> = [];
+        let invoiceSearchTruncated = false;
         for (const item of top) {
           const id = String(item.record.id ?? "");
           const name = String(item.record.name ?? "");
@@ -1492,10 +1494,11 @@ export function registerOpenAI103CandidateTools(
 
           if (shouldFetchContext && id) {
             const [invRes, actRes] = await Promise.all([
-              client.searchInvoices(name, { limit: 5 }).catch(() => ({ data: [] })),
+              client.searchInvoices(name, { limit: 5 }).catch(() => ({ data: [], truncated: undefined })),
               client.listClientActivities(id, { limit: 5 }).catch(() => ({ data: [] })),
             ]);
             contextRequestsMade += 2;
+            invoiceSearchTruncated ||= invRes?.truncated === true;
             approximatePayloadBytes += approxJsonBytes(invRes) + approxJsonBytes(actRes);
 
             const rawInvRows = Array.isArray(invRes?.data) ? invRes.data : [];
@@ -1573,9 +1576,11 @@ export function registerOpenAI103CandidateTools(
           matches,
         };
 
+        // The flag is not in the schema: the OpenAI profile writes its own text with the notice, and then drops the flag.
+        const answer: Record<string, unknown> = { ...output, ...(invoiceSearchTruncated ? { truncated: true } : {}) };
         return {
-          content: [getContent(formatRecord("Client Search", output as unknown as Record<string, unknown>))],
-          structuredContent: output as unknown as Record<string, unknown>,
+          content: [getContent(partialScanText(answer) + formatRecord("Client Search", output as unknown as Record<string, unknown>))],
+          structuredContent: answer,
         };
       }),
   );

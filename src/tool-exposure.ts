@@ -45,6 +45,7 @@ import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod/v4";
 import { READ_STAMP } from "./demo-fixtures.js";
 import { isUnavailableTool } from "./capability-truth.js";
+import { FISCAL_MODELO_ALIASES } from "./fiscal-aliases.js";
 import {
   indexTool,
   parseQuery,
@@ -940,7 +941,8 @@ function registerMetaTools(
     },
     async (args: { name?: unknown } = {}) => {
       const name = typeof args.name === "string" ? args.name.trim() : "";
-      const entry = catalog.get(name) ?? metaCatalog.get(name);
+      // tools/list also shows the fiscal aliases; one describes its canonical tool, when this surface has it.
+      const entry = catalog.get(name) ?? metaCatalog.get(name) ?? catalog.get(FISCAL_MODELO_ALIASES[name] ?? "");
       if (!entry) {
         // Suggest near matches (substring first, then small edit distance).
         // Unlike search, describe_tool may name not-deployed tools: it answers

@@ -11,6 +11,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
@@ -25,7 +26,7 @@ describe("Wave 3 Real .tgz Release Proof & Authenticated End-to-End Performance"
       { cwd: REPO_ROOT, encoding: "utf8", timeout: 60_000 },
     );
     const pack = JSON.parse(out);
-    assert.equal(pack.targetVersion, "3.1.0");
+    assert.equal(pack.targetVersion, "3.1.1");
     assert.equal(pack.reproducibleAcrossTwoCleanPacks, true);
     assert.match(pack.contentMerkleSha256, /^[a-f0-9]{64}$/u);
     assert.equal(pack.missingTransitiveImports, 0);
@@ -55,7 +56,11 @@ describe("Wave 3 Real .tgz Release Proof & Authenticated End-to-End Performance"
       [path.join(REPO_ROOT, "scripts/prepare-semver-release-candidate.mjs"), "--check"],
       { cwd: REPO_ROOT, encoding: "utf8", timeout: 60_000 },
     );
-    assert.match(rcOut, /GREEN — release candidate 3\.1\.0 verified/u);
+    assert.match(rcOut, /GREEN — release candidate 3\.1\.1 verified/u);
+
+    // The record of the published 3.1.0 is never regenerated.
+    const record = readFileSync(path.join(REPO_ROOT, "docs/conformance/release-candidate-3.1.0.json"));
+    assert.equal(createHash("sha256").update(record).digest("hex"), "d8cb37566b4593059803aa5c340b276bf284be7970ffd2ee5ece881ae50a5c9a");
   });
 
   test("authenticated 5-stage performance and Langfuse non-PII capture artifacts are valid v2", () => {

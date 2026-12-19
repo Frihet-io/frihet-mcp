@@ -7,7 +7,7 @@ import { z } from "zod/v4";
 import type { IFrihetClient } from "../client-interface.js";
 import { InvoicePaymentLinkOutputSchema, paymentLinkInvoiceId, projectInvoicePaymentLinkOutput } from "../invoice-payment-link.js";
 import { invoiceIssueResultOutput, invoiceSeriesListOutput, cursorUnsupportedResult } from "./shared.js";
-import { withToolLogging, confirmationRequiredError, invoiceNotMarkedPaidResult, formatPaginatedResponse, formatRecord, listContent, getContent, mutateContent, enrichResponse, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, documentDeleteResultOutput, invoiceItemOutput, actionResultOutput, creditNoteResultOutput, pdfResultOutput, einvoiceResultOutput } from "./shared.js";
+import { withToolLogging, confirmationRequiredError, invoiceNotMarkedPaidResult, formatPaginatedResponse, partialScanText, formatRecord, listContent, getContent, mutateContent, enrichResponse, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, documentDeleteResultOutput, invoiceItemOutput, actionResultOutput, creditNoteResultOutput, pdfResultOutput, einvoiceResultOutput } from "./shared.js";
 
 const invoiceItemSchema = z.object({
   description: z.string().trim().min(1).max(500).describe("Description of the line item / Descripcion del concepto"),
@@ -543,7 +543,7 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
       const label = query ? `invoices matching "${query}"` : "invoices";
       const hints = enrichResponse("invoices", "list", result.data);
       return {
-        content: [listContent(formatPaginatedResponse(label, result) + hints)],
+        content: [listContent(partialScanText(result) + formatPaginatedResponse(label, result) + hints)],
         structuredContent: { ...result } as unknown as Record<string, unknown>,
       };
     }),
@@ -721,8 +721,9 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
         if ([400, 401, 403, 404].includes(error?.statusCode ?? 0)) throw error;
         return undefined;
       });
-      if (typeof invoice?.status !== "string") return invoiceNotMarkedPaidResult("unread");
-      if (invoice.status === "draft" || invoice.status === "cancelled") return invoiceNotMarkedPaidResult("not_issued");
+      if (invoice?.status === "draft" || invoice?.status === "cancelled") return invoiceNotMarkedPaidResult("not_issued");
+      // Only a status of an issued invoice goes on: a missing, empty or unknown one does not show that it was issued.
+      if (!["sent", "partial", "overdue", "paid"].includes(invoice?.status as string)) return invoiceNotMarkedPaidResult("unread");
       const result = await client.markInvoicePaid(id, paidDate);
       return {
         content: [mutateContent(formatRecord("Invoice marked as paid", result))],

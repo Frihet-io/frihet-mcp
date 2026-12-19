@@ -95,33 +95,72 @@ describe("prepare-release-train-matrix", () => {
     const byId = Object.fromEntries(matrix.tracks.map((t) => [t.id, t]));
 
     assert.equal(byId.npm_and_mcp_registry.states.MAIN.version, "3.1.0");
-    assert.equal(byId.npm_and_mcp_registry.states.LIVE.version, "3.0.1");
-    assert.equal(byId.npm_and_mcp_registry.states.CANDIDATE.version, "3.1.0");
+    assert.equal(byId.npm_and_mcp_registry.states.LIVE.version, "3.1.0");
+    assert.equal(byId.npm_and_mcp_registry.states.CANDIDATE.version, "3.1.1");
     assert.equal(byId.npm_and_mcp_registry.driftTracker, "#276");
     assert.deepEqual(byId.npm_and_mcp_registry.driftObservation, {
-      runId: "49725388604",
-      headSha: "0f2f7d2",
-      publishedVersion: "3.0.1",
-      publishedGitHead: "68eb970",
-      commitsSinceNpm: 12,
-      filesSinceNpm: 34,
-      candidatePackage: "@frihet/mcp-server@3.1.0",
+      runId: "50489698545",
+      headSha: "c011821",
+      publishedVersion: "3.1.0",
+      publishedGitHead: "db45ac8",
+      findings: ["REMOTE_VERSION_DRIFT"],
+      rollbackVersion: "3.1.0",
+      candidatePackage: "@frihet/mcp-server@3.1.1",
       decoupledFrom: ["#336", "#311", "#333"],
     });
     assert.equal(byId.npm_and_mcp_registry.promotionPath.inputs.release_target, "npm-only");
-    assert.match(byId.npm_and_mcp_registry.rollback.steps[0], /npm dist-tag add @frihet\/mcp-server@3\.0\.1 latest/);
+    assert.equal(byId.npm_and_mcp_registry.verifiedAtIso, "2026-12-19T13:00:00Z");
+    assert.deepEqual(VERIFIED_BASELINE_SNAPSHOT.npmAndRegistry, {
+      verifiedAtIso: "2026-12-19T13:00:00Z",
+      packageName: "@frihet/mcp-server",
+      registryName: "io.frihet/erp",
+      liveVersion: "3.1.0",
+      liveGitHead: "db45ac8",
+      driftTrackerIssue: "#276",
+      releasePrepCommit: "db45ac8",
+      driftRunId: "50489698545",
+      driftHeadSha: "c011821",
+      driftFindings: ["REMOTE_VERSION_DRIFT"],
+      candidateVersion: "3.1.1",
+      candidatePackage: "@frihet/mcp-server@3.1.1",
+      rollbackVersion: "3.1.0",
+      decoupledFrom: ["#336", "#311", "#333"],
+    });
+    assert.equal(
+      byId.npm_and_mcp_registry.states.MAIN.detail,
+      "@frihet/mcp-server@3.1.0 (163 canonical operations); npm latest is 3.1.0 @ db45ac8, which was main when it was published (release-prep db45ac8). Drift run 50489698545 on c011821 reported only REMOTE_VERSION_DRIFT (mcp.frihet.io serves 2.0.2).",
+    );
+    assert.equal(
+      byId.npm_and_mcp_registry.states.LIVE.detail,
+      "3.1.0 (@ db45ac8) live on npm & Official MCP Registry (verified 2026-12-19T13:00:00Z; drift run 50489698545 @ c011821: no npm or registry finding; #276 stays open for mcp.frihet.io).",
+    );
+    // The npm-only train creates no git tag or GitHub release: rollback is the dist-tag alone.
+    assert.deepEqual(byId.npm_and_mcp_registry.rollback, {
+      summary: "Repoint npm `latest` dist-tag to verified 3.1.0 release and reconcile the MCP Registry.",
+      steps: [
+        "Run `npm dist-tag add @frihet/mcp-server@3.1.0 latest` (never unpublish).",
+        "Verify `npm view @frihet/mcp-server dist-tags --json` and `node scripts/published-artifact-drift.mjs`.",
+        "Reconcile the MCP Registry `isLatest` entry with the version npm `latest` serves. The `npm-only` train creates no git tag or GitHub release, so there is none to move.",
+      ],
+    });
 
     assert.equal(byId.remote_full_worker.states.MAIN.openApiPaths, 91); // #387: synced to the ERP spec at f89a5c973
     assert.equal(byId.remote_full_worker.states.LIVE.openApiPaths, 87);
     assert.equal(byId.remote_full_worker.states.LIVE.version, "2.0.2");
     assert.equal(byId.remote_full_worker.repoCheck.fullOauthHoldEnforced, true);
 
+    // Global time of the sections not checked again on 2026-12-19 (SDK, OpenAI, Claude, Linear, Nango, Hermes).
     assert.equal(matrix.baselineSnapshotDate, "2026-12-16");
     assert.equal(matrix.baselineVerifiedAtIso, "2026-12-16T16:15:00Z");
-    assert.equal(matrix.oauthSlidingRenewalPr311.pr, "#311");
-    assert.equal(matrix.oauthSlidingRenewalPr311.branch, "fix/oauth-sliding-renewal");
-    assert.equal(matrix.oauthSlidingRenewalPr311.isDraft, true);
-    assert.equal(matrix.oauthSlidingRenewalPr311.mergeStateStatus, "CONFLICTING");
+    assert.deepEqual(matrix.oauthSlidingRenewalPr311, {
+      verifiedAtIso: "2026-12-19T13:00:00Z",
+      pr: "#311",
+      branch: "fix/oauth-sliding-renewal",
+      isDraft: true,
+      mergeStateStatus: "CLEAN",
+      window: "30d idle / 365d cap",
+      gate: "Owner confirmation on privacy/support/consent retention text + ERP oauthApiKey PATCH deploy + owner activation in production (OAUTH_SLIDING_RENEWAL=false on the branch until then)",
+    });
 
     assert.equal(matrix.ecosystemIntegrations.fri255LinearAgent.issue, "FRI-255");
     assert.match(matrix.ecosystemIntegrations.fri255LinearAgent.detail, /private Custom MCP read verified/i);
@@ -130,10 +169,24 @@ describe("prepare-release-train-matrix", () => {
     assert.equal(matrix.ecosystemIntegrations.fri265Hermes.issue, "FRI-265");
     assert.equal(matrix.ecosystemIntegrations.fri265Hermes.upstreamPr, "#134790");
     assert.equal(matrix.ecosystemIntegrations.fri265Hermes.upstreamPath, "optional-mcps/");
-    assert.equal(matrix.ecosystemIntegrations.pr311OauthSlidingRenewal.mergeStateStatus, "CONFLICTING");
-    assert.equal(matrix.ecosystemIntegrations.pr311OauthSlidingRenewal.isDraft, true);
+    assert.deepEqual(matrix.ecosystemIntegrations.pr311OauthSlidingRenewal, {
+      verifiedAtIso: "2026-12-19T13:00:00Z",
+      pr: "#311",
+      branch: "fix/oauth-sliding-renewal",
+      isDraft: true,
+      mergeStateStatus: "CLEAN",
+      status: "DRAFT_HELD",
+      decoupled: true,
+      detail:
+        "Draft (`fix/oauth-sliding-renewal`, 30d idle / 365d cap), MERGEABLE and CLEAN at head 0295229; sliding renewal stays off on that branch (OAUTH_SLIDING_RENEWAL=false) until the owner confirms the privacy and consent text, the ERP PATCH endpoint exists, and the owner activates it in production.",
+    });
     assert.equal(matrix.ecosystemIntegrations.issue336RemoteFullOauth.issue, "#336");
     assert.equal(matrix.ecosystemIntegrations.issue336RemoteFullOauth.status, "HELD_BY_DESIGN");
+    const { liveVersion, candidatePackage } = VERIFIED_BASELINE_SNAPSHOT.npmAndRegistry;
+    assert.equal(
+      matrix.ecosystemIntegrations.issue336RemoteFullOauth.detail,
+      `HELD_BY_DESIGN (\`workers/remote-mcp/full-oauth-release-contract.json\` status: hold); separate full OAuth authority incomplete and decoupled from both the published \`@frihet/mcp-server@${liveVersion}\` and the candidate \`${candidatePackage}\`.`,
+    );
 
     assert.equal(byId.openai_chatgpt.states.LIVE.version, "1.0.4");
     assert.equal(byId.openai_chatgpt.states.IN_REVIEW.version, null);
@@ -161,6 +214,58 @@ describe("prepare-release-train-matrix", () => {
     assert.equal(byId.platform_106_decoupled.repoCheck.quoteAtomicCasReady, false);
     assert.match(byId.platform_106_decoupled.states.CANDIDATE.detail, /Sandbox106DemoFrihetClient/);
     assert.match(byId.platform_106_decoupled.states.CANDIDATE.detail, /SEP-2350/);
+  });
+
+  test("drift text is derived from the findings and cannot contradict them", () => {
+    const render = (driftFindings) => {
+      const matrix = buildReleaseTrainMatrix(REPO_ROOT, {
+        ...VERIFIED_BASELINE_SNAPSHOT,
+        npmAndRegistry: { ...VERIFIED_BASELINE_SNAPSHOT.npmAndRegistry, driftFindings },
+      });
+      const { MAIN, LIVE } = matrix.tracks.find((t) => t.id === "npm_and_mcp_registry").states;
+      const tracker = renderReleaseTrainMarkdown(matrix)
+        .split("\n")
+        .find((line) => line.startsWith("- **Published Artifact Drift"));
+      return { main: MAIN.detail, live: LIVE.detail, tracker };
+    };
+
+    const none = render([]);
+    assert.match(none.main, /on c011821 reported no finding\.$/);
+    assert.match(none.live, /live on npm & Official MCP Registry \(.*@ c011821: no finding\)\.$/);
+    assert.match(none.tracker, /on `c011821` reported no finding \(/);
+    assert.match(none.tracker, /and the MCP Registry serves the same version/);
+    assert.doesNotMatch(Object.values(none).join("\n"), /reported only|stays open|serves 2\.0\.2/);
+
+    for (const [findings, npmOrRegistry] of [
+      [["REGISTRY_BEHIND_NPM"], "REGISTRY_BEHIND_NPM"],
+      [["PUBLISHED_SURFACE_DRIFT"], "PUBLISHED_SURFACE_DRIFT"],
+      [["SOME_FUTURE_FINDING"], "SOME_FUTURE_FINDING"],
+      [["REGISTRY_BEHIND_NPM", "REMOTE_VERSION_DRIFT"], "REGISTRY_BEHIND_NPM"],
+    ]) {
+      const text = render(findings);
+      const hosted = findings.includes("REMOTE_VERSION_DRIFT");
+      assert.ok(text.main.includes(`reported only ${findings.join(", ")}`));
+      assert.ok(text.tracker.includes(`reported only ${findings.join(", ")} (`));
+      assert.ok(text.live.includes(`: npm or registry findings: ${npmOrRegistry}${hosted ? ";" : ")."}`));
+      assert.equal(text.main.includes("serves 2.0.2"), hosted);
+      assert.equal(text.live.includes("stays open for mcp.frihet.io"), hosted);
+      assert.doesNotMatch(
+        Object.values(text).join("\n"),
+        /no finding|no npm or registry finding|live on npm & Official MCP Registry|Registry serves the same version/,
+      );
+    }
+
+    const unreachable = render(["REMOTE_UNVERIFIABLE"]);
+    assert.match(unreachable.live, /no npm or registry finding; #276 stays open for mcp\.frihet\.io/);
+    assert.doesNotMatch(unreachable.main, /serves 2\.0\.2/);
+  });
+
+  test("marketplace docs state the published npm and MCP Registry version", () => {
+    const { liveVersion, registryName } = VERIFIED_BASELINE_SNAPSHOT.npmAndRegistry;
+    const install = readFileSync(join(REPO_ROOT, "marketplace/llms-install.md"), "utf8");
+    const listing = readFileSync(join(REPO_ROOT, "marketplace/README.md"), "utf8");
+    assert.ok(install.includes(`163 canonical catalogue operations in the current npm package (${liveVersion})`));
+    assert.ok(listing.includes(`Full (163 ops) / Draft invariant (\`${registryName}@${liveVersion}\`) | **\`PUBLISHED_VERIFIED\`**`));
   });
 
   test("includes required release gates and explicit rollback steps per track", () => {
@@ -255,6 +360,25 @@ describe("prepare-release-train-matrix", () => {
       /verifiedAtIso/,
     );
 
+    for (const broken of [
+      { npmAndRegistry: { ...VERIFIED_BASELINE_SNAPSHOT.npmAndRegistry, verifiedAtIso: "2026-12-19" } },
+      { oauthSlidingRenewalPr311: { ...VERIFIED_BASELINE_SNAPSHOT.oauthSlidingRenewalPr311, verifiedAtIso: undefined } },
+      {
+        ecosystemIntegrations: {
+          ...VERIFIED_BASELINE_SNAPSHOT.ecosystemIntegrations,
+          pr311OauthSlidingRenewal: {
+            ...VERIFIED_BASELINE_SNAPSHOT.ecosystemIntegrations.pr311OauthSlidingRenewal,
+            verifiedAtIso: "",
+          },
+        },
+      },
+    ]) {
+      assert.throws(
+        () => assertBaselineSnapshotConsistency(REPO_ROOT, { ...VERIFIED_BASELINE_SNAPSHOT, ...broken }),
+        new RegExp(`${Object.keys(broken)[0]}.*verifiedAtIso`),
+      );
+    }
+
     // 2. Missing marketplace/openai-<ver>/plugin.json or version mismatch
     assert.throws(
       () =>
@@ -313,6 +437,16 @@ describe("prepare-release-train-matrix", () => {
         }),
       /drift telemetry/,
     );
+    for (const driftFindings of [undefined, "REMOTE_VERSION_DRIFT", [""]]) {
+      assert.throws(
+        () =>
+          assertBaselineSnapshotConsistency(REPO_ROOT, {
+            ...VERIFIED_BASELINE_SNAPSHOT,
+            npmAndRegistry: { ...VERIFIED_BASELINE_SNAPSHOT.npmAndRegistry, driftFindings },
+          }),
+        /drift telemetry/,
+      );
+    }
     assert.throws(
       () =>
         assertBaselineSnapshotConsistency(REPO_ROOT, {
@@ -329,17 +463,26 @@ describe("prepare-release-train-matrix", () => {
     );
   });
 
-  test("rendered markdown includes reconciled drift run 49725388604 and ecosystem boundaries", () => {
+  test("rendered markdown includes reconciled drift run 50489698545 and ecosystem boundaries", () => {
     const md = renderReleaseTrainMarkdown(buildReleaseTrainMatrix(REPO_ROOT));
-    assert.match(md, /49725388604/);
-    assert.match(md, /0f2f7d2/);
-    assert.match(md, /@frihet\/mcp-server@3\.1\.0/);
+    assert.match(md, /50489698545/);
+    assert.match(md, /c011821/);
+    assert.match(md, /candidate `@frihet\/mcp-server@3\.1\.1`/);
+    assert.match(md, /`npm dist-tag add @frihet\/mcp-server@3\.1\.0 latest` rollback/);
+    assert.ok(md.includes("Sections that show their own verification time were checked again at that time."));
+    assert.doesNotMatch(md, /49725388604|0f2f7d2|68eb970|531526d/);
     assert.match(md, /FRI-255/);
     assert.match(md, /FRI-256/);
     assert.match(md, /frihet-nango/);
     assert.match(md, /FRI-265/);
     assert.match(md, /#134790/);
-    assert.match(md, /CONFLICTING/);
+    assert.match(md, /`fix\/oauth-sliding-renewal` \(Draft PR, `CLEAN`, window `30d idle \/ 365d cap`, verified `2026-12-19T13:00:00Z`\)/);
+    assert.match(md, /\| `#311` \|.*Verified `2026-12-19T13:00:00Z`\. \|/);
+    assert.match(md, /- \*\*Verified at:\*\* `2026-12-19T13:00:00Z`/);
+    assert.match(md, /reported only REMOTE_VERSION_DRIFT \(verified `2026-12-19T13:00:00Z`; npm serves `3\.1\.0` @ `db45ac8` and the MCP Registry serves the same version\)/);
+    assert.match(md, /the `2026-12-16` verified baseline snapshot \(`verifiedAtIso: 2026-12-16T16:15:00Z`\)/);
+    assert.doesNotMatch(md, /`v3\./);
+    assert.doesNotMatch(md, /CONFLICTING/);
     assert.match(md, /HELD_BY_DESIGN/);
   });
 
