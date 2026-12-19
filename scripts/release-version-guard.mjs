@@ -2,8 +2,9 @@
 // Release guard: a version may go on to `npm publish` only if it is above the npm
 // `latest` (semver precedence), because `npm publish` without --tag moves `latest` to
 // the version it publishes. npm 11 has a similar check of its own, but it runs after the
-// release is approved and is skipped when npm cannot read the registry. A version that is
-// already on npm also passes: that is an idempotent rerun, and the publish job skips it.
+// release is approved, ignores deprecated versions and pre-releases when it looks for the
+// highest published version, and is skipped when npm cannot read the registry. A version
+// that is already on npm also passes: an idempotent rerun, and the publish job skips it.
 //
 // Usage: node scripts/release-version-guard.mjs <version>
 //
@@ -17,6 +18,9 @@ import { fileURLToPath } from "node:url";
 
 const PACKAGE = "@frihet/mcp-server";
 const NPM_TIMEOUT_MS = 120_000;
+// Settings that change what `npm view` prints or which tag it reads. Flags win over
+// npm_config_* variables and .npmrc, so the environment cannot change the answer's format.
+const NPM_FLAGS = ["--json=false", "--usage=false", "--loglevel=error", "--heading=npm", "--color=false", "--tag=latest"];
 
 const NUMERIC = "(?:0|[1-9][0-9]*)";
 const PRERELEASE_ID = `(?:${NUMERIC}|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)`;
@@ -62,8 +66,8 @@ export function compareSemver(left, right) {
   return order(a.prerelease.length, b.prerelease.length);
 }
 
-function runNpm(args) {
-  return spawnSync("npm", args, { encoding: "utf8", timeout: NPM_TIMEOUT_MS });
+export function runNpm(args, spawn = spawnSync) {
+  return spawn("npm", [...args, ...NPM_FLAGS], { encoding: "utf8", timeout: NPM_TIMEOUT_MS });
 }
 
 const exitedClean = (result) => !result.error && result.status === 0;
@@ -108,8 +112,8 @@ export function checkReleaseVersion(version, run = runNpm) {
   }
   if (comparison <= 0) {
     return refuse(
-      `version ${version} is not above npm latest ${latest}; publishing it would move latest back. ` +
-        "Bump package.json above it and dispatch again.",
+      `version ${version} is not above npm latest ${latest}. Without this check npm 11 would refuse it only ` +
+        `after the release is approved, and could miss it if latest is deprecated or a pre-release. Bump package.json above ${latest} and dispatch again.`,
     );
   }
   return { ok: true, message: `version ${version} is above npm latest ${latest}` };

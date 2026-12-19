@@ -283,6 +283,38 @@ configuration.
 
 ---
 
+## 7. Version not above npm `latest`
+
+### 7a. Dispatched version is not published and not above `latest`
+
+**Setup:** npm `latest` is 1.18.0. `package.json#version` and the `version`
+input both say 1.17.9, which was never published.
+
+**Expected behaviour:** `preflight` exits 1 with `version 1.17.9 is not above
+npm latest 1.18.0`, before any build or approval. The comparison follows
+semver precedence, pre-releases included. A version that is already on npm
+passes: that is an idempotent rerun, and `publish-npm` skips the publish.
+
+**Stage that catches:** `preflight` "Version above npm latest, or already
+published" (`scripts/release-version-guard.mjs`). It runs in a dry run too.
+
+### 7b. npm gives no clear answer
+
+**Setup:** The registry is down, answers with something other than a version,
+or takes longer than 120 seconds per read.
+
+**Expected behaviour:** `preflight` exits 1 with `cannot tell whether … is
+published` or `cannot read npm latest`. Only npm's own `code E404` line, or an
+empty answer with exit 0, counts as "not published".
+
+**Stage that catches:** The same `preflight` step.
+
+**Not covered:** a pre-release above `latest` passes this step, but the
+workflow publishes without `--tag` and npm 11 refuses a pre-release that way,
+so it stops in `publish-npm`, after approval.
+
+---
+
 ## Test-runnability matrix
 
 | Hostile case      | Local repro      | CI repro          | Post-merge repro |
@@ -304,6 +336,8 @@ configuration.
 | 6a no env         | delete env       | dispatch          | n/a              |
 | 6b no reviewers   | unset rule       | dispatch          | n/a              |
 | 6c direct push    | push main        | n/a               | n/a              |
+| 7a low version    | stub `npm`       | dispatch          | n/a              |
+| 7b npm down       | stub `npm`       | n/a               | n/a              |
 
 The executable contract exercises the non-mutating structure and fail-closed
 branches in CI. No hostile test performs a publish, deploy, release, or real
