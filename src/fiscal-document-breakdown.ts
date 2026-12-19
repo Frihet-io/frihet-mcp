@@ -283,8 +283,9 @@ export function computeAuthoritativeDocumentBreakdown(
     // The subtotal can be stored before or after the document discount.
     (differs(storedSubtotal, subtotal) && differs(storedSubtotal, subtotalBeforeDiscount));
   if (storedAmountDisagrees) {
-    // Only the total is withheld: the rest is the breakdown that the lines and rates give, with a stored amount shown as
-    // stored. A known withholding stays known, so the monthly plan decides as before.
+    // Only the total is withheld. Tax and subtotal stay as the lines and rates give them; a stored withholding or
+    // surcharge amount is shown as stored. A known withholding stays known, so the monthly plan decides as before, and an
+    // unknown one shows no rate or amount, as on the path below.
     return {
       currency,
       subtotal,
@@ -294,8 +295,8 @@ export function computeAuthoritativeDocumentBreakdown(
       surchargeRate: rawSurchargeRate ?? (surchargeAmount > 0 ? null : 0),
       surchargeAmount: rawSurchargeAmount ?? surchargeAmount,
       withholdingStatus,
-      irpfRate: rawIrpfRate ?? (hasPositiveIrpf || withholdingStatus === "unknown" ? null : docIrpfRate),
-      irpfAmount: rawIrpfAmount ?? (hasPositiveIrpf ? irpfAmount : withholdingStatus === "unknown" ? null : 0),
+      irpfRate: withholdingStatus === "unknown" ? null : rawIrpfRate ?? (hasPositiveIrpf ? null : docIrpfRate),
+      irpfAmount: withholdingStatus === "unknown" ? null : rawIrpfAmount ?? (hasPositiveIrpf ? irpfAmount : 0),
       netTotal: null,
       unpaidBalanceDeterminable: false,
       provenance: "unavailable",
