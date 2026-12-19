@@ -60,8 +60,8 @@ jobs:
         #              change in a body pinned as a whole, response code lost,
         #              operation unreadable)
         #   2 = UNAVAILABLE (source projection missing/malformed, required
-        #                    contract missing/malformed, path item that cannot
-        #                    be read, operationId used twice) — fail-closed
+        #                    contract missing/malformed, path item whose $ref
+        #                    cannot be followed, operationId used twice) — fail-closed
         run: node scripts/cross-surface-authority.mjs --check
 
       - name: Run cross-surface authority unit tests

@@ -33,8 +33,8 @@
  *      NOT compared in the other bodies: annotations (the NEUTRAL list below,
  *      `readOnly` among them, and `x-` keys), the types, formats and nested
  *      content of each field and of the elements of a list. Never compared:
- *      parameter schemas, response bodies, `servers`, the target of a
- *      `$dynamicRef`, and whether a `oneOf` rejects two branches sent together.
+ *      parameter schemas, response bodies, `servers`, and whether a `oneOf`
+ *      rejects two branches sent together. A `$dynamicRef` is not followed.
  *
  *   4. FAIL-CLOSED. No graceful skip in `--check`. A missing or unparseable
  *      file exits 2. A missing operation, a credential that stops working, a
@@ -68,8 +68,8 @@
  *              New operations are listed and exit 0;
  *              other additions exit 0 and only change the fingerprint.
  *              `--diff` prints the same findings and always exits 0.
- *   2  UNAVAILABLE — required files missing or unparseable, a path item that
- *              cannot be read, an operationId used twice, or an operation that
+ *   2  UNAVAILABLE — required files missing or unparseable, a path item
+ *              whose `$ref` cannot be followed, an operationId used twice, or an operation that
  *              `--update` cannot pin (it writes nothing)
  */
 
@@ -242,7 +242,7 @@ const ALONE = ["minProperties", "maxProperties", "minItems", "maxItems", "unique
 
 /** Keywords whose value is data: a `$ref` in there is text. And keywords whose keys are names that the document chooses. */
 const DATA = ["default", "example", "examples", "const", "enum"];
-const NAMED = ["properties", "patternProperties", "dependentSchemas", "$defs", "definitions"];
+const NAMED = ["properties", "patternProperties", "dependentSchemas", "dependencies", "$defs", "definitions"];
 
 /** Fingerprint of a body as it is written, with every schema that its `$ref`s reach, through any number of them. */
 function wholeBody(schema, root) {
@@ -646,10 +646,10 @@ function detectSchemaDrift(opId, shape, pinned) {
     for (const constraint of shape.otherConstraints) {
       const i = reviewed.indexOf(constraint);
       if (i >= 0) reviewed.splice(i, 1); // the same keyword twice is a new constraint
-      else fail(`has a constraint this gate does not interpret: ${constraint.slice(0, 200)}. It can be harmless, like a type that also accepts null. Review it, then run --update`);
+      else fail(`has a constraint this gate does not interpret: ${constraint.slice(0, 200)}. It can be harmless: review it, then run --update`);
     }
-    // A lost limit lets more through, with two exceptions: a list that stops being one no longer accepts lists, and a body
-    // pinned as a whole may change in any way.
+    // A lost limit lets more through, with two exceptions: a body that was not an object, and loses its type, may no longer
+    // accept what it did, and a body pinned as a whole may change in any way.
     for (const lost of reviewed.filter((c) => c.startsWith(WHOLE) || /^[^:]*(?<!\.properties)\.type: /.test(c))) fail(`no longer has ${lost.slice(0, 200)}`);
   }
   for (const had of pinned.sufficientBodies ?? []) {
