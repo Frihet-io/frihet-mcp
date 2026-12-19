@@ -4,7 +4,7 @@
  *
  * Usage:
  *   node scripts/canary-mcp.mjs              # Run canary checks & print table
- *   node scripts/canary-mcp.mjs --check      # Compare against committed baseline (exit 1 on drift in server version, tool set, inputSchema, annotations, resource/prompt names, counters, status; NOT descriptions, titles, capabilityMeta)
+ *   node scripts/canary-mcp.mjs --check      # Compare against committed baseline (exit 1 on drift in server version, contractVersion, overallStatus, tool/canonical-operation/resource/prompt counts, tool set, inputSchema, annotations, resource/prompt names, or on any FAIL row of the current run; NOT compared: the baseline's checkMatrix and check counters, descriptions, titles, capabilityMeta)
  *   node scripts/canary-mcp.mjs --snapshot   # Regenerate golden baseline snapshot file
  */
 
@@ -25,9 +25,13 @@ const SNAPSHOT_PATH = path.join(REPO_ROOT, "artifacts", "mcp-v2-baseline.json");
 
 /**
  * Path-level diff of two JSON values, so a red check names every drifting
- * tool inputSchema/annotations property instead of only the first one
- * assertMcpBaseline throws on, also when the server version differs too. Counters, contractVersion, overallStatus and
- * checkMatrix drift are NOT listed here: only the first failure is printed.
+ * tool inputSchema/annotations property (and every missing or extra tool)
+ * instead of only the first one assertMcpBaseline throws on, also when the
+ * server version differs too. assertMcpBaseline stops at the first failing
+ * comparison (contractVersion, overallStatus, counts, resource/prompt names,
+ * tools), and that one message is printed; when the current run itself has
+ * FAIL rows, its message lists all of them. The baseline's checkMatrix and
+ * check counters are not compared with anything.
  */
 function diffJson(expected, actual, at, out) {
   if (JSON.stringify(expected) === JSON.stringify(actual)) return;
@@ -102,20 +106,24 @@ async function main() {
     const serverVersion = report.serverInfo.version;
     const versionMismatch = baselineVersion !== serverVersion;
 
-    let contractError = null;
+    // A boolean set in the catch, not the caught value: a throw of null,
+    // undefined or 0 is still a failure.
+    let contractFailed = false;
+    let contractError;
     try {
       assertMcpBaseline(report, baseline);
     } catch (err) {
+      contractFailed = true;
       contractError = err;
     }
 
-    if (!versionMismatch && !contractError) {
+    if (!versionMismatch && !contractFailed) {
       console.log(`[canary:mcp:check] PASS — Verified against MCP SDK golden baseline`);
       console.log(`[canary:mcp:check] ${report.summary.totalTools} tools, ${report.summary.resources} resources, ${report.summary.prompts} prompts match the baseline (server version, tool names, inputSchema, annotations; resource and prompt names)`);
       process.exit(0);
     }
 
-    if (contractError) {
+    if (contractFailed) {
       console.error(`[canary:mcp:check] FAIL — MCP SDK baseline contract drift detected:`);
       console.error(contractError instanceof Error ? contractError.message : String(contractError));
       const drifts = collectToolDrifts(report, baseline);
@@ -127,7 +135,7 @@ async function main() {
 
     if (versionMismatch) {
       console.error(`[canary:mcp:check] FAIL — server version mismatch: baseline serverInfo.version=${JSON.stringify(baselineVersion)}, built server reports ${JSON.stringify(serverVersion)}`);
-      if (contractError) {
+      if (contractFailed) {
         console.error(`Review the contract drift above first: 'node scripts/canary-mcp.mjs --snapshot' (npm run canary:mcp:snapshot) records it as the new baseline. Run it only once that drift is intended; it also records the baseline for ${serverVersion}.`);
       } else {
         console.error(`Run 'node scripts/canary-mcp.mjs --snapshot' (npm run canary:mcp:snapshot) to record the baseline for ${serverVersion}.`);

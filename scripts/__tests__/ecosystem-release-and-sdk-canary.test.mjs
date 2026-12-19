@@ -328,6 +328,32 @@ function runStagedCanaryCheck(mutateBaseline) {
   });
 }
 
+// Same staging, but with a fake dist/canary/mcp-harness.js whose
+// assertMcpBaseline throws a given value, to pin how --check treats a throw.
+function runCanaryCheckWithThrowingHarness(thrownSource) {
+  const dir = makeTempDir("frihet-canary-fake-");
+  mkdirSync(join(dir, "scripts"), { recursive: true });
+  mkdirSync(join(dir, "artifacts"), { recursive: true });
+  mkdirSync(join(dir, "dist/canary"), { recursive: true });
+  writeFileSync(join(dir, "package.json"), '{"type":"module"}\n');
+  cpSync(join(REPO_ROOT, "scripts/canary-mcp.mjs"), join(dir, "scripts/canary-mcp.mjs"));
+  writeFileSync(
+    join(dir, "dist/canary/mcp-harness.js"),
+    [
+      'const summary = { totalTools: 0, resources: 0, prompts: 0 };',
+      'export async function runMcpBaseline() { return { serverInfo: { version: "1.0.0" }, tools: [], summary }; }',
+      "export function serializeMcpBaseline(report) { return JSON.stringify(report); }",
+      `export function assertMcpBaseline() { throw ${thrownSource}; }`,
+    ].join("\n"),
+  );
+  writeFileSync(join(dir, "artifacts/mcp-v2-baseline.json"), '{"serverInfo":{"version":"1.0.0"},"tools":[]}\n');
+  return spawnSync(process.execPath, [join(dir, "scripts/canary-mcp.mjs"), "--check"], {
+    cwd: dir,
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+}
+
 describe("canary-mcp --check server version", () => {
   const packageVersion = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")).version;
 
@@ -360,6 +386,14 @@ describe("canary-mcp --check server version", () => {
     assert.match(cli.stderr, /canaryInjected/u);
     assert.match(cli.stderr, /0\.0\.0-other/u);
     assert.ok(cli.stderr.includes(packageVersion), cli.stderr);
+  });
+
+  test("a falsy value thrown by assertMcpBaseline still fails the check", () => {
+    for (const thrown of ["null", "undefined", "0"]) {
+      const cli = runCanaryCheckWithThrowingHarness(thrown);
+      assert.equal(cli.status, 1, `throw ${thrown}: ${cli.stdout}\n${cli.stderr}`);
+      assert.match(cli.stderr, /contract drift detected/u, `throw ${thrown}`);
+    }
   });
 });
 
