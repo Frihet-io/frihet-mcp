@@ -36,6 +36,7 @@ import {
   bankTransactionSuggestionsOutput,
   cursorUnsupportedResult,
 } from "./shared.js";
+import { pageForTool, statusUnsupportedResult, transactionForTool, withoutEmpty } from "./stored-records.js";
 
 /** Keep the documented `ibanLast4`; never pass the full IBAN or account number. */
 function maskBankAccount(account: Record<string, unknown>): Record<string, unknown> {
@@ -66,7 +67,7 @@ export function registerBankingTools(server: McpServer, client: IFrihetClient): 
     },
     async ({ limit, offset }) => withToolLogging("list_bank_accounts", async () => {
       const raw = await client.listBankAccounts({ limit, offset });
-      const result = { ...raw, data: raw.data.map(maskBankAccount) };
+      const result = { ...raw, data: raw.data.map((row) => maskBankAccount(withoutEmpty(row))) };
       return {
         content: [listContent(formatPaginatedResponse("bank_accounts", result))],
         structuredContent: result as unknown as Record<string, unknown>,
@@ -92,7 +93,7 @@ export function registerBankingTools(server: McpServer, client: IFrihetClient): 
       outputSchema: bankAccountItemOutput,
     },
     async ({ id }) => withToolLogging("get_bank_account", async () => {
-      const result = maskBankAccount(await client.getBankAccount(id));
+      const result = maskBankAccount(withoutEmpty(await client.getBankAccount(id)));
       return {
         content: [getContent(formatRecord("Bank Account", result))],
         structuredContent: result as unknown as Record<string, unknown>,
@@ -132,7 +133,10 @@ export function registerBankingTools(server: McpServer, client: IFrihetClient): 
     async ({ accountId, from, to, status, category, limit, offset, after }) =>
       withToolLogging("list_transactions", async () => {
         if (after?.trim()) return cursorUnsupportedResult();
-        const result = await client.listTransactions({ accountId, from, to, status, category, limit, offset });
+        // The app stores "raw", "recognized", "matched" or "categorized", and an imported row often has no status: the filter
+        // of the API would answer with an empty or partial list.
+        if (status === "pending" || status === "posted") return statusUnsupportedResult();
+        const result = pageForTool(await client.listTransactions({ accountId, from, to, status, category, limit, offset }), transactionForTool);
         return {
           content: [listContent(formatPaginatedResponse("transactions", result))],
           structuredContent: result as unknown as Record<string, unknown>,
@@ -190,7 +194,7 @@ export function registerBankingTools(server: McpServer, client: IFrihetClient): 
       outputSchema: bankTransactionItemOutput,
     },
     async ({ id, category, notes }) => withToolLogging("categorize_transaction", async () => {
-      const result = await client.categorizeTransaction(id, { category, notes });
+      const result = transactionForTool(await client.categorizeTransaction(id, { category, notes }));
       return {
         content: [mutateContent(formatRecord("Transaction categorized", result))],
         structuredContent: result as unknown as Record<string, unknown>,
@@ -235,7 +239,7 @@ export function registerBankingTools(server: McpServer, client: IFrihetClient): 
             "Se requiere confirm=true para realizar la conciliacion fiscal.",
           );
         }
-        const result = await client.matchTransactionToDocument(transactionId, { documentId, documentType, notes });
+        const result = transactionForTool(await client.matchTransactionToDocument(transactionId, { documentId, documentType, notes }));
         return {
           content: [mutateContent(formatRecord("Transaction matched", result))],
           structuredContent: result as unknown as Record<string, unknown>,
