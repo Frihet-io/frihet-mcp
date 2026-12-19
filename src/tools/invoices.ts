@@ -7,7 +7,7 @@ import { z } from "zod/v4";
 import type { IFrihetClient } from "../client-interface.js";
 import { InvoicePaymentLinkOutputSchema, paymentLinkInvoiceId, projectInvoicePaymentLinkOutput } from "../invoice-payment-link.js";
 import { invoiceIssueResultOutput, invoiceSeriesListOutput, cursorUnsupportedResult } from "./shared.js";
-import { withToolLogging, confirmationRequiredError, formatPaginatedResponse, formatRecord, listContent, getContent, mutateContent, enrichResponse, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, documentDeleteResultOutput, invoiceItemOutput, actionResultOutput, creditNoteResultOutput, pdfResultOutput, einvoiceResultOutput } from "./shared.js";
+import { withToolLogging, confirmationRequiredError, invoiceNotMarkedPaidResult, formatPaginatedResponse, formatRecord, listContent, getContent, mutateContent, enrichResponse, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, documentDeleteResultOutput, invoiceItemOutput, actionResultOutput, creditNoteResultOutput, pdfResultOutput, einvoiceResultOutput } from "./shared.js";
 
 const invoiceItemSchema = z.object({
   description: z.string().trim().min(1).max(500).describe("Description of the line item / Descripcion del concepto"),
@@ -715,6 +715,14 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
       outputSchema: actionResultOutput,
     },
     async ({ id, paidDate }) => withToolLogging("mark_invoice_paid", async () => {
+      // The API can issue a draft to mark it as paid (definitive number, no way back), or bring back a cancelled invoice (#330).
+      const invoice = await client.getInvoice(id).catch((error: { statusCode?: number }) => {
+        // These refusals have their own answer. After any other fault the caller must know that nothing was written.
+        if ([400, 401, 403, 404].includes(error?.statusCode ?? 0)) throw error;
+        return undefined;
+      });
+      if (typeof invoice?.status !== "string") return invoiceNotMarkedPaidResult("unread");
+      if (invoice.status === "draft" || invoice.status === "cancelled") return invoiceNotMarkedPaidResult("not_issued");
       const result = await client.markInvoicePaid(id, paidDate);
       return {
         content: [mutateContent(formatRecord("Invoice marked as paid", result))],

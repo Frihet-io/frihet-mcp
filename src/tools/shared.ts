@@ -1692,6 +1692,20 @@ interface ToolResult {
   isError?: boolean;
 }
 
+/** `mark_invoice_paid` wrote nothing: the invoice is a draft or cancelled, or it could not be read (#330). */
+export function invoiceNotMarkedPaidResult(reason: "not_issued" | "unread"): ToolResult {
+  const text = reason === "unread"
+    ? "Error: this invoice could not be read, so it was not marked as paid. No action was performed. Try again later. / " +
+      "Error: no se pudo leer esta factura, así que no se marcó como pagada. No se realizó ninguna acción. Inténtalo más tarde."
+    : "Error: this invoice is a draft or is cancelled, so it was not marked as paid. No action was performed. Marking a draft as paid can issue it with its definitive number, which cannot be undone: ask the user before issuing it. This tool does not mark cancelled invoices or credit notes as paid. / " +
+      "Error: esta factura es un borrador o está cancelada, así que no se marcó como pagada. No se realizó ninguna acción. Marcar un borrador como pagado puede emitirlo con su número definitivo, y eso no se puede deshacer: pregunta al usuario antes de emitirlo. Esta herramienta no marca como pagadas las facturas canceladas ni los abonos.";
+  return {
+    content: [{ type: "text", text, annotations: ERROR_CONTENT_ANNOTATIONS }],
+    isError: true,
+    _meta: { [reason === "unread" ? "io.frihet/invoiceUnread" : "io.frihet/invoiceNotIssued"]: true },
+  };
+}
+
 /** Mark a local confirmation refusal without parsing or exposing provider text. */
 export function confirmationRequiredError(message: string): ToolResult {
   return {

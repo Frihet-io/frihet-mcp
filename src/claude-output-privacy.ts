@@ -152,7 +152,7 @@ const SAFE_META_FLAGS = [
   "io.frihet/confirmationRequired", "io.frihet/localValidationRejected", "io.frihet/requestRejected",
   "io.frihet/conflict",
   "io.frihet/searchScanTruncated", "io.frihet/cursorWithQueryUnsupported",
-  "io.frihet/cursorUnsupported", "io.frihet/statusUnsupported",
+  "io.frihet/cursorUnsupported", "io.frihet/statusUnsupported", "io.frihet/invoiceNotIssued", "io.frihet/invoiceUnread",
 ] as const;
 
 /** Claude does not expose opaque tool metadata as an actionable error message.
@@ -179,6 +179,12 @@ function claudeErrorText(meta: Record<string, unknown>): string {
   }
   if (meta["io.frihet/cursorUnsupported"] === true) {
     return "CURSOR_UNSUPPORTED: This call cannot continue from that 'after'. No action was performed. Repeat it without 'after'; to skip the records already read, use 'offset' if the tool has it.";
+  }
+  if (meta["io.frihet/invoiceNotIssued"] === true) {
+    return "INVOICE_NOT_ISSUED: This invoice is a draft or is cancelled, so it was not marked as paid. No action was performed. Marking a draft as paid can issue it with its definitive number, which cannot be undone: ask the user before issuing it. This tool does not mark cancelled invoices or credit notes as paid.";
+  }
+  if (meta["io.frihet/invoiceUnread"] === true) {
+    return "INVOICE_UNREAD: Frihet could not read this invoice, so it was not marked as paid. No action was performed. Try again later.";
   }
   if (meta["io.frihet/statusUnsupported"] === true) {
     return "STATUS_UNSUPPORTED: The API cannot filter by this 'status'. No request was sent. Repeat the call without 'status' and read the state of each row.";
