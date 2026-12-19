@@ -5,7 +5,7 @@
  *
  * A word that is changed or that the schema does not know is kept as it was in `storedStatus` (or `storedSeverity`).
  */
-import type { PaginatedResponse } from "../types.js";
+import type { PaginatedResponse } from "./types.js";
 
 type Row = Record<string, unknown>;
 

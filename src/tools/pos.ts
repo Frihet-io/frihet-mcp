@@ -27,7 +27,7 @@ import {
   posSaleItemOutput,
   cursorUnsupportedResult,
 } from "./shared.js";
-import { pageForTool, pageOfStates, saleForTool, saleStates } from "./stored-records.js";
+import { pageForTool, pageOfStates, saleForTool, saleStates } from "../stored-records.js";
 
 export function registerPosTools(server: McpServer, client: IFrihetClient): void {
   // -- list_terminals --

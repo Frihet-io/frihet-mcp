@@ -38,7 +38,7 @@ import {
   anomalyItemOutput,
   cursorUnsupportedResult,
 } from "./shared.js";
-import { anomalyForTool, pageForTool } from "./stored-records.js";
+import { anomalyForTool, pageForTool } from "../stored-records.js";
 import { withBackendGuard } from "./backend-availability.js";
 
 export function registerHrTools(server: McpServer, client: IFrihetClient): void {

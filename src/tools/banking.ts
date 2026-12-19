@@ -36,7 +36,7 @@ import {
   bankTransactionSuggestionsOutput,
   cursorUnsupportedResult,
 } from "./shared.js";
-import { pageForTool, statusUnsupportedResult, transactionForTool, withoutEmpty } from "./stored-records.js";
+import { pageForTool, statusUnsupportedResult, transactionForTool, withoutEmpty } from "../stored-records.js";
 
 /** Keep the documented `ibanLast4`; never pass the full IBAN or account number. */
 function maskBankAccount(account: Record<string, unknown>): Record<string, unknown> {

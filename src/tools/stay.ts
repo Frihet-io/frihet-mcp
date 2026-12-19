@@ -27,7 +27,7 @@ import {
   propertyItemOutput,
   cursorUnsupportedResult,
 } from "./shared.js";
-import { pageForTool, pageOfStates, propertyForTool, reservationForTool, reservationStates, statusUnsupportedResult } from "./stored-records.js";
+import { pageForTool, pageOfStates, propertyForTool, reservationForTool, reservationStates, statusUnsupportedResult } from "../stored-records.js";
 
 export function registerStayTools(server: McpServer, client: IFrihetClient): void {
   // -- list_reservations --
