@@ -150,8 +150,7 @@ describe("DemoFrihetClient — writes are simulated", () => {
     for (const created of [first, second]) {
       assert.equal(created._demo, true);
       assert.equal(created._demoNotice, fixtures.WRITE_STAMP._demoNotice);
-      const fetched = await client.getClient(String(created.id));
-      assert.equal(fetched.name, undefined, "simulated creation is not persisted");
+      await assert.rejects(client.getClient(String(created.id)), { statusCode: 404 }, "simulated creation is not persisted");
     }
     assert.equal(JSON.stringify(await client.listClients()), before);
   });

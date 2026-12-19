@@ -105,8 +105,9 @@ function sanitizeValue(value: unknown, copies: readonly string[], depth = 0,
   if (value === null || typeof value === "boolean" || typeof value === "number") return value;
   if (Array.isArray(value)) return value.map((item) => sanitizeValue(item, copies, depth + 1, identities));
   if (typeof value !== "object") return REDACTED;
+  // A field that is absent stays absent: as "[redacted]" it broke the output schema of kitchen_flow_summary.
   return Object.fromEntries(Object.entries(value).flatMap(([key, item]) =>
-    isSensitiveField(key) ? [] : [[key, sanitizeValue(item, copies, depth + 1, identities,
+    isSensitiveField(key) || item === undefined ? [] : [[key, sanitizeValue(item, copies, depth + 1, identities,
       key === "id" || key === "name" ? identities.get(value) : undefined)]],
   ));
 }
