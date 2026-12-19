@@ -506,7 +506,7 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT) {
       states: {
         MAIN: {
           version: facts.packageVersion,
-          detail: `${facts.packageName}@${facts.packageVersion} (${facts.canonicalToolCount} canonical operations) plus ${snap.npmAndRegistry.driftCommitsSinceNpm} unreleased commits (${snap.npmAndRegistry.driftFilesSinceNpm} files) since npm ${snap.npmAndRegistry.liveVersion} @ ${snap.npmAndRegistry.liveGitHead} (drift run ${snap.npmAndRegistry.driftRunId} on ${snap.npmAndRegistry.driftHeadSha}; release-prep ${snap.npmAndRegistry.releasePrepCommit}).`,
+          detail: `${facts.packageName}@${facts.packageVersion} (${facts.canonicalToolCount} canonical operations); npm latest is ${snap.npmAndRegistry.liveVersion} @ ${snap.npmAndRegistry.liveGitHead} (release-prep ${snap.npmAndRegistry.releasePrepCommit}). Drift run ${snap.npmAndRegistry.driftRunId} on ${snap.npmAndRegistry.driftHeadSha} observed ${snap.npmAndRegistry.driftCommitsSinceNpm} commits (${snap.npmAndRegistry.driftFilesSinceNpm} files) after that publish.`,
         },
         LIVE: {
           version: snap.npmAndRegistry.liveVersion,

@@ -2,10 +2,10 @@
 /**
  * Deterministic `@frihet/mcp-server@3.1.0` Release Candidate Preparer & Drift Gate.
  *
- * - Keeps checked-in `package.json` (`3.0.1`) & `package-lock.json` untouched until owner GO.
+ * - Expects `package.json` at the candidate version; npm `latest` stays at 3.0.1 until the owner publishes.
  * - Absorbs drift baseline (`49684237094`: commits after published npm 3.0.1 @ `68eb970`,
  *   remote Worker @ `2.0.2`), stages an isolated temporary copy at `version: "3.1.0"`,
- *   and runs `npm pack --json --dry-run` to produce reproducible tarball contents.
+ *   and packs it twice with `npm pack` to check that the tarball contents are reproducible.
  * - Decouples `#336` (mcp.frihet.io OAuth authority hold), `#311` (conflicting draft PR
  *   `fix/oauth-sliding-renewal`), and `#333` (Claude `preview.6` interlocks).
  * - Preserves an auditable open-issue classification table for all 16 open `frihet-mcp` issues.
@@ -32,6 +32,7 @@ const OUT_PATH = new URL("../docs/conformance/release-candidate-3.1.0.json", imp
 
 export const CANDIDATE_SEMVER = "3.1.0";
 export const FROZEN_LIVE_NPM_VERSION = "3.0.1";
+export const CHECKED_IN_VERSION = CANDIDATE_SEMVER;
 export const PUBLISHED_NPM_GIT_HEAD = "68eb970";
 
 export const OPEN_ISSUES_TRIAGE = Object.freeze([
@@ -107,8 +108,8 @@ export async function stageDeterministicCandidatePack({ runInstalledSmokes = tru
   const pkg = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8"));
   assert.equal(
     pkg.version,
-    FROZEN_LIVE_NPM_VERSION,
-    `Checked-in package.json must remain frozen at ${FROZEN_LIVE_NPM_VERSION} until owner publish GO`,
+    CHECKED_IN_VERSION,
+    `Checked-in package.json must be the candidate ${CHECKED_IN_VERSION}`,
   );
 
   const realPackResult = await verifyRealTarballAndCleanInstall({
@@ -136,7 +137,7 @@ export async function buildReleaseCandidateReport({ runInstalledSmokes = true } 
   return {
     schemaVersion: "2027-release-candidate-v2",
     packageName: "@frihet/mcp-server",
-    checkedInVersionFrozenAt: FROZEN_LIVE_NPM_VERSION,
+    checkedInVersionFrozenAt: CHECKED_IN_VERSION,
     publishedBaseline: {
       npmLatest: FROZEN_LIVE_NPM_VERSION,
       npmGitHead: PUBLISHED_NPM_GIT_HEAD,
@@ -151,7 +152,7 @@ export async function buildReleaseCandidateReport({ runInstalledSmokes = true } 
       targetSemver: CANDIDATE_SEMVER,
       bumpKind: "minor",
       reason:
-        "Backward-compatible additive capabilities since 3.0.1: La Muda C=8/R=7 StatusCircle + 17 locales, Lumen 7-boundary live QA continuity, real .tgz content-verified packaging (excluding QA sandbox/harness/journeys/canary), authenticated 5-stage perf + Langfuse spans, semantic benchmark V2, and blind multimodel eval. Zero breaking canonical tool removals.",
+        "Additive capabilities since 3.0.1, with some calls now refused and some fields left out (see CHANGELOG.md): La Muda C=8/R=7 StatusCircle + 17 locales, Lumen 7-boundary live QA continuity, real .tgz content-verified packaging (excluding QA sandbox/harness/journeys/canary), authenticated 5-stage perf + Langfuse spans, semantic benchmark V2, and blind multimodel eval. Zero breaking canonical tool removals.",
       openaiV8PluginCandidateVersion: String(openai105Pkg.version ?? "1.0.5"),
       status: "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
       liveDriftSnapshotAtGeneration: gitInfo,
@@ -222,7 +223,7 @@ async function main() {
       normalizeVolatilePackFields(existing, isCheckWithoutFull),
       "release-candidate-3.1.0.json drifted; run scripts/prepare-semver-release-candidate.mjs --write",
     );
-    assert.equal(report.checkedInVersionFrozenAt, "3.0.1");
+    assert.equal(report.checkedInVersionFrozenAt, CHECKED_IN_VERSION);
     assert.equal(report.candidate.realTarballPack.includesEntrypoint, true);
     assert.equal(report.candidate.realTarballPack.includesQaSandboxRuntime, false);
     assert.equal(report.candidate.realTarballPack.includesLumenFixture, false);

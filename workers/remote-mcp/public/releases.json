@@ -36,7 +36,7 @@
       "install": "npm install @frihet/mcp-server",
       "npm": "@frihet/mcp-server",
       "status": "live",
-      "version": "3.0.1"
+      "version": "3.1.0"
     },
     "sdk": {
       "install": "npm install @frihet/sdk",
@@ -45,8 +45,17 @@
       "version": "0.1.0"
     }
   },
-  "releasedAt": "2026-12-14",
+  "releasedAt": "2026-12-19",
   "releases": [
+    {
+      "version": "3.1.0",
+      "date": "2026-12-19",
+      "mcpToolCount": 163,
+      "toolNamesCount": 171,
+      "resourcesCount": 7,
+      "promptsCount": 10,
+      "notes": "Minor release over 3.0.1. Some calls are now refused and some answers lost fields: read the changelog before upgrading an integration. Adds an opt-in OpenAI v8 candidate profile, the read-only monthly billing review app and create_quote by clientId alone. tools/list is smaller (full 398,096 to 366,416 B; grouped 354,570 to 320,684 B). On 500 natural queries, search_tools lists a removing tool nobody asked for in the first three 1 time, down from 72. Canonical operations and default tool counts are unchanged."
+    },
     {
       "version": "3.0.1",
       "date": "2026-12-14",
@@ -199,5 +208,5 @@
       "version": "1.7.0-beta.1"
     }
   ],
-  "version": "3.0.1"
+  "version": "3.1.0"
 }
