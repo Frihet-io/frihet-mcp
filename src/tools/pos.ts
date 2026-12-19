@@ -141,11 +141,14 @@ export function registerPosTools(server: McpServer, client: IFrihetClient): void
     {
       title: "Refund POS Sale",
       description:
-        "Refund a POS sale in full or partially. This action is irreversible — " +
-        "the customer will receive a refund to their original payment method. " +
+        "Refund a POS sale in full or partially, the way it was paid. This action is irreversible. " +
+        "A sale paid on an external card terminal (paymentMethod 'card_external') cannot be refunded with this tool: " +
+        "a person refunds it on the terminal and confirms it in the Frihet app. " +
         "You MUST pass confirm=true to proceed. Optionally specify amountCents for " +
         "a partial refund (defaults to full refund). " +
-        "/ Reembolsa una venta POS total o parcialmente. Accion irreversible. " +
+        "/ Reembolsa una venta POS total o parcialmente, por el medio con que se pagó. Acción irreversible. " +
+        "Una venta cobrada en un datáfono externo (paymentMethod 'card_external') no se puede reembolsar con esta herramienta: " +
+        "una persona la reembolsa en el datáfono y lo confirma en la app de Frihet. " +
         "Debes pasar confirm=true. Pasa amountCents para reembolso parcial.",
       annotations: DELETE_ANNOTATIONS,
       inputSchema: {
@@ -189,7 +192,7 @@ export function registerPosTools(server: McpServer, client: IFrihetClient): void
                 type: "text" as const,
                 text:
                   "Error: refund_sale requires confirm=true to proceed. " +
-                  "This action is irreversible — the customer will receive a refund. " +
+                  "This action is irreversible: the money goes back to the customer. " +
                   "/ Se requiere confirm=true. Esta accion es irreversible.",
                 annotations: { audience: ["user"], priority: 1.0 },
               },

@@ -311,6 +311,15 @@ describe("refund_sale — Trust Area confirmation gate", () => {
     assert.ok(!result.isError, "partial refund should succeed");
   });
 
+  // The API refuses it without `externalCardAttestation`: a person must say that the terminal refunded the card (#399).
+  test("says that a card_external sale is refunded on its terminal, not here", async () => {
+    const server = await makeServer(makeSuccessClient);
+    const description = String(server.tools.get("refund_sale")!.config.description);
+    assert.match(description, /'card_external'[^.]*cannot be refunded with this tool/);
+    assert.match(description, /'card_external'[^.]*no se puede reembolsar con esta herramienta/);
+    assert.doesNotMatch(description, /will receive a refund/);
+  });
+
   test("404 on refund propagates as isError=true", async () => {
     const server = await makeServer(make404Client);
     const tool = server.tools.get("refund_sale")!;
