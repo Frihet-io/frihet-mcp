@@ -762,6 +762,7 @@ describe("409/422 conflict, precondition, and static error-code remediation", ()
     }
 
     // The API also answers these to an invoice that is already issued, and to an entry of an earlier day that is still open.
+    assert.match(STATIC_ERROR_CODE_REMEDIATION.UNKNOWN_SERIES_ID!, /so this request issued and changed no document\. Use a series that is configured, or none\..*así que esta solicitud no emitió ni cambió ningún documento\. Usa una serie configurada, o ninguna\./);
     assert.match(STATIC_ERROR_CODE_REMEDIATION.UNKNOWN_SERIES_ID!, /read it before doing anything else: it can be already issued.*puede estar ya emitido/);
     for (const [code, what] of [["ALREADY_CLOCKED_OUT", /^Nothing changed: this entry, or the shift of today, is already closed\. /], ["NO_ACTIVE_SHIFT", /^Nothing changed: the API found no open shift for today\. /]] as const) {
       assert.match(STATIC_ERROR_CODE_REMEDIATION[code]!, what);
