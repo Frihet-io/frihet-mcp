@@ -4,6 +4,10 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`describe_tool` answers for the fiscal aliases that `tools/list` shows (#395).** On the grouped surfaces, `describe_tool("frihet_modelo_303_summary")` (and 130, 390, 347, plus 180 where it is listed) now returns the canonical tool's description, under its canonical name, instead of an error. An alias that a surface does not list stays unknown there. On `claude_grouped_local` and `claude_grouped_remote` the four `describe_tool` answers for the listed aliases change accordingly; `tools/list` does not change.
+
 ## [3.1.0] — 2026-12-19
 
 ### Added
