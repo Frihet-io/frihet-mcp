@@ -94,7 +94,7 @@ describe("prepare-release-train-matrix", () => {
 
     const byId = Object.fromEntries(matrix.tracks.map((t) => [t.id, t]));
 
-    assert.equal(byId.npm_and_mcp_registry.states.MAIN.version, "3.1.0");
+    assert.equal(byId.npm_and_mcp_registry.states.MAIN.version, "3.1.1");
     assert.equal(byId.npm_and_mcp_registry.states.LIVE.version, "3.1.0");
     assert.equal(byId.npm_and_mcp_registry.states.CANDIDATE.version, "3.1.1");
     assert.equal(byId.npm_and_mcp_registry.driftTracker, "#276");
@@ -128,7 +128,7 @@ describe("prepare-release-train-matrix", () => {
     });
     assert.equal(
       byId.npm_and_mcp_registry.states.MAIN.detail,
-      "@frihet/mcp-server@3.1.0 (163 canonical operations); npm latest is 3.1.0 @ db45ac8, which was main when it was published (release-prep db45ac8). Drift run 50489698545 on c011821 reported only REMOTE_VERSION_DRIFT (mcp.frihet.io serves 2.0.2).",
+      "@frihet/mcp-server@3.1.1 (163 canonical operations); npm latest is 3.1.0 @ db45ac8, which was main when it was published (release-prep db45ac8). Drift run 50489698545 on c011821 reported only REMOTE_VERSION_DRIFT (mcp.frihet.io serves 2.0.2).",
     );
     assert.equal(
       byId.npm_and_mcp_registry.states.LIVE.detail,
