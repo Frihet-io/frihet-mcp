@@ -257,7 +257,7 @@ describe("list_transactions — success path", () => {
   test("accepts status filter without error", async () => {
     const server = await makeServer(makeSuccessClient);
     const tool = server.tools.get("list_transactions")!;
-    const result = await tool.handler({ status: "posted" });
+    const result = await tool.handler({ status: "excluded" });
     assert.ok(!result.isError);
   });
 });

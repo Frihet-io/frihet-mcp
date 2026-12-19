@@ -50,7 +50,7 @@ import {
   type TodaySummaryViewModel,
 } from "../mcp-apps/today-summary.js";
 import { generateDailyOperationalBrief } from "../workflows/daily-operational-brief.js";
-import { classifyMcpAppClientError } from "../mcp-apps/view-model.js";
+import { classifyMcpAppClientError, formatMoneyTriState, type TriStateAmount } from "../mcp-apps/view-model.js";
 import { auditMcpAppWidgetOriginReadiness } from "../mcp-apps/widget-origin.js";
 import { localMcpSurfaceComposition, registerMcpSurface } from "../server-composition.js";
 
@@ -201,7 +201,7 @@ describe("MCP Apps all 5 surfaces registration & isolation (#351)", () => {
 
 describe("reconciliation-review safety (#351): missing is not zero, no auto-selection", () => {
   type Sug = Record<string, unknown>;
-  const detailFor = async (suggestions: Sug[], mode: "detail" | "list" = "detail") => {
+  const detailFor = async (suggestions: Sug[], mode: "detail" | "list" = "detail", status?: string) => {
     const writes: string[] = [];
     const api = makeReadOnlyGuardClient(
       {
@@ -217,12 +217,62 @@ describe("reconciliation-review safety (#351): missing is not zero, no auto-sele
       },
       writes,
     );
-    const model = await buildReconciliationReview(api, { ...(mode === "detail" ? { transactionId: "tx_1" } : {}), locale: "en" });
+    const model = await buildReconciliationReview(api, { ...(mode === "detail" ? { transactionId: "tx_1" } : {}), status, locale: "en" });
     assert.deepEqual(writes, []);
     return model;
   };
   const sug = (id: string, extra: Sug): Sug => ({
     documentId: id, documentType: "invoice", suggested: false, amountDiff: 0, dateDiff: 0, reasons: ["r"], breakdown: [], ...extra,
+  });
+
+  test("rows as the app stores them: a reconciled one is not pending, and no candidates are asked for it", async () => {
+    const asked: string[] = [];
+    const stored = [
+      { id: "t1", connectionId: "acc_1", date: "2026-11-05", description: "Cobro", amount: 121, currency: "EUR", status: "matched", reconciled: true, reconciledWith: "invoice", reconciledId: "inv_9" },
+      { id: "t2", connectionId: "acc_1", date: "2026-11-04", description: "Cuota", amount: -90, currency: "EUR", status: "categorized" },
+      { id: "t3", connectionId: "acc_1", date: "2026-11-03", description: "Compra", amount: -15, currency: "EUR", status: "recognized", reconciled: false },
+      { id: "t4", connectionId: "acc_1", date: "2026-11-02", description: "Sync", amount: -7, currency: "EUR", reconciled: false },
+      { id: "t5", connectionId: "acc_1", date: "2026-11-01", description: "Traspaso", amount: 50, currency: "EUR", status: "excluded", reconciled: false },
+      { id: "t6", connectionId: "acc_2", date: "2026-10-31", description: "Antiguo", amount: 5, currency: "EUR", reconciled: true },
+    ];
+    const api = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { name: "Acme Iberia SL", currency: "EUR" } }),
+      listTransactions: async (p?: { status?: string }) => {
+        const data = stored.filter((r) => !p?.status || r.status === p.status);
+        return { data, total: data.length, limit: 10, offset: 0 };
+      },
+      listInvoices: async () => ({ data: [], total: 0, limit: 50, offset: 0 }),
+      listExpenses: async () => ({ data: [], total: 0, limit: 50, offset: 0 }),
+      getBankingTransactionSuggestions: async (transactionId: string) => { asked.push(transactionId); return { transactionId, limit: 5, suggestions: [] }; },
+    } as unknown as Parameters<typeof makeReadOnlyGuardClient>[0], []);
+    const list = await buildReconciliationReview(api, { locale: "en" });
+    assert.deepEqual(list.data.rows.map((r) => r.cells.candidates), ["Matched (inv_9)", "Matched", "0", "0", "Excluded", "Matched"]);
+    assert.deepEqual(asked, ["t3", "t4"]);
+    assert.equal(list.data.cards.find((c) => c.label === "Unmatched")?.value, "2");
+    const detail = await buildReconciliationReview(api, { transactionId: "t1", locale: "en" });
+    const field = (label: string) => detail.data.detail?.fields.find((f) => f.label === label)?.value;
+    assert.deepEqual([field("Account ID"), field("Linked document")], ["acc_1", "inv_9"]);
+    assert.deepEqual(asked, ["t3", "t4"], "nor in the detail of a reconciled row");
+
+    // A word that the app never stores finds nothing: that is not the same as "there are none".
+    const wrong = await buildReconciliationReview(api, { status: "posted", locale: "en" });
+    assert.equal(wrong.state, "empty");
+    assert.match(formatReconciliationReviewText(wrong), /raw, recognized, matched, categorized or excluded/);
+    assert.match(wrong.data.note, /raw, recognized, matched, categorized or excluded/);
+    const emptyApi = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: {} }),
+      listTransactions: async () => ({ data: [], total: 0, limit: 10, offset: 0 }),
+    } as unknown as Parameters<typeof makeReadOnlyGuardClient>[0], []);
+    for (const status of ["raw", "recognized", "matched", "categorized", "excluded"]) {
+      const none = await buildReconciliationReview(emptyApi, { status, locale: "en" });
+      assert.equal(none.state, "empty");
+      assert.doesNotMatch(formatReconciliationReviewText(none) + none.data.note, /raw, recognized/, status);
+    }
+    const found = await detailFor([], "list", "new_word");
+    assert.deepEqual([found.state, /raw, recognized/.test(found.data.note)], ["ready", false], "a word that does find rows is not unknown");
+    const demo = await buildReconciliationReview(new DemoFrihetClient(), { status: "zzz", locale: "en" });
+    assert.equal(demo.state, "empty");
+    assert.doesNotMatch(formatReconciliationReviewText(demo) + demo.data.note, /raw, recognized/);
   });
 
   test("empty suggestions: nothing is selected and the text says so", async () => {
@@ -1037,5 +1087,62 @@ describe("monthly-billing-review surface (MCP Apps 2.0)", () => {
     const notFoundModel = await buildMonthlyBillingReview(api, { targetMonth: "2026-12", itemId: "missing_item", locale: "en" });
     assert.equal(notFoundModel.state, "error");
     assert.equal(notFoundModel.error?.code, "not_found");
+  });
+});
+
+describe("the review screens agree with 0, 1 and 2 records in Swedish (#405)", () => {
+  const page = (data: Array<Record<string, unknown>>) => async () => ({ data, total: data.length, limit: 20, offset: 0 });
+  const business = async () => ({ business: { name: "Acme AB", currency: "SEK" } });
+  const has = (model: unknown, texts: string[]) => {
+    const json = JSON.stringify(model);
+    for (const t of texts) assert.ok(json.includes(t), `"${t}" is missing`);
+    assert.doesNotMatch(json, /\((?:er|ar)\)|möjliga dub\.|Ej tillgänglig(?!t|a)|saknas\/ej tillgänglig(?!t)/u);
+  };
+  const times = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
+
+  test("expenses: deductible records and possible duplicates", async () => {
+    // Duplicates are marked in pairs, so there is never one.
+    const texts = [["0 poster", "0 möjliga dubbletter"], ["1 post\"", "2 möjliga dubbletter"], ["2 poster", "4 möjliga dubbletter"]];
+    for (const n of [0, 1, 2]) {
+      const twin = (i: number, taxDeductible: boolean) => ({ id: `e${i}${taxDeductible}`, date: `2026-11-0${i + 1}`, vendor: `Shop ${i}`, description: "Taxi", category: "travel", amount: 10 + i, currency: "SEK", taxDeductible });
+      const api = makeReadOnlyGuardClient({ getBusinessContext: business, listExpenses: page([{ id: "other", date: "2026-11-09", vendor: "Solo", description: "Bus", category: "travel", amount: 3, currency: "SEK", taxDeductible: false }, ...times(n, (i) => [twin(i, true), twin(i, false)]).flat()]) });
+      has(await buildExpenseReview(api, { locale: "sv", nowIso: "2026-11-15T09:00:00Z" }), [...texts[n]!, "saknas/ej tillgängligt", "Markerat som avdragsgillt"]);
+    }
+    const one = { id: "e1", date: "2026-11-01", vendor: "Shop", description: "Taxi", category: "travel", amount: 10, currency: "SEK" };
+    const api = makeReadOnlyGuardClient({ getBusinessContext: business, getExpense: async () => one, listExpenses: page([one]) });
+    has(await buildExpenseReview(api, { expenseId: "e1", locale: "sv" }), ["À-pris"]);
+  });
+
+  test("reconciliation: suggestion lookups that fail", async () => {
+    const client = (n: number) => makeReadOnlyGuardClient({
+      getBusinessContext: business,
+      listTransactions: page(times(n, (i) => ({ id: `tx_${i}`, date: "2026-11-10", description: "Överföring", amount: 100 + i, currency: "SEK", status: "unmatched" }))),
+      getBankingTransactionSuggestions: async () => { throw new Error("not deployed"); },
+    });
+    const texts = ["", "1 förslagsuppslagning ej tillgänglig\"", "2 förslagsuppslagningar ej tillgängliga"];
+    for (const n of [1, 2]) {
+      const json = JSON.stringify(await buildReconciliationReview(client(n), { locale: "sv" }));
+      for (const t of [texts[n]!, '"Avstängt"']) assert.ok(json.includes(t), `"${t}" is missing`);
+      assert.doesNotMatch(json, /\((?:er|ar)\)/u);
+    }
+    // The note of a row is about its "förslag", which are plural.
+    const detail = (await buildReconciliationReview(client(1), { transactionId: "tx_0", locale: "sv" })).data;
+    has(detail.rows, ["Ej tillgängliga"]);
+    has(detail.detail, ["Inaktiverat (endast"]);
+  });
+
+  test("monthly billing: invoices in the lookback and clients already billed", async () => {
+    const invoice = (client: number, month: string) => ({ id: `i${client}${month}`, documentNumber: `F-${client}-${month}`, clientId: `c${client}`, clientName: `Kund ${client}`, status: "sent", issueDate: `2026-${month}-05`, total: 100, currency: "SEK" });
+    const build = (data: Array<Record<string, unknown>>, itemId?: string) =>
+      buildMonthlyBillingReview(makeReadOnlyGuardClient({ getBusinessContext: business, listInvoices: page(data), getInvoice: async (id: string) => data.find((d) => d.id === id)! }), { targetMonth: "2026-12", locale: "sv", ...(itemId ? { itemId } : {}) });
+    const billed = ["0 redan fakturerade ·", "1 redan fakturerad ·", "2 redan fakturerade ·"];
+    for (const n of [0, 1, 2]) has(await build([...times(3, (i) => invoice(i, "11")), ...times(n, (i) => invoice(i, "12"))]), [billed[n]!]);
+    const id = (await build([invoice(0, "11")])).data.rows[0]!.id;
+    has(await build([invoice(0, "11")], id), ["1 faktura i historik"]);
+    has(await build([invoice(0, "11"), invoice(0, "10")], id), ["2 fakturor i historik"]);
+  });
+
+  test("an unknown amount is neuter", () => {
+    assert.equal(formatMoneyTriState({ kind: "unavailable" } as unknown as TriStateAmount, "sv"), "Ej tillgängligt");
   });
 });

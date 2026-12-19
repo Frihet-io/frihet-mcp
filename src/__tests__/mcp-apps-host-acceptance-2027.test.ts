@@ -521,7 +521,7 @@ describe("2027 Host Acceptance — ES/EN/SV, ChatGPT/Claude/Text Fallback & Secu
       // Invoice #2 omits IRPF: verify net total never assumes 0 withholding silently
       const omittedIrpfDetail = await buildInvoiceReview(api, { invoiceId: "inv_2027_02", locale: "sv" });
       const irpfField = omittedIrpfDetail.data.detail?.fields.find((f) => f.label.includes("IRPF"));
-      assert.equal(irpfField?.value, "Ej tillgänglig");
+      assert.equal(irpfField?.value, "Ej tillgängligt");
 
       const reconModel = (await uiConn.client.callTool({
         name: "review_reconciliation",

@@ -171,29 +171,29 @@ export interface IFrihetClient {
   // kSeFSubmit omitted — always-stub (public KSeF endpoint not yet exposed)
 
   // Stay — vacation rental endpoints (/v1/stay/*)
-  listReservations(params?: { propertyId?: string; status?: string; checkInFrom?: string; checkInTo?: string; fields?: string; limit?: number; offset?: number; after?: string }): Promise<PaginatedResponse<Record<string, unknown>>>;
+  listReservations(params?: { propertyId?: string; status?: string; checkInFrom?: string; checkInTo?: string; fields?: string; limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>>;
   getReservation(id: string): Promise<Record<string, unknown>>;
   createReservation(data: Record<string, unknown>): Promise<Record<string, unknown>>;
-  listProperties(params?: { q?: string; isActive?: boolean; fields?: string; limit?: number; offset?: number; after?: string }): Promise<PaginatedResponse<Record<string, unknown>>>;
+  listProperties(params?: { q?: string; isActive?: boolean; fields?: string; limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>>;
   syncChannel(channelId: string, direction: "pull" | "push" | "both"): Promise<Record<string, unknown>>;
 
   // POS — point of sale endpoints (/v1/pos/*)
   listTerminals(params?: { locationId?: string; limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>>;
   getSale(id: string): Promise<Record<string, unknown>>;
-  listSales(params?: { terminalId?: string; status?: string; from?: string; to?: string; limit?: number; offset?: number; after?: string }): Promise<PaginatedResponse<Record<string, unknown>>>;
+  listSales(params?: { terminalId?: string; status?: string; from?: string; to?: string; limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>>;
   refundSale(id: string, data?: { amountCents?: number; reason?: string }): Promise<Record<string, unknown>>;
 
   // Kitchen — kitchen display system endpoints (/v1/kitchen/*)
-  listKitchenTickets(params?: { status?: string; stationId?: string; limit?: number; offset?: number; after?: string }): Promise<PaginatedResponse<Record<string, unknown>>>;
+  listKitchenTickets(params?: { status?: string; stationId?: string; limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>>;
   getKitchenTicket(id: string): Promise<Record<string, unknown>>;
   updateKitchenTicket(id: string, data: Record<string, unknown>): Promise<Record<string, unknown>>;
   listKitchenStations(params?: { limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>>;
-  listMenuItems(params?: { q?: string; isActive?: boolean; limit?: number; offset?: number; after?: string }): Promise<PaginatedResponse<Record<string, unknown>>>;
+  listMenuItems(params?: { q?: string; isActive?: boolean; limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>>;
 
   // Banking endpoints (/v1/banking/*)
   listBankAccounts(params?: { limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>>;
   getBankAccount(id: string): Promise<Record<string, unknown>>;
-  listTransactions(params?: { accountId?: string; from?: string; to?: string; status?: string; category?: string; limit?: number; offset?: number; after?: string }): Promise<PaginatedResponse<Record<string, unknown>>>;
+  listTransactions(params?: { accountId?: string; from?: string; to?: string; status?: string; category?: string; limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>>;
   getBankingTransactionSuggestions(transactionId: string, params?: { limit?: number }): Promise<BankTransactionSuggestions>;
   categorizeTransaction(id: string, data: { category: string; notes?: string }): Promise<Record<string, unknown>>;
   matchTransactionToDocument(transactionId: string, data: { documentId: string; documentType: "invoice" | "expense"; notes?: string }): Promise<Record<string, unknown>>;
@@ -205,7 +205,7 @@ export interface IFrihetClient {
   getTicketbaiStatus(invoiceId: string): Promise<Record<string, unknown>>;
 
   // Time tracking endpoints (/v1/time/*)
-  listTimeEntries(params?: { userId?: string; projectId?: string; from?: string; to?: string; billable?: boolean; limit?: number; offset?: number; after?: string }): Promise<PaginatedResponse<Record<string, unknown>>>;
+  listTimeEntries(params?: { userId?: string; projectId?: string; from?: string; to?: string; billable?: boolean; limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>>;
   getTimeEntry(id: string): Promise<Record<string, unknown>>;
   createTimeEntry(data: Record<string, unknown>): Promise<Record<string, unknown>>;
   updateTimeEntry(id: string, data: Record<string, unknown>): Promise<Record<string, unknown>>;
@@ -285,7 +285,7 @@ export interface IFrihetClient {
   getGestoriaAgingConsolidated(params?: { workspaceIds?: string[]; asOf?: string; bustCache?: boolean }): Promise<Record<string, unknown>>;
 
   // Live HR endpoints (/v1/leaves, /v1/time-entries, /v1/anomalies).
-  listLeaves(params?: { employeeId?: string; status?: string; from?: string; to?: string; limit?: number; offset?: number; after?: string }): Promise<PaginatedResponse<Record<string, unknown>>>;
+  listLeaves(params?: { employeeId?: string; status?: string; from?: string; to?: string; limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>>;
   createLeaveRequest(data: { employeeId: string; type: string; startDate: string; endDate: string; reason?: string }): Promise<Record<string, unknown>>;
   approveLeave(leaveId: string, data?: { reason?: string }): Promise<Record<string, unknown>>;
   rejectLeave(leaveId: string, data: { reason: string }): Promise<Record<string, unknown>>;
