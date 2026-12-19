@@ -343,6 +343,7 @@ describe("ecosystem-2027-architecture-and-handoff doc & no-public-leak", () => {
       "1.18.0-preview.5",
       "serving runtime `3.0.1`",
       "**`3.1.0` LIVE** on npm & Official MCP Registry",
+      "`#276` stays open for `mcp.frihet.io`",
       "`3.1.1` to be cut from `origin/main`",
       "(source `3.1.0`, spec pinned to ERP f89a5c973 by #387) in place of the hosted `2.0.2`",
       "sliding renewal stays off (`OAUTH_SLIDING_RENEWAL=false`) until the owner also activates it in production",

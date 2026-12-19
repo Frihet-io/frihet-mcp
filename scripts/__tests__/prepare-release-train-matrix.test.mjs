@@ -469,6 +469,7 @@ describe("prepare-release-train-matrix", () => {
     assert.match(md, /c011821/);
     assert.match(md, /candidate `@frihet\/mcp-server@3\.1\.1`/);
     assert.match(md, /`npm dist-tag add @frihet\/mcp-server@3\.1\.0 latest` rollback/);
+    assert.ok(md.includes("Sections that show their own verification time were checked again at that time."));
     assert.doesNotMatch(md, /49725388604|0f2f7d2|68eb970|531526d/);
     assert.match(md, /FRI-255/);
     assert.match(md, /FRI-256/);
