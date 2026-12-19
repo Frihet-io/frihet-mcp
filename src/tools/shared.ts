@@ -11,6 +11,7 @@
 import type { ToolAnnotations, Annotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod/v4";
 import type { PaginatedResponse } from "../types.js";
+import { partialScanNotice } from "../partial-scan.js";
 import { log, logToolCall } from "../logger.js";
 import { measureRuntimeAuthStage, measureRuntimeStageSync, measureRuntimeToolStage, recordToolCall } from "../metrics.js";
 import { sanitizeServerRemediation } from "../redaction.js";
@@ -346,6 +347,12 @@ export function formatPaginatedResponse(
   return truncateResponse(lines.join("\n"));
 }
 
+/** The notice of a partial search, to put before its results: the end of a long text is cut. */
+export function partialScanText(page: PaginatedResponse<Record<string, unknown>>): string {
+  const notice = partialScanNotice(page);
+  return notice ? `${notice.en} / ${notice.es}\n\n` : "";
+}
+
 /** Format an exhaustive list whose backend exposes no pagination controls. */
 export function formatUnpaginatedListResponse<T extends object>(
   resourceName: string,
@@ -550,6 +557,8 @@ export function paginatedOutput<T extends z.ZodObject>(
   // is a byte contract on this shape, so adding a field here would drift
   // the snapshot — the right place for agent-facing hints is the `content`
   // text block, not `structuredContent` (see enrichResponse).
+  // The tools whose search the API can cut at 500 records extend it with an
+  // optional `truncated` (#409): the flag is data, not a hint.
   return z.object({
     data: z.array(rowSchema),
     total: z.number(),

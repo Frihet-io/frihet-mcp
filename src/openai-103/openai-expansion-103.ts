@@ -520,6 +520,7 @@ const matchedClientItemSchema = z.object({
   context: z.object({
     recentInvoices: z.array(matchedClientInvoicePreviewSchema).max(5),
     recentActivities: z.array(matchedClientActivityPreviewSchema).max(5),
+    truncated: z.boolean().optional(),
   }).optional(),
 });
 
@@ -1477,6 +1478,7 @@ export function registerOpenAI103CandidateTools(
         };
 
         const matches: Array<z.infer<typeof matchedClientItemSchema>> = [];
+        let invoiceSearchTruncated = false;
         for (const item of top) {
           const id = String(item.record.id ?? "");
           const name = String(item.record.name ?? "");
@@ -1492,7 +1494,7 @@ export function registerOpenAI103CandidateTools(
 
           if (shouldFetchContext && id) {
             const [invRes, actRes] = await Promise.all([
-              client.searchInvoices(name, { limit: 5 }).catch(() => ({ data: [] })),
+              client.searchInvoices(name, { limit: 5 }).catch(() => ({ data: [], truncated: false })),
               client.listClientActivities(id, { limit: 5 }).catch(() => ({ data: [] })),
             ]);
             contextRequestsMade += 2;
@@ -1533,7 +1535,10 @@ export function registerOpenAI103CandidateTools(
                 title: typeof act.title === "string" ? act.title : "",
                 timestamp: typeof act.timestamp === "string" ? act.timestamp : null,
               })),
+              // The search of invoices, not the one of clients: `coverage` has that.
+              ...(invRes?.truncated === true ? { truncated: true } : {}),
             };
+            invoiceSearchTruncated ||= invRes?.truncated === true;
           }
 
           matches.push(entry);
@@ -1554,7 +1559,9 @@ export function registerOpenAI103CandidateTools(
           query: cleanQuery,
           searchedFields: ["name"],
           matchStatus,
-          disambiguationNote,
+          disambiguationNote: invoiceSearchTruncated
+            ? `${disambiguationNote} Recent invoices can be missing where context.truncated is true: only the first 500 invoices were searched.`
+            : disambiguationNote,
           coverage: {
             inspected,
             total,

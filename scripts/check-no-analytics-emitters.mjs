@@ -282,7 +282,7 @@ export const APPROVED_STATIC_BINDINGS = Object.freeze({
  * reproduced after shadowing `fetch`, so partial function hashes are not enough.
  */
 export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
-  "src/client.ts": "00fd930c2588ddaf584efe543385399eee0168930cfba1b36aa388831554e922", // a comment about 404s is corrected; ticketbaiStatus opens the { data, meta } envelope and ticketbaiSubmit sends an empty body instead of a flag that the API ignores; transport, sinks, credentials and destinations unchanged
+  "src/client.ts": "992178b67e4cd7778fe5c6fba0cec5dc804cde8f4ea2d611a69c636309defc39", // #409: a page keeps `truncated: true` when the API sends it; transport, sinks, credentials and destinations unchanged. Earlier: a comment about 404s is corrected; ticketbaiStatus opens the { data, meta } envelope and ticketbaiSubmit sends an empty body instead of a flag that the API ignores; transport, sinks, credentials and destinations unchanged
   "workers/remote-mcp/src/claude-public-surface.ts": "ed303aa306f9a06e37e0c8a1ebaf8b861cc3c548e360dcd05210294009f61ed8", // consent copy separates invoice usage from optional analytics; no new sink
   "workers/remote-mcp/src/oauth-profile.ts": "b17bfd16cebf96431ba439719bb45ffdb10a2b98319fe802adc85835356cd1c8", // #345: structured warn diagnostics {stage, policy} on 503 admission denials (zero PII); #246: strict versioned admission policy and verified identity boundary, no new sink
   "src/observability.ts": "18ab9f86c3605e28d6af2bd85ee2633ddf12a11a329f80c25703dfc6eb90a8aa",
@@ -369,7 +369,7 @@ export const APPROVED_REVIEW_FILE_HASHES = Object.freeze({
   "marketplace/openai/frihet-composer-dark.png": "7e3d1d5c560ecc41135a42421c343101d2ed043b9cfef979a8e80d57d9471e0b",
   "marketplace/openai/frihet-composer.png": "3f2260512beeb70b248f515f43ea669015f060ef6427dba6ed89128649c12f51",
   "marketplace/openai/frihet-directory-dark.png": "7e96f15a8b06125964ccee51d2314835fb7c62968766a8625f7be204fe9b15ab",
-  "src/__tests__/fixtures/openai-review-descriptor.snapshot.json": "1de63853800484cfdd3f150f1baa6dd20f0dafb7c25762ec5945634cd80698e8", // create_invoice bilingual consent copy only; OAuth and 33-tool inventory unchanged
+  "src/__tests__/fixtures/openai-review-descriptor.snapshot.json": "5bc6d0584160079e48173de0361b1db0e245bb49597997b00d51d048dcd82a24", // #409: optional boolean `truncated` in the output of search_invoices, list_clients, list_products and list_vendors; OAuth and 33-tool inventory unchanged. Earlier: create_invoice bilingual consent copy only; OAuth and 33-tool inventory unchanged
   "src/__tests__/fixtures/public-capability-contract.json": "0318b9cece723d71ba1d901a918413de0a1b9ee1f43559f385ee59f1781cf659", // W4 ERP parity tools; reviewed OpenAI surface unchanged
   "workers/remote-mcp/public-openai/releases.json": "83d3a24a90dac747e0e7a0bd28c76f13c9a84d86e48a6900f077d45d3e59e8a7",
 });

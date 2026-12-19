@@ -94,6 +94,9 @@
       },
       "nextCursor": {
         "type": "string"
+      },
+      "truncated": {
+        "type": "boolean"
       }
     },
     "required": [

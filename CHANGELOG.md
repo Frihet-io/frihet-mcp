@@ -4,6 +4,14 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **A search that the API did not finish now says so (#409).** For a text search the API reads at most 500 records and then filters them, and it says when it reached that limit. The server dropped that, so in a company with more records a search could answer "no results", or a total that is too low, as if it were complete. `search_invoices`, `list_products`, `list_clients` and `list_vendors` now keep the results, add `truncated: true` to `structuredContent` (a new optional field of their output schemas) and say in the text, in every profile, that the result is partial. `list_products` with `isActive: true` and no text does the same when one page reads 500 records; its total is right, and `nextCursor` goes on. On the OpenAI v7 and v8 profiles, `search_clients` sets `context.truncated` and says it in `disambiguationNote` when the recent invoices of a client come from such a search. Without that limit, the answers do not change.
+
+### Removed
+
+- **The refusal of a partial search in `list_clients` and `list_vendors` (#409).** They had code to answer an error with `_meta["io.frihet/searchScanTruncated"]`, which never ran with the real API. They now keep the results and the notice.
+
 ## [3.1.0] — 2026-12-19
 
 ### Added

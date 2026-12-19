@@ -1060,6 +1060,7 @@ export class FrihetClient {
       limit: result.limit,
       offset: result.offset,
       ...(result.nextCursor !== undefined ? { nextCursor: result.nextCursor } : {}),
+      ...(result.truncated === true ? { truncated: true } : {}),
     };
   }
 

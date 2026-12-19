@@ -31,6 +31,7 @@ import {
 import { z } from "zod/v4";
 import { correctToolAnnotations } from "./capability-truth.js";
 import { MCP_RESOURCE_COUNT } from "./resources/register-all.js";
+import { partialScanNotice } from "./partial-scan.js";
 import { SENSITIVE_FIELD_NAMES, deepRedact, redactText } from "./redaction.js";
 import {
   computeAuthoritativeDocumentBreakdown,
@@ -1274,7 +1275,8 @@ function reviewedStructuredContentSummary(
     ? ` Open in Frihet: ${value.appUrl}`
     : "";
   if (isRecord(value) && Array.isArray(value.data)) {
-    return `Frihet returned ${value.data.length} reviewed summary record(s) for ${name}. The declared fields are available in structuredContent.${preRedactFiscalNote}${appUrlSuffix}`;
+    const partial = partialScanNotice(value);
+    return `${partial ? `${partial.en} ` : ""}Frihet returned ${value.data.length} reviewed summary record(s) for ${name}. The declared fields are available in structuredContent.${preRedactFiscalNote}${appUrlSuffix}`;
   }
   if (OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name) || OPENAI_V8_CONFIRM_REQUIRED_TOOLS.has(name)) {
     return `Frihet completed ${name}. The reviewed result and any disclosed external effects are available in structuredContent.${preRedactFiscalNote}${appUrlSuffix}`;

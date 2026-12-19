@@ -5,7 +5,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
 import type { IFrihetClient } from "../client-interface.js";
-import { withToolLogging, formatPaginatedResponse, formatRecord, listContent, getContent, mutateContent, enrichResponse, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, deleteResultOutput, vendorItemOutput } from "./shared.js";
+import { withToolLogging, formatPaginatedResponse, partialScanText, formatRecord, listContent, getContent, mutateContent, enrichResponse, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, deleteResultOutput, vendorItemOutput } from "./shared.js";
 
 const addressSchema = z
   .object({
@@ -214,7 +214,7 @@ export function registerVendorTools(server: McpServer, client: IFrihetClient): v
         after: z.string().optional().describe("Cursor for pagination / Cursor de paginacion"),
         fields: z.string().optional().describe("Comma-separated fields to return / Campos a devolver separados por coma"),
       },
-      outputSchema: paginatedOutput(vendorItemOutput, { projectable: true }),
+      outputSchema: paginatedOutput(vendorItemOutput, { projectable: true }).extend({ truncated: z.boolean().optional() }),
     },
     async ({ q, limit, offset, after, fields }) => withToolLogging("list_vendors", async () => {
       const trimmedQ = q?.trim();
@@ -224,7 +224,7 @@ export function registerVendorTools(server: McpServer, client: IFrihetClient): v
       // When `search` (`q`) is provided, the backend slices results by `offset`/`limit`
       // and returns before evaluating `cursorParam` (`after`). Protected profiles
       // (Claude `claudeToolResult` and OpenAI `applyOpenAIProfile`) rebuild `content`
-      // from `structuredContent` while `paginatedOutput` is frozen, so fail closed
+      // from `structuredContent`, so fail closed
       // (`isError: true` without `structuredContent`).
       if (trimmedQ && trimmedAfter) {
         return {
@@ -244,8 +244,8 @@ export function registerVendorTools(server: McpServer, client: IFrihetClient): v
       let usedFallback = false;
       const splitQ = trimmedQ ? splitCompoundQuery(trimmedQ) : undefined;
       const isSubsequentPage = (offset !== undefined && offset > 0) || Boolean(after);
-      const initialTruncated = (result as unknown as Record<string, unknown>)?.truncated === true;
-      const canFallback = splitQ !== undefined && splitQ !== trimmedQ && !after && !initialTruncated;
+      const initialTruncated = result?.truncated === true;
+      const canFallback = splitQ !== undefined && splitQ !== trimmedQ && !after;
       const hasZeroTotalMatches =
         Array.isArray(result?.data) &&
         result.data.length === 0 &&
@@ -254,9 +254,8 @@ export function registerVendorTools(server: McpServer, client: IFrihetClient): v
       if (canFallback && hasZeroTotalMatches) {
         try {
           const fallbackResult = await client.listVendors({ q: splitQ, limit, offset, after, fields });
-          const fallbackTruncated = (fallbackResult as unknown as Record<string, unknown>)?.truncated === true;
           if (
-            fallbackTruncated ||
+            fallbackResult?.truncated === true ||
             (fallbackResult?.data && (fallbackResult.data.length > 0 || (fallbackResult.total !== undefined && fallbackResult.total > 0)))
           ) {
             result = fallbackResult;
@@ -267,30 +266,11 @@ export function registerVendorTools(server: McpServer, client: IFrihetClient): v
         }
       }
 
-      const rawEnvelope = (result ?? {}) as unknown as Record<string, unknown>;
-      const isTruncated = rawEnvelope.truncated === true;
+      // Partial if either search was: the retry does not complete the first one.
+      const isTruncated = initialTruncated || result?.truncated === true;
       const normalizedData = Array.isArray(result?.data)
         ? result.data.map((v) => (v && typeof v === "object" ? normalizeVendorRecord(v as Record<string, unknown>) : v))
         : [];
-
-      // Conservative refusal when the ERP 500-document scan cap was saturated (`truncated: true`).
-      // Because `paginatedOutput` is a frozen schema contract and both Claude (`claudeToolResult`)
-      // and OpenAI (`applyOpenAIProfile`) overwrite `content` whenever `structuredContent` is
-      // present, returning `structuredContent` here would hide the truncation warning and present
-      // an incomplete 500-doc scan as exhaustive.
-      if (isTruncated) {
-        const partialCount = typeof result?.total === "number" ? result.total : normalizedData.length;
-        return {
-          content: [{
-            type: "text" as const,
-            text:
-              `Error: vendor search hit the ERP 500-document scan cap (truncated=true; ${partialCount} match(es) within the first 500 scanned records) and cannot be returned as an exhaustive result across protected profiles. Narrow 'q' or paginate without 'q' using 'after'. / ` +
-              `Error: la busqueda de proveedores alcanzo el limite de escaneo de 500 documentos del ERP (truncated=true; ${partialCount} coincidencia(s) en los primeros 500 registros) y no puede devolverse como resultado exhaustivo. Acota 'q' o pagina sin 'q' usando 'after'.`,
-          }],
-          isError: true,
-          _meta: { "io.frihet/searchScanTruncated": true },
-        };
-      }
 
       const cleanEnvelope: typeof result = {
         data: normalizedData,
@@ -298,6 +278,7 @@ export function registerVendorTools(server: McpServer, client: IFrihetClient): v
         limit: typeof result?.limit === "number" ? result.limit : (limit ?? 20),
         offset: typeof result?.offset === "number" ? result.offset : (offset ?? 0),
         ...(typeof result?.nextCursor === "string" ? { nextCursor: result.nextCursor } : {}),
+        ...(isTruncated ? { truncated: true } : {}),
       };
 
       const notes: string[] = [];
@@ -306,7 +287,7 @@ export function registerVendorTools(server: McpServer, client: IFrihetClient): v
       }
 
       return {
-        content: [listContent(formatPaginatedResponse("vendors", cleanEnvelope) + notes.join(""))],
+        content: [listContent(partialScanText(cleanEnvelope) + formatPaginatedResponse("vendors", cleanEnvelope) + notes.join(""))],
         structuredContent: cleanEnvelope as unknown as Record<string, unknown>,
       };
     }),

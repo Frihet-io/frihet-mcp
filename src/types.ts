@@ -10,6 +10,8 @@ export interface PaginatedResponse<T> {
   limit: number;
   offset: number;
   nextCursor?: string;
+  /** Present, and `true`, only when the API stopped at its limit of 500 records. */
+  truncated?: boolean;
 }
 
 export interface ApiError {
