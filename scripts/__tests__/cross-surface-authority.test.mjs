@@ -884,6 +884,8 @@ test("--update refuses to pin what it cannot read (exit 2)", () => {
 
 /* A body that uses a keyword the gate cannot compare alone is pinned as a whole. None in the committed spec does today. */
 const text = { type: "string" };
+const nowhere = { $ref: "nowhere" };
+const DATA_REFS = { type: "object", additionalProperties: text, properties: { a: { default: nowhere, example: nowhere, examples: [nowhere], const: nowhere, enum: [nowhere] }, properties: { example: nowhere } } };
 const CONTEXT = [
   ["a field moves out of reach of an additionalProperties schema", 1,
     { type: "object", additionalProperties: text, properties: { qty: { type: "number" } } },
@@ -907,6 +909,15 @@ const CONTEXT = [
     { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch/properties/first" } },
     { properties: { first: { $ref: "#/components/schemas/Branch/properties/second" }, second: {} } },
     { properties: { first: { $ref: "#/components/schemas/Branch/properties/second" }, second: text } }],
+  ["a body that is just true becomes an object", 1, true, { type: "object" }],
+  ["a $ref inside data is text", 0, DATA_REFS, DATA_REFS],
+  ...["properties", "patternProperties", "dependentSchemas", "dependencies", "$defs", "definitions"].map((map) => {
+    const schema = { type: "object", additionalProperties: text, [map]: { example: { $ref: "#/components/schemas/Branch" } } };
+    return [`in ${map}, example is a name and its $ref is followed`, 1, schema, schema, text, { type: "number" }];
+  }),
+  ["a $ref in the place of a map of names is followed", 1,
+    { type: "object", additionalProperties: { properties: { $ref: "#/components/schemas/Branch" } } },
+    { type: "object", additionalProperties: { properties: { $ref: "#/components/schemas/Branch" } } }, { a: text }, { a: { type: "number" } }],
   ["a body of any type becomes an object", 1, { properties: { a: text } }, { type: "object", properties: { a: text } }],
   ["a body that may be a list becomes an object", 1, { type: ["object", "array"], properties: { a: text } }, { type: "object", properties: { a: text } }],
   ["a body of any type gets its type from a part", 1, { properties: { a: text } }, { properties: { a: text }, allOf: [{ type: "object" }] }],
@@ -976,6 +987,12 @@ for (const [name, status, before, after, branchBefore = {}, branchAfter = {}] of
     assert.equal(r.status, status, r.stdout + r.stderr);
   });
 }
+
+test("a body that also accepts null is red, and the message says that it can be harmless", () => {
+  const r = checkMutated((d, op) => { jsonBody(op("createInvoice")).schema = { allOf: [jsonBody(op("createInvoice")).schema], type: ["object", "null"] }; });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout + r.stderr, /createInvoice.*It can be harmless: review it/);
+});
 
 /** Removes a property name from every schema, at any depth. */
 function dropEverywhere(node, name) {
