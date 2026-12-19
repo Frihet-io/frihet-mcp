@@ -174,6 +174,11 @@ describe("OpenAI v6 authoritative net payable & withholding truth (#4541, #321)"
     const surcharge = breakdown({ equivalenceSurchargeRate: 5.2, surchargeAmount: 9 });
     assert.deepEqual([surcharge.netTotal, surcharge.surchargeRate, surcharge.surchargeAmount], [null, 5.2, 9]);
     const unratedSurcharge = breakdown({ surchargeAmount: 9, tax: 5 });
+    // A stored withholding amount without a rate shows no rate; the indirect rate is the one of the lines
+    const unratedWithholding = breakdown({ irpfAmount: 15, tax: 5 });
+    assert.deepEqual([unratedWithholding.withholdingStatus, unratedWithholding.irpfRate, unratedWithholding.irpfAmount], ["applied", null, 15]);
+    const lineRate = computeAuthoritativeDocumentBreakdown({ items: [{ quantity: 1, unitPrice: 100, taxRate: 10 }], taxRate: 21, tax: 5 }, { isPartialProjection: false });
+    assert.deepEqual([lineRate.netTotal, lineRate.indirectTaxRate, lineRate.indirectTaxAmount], [null, 10, 10]);
     assert.deepEqual([unratedSurcharge.netTotal, unratedSurcharge.surchargeRate, unratedSurcharge.surchargeAmount], [null, null, 9]);
     assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15, taxAmount: 21, subtotal: 100 }), 106);
     assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15.01 }), 106);
