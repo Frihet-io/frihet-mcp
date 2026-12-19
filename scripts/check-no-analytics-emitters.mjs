@@ -44,7 +44,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "d012af777ee85bbd70d037c9983e8ebb97eda82aeed3698f100bef88649c5f00", // merge of main (#412 sync): stored-records.test added. Earlier: merge of main (#387 sync): union of test files. Earlier: merge of main (#397 sync): union of test files. Earlier: merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
+  "package.json": "9a0928db39ba7e2895d5751192f1a1330699a39c2ba5c865d8fb5abba494820b", // tool-answers.test added. Earlier: merge of main (#412 sync): stored-records.test added. Earlier: merge of main (#387 sync): union of test files. Earlier: merge of main (#397 sync): union of test files. Earlier: merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({

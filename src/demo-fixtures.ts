@@ -13,6 +13,7 @@
  * agent evaluating the demo sees exactly the response shape it would get live.
  */
 
+import { FrihetApiError } from "./client.js";
 import type { PaginatedResponse } from "./types.js";
 
 /* ------------------------------------------------------------------ */
@@ -387,14 +388,14 @@ export const demoTransactions: Record<string, unknown>[] = [
 /*  Lookups + write simulation helpers                                */
 /* ------------------------------------------------------------------ */
 
-/** Find a fixture by id, or synthesize a minimal stamped object with that id. */
-export function findOrStub(
-  collection: Record<string, unknown>[],
+/** The example record with that id. Any other id gets the 404 of the API: the demo saves nothing, so it has no more. */
+export function demoRecord(
+  collection: readonly Record<string, unknown>[],
   id: string,
 ): Record<string, unknown> & DemoStamp {
   const found = collection.find((item) => item.id === id);
-  if (found) return { ...found, ...READ_STAMP };
-  return { id, ...READ_STAMP };
+  if (!found) throw new FrihetApiError(404, "NOT_FOUND", "This record is not in the demo data");
+  return { ...found, ...READ_STAMP };
 }
 
 let demoIdCounter = 0;

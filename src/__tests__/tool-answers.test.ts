@@ -1,0 +1,153 @@
+/**
+ * Every tool, called through the official client, which checks each answer against the output schema that the tool
+ * published and throws the whole answer away when it does not match.
+ *
+ * Two answers got lost that way: the ones of the demo mode for records it has only in part, and the errors that carry data.
+ */
+import { after, before, describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod/v4";
+import { FrihetClient } from "../client.js";
+import type { IFrihetClient } from "../client-interface.js";
+import { DemoFrihetClient } from "../demo-client.js";
+import * as fixtures from "../demo-fixtures.js";
+import { initLangfuse } from "../observability.js";
+import { localMcpSurfaceComposition, registerMcpSurface } from "../server-composition.js";
+
+type Row = Record<string, unknown>;
+type JsonSchema = { type?: string; enum?: unknown[]; const?: unknown; anyOf?: JsonSchema[]; items?: JsonSchema; properties?: Record<string, JsonSchema>; required?: string[]; minimum?: number };
+
+const PROFILES = [
+  ["general", localMcpSurfaceComposition(false, true)], ["claude", localMcpSurfaceComposition(false, true, true)],
+  ["openai", localMcpSurfaceComposition(true, false)], ["google", localMcpSurfaceComposition(false, false, false, true)],
+  ["muse", localMcpSurfaceComposition(false, false, false, false, true)],
+] as const;
+
+/** The kinds of record that the demo has, and an id of each. */
+const IDS: Array<[RegExp, string]> = [[/client/i, "demo_cli_001"], [/invoice|document/i, "demo_inv_001"], [/expense/i, "demo_exp_001"],
+  [/product/i, "demo_prd_001"], [/vendor/i, "demo_ven_001"], [/purchase/i, "demo_po_001"], [/quote/i, "demo_quo_001"],
+  [/transaction/i, "demo_txn_001"], [/account/i, "demo_bank_001"]];
+
+/** The required arguments of a tool, with values of the kind that each one asks for. */
+function exampleArguments(tool: string, schema: JsonSchema): Row {
+  const value = (key: string, s: JsonSchema): unknown => {
+    if (s.enum) return s.enum[0];
+    if (s.const !== undefined) return s.const;
+    if (s.anyOf) return value(key, s.anyOf[0]!);
+    if (s.type === "number" || s.type === "integer") return Math.max(1, s.minimum ?? 1);
+    if (s.type === "boolean") return true;
+    if (s.type === "array") return [value(key, s.items ?? { type: "string" })];
+    if (s.type === "object") return object(s);
+    if (/countryCode/i.test(key)) return "ES";
+    if (/url/i.test(key)) return "https://example.com/hook";
+    if (/email/i.test(key)) return "a@example.com";
+    if (/month|period/i.test(key)) return "2026-07";
+    if (/date|^from$|^to$|check(?:In|Out)|At$|start|end/i.test(key)) return "2026-07-03";
+    return IDS.find(([kind]) => kind.test(key === "id" ? tool : key))?.[1] ?? "demo_other_001";
+  };
+  const object = (s: JsonSchema): Row => Object.fromEntries((s.required ?? []).map((key) => [key, value(key, s.properties![key]!)]));
+  return { ...object(schema), ...(schema.properties?.confirm ? { confirm: true } : {}), ...(tool === "update_deposit" ? { amount: 5 } : {}) };
+}
+
+let api: Server, baseUrl: string;
+before(async () => {
+  initLangfuse({});
+  api = createServer((req, res) => {
+    req.resume();
+    res.writeHead(404, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error: "Record not found" }));
+  });
+  await new Promise<void>((resolve) => api.listen(0, "127.0.0.1", resolve));
+  baseUrl = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+});
+after(() => new Promise<void>((resolve) => api.close(() => resolve())));
+
+test("the data of an error is kept when the client accepts it, and only then", async () => {
+  const mcp = new McpServer({ name: "probe", version: "1.0.0" }), client = new Client({ name: "probe-test", version: "1.0.0" });
+  registerMcpSurface(mcp, new DemoFrihetClient(), localMcpSurfaceComposition(false, true));
+  const code = z.string().optional(), detail = z.string().optional();
+  const probes: Array<[string, z.ZodTypeAny | undefined, Row, boolean]> = [
+    ["probe_fits", z.object({ code, detail }), { detail: "b", code: "a" }, true], // the order of the keys does not matter
+    ["probe_closed", z.object({ code }), { code: "a", extra: 1 }, false],
+    ["probe_nested", z.object({ row: z.object({ code }) }), { row: { code: "a", extra: 1 } }, false],
+    ["probe_open", z.object({ code }).passthrough(), { code: "a", extra: 1 }, true],
+    ["probe_wrong", z.object({ code }), { code: 1 }, false],
+    ["probe_free", undefined, { anything: 1 }, true],
+  ];
+  for (const [name, outputSchema, data] of probes) {
+    mcp.registerTool(name, { description: name, inputSchema: {}, ...(outputSchema ? { outputSchema } : {}) } as Parameters<typeof mcp.registerTool>[1],
+      (async () => ({ isError: true, content: [{ type: "text", text: `why ${name}` }], structuredContent: data })) as never);
+  }
+  const [ct, st] = InMemoryTransport.createLinkedPair();
+  await Promise.all([client.connect(ct), mcp.connect(st)]);
+  try {
+    await client.listTools();
+    for (const [name, , data, kept] of probes) {
+      const result = await client.callTool({ name, arguments: {} });
+      assert.deepEqual([result.isError, (result.content as Array<{ text: string }>)[0]!.text, result.structuredContent], [true, `why ${name}`, kept ? data : undefined], name);
+    }
+  } finally { await Promise.allSettled([client.close(), mcp.close()]); }
+});
+
+for (const [profile, composition] of PROFILES) {
+  describe(`Every tool through the official client: ${profile}`, () => {
+    const withClient = async (backend: IFrihetClient, run: (client: Client, tools: Awaited<ReturnType<Client["listTools"]>>["tools"]) => Promise<void>) => {
+      const mcp = new McpServer({ name: "answers", version: "1.0.0" }), client = new Client({ name: "answers-test", version: "1.0.0" });
+      registerMcpSurface(mcp, backend, composition);
+      const [ct, st] = InMemoryTransport.createLinkedPair();
+      await Promise.all([client.connect(ct), mcp.connect(st)]);
+      try { await run(client, (await client.listTools()).tools); } finally { await Promise.allSettled([client.close(), mcp.close()]); }
+    };
+
+    test("demo mode: the answer fits the output schema, or says that the record is not there", async () => {
+      await withClient(new DemoFrihetClient(), async (client, tools) => {
+        const missing: string[] = [];
+        for (const tool of tools) {
+          const args = exampleArguments(tool.name, tool.inputSchema as JsonSchema);
+          const result = await client.callTool({ name: tool.name, arguments: args });
+          const text = JSON.stringify(result.content);
+          assert.doesNotMatch(text, /-32602/, `${tool.name} ${JSON.stringify(args)}`);
+          if (result.isError && /not.found/i.test(text)) missing.push(tool.name);
+        }
+        // The demo has no deposits, reservations, sales, channels, time entries, kitchen tickets or recurring invoices.
+        const expected = ["get_deposit", "get_kitchen_ticket", "get_recurring_invoice", "get_reservation", "get_sale", "get_time_entry", "refund_sale", "sync_channel", "update_deposit", "update_time_entry"];
+        assert.deepEqual(missing.sort(), expected.filter((name) => tools.some((tool) => tool.name === name)));
+      });
+    });
+
+    test("demo mode: an edit keeps the rest of the example record, and an unknown record is not invented", async () => {
+      await withClient(new DemoFrihetClient(), async (client, tools) => {
+        const names = tools.map((tool) => tool.name);
+        for (const name of ["get_client", "get_invoice", "get_expense"].filter((tool) => names.includes(tool))) {
+          const unknown = await client.callTool({ name, arguments: { id: "demo_unknown" } });
+          assert.equal(unknown.isError, true, name);
+          assert.match(JSON.stringify(unknown.content), /not.found/i, name);
+        }
+        if (!names.includes("update_client")) return;
+        const result = await client.callTool({ name: "update_client", arguments: { id: "demo_cli_001", phone: "600000000", ...(profile === "openai" ? { confirm: true } : {}) } });
+        const edited = result.structuredContent as Row;
+        assert.deepEqual([edited.name, edited.phone], [fixtures.demoClients.find((row) => row.id === "demo_cli_001")!.name, "600000000"]);
+        if (profile !== "openai") assert.match(edited._demoNotice as string, /not persisted/);
+      });
+    });
+
+    test("when the API answers 404, the text of the error reaches the agent", async () => {
+      await withClient(new FrihetClient("fri_test_key", baseUrl), async (client, tools) => {
+        let errors = 0;
+        for (const tool of tools) {
+          const result = await client.callTool({ name: tool.name, arguments: exampleArguments(tool.name, tool.inputSchema as JsonSchema) });
+          if (result.isError !== true) continue;
+          errors++;
+          assert.match((result.content as Array<{ text: string }>)[0]!.text, /\S{3}/, tool.name);
+        }
+        assert.ok(errors > tools.length / 2, `${errors} of ${tools.length}`);
+      });
+    });
+  });
+}

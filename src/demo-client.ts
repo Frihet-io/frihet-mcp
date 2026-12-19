@@ -10,6 +10,7 @@
  * Response contract (see SPEC-mcp-demo-mode.md option B/C):
  *   - reads/lists → MCP fixture data stamped `_demo:true` (READ notice).
  *   - lists without fixtures → EMPTY PaginatedResponse, still stamped.
+ *   - one record that the demo does not have → the 404 of the API.
  *   - writes → plausible fixture-shaped object with a `demo_`-prefixed id
  *     (WRITE notice "…Simulated — not persisted.").
  *   - fiscal / e-invoice / email / payroll → SIMULATED labeled response, NEVER
@@ -41,7 +42,7 @@ import {
   DEMO_NOW,
   demoPage,
   demoEmptyPage,
-  findOrStub,
+  demoRecord,
   demoId,
   simulateWrite,
   simulateAction,
@@ -136,7 +137,7 @@ export class DemoFrihetClient implements IFrihetClient {
     return { ...page, total: filtered.length };
   }
   async getInvoice(id: string): Promise<Rec> {
-    return findOrStub(demoInvoices, id);
+    return demoRecord(demoInvoices, id);
   }
   async createInvoice(input: Rec): Promise<Rec> {
     const { provisionalDraft: _requestFlag, ...data } = input; // request-only flag, never part of the record
@@ -175,13 +176,13 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoPage(filtered, params, ["date", "id"]);
   }
   async getExpense(id: string): Promise<Rec> {
-    return findOrStub(demoExpenses, id);
+    return demoRecord(demoExpenses, id);
   }
   async createExpense(data: Rec): Promise<Rec> {
     return simulateWrite("demo_exp", data, { taxDeductible: data.taxDeductible ?? true });
   }
   async updateExpense(id: string, data: Rec): Promise<Rec> {
-    return simulateAction(id, { ...data });
+    return simulateAction(id, { ...demoRecord(demoExpenses, id), ...data });
   }
   async deleteExpense(_id: string): Promise<void> {
     return;
@@ -192,13 +193,13 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoPage(demoClients, params);
   }
   async getClient(id: string): Promise<Rec> {
-    return findOrStub(demoClients, id);
+    return demoRecord(demoClients, id);
   }
   async createClient(data: Rec): Promise<Rec> {
     return simulateWrite("demo_cli", data);
   }
   async updateClient(id: string, data: Rec): Promise<Rec> {
-    return simulateAction(id, { ...data });
+    return simulateAction(id, { ...demoRecord(demoClients, id), ...data });
   }
   async deleteClient(_id: string): Promise<void> {
     return;
@@ -209,13 +210,13 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoPage(demoProducts, params);
   }
   async getProduct(id: string): Promise<Rec> {
-    return findOrStub(demoProducts, id);
+    return demoRecord(demoProducts, id);
   }
   async createProduct(data: Rec): Promise<Rec> {
     return simulateWrite("demo_prd", data);
   }
   async updateProduct(id: string, data: Rec): Promise<Rec> {
-    return simulateAction(id, { ...data });
+    return simulateAction(id, { ...demoRecord(demoProducts, id), ...data });
   }
   async deleteProduct(_id: string): Promise<void> {
     return;
@@ -237,7 +238,7 @@ export class DemoFrihetClient implements IFrihetClient {
     return { ...page, total: filtered.length };
   }
   async getQuote(id: string): Promise<Rec> {
-    return findOrStub(demoQuotes, id);
+    return demoRecord(demoQuotes, id);
   }
   async createQuote(data: Rec): Promise<Rec> {
     return simulateWrite("demo_quo", data, { status: data.status ?? "draft" });
@@ -254,13 +255,13 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoPage(demoVendors, params);
   }
   async getVendor(id: string): Promise<Rec> {
-    return findOrStub(demoVendors, id);
+    return demoRecord(demoVendors, id);
   }
   async createVendor(data: Rec): Promise<Rec> {
     return simulateWrite("demo_ven", data);
   }
   async updateVendor(id: string, data: Rec): Promise<Rec> {
-    return simulateAction(id, { ...data });
+    return simulateAction(id, { ...demoRecord(demoVendors, id), ...data });
   }
   async deleteVendor(_id: string): Promise<void> {
     return;
@@ -277,7 +278,7 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoPage(filtered, params);
   }
   async getPurchaseOrder(id: string): Promise<Rec> {
-    return findOrStub(demoPurchaseOrders, id);
+    return demoRecord(demoPurchaseOrders, id);
   }
 
   // ---------------------------------------------------------------- Invoice actions
@@ -349,10 +350,10 @@ export class DemoFrihetClient implements IFrihetClient {
     //  - fullCredit is hardcoded `true` in the live body: `false` never
     //    reaches a 201, it is refused with 400 PARTIAL_CREDIT_NOT_IMPLEMENTED.
     //    Echoing the input would contradict this tool's own description.
-    // Documented divergence: demo mode never throws (the seam's contract), so
+    // Documented divergence: in demo mode this tool accepts any invoice and
     // `fullCredit: false` returns the same simulated draft instead of the live
     // 400. Pinned in src/__tests__/demo-mode.test.ts.
-    const original = findOrStub(demoInvoices, invoiceId);
+    const original = demoInvoices.find((row) => row.id === invoiceId) ?? {};
     const originalNumber = typeof original.documentNumber === "string" ? original.documentNumber : "DEMO-001";
     return {
       success: true,
@@ -494,13 +495,13 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoEmptyPage(params);
   }
   async getDeposit(id: string): Promise<Rec> {
-    return { id, ...READ_STAMP };
+    return demoRecord([], id);
   }
   async createDeposit(data: Rec): Promise<Rec> {
     return simulateWrite("demo_dep", data, { status: data.status ?? "held" });
   }
-  async updateDeposit(id: string, data: Rec): Promise<Rec> {
-    return simulateAction(id, { ...data });
+  async updateDeposit(id: string, _data: Rec): Promise<Rec> {
+    return demoRecord([], id);
   }
   async deleteDeposit(_id: string): Promise<void> {
     return;
@@ -673,7 +674,7 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoEmptyPage(params);
   }
   async getReservation(id: string): Promise<Rec> {
-    return { id, ...READ_STAMP };
+    return demoRecord([], id);
   }
   async createReservation(data: Rec): Promise<Rec> {
     return simulateWrite("demo_res", data, { status: data.status ?? "confirmed" });
@@ -681,8 +682,8 @@ export class DemoFrihetClient implements IFrihetClient {
   async listProperties(params?: { limit?: number; offset?: number }): Promise<PaginatedResponse<Rec>> {
     return demoEmptyPage(params);
   }
-  async syncChannel(channelId: string, direction: "pull" | "push" | "both"): Promise<Rec> {
-    return simulateAction(channelId, { direction, synced: 0 });
+  async syncChannel(channelId: string, _direction: "pull" | "push" | "both"): Promise<Rec> {
+    return demoRecord([], channelId);
   }
 
   // ---------------------------------------------------------------- POS
@@ -690,13 +691,13 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoEmptyPage(params);
   }
   async getSale(id: string): Promise<Rec> {
-    return { id, ...READ_STAMP };
+    return demoRecord([], id);
   }
   async listSales(params?: { limit?: number; offset?: number }): Promise<PaginatedResponse<Rec>> {
     return demoEmptyPage(params);
   }
-  async refundSale(id: string, data?: { amountCents?: number; reason?: string }): Promise<Rec> {
-    return simulateAction(id, { status: "refunded", refundedAmountCents: data?.amountCents ?? 0 });
+  async refundSale(id: string, _data?: { amountCents?: number; reason?: string }): Promise<Rec> {
+    return demoRecord([], id);
   }
 
   // ---------------------------------------------------------------- Kitchen
@@ -704,7 +705,7 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoEmptyPage(params);
   }
   async getKitchenTicket(id: string): Promise<Rec> {
-    return { id, ...READ_STAMP };
+    return demoRecord([], id);
   }
   async updateKitchenTicket(id: string, data: Rec): Promise<Rec> {
     return simulateAction(id, { ...data });
@@ -721,7 +722,7 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoPage(demoBankAccounts, params);
   }
   async getBankAccount(id: string): Promise<Rec> {
-    return findOrStub(demoBankAccounts, id);
+    return demoRecord(demoBankAccounts, id);
   }
   async listTransactions(params?: Parameters<IFrihetClient["listTransactions"]>[0]): Promise<PaginatedResponse<Rec>> {
     const filtered = demoTransactions.filter((row) =>
@@ -737,10 +738,10 @@ export class DemoFrihetClient implements IFrihetClient {
     return { transactionId, limit: params?.limit ?? 5, suggestions: [], ...READ_STAMP };
   }
   async categorizeTransaction(id: string, data: { category: string; notes?: string }): Promise<Rec> {
-    return simulateAction(id, { category: data.category, ...(data.notes ? { notes: data.notes } : {}) });
+    return simulateAction(id, { ...demoRecord(demoTransactions, id), category: data.category, ...(data.notes ? { notes: data.notes } : {}) });
   }
   async matchTransactionToDocument(transactionId: string, data: { documentId: string; documentType: "invoice" | "expense"; notes?: string }): Promise<Rec> {
-    return simulateAction(transactionId, { matchedDocId: data.documentId, documentType: data.documentType });
+    return simulateAction(transactionId, { ...demoRecord(demoTransactions, transactionId), matchedDocId: data.documentId, documentType: data.documentType });
   }
 
   // ---------------------------------------------------------------- Fiscal (simulated / read summaries)
@@ -752,7 +753,7 @@ export class DemoFrihetClient implements IFrihetClient {
     return { invoiceId, status: "accepted", accepted: true, submittedAt: DEMO_NOW, ...FISCAL_STAMP };
   }
   async resubmitVerifactu(invoiceId: string): Promise<Rec> {
-    return { invoiceId, status: "queued", ...FISCAL_STAMP };
+    return { invoiceId, status: "pending", ...FISCAL_STAMP };
   }
   async getTicketbaiStatus(invoiceId: string): Promise<Rec> {
     return { invoiceId, status: "success", province: "bizkaia", ...FISCAL_STAMP };
@@ -763,13 +764,13 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoEmptyPage(params);
   }
   async getTimeEntry(id: string): Promise<Rec> {
-    return { id, ...READ_STAMP };
+    return demoRecord([], id);
   }
   async createTimeEntry(data: Rec): Promise<Rec> {
     return simulateWrite("demo_time", data);
   }
-  async updateTimeEntry(id: string, data: Rec): Promise<Rec> {
-    return simulateAction(id, { ...data });
+  async updateTimeEntry(id: string, _data: Rec): Promise<Rec> {
+    return demoRecord([], id);
   }
   async deleteTimeEntry(_id: string): Promise<void> {
     return;
@@ -783,7 +784,7 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoEmptyPage(params);
   }
   async getRecurringInvoice(id: string): Promise<Rec> {
-    return { id, ...READ_STAMP };
+    return demoRecord([], id);
   }
   async createRecurringInvoice(data: Rec): Promise<Rec> {
     return simulateWrite("demo_rec", data, { status: "active" });
@@ -871,7 +872,8 @@ export class DemoFrihetClient implements IFrihetClient {
 
   // ---------------------------------------------------------------- Gestoria
   async sendGestoriaMessage(data: { workspaceId: string; parentType: "documentRequest" | "filingItem" | "obligation"; parentId: string; body: string }): Promise<Rec> {
-    return simulateWrite("demo_gmsg", { parentType: data.parentType, parentId: data.parentId, body: data.body });
+    const { id: messageId, ...message } = simulateWrite("demo_gmsg", { parentType: data.parentType, parentId: data.parentId, body: data.body });
+    return { messageId, ...message };
   }
   async listGestoriaMessages(_params: { workspaceId: string; parentType: "documentRequest" | "filingItem" | "obligation"; parentId: string; limit?: number; before?: string }): Promise<{ messages: Array<Rec>; hasMore: boolean }> {
     return { messages: [], hasMore: false, ...READ_STAMP };

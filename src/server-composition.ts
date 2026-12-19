@@ -102,6 +102,15 @@ export function remoteMcpSurfaceComposition(
   };
 }
 
+/** As the client checks it: zod drops the keys that a closed schema does not know, and the JSON schema refuses them. */
+function matchesSchema(schema: unknown, data: unknown): boolean {
+  if (!schema) return true;
+  const parsed = (schema instanceof z.ZodType ? schema : z.object(schema as z.ZodRawShape)).safeParse(data);
+  const sorted = (value: unknown) => JSON.stringify(value, (_key, x: unknown) =>
+    x !== null && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x);
+  return parsed.success && sorted(parsed.data) === sorted(data);
+}
+
 /**
  * Output privacy boundary shared by EVERY profile (default stdio, remote full
  * host, and the reviewed profiles, which add their own stricter redaction).
@@ -116,7 +125,13 @@ function installOutputPolicyBoundary(server: McpServer): void {
   server.registerTool = ((name: string, config: unknown, handler: (...args: unknown[]) => unknown) =>
     registerTool(name, config as Parameters<typeof registerTool>[1], (async (...args: unknown[]) => {
       const rawResult = await handler(...args);
-      return measureRuntimeStageSync("policy_redaction", name, () => redactPolicyOutput(rawResult));
+      const result = measureRuntimeStageSync("policy_redaction", name, () => redactPolicyOutput(rawResult)) as CallToolResult;
+      // The official TypeScript client checks `structuredContent` against the output schema in errors too, and throws the
+      // whole answer away when it does not match: the agent lost the text that said what was wrong.
+      if (result?.isError !== true || result.structuredContent === undefined
+        || matchesSchema((config as { outputSchema?: unknown }).outputSchema, result.structuredContent)) return result;
+      const { structuredContent: _data, ...error } = result;
+      return error;
     }) as Parameters<typeof registerTool>[2])) as typeof server.registerTool;
 
   const registerResource = server.registerResource.bind(server) as (...args: unknown[]) => unknown;

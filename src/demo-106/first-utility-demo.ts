@@ -23,7 +23,7 @@ import {
   demoPage,
   demoQuotes,
   demoTransactions,
-  findOrStub,
+  demoRecord,
 } from "../demo-fixtures.js";
 import type { IFrihetClient } from "../client-interface.js";
 import type { UpstreamInvoicePaymentLinkResponse } from "../invoice-payment-link.js";
@@ -391,7 +391,7 @@ export class Sandbox106DemoFrihetClient extends DemoFrihetClient {
   }
 
   override async getRecurringInvoice(id: string): Promise<Rec> {
-    return findOrStub([...sandbox106RecurringInvoices], id);
+    return demoRecord(sandbox106RecurringInvoices, id);
   }
 
   override async listTimeEntries(
@@ -409,7 +409,7 @@ export class Sandbox106DemoFrihetClient extends DemoFrihetClient {
   }
 
   override async getTimeEntry(id: string): Promise<Rec> {
-    return findOrStub([...sandbox106TimeEntries], id);
+    return demoRecord(sandbox106TimeEntries, id);
   }
 
   override async getTimeSummary(
