@@ -742,6 +742,10 @@ describe("A search that the API did not finish says that it is partial, in its t
 
   // This list reads 500 records, keeps the active ones, and gives a cursor to go on. Its total is right.
   test("list_products by `isActive` says to continue from the cursor, not that the total is wrong", async (t) => {
+    // Both languages pinned whole: an added, removed or changed sentence fails
+    const EN = "PARTIAL RESULT: this call read only the first 500 records from its position, so more results can exist even if this page is short or empty. To go on, repeat the call with 'after' set to nextCursor.";
+    const ES = "RESULTADO PARCIAL: esta llamada solo leyó los primeros 500 registros desde su posición, así que puede haber más resultados aunque esta página sea corta o esté vacía. Para seguir, repite la llamada con 'after' igual a nextCursor.";
+    let bilingual = 0;
     const nextCursor = Buffer.from('{"__id":"prd_500"}').toString("base64url");
     const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify({ data: [], total: 3, limit: 5, offset: 0, nextCursor, truncated: true })));
     for (const [profile, composition] of PROFILES) {
@@ -749,9 +753,18 @@ describe("A search that the API did not finish says that it is partial, in its t
       await client.listTools();
       const result = await client.callTool({ name: "list_products", arguments: { isActive: true, limit: 5 } }) as Row;
       assert.deepEqual(result.structuredContent, { data: [], total: 3, limit: 5, offset: 0, nextCursor }, profile);
-      assert.match(textOf(result), /^PARTIAL RESULT.*500 records.*nextCursor/, profile);
+      const text = textOf(result);
+      assert.ok(text.startsWith(EN), profile);
+      const after = text.slice(EN.length);
+      if (after.startsWith(" / ")) {
+        bilingual++;
+        assert.ok(after.startsWith(` / ${ES}\n`), profile);
+      } else {
+        assert.match(after, /^(\n| Frihet returned)/, profile);
+      }
       assert.doesNotMatch(textOf(result), /total can be/, profile);
     }
+    assert.ok(bilingual > 0);
   });
 
   // "CanariasBlue" finds nothing, so the two directories look for "Canarias Blue" too. A partial first search does not stop that.
@@ -837,10 +850,14 @@ describe("A search that the API did not finish says that it is partial, in its t
       // The text of the tool itself, which the profile replaces, says it too.
       const tools = new Map<string, (args: Row) => Promise<Row>>();
       registerOpenAI103CandidateTools({ registerTool: (name: string, _config: unknown, handler: (args: Row) => Promise<Row>) => tools.set(name, handler) } as unknown as McpServer, backend);
-      assert.match(textOf(await tools.get("search_clients")!({ query: "Acme" })), /^PARTIAL RESULT.*RESULTADO PARCIAL/);
+      // Both languages pinned whole
+      const EN = "PARTIAL RESULT: only the first 500 invoices were searched for the recent invoices of these clients, so recentInvoices can be incomplete or empty. Do not conclude that a client has no invoices. The field coverage is about the clients, not about their invoices.";
+      const ES = "RESULTADO PARCIAL: las facturas recientes de estos clientes solo se buscaron en las primeras 500 facturas, así que recentInvoices puede estar incompleto o vacío. No concluyas que un cliente no tiene facturas. El campo coverage se refiere a los clientes, no a sus facturas.";
+      assert.ok(textOf(await tools.get("search_clients")!({ query: "Acme" })).startsWith(`${EN} / ${ES}\n`));
       truncated = false;
       const whole = await read();
-      assert.match(partial, /^PARTIAL RESULT: only the first 500 invoices were searched/);
+      assert.ok(partial.startsWith(EN));
+      assert.match(partial.slice(EN.length), /^(\n| Frihet returned)/);
       assert.ok(partial.endsWith(whole));
       assert.doesNotMatch(whole, /PARTIAL|500/);
     });
