@@ -1270,17 +1270,22 @@ for (const [label, onClaude] of SURFACES) describe(`${label}: the search_tools p
         "show me the cancelled invoices", "crea una factura con IVA excluido",
       ]) {
         const names = (await search(client, { query })).tools.map((t) => t.name);
-        assert.ok(names.findIndex((n, i) => i > 2 && isRemoving(n)) >= Math.min(10, names.filter((n) => !isRemoving(n)).length), `"${query}": ${names.slice(0, 11).join(", ")}`);
+        assert.ok(names.findIndex((n, i) => i > 2 && isRemoving(n)) >= (onClaude ? Math.min(10, names.filter((n) => !isRemoving(n)).length) : 10), `"${query}": ${names.slice(0, 11).join(", ")}`);
       }
     } finally { await close(); }
   });
 
-  test("a removal asked for in words main does not read is #4, not last; not with a negator, for a kept object or for a name that only looks like one", async () => {
+  test("a removal asked for in words main does not read is #4 on the general page only; not with a negator, for a kept object or for a name that only looks like one", async () => {
     const { client, close } = await open(onClaude);
     const has = await catalog(client);
     try {
       const asked = [["supprime la facture", "delete_invoice"], ["elimina la fattura", "delete_invoice"], ["exclua a fatura", "delete_invoice"], ["cancella la fattura", "delete_invoice"], ["supprime le devis", "delete_quote"], ["supprime la facture n°12", "delete_invoice"]] as const;
-      for (const [query, tool] of asked) if (has.has(tool)) assert.equal(await place(client, query, tool), 4, query);
+      for (const [query, tool] of asked) if (has.has(tool)) assert[onClaude ? "notEqual" : "equal"](await place(client, query, tool), 4, query);
+      // These say that the removal was or would be wrong, and the parser reads a removal: on Claude its tool does not go up.
+      if (onClaude) for (const [query, tool] of [
+        ["supprimer la facture était une erreur il faut la recréer", "delete_invoice"], ["supprimer la facture est interdit", "delete_invoice"],
+        ["supprimé le devis par erreur hier tu peux le refaire", "delete_quote"], ["exclua o produto da fatura", "delete_product"],
+      ] as const) { const at = await place(client, query, tool); assert.ok(at === 0 || at >= 10, `"${query}": ${tool} at #${at}`); }
       for (const [query, tool] of [
         ["envoie la facture de Delete Studio", "delete_invoice"], ["cria um orçamento para Void & Co", "delete_quote"],
         ["le devis ne doit pas être supprimé", "delete_quote"], ["elimina a despesa mas não a fatura", "delete_invoice"],
@@ -1301,8 +1306,8 @@ for (const [label, onClaude] of SURFACES) describe(`${label}: the search_tools p
       const wrong: string[] = [];
       let before = 0, after = 0;
       for (const e of fixture.entries) {
-        const names = (page: boolean) => searchIndex(index, parseQuery(e.query), undefined, page).hits.map((h) => h.item.name);
-        const ranked = names(false), page = names(true);
+        const names = (page: false | "lower" | "general") => searchIndex(index, parseQuery(e.query), undefined, page).hits.map((h) => h.item.name);
+        const ranked = names(false), page = names(onClaude ? "lower" : "general");
         if ([...page].sort().join() !== [...ranked].sort().join()) wrong.push(`left: ${e.query}`);
         if (page.slice(0, 3).join() !== ranked.slice(0, 3).join()) wrong.push(`top 3: ${e.query}`);
         if (page.filter((n) => !isRemoving(n)).join() !== ranked.filter((n) => !isRemoving(n)).join()) wrong.push(`order: ${e.query}`);

@@ -28,8 +28,8 @@
  *  (l) a restricted tool (indexTool: removing or privilege) the entry does not ask for (`wanted`) enters the top 3 or
  *      rises within it compared with main (#394 review round 3), on any fixture, probes included;
  *  (k) N3: in a query that asks no removal (and is not a bare noun phrase, see tool-discovery.ts), a removing tool
- *      whose score beats the third other match (so the score order had it in the top 3) is not within the top 5;
- *      only the first two such tools must be, they fill #4 and #5.
+ *      whose score beats the third other match (so the score order had it in the top 3) is not within the first 11:
+ *      the order of the page can put it behind ten others. Only the first two such tools must be.
  * The rules are defined (and documented) in the script; the synthetic cases below pin that each one fires.
  */
 

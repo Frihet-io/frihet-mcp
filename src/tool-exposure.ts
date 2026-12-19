@@ -815,7 +815,7 @@ function registerMetaTools(
         });
       }
 
-      const outcome = searchIndex(entries, parsed, groupFilter, true);
+      const outcome = searchIndex(entries, parsed, groupFilter, generalProfile ? "general" : "lower");
       const page = outcome.hits.slice(0, limit).map(({ item, score }) => {
         const e = item.tool;
         return {

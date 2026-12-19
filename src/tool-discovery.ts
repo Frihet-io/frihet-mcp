@@ -417,7 +417,7 @@ const NOT_A_PERSON = /^(?:the|a|an|this|that|these|those|it|them|me|us|him|her|m
 /**
  * Where a removed thing goes, or how it ends, in words `fold` leaves without accents (#385). "Cancelled" and "void" count
  * only after a connector ("mark it AS cancelled"): "the cancelled invoices" does not match, "invoices marked as cancelled"
- * does, and so does "a cancelled invoice" ("a" is also the Spanish connector). Only the general page reads it, to leave
+ * does, and so does "a cancelled invoice" ("a" is also the Spanish connector). Only the order of the page reads it, to leave
  * the removing tools where they are: a false match costs that and nothing else. The list is not complete, and has no
  * German: the only German verbs that the parser knows ask for a removal.
  */
@@ -1773,8 +1773,12 @@ export function searchIndex<T extends DiscoverableTool>(
   index: readonly IndexedTool<T>[],
   query: ParsedQuery,
   group?: string,
-  /** The order of the search_tools page (#385). Off for main's order, the bound of the ENVELOPE. */
-  pageOrder = false,
+  /**
+   * The order of the search_tools page (#385). "lower" (Claude): removing tools nobody asked for go down. "general": also,
+   * the tool of a removal that this parser reads and main does not goes up to #4. A removal it misreads goes up too
+   * ("supprimer la facture est interdit"), so Claude does not have that half. false: main's order, the bound of the ENVELOPE.
+   */
+  page: false | "lower" | "general" = false,
 ): SearchOutcome<T> {
   const scope = index.filter((it) => !group || it.tool.group === group);
   // The query without the intent layer (`scored`) ranks exactly as on main: that order bounds the removing tools (ENVELOPE).
@@ -1909,7 +1913,7 @@ export function searchIndex<T extends DiscoverableTool>(
     kept = [...kept.slice(0, at), ...fill, ...kept.slice(at)];
   };
   // No removal asked (#385 S1), or a correction ("anular o corregir una factura", #331 UP-04): the held tools found in the
-  // top 3 move right behind the third other match, so they are #4 and #5 (N3); those below keep their position. A query
+  // top 3 move right behind the third other match, so they are #4 and #5 here (N3; the order of the page can put them lower); those below keep their position. A query
   // that is ONLY a noun phrase (bareNoun: "facture", "gamla offerter") lists them after every other match (#385 F7).
   // Without intent: main's own order, which only set apart a correction and a possessor's tools.
   if (!intent && !query.diagnostic) {
@@ -1991,11 +1995,11 @@ export function searchIndex<T extends DiscoverableTool>(
     const main = (item: IndexedTool<T>) => { const at = base.indexOf(item.name); return at < 0 ? Infinity : at; };
     if (kept.some((e, i) => restricted(e.item) && ((i < 3 && (removing(e.item) || main(e.item) > i)) || (requested(e.item) && main(e.item) < 3)))) {
       // The requested tool first, the others behind it, each at main's rank or lower.
-      // Page order (#385): "supprime la facture" had delete_invoice at #50, off the page, because main does not read
+      // General page (#385): "supprime la facture" had delete_invoice at #50, off the page, because main does not read
       // "supprime". The tool of the first object asked for is #4 at best instead of last, unless the query `negates`.
       // "supprimer la facture serait une erreur" is read as a request. The tool of an object the query keeps ends up behind
       // it at main's place or lower: "radera offerten och spara fakturan" has delete_invoice at #5 (main: #1).
-      const first = pageOrder && query.headDestructive === true && query.negates !== true ? query.removalObjects?.[0] : undefined;
+      const first = page === "general" && query.headDestructive === true && query.negates !== true ? query.removalObjects?.[0] : undefined;
       const lifted = (item: IndexedTool<T>) => first !== undefined && requested(item) && item.subject.every((x) => first.includes(x));
       const bounded = kept.flatMap((e, i) => (restricted(e.item) ? [{ e, at: requested(e.item) && main(e.item) < 3 ? main(e.item) : lifted(e.item) ? Math.min(main(e.item), Math.max(i, 3)) : Math.max(i, main(e.item)), other: requested(e.item) ? 0 : 1 }] : []))
         .sort((a, b) => a.other - b.other || (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
@@ -2015,7 +2019,7 @@ export function searchIndex<T extends DiscoverableTool>(
   // parser does not know. Without that verb ("invoice for Acme"; a question whose head verb the parser reads as a write,
   // "can you create an invoice?") or with `unknownVerb`, only the tools of an object that a negated removal protects move.
   // A typo close to a removal verb moves nothing (`unsure`, "Por favor Elimna la factura y crea otra").
-  if (pageOrder && intent && !query.removal && !query.unsure) {
+  if (page && intent && !query.removal && !query.unsure) {
     const asksElse = query.unknownVerb !== true && query.headPrimary.length > 0;
     const down = (e: (typeof kept)[number], i: number) => i > 2 && removing(e.item)
       && (asksElse || (query.negatedRemoval === true && protectedTool(e.item)));
