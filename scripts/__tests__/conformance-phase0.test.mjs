@@ -373,7 +373,23 @@ describe("property 4 — missing version metadata goes RED", () => {
 
   test("a baseline recorded for another server package version is RED and names both versions", () => {
     const result = mutate((b) => (b.versions.serverPackageVersion = "1.16.5"));
-    assertViolation(result, "R4-version-metadata-missing", /1\.16\.5.*1\.16\.6/);
+    assertViolation(result, "R4-version-metadata-missing", /1\.16\.5.*1\.16\.6 \(expectedServerPackageVersion\)/);
+    assert.ok(
+      result.violations.every((v) => !v.detail.includes("package.json")),
+      "a version the caller passed in must not be attributed to package.json",
+    );
+  });
+
+  test("an absent or placeholder serverPackageVersion yields exactly one R4 violation, not a mismatch too", () => {
+    const cases = [["absent", (b) => delete b.versions.serverPackageVersion]];
+    for (const value of ["", "   ", "unknown", null, 0, {}]) {
+      cases.push([JSON.stringify(value), (b) => (b.versions.serverPackageVersion = value)]);
+    }
+    for (const [label, change] of cases) {
+      const r4 = mutate(change).violations.filter((v) => v.rule === "R4-version-metadata-missing");
+      assert.equal(r4.length, 1, `${label}: ${JSON.stringify(r4)}`);
+      assert.match(r4[0].detail, /versions\.serverPackageVersion is missing or unknown/);
+    }
   });
 
   test("without an explicit expected version the gate compares against the repository package.json", () => {
@@ -383,7 +399,7 @@ describe("property 4 — missing version metadata goes RED", () => {
     const result = validateBaseline(other, SHIPPED_EVIDENCE);
     assertViolation(result, "R4-version-metadata-missing", /0\.0\.0-other/);
     assert.ok(
-      result.violations.some((v) => v.detail.includes("0.0.0-other") && v.detail.includes(packageVersion)),
+      result.violations.some((v) => v.detail.includes("0.0.0-other") && v.detail.includes(`package.json says ${packageVersion}`)),
       JSON.stringify(result.violations),
     );
   });

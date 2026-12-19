@@ -9,8 +9,8 @@
  * - Comparable across environments: `contentMerkleSha256` (hash over the path, size and sha256 of
  *   every extracted file) and `entryCount`. Not comparable: `tarballSha256` and `tarballBytes`
  *   describe the compressed `.tgz` stream, which differs between environments even when the
- *   extracted files are identical (one commit measured 694253, 694250 and 694227 bytes), so
- *   `--check` masks both before comparing the record.
+ *   extracted files are identical (the same packaged content, one `contentMerkleSha256`, measured
+ *   694253, 694250 and 694227 bytes), so `--check` masks both before comparing the record.
  * - Decouples `#336` (mcp.frihet.io OAuth authority hold), `#311` (draft PR
  *   `fix/oauth-sliding-renewal`), and `#333` (Claude `preview.6` interlocks).
  * - docs/conformance/release-candidate-3.1.0.json is the record of the published 3.1.0; `--write`

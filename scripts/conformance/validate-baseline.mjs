@@ -54,8 +54,10 @@ const TERMINAL_OUTCOMES = new Set([
 export function validateBaseline(
   baseline,
   evidence = null,
-  { expectedServerPackageVersion = readRepositoryPackageVersion() } = {},
+  { expectedServerPackageVersion } = {},
 ) {
+  const expectedFromCaller = expectedServerPackageVersion !== undefined;
+  const expectedPackageVersion = expectedFromCaller ? expectedServerPackageVersion : readRepositoryPackageVersion();
   const violations = [];
   const fail = (rule, detail) => violations.push({ rule, detail });
 
@@ -94,11 +96,13 @@ export function validateBaseline(
     typeof recordedPackageVersion === "string"
     && recordedPackageVersion.trim() !== ""
     && recordedPackageVersion !== "unknown"
-    && recordedPackageVersion !== expectedServerPackageVersion
+    && recordedPackageVersion !== expectedPackageVersion
   ) {
     fail(
       "R4-version-metadata-missing",
-      `baseline says server package ${recordedPackageVersion}, package.json says ${expectedServerPackageVersion}`,
+      expectedFromCaller
+        ? `baseline says server package ${recordedPackageVersion}, the caller expects ${expectedPackageVersion} (expectedServerPackageVersion)`
+        : `baseline says server package ${recordedPackageVersion}, package.json says ${expectedPackageVersion}`,
     );
   }
   if (versions.serverSha && !/^[0-9a-f]{40}$/.test(versions.serverSha)) {
