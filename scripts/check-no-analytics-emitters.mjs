@@ -338,7 +338,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/assert-publish-anchor.mjs": "2c1627b3f0703c1c62e1c4890ea3654c6b77abd7d1c155f8cc1b157c63ae5571",
   "scripts/audit-mcp-refs.mjs": "05c6e6264087ac45aeaee9b2693fc0e5c759039582945c7fb869432f074f7ed0", // accepts opt-in 1.0.5+ workflow registrations in openai-105/openai-expansion-105.js and review_monthly_billing in mcp-apps/register.js; AST-only, no network sink
   "scripts/canary-mcp.mjs": "678396a72e7b453e374080cb134429904efd35b67884c2a76988db20740010fb", // #393: --check lists every drifting tool, not only the first
-  "scripts/check-openai-worker-topology.mjs": "69a7daa4ce2cfcef52a0887609d5f98278f920da6775c4b6b5a260f81e6dde38", // L2a round 2: [env.openai.vars] exact key set adds the plain OFF flag OAUTH_SLIDING_RENEWAL (declared "false"); no new fetch, sink or destination
+  "scripts/check-openai-worker-topology.mjs": "cfe660eb7f96093d1cc13e34940e5b239624eb8fd27c39704783c673b73b9b10", // merge of main: the main-guard fix of #397 joins the new key; no new fetch, sink or destination. Earlier: L2a round 2: [env.openai.vars] exact key set adds the plain OFF flag OAUTH_SLIDING_RENEWAL (declared "false"); no new fetch, sink or destination
   "scripts/check-openai-review-descriptor.mjs": "494acb06357f8ce080cb755b96d40b4959811223271b6d1419448e4fa76065cd",
   "scripts/conformance/applicability.json": "a561dcb009c695cd3d5287aaa1aef6f0c43518b38a377c6ed5770b1f4d68eb25",
   "scripts/conformance/classify.mjs": "5e6980e479636d4dbd15601f7c025ce1ec01cb5b9d4ee515d791ef080f876609",
