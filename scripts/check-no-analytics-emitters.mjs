@@ -316,7 +316,7 @@ export const APPROVED_PUBLISHED_FILE_HASHES = Object.freeze({
   "LICENSE": "4114205a864bbaf10b8c6fe8659cb7504562447c47c500fe4d0032dcf3aa2c97",
 });
 export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
-  "scripts/__tests__/no-public-leak.test.mjs": "8e39d519a49cf19a88902f9038919361da664410cecbf78d594cf0350f1028cd", // synthetic credential tripwire regression; reports paths, never values
+  "scripts/__tests__/no-public-leak.test.mjs": "52d6567bc6ea358d14f53af00732c011d77562ec8e67e6589cf287f248b74a03", // synthetic credential and restricted-brand tripwire regressions in temporary repos; reports paths, never values
   "scripts/verify-claude-erp-source-release.mjs": "c9bbfdcea3f070a925c5d77bf1b0ed082f791485c1ee42bbee240f9d9d4b8ccd", // authenticated read-only GitHub artifacts and exact approved BEFORE-version backup; no telemetry or cloud mutation
   "scripts/check-claude-bootstrap-secrets.mjs": "323b768dd7e9d65454668657782960855d77df77618464185efd6a303b2cfe7c", // local Claude bootstrap secret check; no network or raw credential output
   "scripts/__tests__/claude-bootstrap-secrets.test.mjs": "90159f0a689cb8f5d6ffc6630871b0b596510b1e9f24e32adbdfe4dc2c779095", // local Claude bootstrap secret check; no network or raw credential output
@@ -351,7 +351,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/generate-openai-submission.mjs": "ccea077c4b2b9fb975daf34a5936658dd99c989c14028fcfb8e03b5bdc3b02ec", // candidate submission copy only; no new emitter
   "scripts/generate-public-capability-contract.mjs": "7c6f08e3a28c9bc2cd50a9e791571eaf4987b2c618f4c614ae55c9ed811cf1f2",
   "scripts/no-legacy-region.sh": "560cc8a7b9c35d39418f5331833eaa28840d4528e7bfc863918b8d5ff2574ef7",
-  "scripts/no-public-leak.sh": "1b39ac4ade74a619822769fd6f76f9cc98a5663685d2a8b87bfd26ed5c233d96", // restricted-brand scan widened to src, dist, docs and the registry/skill files; local grep only, no network, no emitter
+  "scripts/no-public-leak.sh": "f4ec063c77c49804da3fb41d90c5f52b4c8702bc7045120dcbd43b8aa7b86e7f", // restricted-brand scan covers every npm package path, root public doc and public listing, and prints filenames only; local grep only, no network, no emitter
   "scripts/postinstall.js": "02947d11d324048f69bc92d253d7c41f947aa338d1d6315b1579492689d462e3",
   "scripts/published-artifact-drift.mjs": "11271e8378b4797ec6acc3ab55beb453fc1f481bc58eefbddb8e9d52e10fb890", // adds a read-only GET of https://mcp.frihet.io/health (first-party origin) and --json-out; no telemetry
   "scripts/published-drift-issue.mjs": "8222431a25091ec20ee693adcf627bbef569efca878d4523ee8ecd97b5afaf07", // CI-only reporter: GitHub REST issues API with the workflow token; not shipped, no telemetry

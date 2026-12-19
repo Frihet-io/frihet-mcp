@@ -38,17 +38,30 @@ if grep -inE "$restricted_brand" "${functional_payroll_contracts[@]}" 2>/dev/nul
   note "Unsupported payroll provider label found in a public functional contract."
 fi
 
-# 1c. Nor may shipped code, public docs, or marketplace/skill/registry files name it.
-# Only the root test directories are exempt: their guard lists must spell it, and
-# neither ships in the package. The output is tested instead of the exit status
-# because grep also fails when an optional path such as dist/ is absent.
+# 1c. Nor may anything that ships in the npm package or is read as public docs or
+# a public listing name it. Only the root test directories are exempt: their guard
+# lists must spell it, and neither ships in the package. Keep every entry of
+# package.json "files" covered here (pinned by no-public-leak.test.mjs). Only
+# filenames reach the log. The output is tested instead of the exit status because
+# grep also fails when an optional path such as dist/ is absent.
+restricted_brand_surfaces=(
+  # npm package (src/ is what dist/ is built from; npm always adds package.json)
+  src dist docs assets scripts/postinstall.js package.json README.md LICENSE
+  # root public docs
+  CHANGELOG.md USAGE_EXAMPLES.md SECURITY.md AGENTS.md CLAUDE.md
+  REGISTRY-SUBMISSION-CHECKLIST.md CLAUDE_SUBMISSION_TECHNICAL_HANDOFF.md
+  # registry, marketplace, plugin and extension listings, and what they point to
+  server.json glama.json smithery.yaml context7.json gemini-extension.json
+  mcp_config.json .mcp.json .claude-plugin .cursor-plugin .antigravity-plugin
+  marketplace plugins skills skill rules examples
+)
 restricted_brand_hits="$(
-  grep -rinE "$restricted_brand" src dist docs README.md marketplace skills skill server.json glama.json 2>/dev/null \
+  grep -rilE "$restricted_brand" "${restricted_brand_surfaces[@]}" 2>/dev/null \
     | grep -vE "^(src|dist)/__tests__/"
 )"
 if [ -n "$restricted_brand_hits" ]; then
   printf '%s\n' "$restricted_brand_hits"
-  note "Restricted brand found on a public surface (shipped code, docs, marketplace, skills or registry files) — remove."
+  note "Restricted brand found on a public surface (npm package, public docs or listings) — remove."
 fi
 
 # 2. No comparative "alternatives to <competitor list>" framing on any prose surface.
