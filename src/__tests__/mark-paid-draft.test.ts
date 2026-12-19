@@ -71,7 +71,7 @@ for (const claude of [false, true]) {
     });
 
     test("an invoice that cannot be read is not marked as paid, and the answer does not say that it may have been", async () => {
-      for (const [id, expected] of [["missing", /not found|NOT_FOUND/i], ["denied", /denied/i], ...["limited", "broken", "empty", "object", "list", "text", "nodata", "nostatus", "emptystatus", "arraystatus", "scheduled", "Sent"].map((id) => [id, /could not (?:be )?read/] as const)] as const) {
+      for (const [id, expected] of [["missing", /not found|NOT_FOUND/i], ["denied", /denied/i], ...["limited", "broken", "empty", "object", "list", "text", "nodata", "nostatus", "emptystatus", "arraystatus", "scheduled", "Sent"].map((id) => [id, /could not (?:be )?read (?:this invoice )?or (?:its status was not recognised|did not recognise its status)/] as const)] as const) {
         requests = [];
         const result = await pay(id);
         assert.equal(result.isError, true, id);
