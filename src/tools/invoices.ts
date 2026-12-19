@@ -7,7 +7,7 @@ import { z } from "zod/v4";
 import type { IFrihetClient } from "../client-interface.js";
 import { InvoicePaymentLinkOutputSchema, paymentLinkInvoiceId, projectInvoicePaymentLinkOutput } from "../invoice-payment-link.js";
 import { invoiceIssueResultOutput, invoiceSeriesListOutput, cursorUnsupportedResult } from "./shared.js";
-import { withToolLogging, confirmationRequiredError, formatPaginatedResponse, formatRecord, listContent, getContent, mutateContent, enrichResponse, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, documentDeleteResultOutput, invoiceItemOutput, actionResultOutput, creditNoteResultOutput, pdfResultOutput, einvoiceResultOutput } from "./shared.js";
+import { withToolLogging, confirmationRequiredError, invoiceNotIssuedResult, formatPaginatedResponse, formatRecord, listContent, getContent, mutateContent, enrichResponse, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, documentDeleteResultOutput, invoiceItemOutput, actionResultOutput, creditNoteResultOutput, pdfResultOutput, einvoiceResultOutput } from "./shared.js";
 
 const invoiceItemSchema = z.object({
   description: z.string().trim().min(1).max(500).describe("Description of the line item / Descripcion del concepto"),
@@ -715,6 +715,8 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
       outputSchema: actionResultOutput,
     },
     async ({ id, paidDate }) => withToolLogging("mark_invoice_paid", async () => {
+      // The API issues a draft to mark it as paid: definitive number, no way back. See #330.
+      if ((await client.getInvoice(id)).status === "draft") return invoiceNotIssuedResult();
       const result = await client.markInvoicePaid(id, paidDate);
       return {
         content: [mutateContent(formatRecord("Invoice marked as paid", result))],

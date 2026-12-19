@@ -1692,6 +1692,21 @@ interface ToolResult {
   isError?: boolean;
 }
 
+/** Refuse to mark a draft as paid: the API would issue it on the way (#330). */
+export function invoiceNotIssuedResult(): ToolResult {
+  return {
+    content: [{
+      type: "text",
+      text:
+        "Error: this invoice is still a draft. Marking it as paid would issue it with its definitive number, which cannot be undone. No action was performed. Ask the user first; then issue the invoice and mark it as paid. / " +
+        "Error: esta factura todavía es un borrador. Marcarla como pagada la emitiría con su número definitivo, y eso no se puede deshacer. No se realizó ninguna acción. Pregunta antes al usuario; después emite la factura y márcala como pagada.",
+      annotations: ERROR_CONTENT_ANNOTATIONS,
+    }],
+    isError: true,
+    _meta: { "io.frihet/invoiceNotIssued": true },
+  };
+}
+
 /** Mark a local confirmation refusal without parsing or exposing provider text. */
 export function confirmationRequiredError(message: string): ToolResult {
   return {
