@@ -348,8 +348,8 @@ export function formatPaginatedResponse(
 }
 
 /** The notice of a partial search, to put before its results: the end of a long text is cut. */
-export function partialScanText(page: unknown): string {
-  const notice = partialScanNotice(page);
+export function partialScanText(page: unknown, kind?: "global_search"): string {
+  const notice = partialScanNotice(page, kind);
   return notice ? `${notice.en} / ${notice.es}\n\n` : "";
 }
 

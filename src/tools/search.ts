@@ -95,7 +95,7 @@ export function registerSearchTools(server: McpServer, client: IFrihetClient): v
           offset,
         });
         return {
-          content: [listContent(partialScanText(result) + formatPaginatedResponse("search", result))],
+          content: [listContent(partialScanText(result, "global_search") + formatPaginatedResponse("search", result))],
           structuredContent: result as unknown as Record<string, unknown>,
         };
       }),
