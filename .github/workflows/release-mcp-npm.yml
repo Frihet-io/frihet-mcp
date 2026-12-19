@@ -663,10 +663,14 @@ jobs:
             echo "Remove the secret from the environment and re-dispatch."
             exit 1
           fi
-          # --provenance ties the publish to the OIDC subject + workflow
-          # run + source repo. Anyone querying npm view provenance can
-          # verify the bytes shipped here == the bytes the npm tarball
-          # records as its gitHead.
+          # --provenance publishes a signed attestation (Sigstore, public
+          # transparency log) that links this version to the workflow
+          # run, the workflow file and the source commit it was built
+          # from; `npm audit signatures` verifies it for installed
+          # packages. It says where the tarball was built. It does not
+          # compare the tarball's bytes with anything: stage 5
+          # (verify-npm) does, the sha256 of the registry tarball against
+          # the one packed in build-pack.
           npm publish --provenance --access public
 
   # ───────────────────────────────────────────────────────────────────────
