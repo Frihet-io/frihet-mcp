@@ -311,7 +311,10 @@ empty answer with exit 0, counts as "not published".
 
 **Not covered:** a pre-release above `latest` passes this step, but the
 workflow publishes without `--tag` and npm 11 refuses a pre-release that way,
-so it stops in `publish-npm`, after approval.
+so it stops in `publish-npm`, after approval. The step compares with `latest`,
+not with the highest published version: after a manual rollback of `latest`, a
+version between the two passes it, and if the bad release was also deprecated,
+npm's own check does not refuse it either.
 
 ---
 
