@@ -1,5 +1,6 @@
 /**
- * The tools of sales, reservations, properties, bank transactions and anomalies against rows as the app stores them.
+ * The tools of sales, reservations, properties, bank transactions, anomalies and tax submissions against rows as the app
+ * stores them.
  *
  * Their own tests used rows written with the words of the output schemas ("succeeded", "confirmed", "posted"), so nothing
  * showed that the SDK rejects an answer with a word that only the app uses. Here a real FrihetClient talks to a local
@@ -68,13 +69,36 @@ const STORED: Record<string, Row[]> = {
   ],
 };
 
+/** What the API answers to the status of a tax submission and to a new one. The id of the invoice is the state. */
+const verifactu = (status: string): Row => ({
+  invoiceId: status, status, accepted: status === "accepted", csv: status === "accepted" ? "CSV-1" : null, submittedAt: at(5), retryCount: 0,
+  lastError: status === "accepted" ? null : "1117", sandbox: null, aeatWarnings: [],
+});
+const resubmitted = (status: string): Row => status === "skipped"
+  ? { invoiceId: status, skipped: true, reason: "verifactu_skipped_non_spanish_issuer", message: "VeriFactu does not apply to this issuer" }
+  : { invoiceId: status, success: status === "accepted", status, accepted: status === "accepted", csv: null, error: status === "accepted" ? null : "1117", aeatWarnings: [] };
+const TBAI = { accepted: true, csv: "CSV-9", tbaiIdentifier: "TBAI-9", qrUrl: "https://example.test/qr" };
+const taxAnswer = (method: string, path: string): Row | undefined => {
+  const [, word, action] = /^\/fiscal\/verifactu\/([^/]+)\/(status|resubmit)$/.exec(path) ?? [];
+  if (word === "test" || word === "real") return { ...verifactu("accepted"), sandbox: word === "test" }; // the environment was recorded
+  if (word) return action === "status" ? verifactu(word) : resubmitted(word);
+  const [, id, step] = /^\/invoices\/([^/]+)\/ticketbai\/(submit|status)$/.exec(path) ?? [];
+  if (id && step === "submit" && method === "POST") return { ...TBAI, ...(id === "again" ? { idempotent: true } : {}) };
+  if (id && step === "status") return { ...TBAI, accepted: id !== "rejected", estado: id, submittedAt: at(5), errors: id === "rejected" ? ["B4_2000003"] : null };
+  return undefined;
+};
+
 let server: Server, baseUrl: string;
-let requests: URL[] = [];
+let requests: URL[] = [], bodies: string[] = [];
 before(async () => {
   server = createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
     requests.push(url);
     res.setHeader("Content-Type", "application/json");
+    if (url.pathname.endsWith("/ticketbai/submit")) req.on("data", (body: Buffer) => bodies.push(String(body)));
+    if (url.pathname === "/invoices/none/ticketbai/status") return void res.writeHead(404).end(JSON.stringify({ error: "No TicketBAI submission found for this invoice." }));
+    const tax = taxAnswer(req.method ?? "", url.pathname);
+    if (tax) return void req.on("end", () => res.end(JSON.stringify({ data: tax, meta: {} }))).resume();
     const [, path, id] = /^(\/(?:pos\/sales|stay\/reservations|stay\/properties|banking\/accounts|banking\/transactions|anomalies))(?:\/([^/]+))?/.exec(url.pathname) ?? [];
     const stored = STORED[path ?? ""] ?? [];
     if (req.method === "POST" && !id) return void res.end(JSON.stringify({ data: stored[0], meta: {} }));
@@ -88,7 +112,7 @@ before(async () => {
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
 after(() => new Promise<void>((resolve) => server.close(() => resolve())));
-beforeEach(() => { requests = []; });
+beforeEach(() => { requests = []; bodies = []; });
 
 for (const claude of [false, true]) {
   describe(`Rows as the app stores them, ${claude ? "Claude" : "general"} profile`, () => {
@@ -202,8 +226,67 @@ for (const claude of [false, true]) {
       const { page } = await call("anomaly_list");
       assert.deepEqual(words(page, "severity", "storedSeverity"), [["medium", "warning"], ["critical", undefined]]);
     });
+
+    test("every answer about a VeriFactu submission reaches the agent, and only an error invites to resubmit", async () => {
+      const said: Row = { pending: "pending", submitted: "pending", accepted: "accepted", rejected: undefined, error: "failed", halted: undefined };
+      for (const [stored, status] of Object.entries(said)) {
+        const { page } = await call("verifactu_status", { invoiceId: stored });
+        assert.deepEqual([page.status, page.storedStatus, page.accepted, page.environment], [status, status === stored ? undefined : stored, stored === "accepted", "unknown"], stored);
+      }
+      for (const invoiceId of ["test", "real"]) {
+        const { page } = await call("verifactu_status", { invoiceId });
+        assert.deepEqual([page.status, page.sandbox, "environment" in page], ["accepted", invoiceId === "test", false], invoiceId);
+      }
+      for (const answer of ["accepted", "rejected", "error", "skipped"]) {
+        const { page, text } = await call("verifactu_resubmit", { invoiceId: answer, confirm: true });
+        assert.deepEqual([page.status, page.skipped], [said[answer], answer === "skipped" ? true : undefined], answer);
+        assert.equal("environment" in page, false);
+        // The Claude profile shows the data without a title.
+        if (!claude) assert.match(text, answer === "skipped" ? /VeriFactu: nothing was sent/ : /VeriFactu Resubmitted/, answer);
+      }
+    });
+
+    // The Claude profile does not have these two tools.
+    if (!claude) test("TicketBAI: the stored answer is read, and a test submission is refused before any request", async () => {
+      const refused = await client.callTool({ name: "ticketbai_submit", arguments: { invoiceId: "inv_1", sandbox: true, confirm: true } });
+      assert.equal(refused.isError, true);
+      assert.equal(requests.length, 0);
+      assert.match(JSON.stringify(refused.content), /No request was sent.*Ask a person/);
+      for (const sandbox of [undefined, false]) {
+        const { page, text } = await call("ticketbai_submit", { invoiceId: "inv_1", sandbox, confirm: true });
+        assert.deepEqual([page.accepted, page.tbaiIdentifier, page.csv], [true, "TBAI-9", "CSV-9"]);
+        assert.match(text, /submission accepted.*TBAI-9.*CSV-9.*example\.test\/qr.*the one set in the workspace/);
+        assert.doesNotMatch(text, /Simulated/);
+      }
+      assert.deepEqual(bodies, ["{}", "{}"], "the flag is never sent");
+      assert.match((await call("ticketbai_submit", { invoiceId: "again", confirm: true })).text, /Nothing was sent again.*the one of that earlier submission/);
+      const { page, text } = await call("ticketbai_status", { invoiceId: "rejected" });
+      assert.deepEqual([page.accepted, page.estado, page.tbaiIdentifier], [false, "rejected", "TBAI-9"]);
+      assert.match(text, /Status: rejected.*Accepted: no.*TBAI-9.*CSV-9.*example\.test\/qr.*Submitted at: 2.*Errors: B4_2000003/);
+      assert.doesNotMatch(text, /undefined/);
+      const none = await client.callTool({ name: "ticketbai_status", arguments: { invoiceId: "none" } });
+      assert.equal(none.isError, true);
+      assert.match(JSON.stringify(none.content), /does not prove that nothing was sent/);
+      const { text: description } = await call("describe_tool", { name: "ticketbai_status" });
+      for (const word of ["estado", "accepted", "TBAI identifier", "CSV", "QR URL", "submittedAt", "errors"]) assert.ok(description.includes(word), word);
+      assert.doesNotMatch(description, /rejectionReason|territory/);
+    });
   });
 }
+
+test("demo mode says that no TicketBAI submission was made", async () => {
+  const mcp = new McpServer({ name: "stored-demo", version: "1.0.0" }), client = new Client({ name: "stored-demo-test", version: "1.0.0" });
+  registerMcpSurface(mcp, new DemoFrihetClient(), localMcpSurfaceComposition(false, true, false));
+  const [ct, st] = InMemoryTransport.createLinkedPair();
+  await Promise.all([client.connect(ct), mcp.connect(st)]);
+  try {
+    await client.listTools();
+    for (const name of ["ticketbai_submit", "ticketbai_status"]) {
+      const result = await client.callTool({ name, arguments: { invoiceId: "demo_inv_001", ...(name === "ticketbai_submit" ? { confirm: true } : {}) } });
+      assert.match(JSON.stringify(result.content), /no submission was made/, name);
+    }
+  } finally { await Promise.allSettled([client.close(), mcp.close()]); }
+});
 
 test("demo mode still says that a created reservation was not saved", async () => {
   const mcp = new McpServer({ name: "stored-demo", version: "1.0.0" }), client = new Client({ name: "stored-demo-test", version: "1.0.0" });

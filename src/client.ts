@@ -1847,30 +1847,12 @@ export class FrihetClient {
     return this.requestUnwrapped("GET", `/invoices/${pathSegment(params.invoiceId)}/face/status`);
   }
 
-  async ticketbaiSubmit(params: {
-    invoiceId: string;
-    sandbox: boolean;
-  }): Promise<{
-    tbaiId: string;
-    territory: "bizkaia" | "gipuzkoa" | "araba";
-    status: "submitted" | "accepted" | "rejected" | "error";
-    sandbox: boolean;
-    qrUrl?: string;
-  }> {
-    const { invoiceId, sandbox } = params;
-    return this.requestUnwrapped("POST", `/invoices/${pathSegment(invoiceId)}/ticketbai/submit`, { sandbox });
+  async ticketbaiSubmit(params: { invoiceId: string }): ReturnType<IFrihetClient["ticketbaiSubmit"]> {
+    return this.requestUnwrapped("POST", `/invoices/${pathSegment(params.invoiceId)}/ticketbai/submit`, {});
   }
 
-  async ticketbaiStatus(params: {
-    invoiceId: string;
-  }): Promise<{
-    tbaiId: string;
-    territory: "bizkaia" | "gipuzkoa" | "araba";
-    status: "submitted" | "accepted" | "rejected" | "error";
-    rejectionReason?: string;
-    error?: string;
-  }> {
-    return this.request("GET", `/invoices/${pathSegment(params.invoiceId)}/ticketbai/status`);
+  async ticketbaiStatus(params: { invoiceId: string }): ReturnType<IFrihetClient["ticketbaiStatus"]> {
+    return this.requestUnwrapped("GET", `/invoices/${pathSegment(params.invoiceId)}/ticketbai/status`);
   }
 
   // kSeFSubmit intentionally omitted — ksef_submit tool is always-stub (public KSeF endpoint not yet exposed; transport infra-ready in Frihet-ERP).

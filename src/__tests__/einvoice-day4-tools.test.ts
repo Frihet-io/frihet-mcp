@@ -366,18 +366,19 @@ function makeLiveClient(): import("../client-interface.js").IFrihetClient {
       motivo: null,
     }),
     ticketbaiSubmit: async () => ({
-      tbaiId: "TBAI-00001-20260513-LIVE",
-      territory: "bizkaia" as const,
-      status: "accepted" as const,
-      sandbox: false,
+      accepted: true,
+      csv: "CSV-LIVE",
+      tbaiIdentifier: "TBAI-00001-20260513-LIVE",
       qrUrl: "https://batuz.eus/QRTBAI/?id=TBAI-00001-20260513-LIVE",
     }),
     ticketbaiStatus: async () => ({
-      tbaiId: "TBAI-00001-20260513-LIVE",
-      territory: "bizkaia" as const,
-      status: "accepted" as const,
-      rejectionReason: undefined,
-      error: undefined,
+      accepted: true,
+      csv: "CSV-LIVE",
+      tbaiIdentifier: "TBAI-00001-20260513-LIVE",
+      estado: "accepted",
+      qrUrl: "https://batuz.eus/QRTBAI/?id=TBAI-00001-20260513-LIVE",
+      submittedAt: "2026-05-13T10:00:00.000Z",
+      errors: null,
     }),
   } as unknown as import("../client-interface.js").IFrihetClient;
 }
@@ -690,10 +691,9 @@ describe("fiscal submit interlocks", () => {
       ticketbaiSubmit: async (params: Record<string, unknown>) => {
         received.push(params);
         return {
-          tbaiId: "TBAI_1",
-          territory: "bizkaia",
-          status: "accepted",
-          sandbox: true,
+          accepted: true,
+          csv: "CSV_1",
+          tbaiIdentifier: "TBAI_1",
           qrUrl: "https://example.test/qr",
         };
       },
@@ -706,12 +706,12 @@ describe("fiscal submit interlocks", () => {
     });
     await server.tools.get("ticketbai_submit")!.handler({
       invoiceId: "inv_tbai",
-      sandbox: true,
+      sandbox: false,
       confirm: true,
     });
     assert.deepEqual(received, [
       { invoiceId: "inv_face", mode: "sandbox" },
-      { invoiceId: "inv_tbai", sandbox: true },
+      { invoiceId: "inv_tbai" },
     ]);
   });
 });
@@ -760,7 +760,7 @@ describe("ticketbai_submit — 404 returns honest unavailable (no fabrication)",
     assert.equal((result as Record<string, unknown>)["isError"], true);
     const sc = result.structuredContent!;
     assert.equal(sc["_unavailable"], true);
-    assert.equal(sc["tbaiId"], undefined, "must not fabricate a TBAI identifier");
+    assert.equal(sc["tbaiIdentifier"], undefined, "must not fabricate a TBAI identifier");
     assert.equal(sc["qrUrl"], undefined, "must not fabricate a QR url");
     assert.equal(sc["status"], undefined);
   });
@@ -774,13 +774,13 @@ describe("ticketbai_submit — 404 returns honest unavailable (no fabrication)",
 });
 
 describe("ticketbai_submit — live client", () => {
-  test("live → real tbaiId, status=accepted, qrUrl present", async () => {
+  test("live → real identifier, accepted, qrUrl present", async () => {
     const server = await makeServer(makeLiveClient());
     const tool = server.tools.get("ticketbai_submit")!;
     const result = await tool.handler({ invoiceId: "inv_tbai_live", confirm: true });
     const sc = result.structuredContent!;
-    assert.equal(sc["tbaiId"], "TBAI-00001-20260513-LIVE");
-    assert.equal(sc["status"], "accepted");
+    assert.equal(sc["tbaiIdentifier"], "TBAI-00001-20260513-LIVE");
+    assert.equal(sc["accepted"], true);
     assert.ok((sc["qrUrl"] as string).includes("TBAI"));
     assert.equal(sc["_stub"], undefined);
   });
@@ -788,16 +788,14 @@ describe("ticketbai_submit — live client", () => {
 
 // ── ticketbai_status tests ────────────────────────────────────────────────────
 
-describe("ticketbai_status — 404 returns honest unavailable (no fabrication)", () => {
-  test("404 → isError + _unavailable, NO fabricated accepted status", async () => {
+describe("ticketbai_status — 404 says that no submission is stored (no fabrication)", () => {
+  test("404 → isError and no data, NO fabricated accepted status", async () => {
     const server = await makeServer(make404Client());
     const tool = server.tools.get("ticketbai_status")!;
     const result = await tool.handler({ invoiceId: "inv_tbai_001" });
     assert.equal((result as Record<string, unknown>)["isError"], true);
-    const sc = result.structuredContent!;
-    assert.equal(sc["_unavailable"], true);
-    assert.equal(sc["status"], undefined, "must not fabricate an accepted status");
-    assert.equal(sc["tbaiId"], undefined);
+    assert.equal(result.structuredContent, undefined);
+    assert.match(JSON.stringify(result.content), /no accepted TicketBAI submission is stored.*does not prove that nothing was sent/);
   });
 
   test("403 error returns isError response (not stub)", async () => {
@@ -809,13 +807,13 @@ describe("ticketbai_status — 404 returns honest unavailable (no fabrication)",
 });
 
 describe("ticketbai_status — live client", () => {
-  test("live → real tbaiId and accepted status", async () => {
+  test("live → real identifier and accepted status", async () => {
     const server = await makeServer(makeLiveClient());
     const tool = server.tools.get("ticketbai_status")!;
     const result = await tool.handler({ invoiceId: "inv_tbai_live" });
     const sc = result.structuredContent!;
-    assert.equal(sc["tbaiId"], "TBAI-00001-20260513-LIVE");
-    assert.equal(sc["status"], "accepted");
+    assert.equal(sc["tbaiIdentifier"], "TBAI-00001-20260513-LIVE");
+    assert.equal(sc["estado"], "accepted");
     assert.equal(sc["_stub"], undefined);
   });
 });
@@ -853,12 +851,12 @@ const LIVE_TOOLS: Array<{
   {
     name: "ticketbai_submit",
     args: { invoiceId: "inv_smoke", confirm: true },
-    liveAssert: (sc) => assert.equal(sc["tbaiId"], "TBAI-00001-20260513-LIVE"),
+    liveAssert: (sc) => assert.equal(sc["tbaiIdentifier"], "TBAI-00001-20260513-LIVE"),
   },
   {
     name: "ticketbai_status",
     args: { invoiceId: "inv_smoke" },
-    liveAssert: (sc) => assert.equal(sc["tbaiId"], "TBAI-00001-20260513-LIVE"),
+    liveAssert: (sc) => assert.equal(sc["tbaiIdentifier"], "TBAI-00001-20260513-LIVE"),
   },
 ];
 

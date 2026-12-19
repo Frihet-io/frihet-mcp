@@ -15,6 +15,7 @@ const RESERVATION_STATES: Row = {
 };
 const TRANSACTION_STATES: Row = { raw: "pending", recognized: "pending", matched: "posted", categorized: "posted" };
 const ANOMALY_SEVERITIES: Row = { warning: "medium" };
+const VERIFACTU_STATES: Row = { submitted: "pending", error: "failed" };
 
 /** The stored words for a status of the tool, to filter by it. */
 const storedStates = (states: Row, status: string): string[] => {
@@ -64,6 +65,15 @@ export const transactionForTool = (row: Row): Row =>
 
 export const anomalyForTool = (row: Row): Row =>
   translate(row, "severity", ANOMALY_SEVERITIES, ["low", "medium", "high", "critical"]);
+
+/**
+ * "rejected" and "halted" are left without `status`, because verifactu_resubmit is for "failed": the API refuses to send a
+ * rejected record again unchanged, and the app halts a record whose cause has to be fixed first.
+ */
+export const verifactuForTool = (row: Row): Row => ({
+  ...translate(row, "status", VERIFACTU_STATES, ["success", "pending", "failed", "accepted", "not_submitted"]),
+  ...(row.sandbox === null ? { environment: "unknown" } : {}), // not "production": nothing recorded where it was sent
+});
 
 /** Only these fields: the stored row has private data of the guest (`guestId` can be a document number). */
 export function reservationForTool(row: Row): Row {
