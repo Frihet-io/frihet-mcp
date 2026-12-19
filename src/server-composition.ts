@@ -120,7 +120,11 @@ const isPageSchema = (schema: unknown): schema is z.ZodObject =>
 
 /**
  * The client keeps `truncated: true` in any page (#409), but the schema of a page is closed and does not have it, so the
- * official MCP client would refuse the whole answer. The tools with a search of 500 records say it in their text.
+ * official MCP client would refuse the whole answer. This removes the field and writes nothing. The text says it only where
+ * a notice of partial-scan.ts was added before: search_invoices, list_clients, list_products and list_vendors add it, and
+ * so do the Claude and OpenAI profiles in the text that they write themselves. In the general profile no other tool with
+ * such a page adds it, among them list_properties and list_menu_items, which also search text: the API does not send the
+ * flag for them.
  */
 function withoutInternalFlag(schema: unknown, result: CallToolResult): CallToolResult {
   if (result?.structuredContent?.truncated !== true || !isPageSchema(schema) || "truncated" in schema.shape) return result;
