@@ -13,12 +13,12 @@
       "label": "Full local npm stdio (FRIHET_TOOL_MODE unset = full)",
       "host": "npm @frihet/mcp-server default",
       "toolCount": 168,
-      "toolsListBytes": 365134,
-      "toolsListTokensEst": 91284,
+      "toolsListBytes": 366475,
+      "toolsListTokensEst": 91619,
       "bytesByField": {
         "name": 3246,
         "title": 3902,
-        "description": 75365,
+        "description": 76706,
         "inputSchema": 95477,
         "outputSchema": 123998,
         "annotations": 14984,
@@ -136,20 +136,20 @@
       ],
       "initializeInstructionsBytes": 3154,
       "progressiveDiscovery": false,
-      "coldStartBytes": 368288,
-      "coldStartTokensEst": 92072
+      "coldStartBytes": 369629,
+      "coldStartTokensEst": 92408
     },
     {
       "id": "remote_grouped",
       "label": "Remote grouped discovery remoteMcpSurfaceComposition(false,true,false)",
       "host": "mcp.frihet.io default Worker ([vars] FRIHET_TOOL_MODE=grouped)",
       "toolCount": 171,
-      "toolsListBytes": 320446,
-      "toolsListTokensEst": 80112,
+      "toolsListBytes": 320524,
+      "toolsListTokensEst": 80131,
       "bytesByField": {
         "name": 3293,
         "title": 3949,
-        "description": 28209,
+        "description": 28287,
         "inputSchema": 96295,
         "outputSchema": 124487,
         "annotations": 15251,
@@ -360,8 +360,8 @@
         "meanTaskBytes": 7906,
         "meanTaskTokensEst": 1977
       },
-      "coldStartBytes": 320446,
-      "coldStartTokensEst": 80112
+      "coldStartBytes": 320524,
+      "coldStartTokensEst": 80131
     },
     {
       "id": "claude_grouped_remote",
@@ -1026,12 +1026,12 @@
   "current": {
     "full_local": {
       "toolCount": 168,
-      "toolsListBytes": 365134,
+      "toolsListBytes": 366475,
       "initializeInstructionsBytes": 3154
     },
     "remote_grouped": {
       "toolCount": 171,
-      "toolsListBytes": 320446,
+      "toolsListBytes": 320524,
       "initializeInstructionsBytes": 0,
       "meanTaskBytes": 7906,
       "meanSearchDefaultLimitBytes": 26999,
