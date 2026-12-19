@@ -1,6 +1,6 @@
 /**
- * `mark_invoice_paid` on a draft (#330). The API marks an invoice that was never issued as paid by issuing it: it gets its
- * definitive number and cannot be deleted any more. The tool reads the invoice first and refuses a draft without writing.
+ * `mark_invoice_paid` on a draft (#330). The API can mark an invoice that was never issued as paid by issuing it, with its
+ * definitive number, and can bring back a cancelled one. The tool reads the invoice first and does not write in either case.
  */
 import { after, before, beforeEach, describe, test } from "node:test";
 import assert from "node:assert/strict";
@@ -22,6 +22,8 @@ before(async () => {
     requests.push(`${req.method} ${id}${action ?? ""}`);
     res.setHeader("Content-Type", "application/json");
     if (id === "missing") return void res.writeHead(404).end(JSON.stringify({ error: "Invoice not found" }));
+    if (id === "broken") return void res.writeHead(500).end(JSON.stringify({ error: "Internal error" }));
+    if (id === "empty") return void res.end("null");
     res.end(JSON.stringify(action ? { success: true, status: "paid", paidAt: "2026-12-01" }
       : { id, status: id, clientName: "Acme", items: [], total: 121, issueDate: "2026-12-01" }));
   });
@@ -46,14 +48,12 @@ for (const claude of [false, true]) {
     after(() => Promise.allSettled([client.close(), mcp.close()]));
     const pay = (id: string) => client.callTool({ name: "mark_invoice_paid", arguments: { id, paidDate: "2026-12-01" } });
 
-    test("a draft is refused before any write, and the answer says why and what to do", async () => {
-      const result = await pay("draft");
+    for (const status of ["draft", "cancelled"]) test(`${status}: refused before any write, and the answer says why and what to do`, async () => {
+      const result = await pay(status);
       assert.equal(result.isError, true);
-      assert.deepEqual(requests, ["GET draft"]);
+      assert.deepEqual(requests, [`GET ${status}`]);
       const text = JSON.stringify(result.content);
-      assert.match(text, /still a draft/);
-      assert.match(text, /definitive number/);
-      assert.match(text, /No action was performed/);
+      for (const part of [/No action was performed/, /definitive number/, /ask the user before issuing it/, /does not mark cancelled invoices or credit notes/]) assert.match(text, part);
     });
 
     test("an issued invoice is marked as paid", async () => {
@@ -66,10 +66,17 @@ for (const claude of [false, true]) {
       }
     });
 
-    test("an invoice that cannot be read is not marked as paid", async () => {
-      const result = await pay("missing");
-      assert.equal(result.isError, true);
-      assert.deepEqual(requests, ["GET missing"]);
+    test("an invoice that cannot be read is not marked as paid, and the answer does not say that it may have been", async () => {
+      for (const [id, expected] of [["missing", /not found|NOT_FOUND/i], ["broken", /could not (?:be )?read/], ["empty", /could not (?:be )?read/]] as const) {
+        requests = [];
+        const result = await pay(id);
+        assert.equal(result.isError, true, id);
+        assert.deepEqual(requests, [`GET ${id}`]);
+        const text = JSON.stringify(result.content);
+        assert.match(text, expected, id);
+        assert.doesNotMatch(text, /could not (?:complete or )?confirm/, id);
+        assert.equal(result._meta?.["io.frihet/operationOutcomeUnknown"], undefined, id);
+      }
     });
   });
 }

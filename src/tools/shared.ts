@@ -1692,18 +1692,17 @@ interface ToolResult {
   isError?: boolean;
 }
 
-/** Refuse to mark a draft as paid: the API would issue it on the way (#330). */
-export function invoiceNotIssuedResult(): ToolResult {
+/** `mark_invoice_paid` wrote nothing: the invoice is a draft or cancelled, or it could not be read (#330). */
+export function invoiceNotMarkedPaidResult(reason: "not_issued" | "unread"): ToolResult {
+  const text = reason === "unread"
+    ? "Error: this invoice could not be read, so it was not marked as paid. No action was performed. Try again later. / " +
+      "Error: no se pudo leer esta factura, así que no se marcó como pagada. No se realizó ninguna acción. Inténtalo más tarde."
+    : "Error: this invoice is a draft or is cancelled, so it was not marked as paid. No action was performed. Marking a draft as paid can issue it with its definitive number, which cannot be undone: ask the user before issuing it. This tool does not mark cancelled invoices or credit notes as paid. / " +
+      "Error: esta factura es un borrador o está cancelada, así que no se marcó como pagada. No se realizó ninguna acción. Marcar un borrador como pagado puede emitirlo con su número definitivo, y eso no se puede deshacer: pregunta al usuario antes de emitirlo. Esta herramienta no marca como pagadas las facturas canceladas ni las rectificativas.";
   return {
-    content: [{
-      type: "text",
-      text:
-        "Error: this invoice is still a draft. Marking it as paid would issue it with its definitive number, which cannot be undone. No action was performed. Ask the user first; then issue the invoice and mark it as paid. / " +
-        "Error: esta factura todavía es un borrador. Marcarla como pagada la emitiría con su número definitivo, y eso no se puede deshacer. No se realizó ninguna acción. Pregunta antes al usuario; después emite la factura y márcala como pagada.",
-      annotations: ERROR_CONTENT_ANNOTATIONS,
-    }],
+    content: [{ type: "text", text, annotations: ERROR_CONTENT_ANNOTATIONS }],
     isError: true,
-    _meta: { "io.frihet/invoiceNotIssued": true },
+    _meta: { [reason === "unread" ? "io.frihet/invoiceUnread" : "io.frihet/invoiceNotIssued"]: true },
   };
 }
 
