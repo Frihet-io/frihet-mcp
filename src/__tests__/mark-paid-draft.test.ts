@@ -26,7 +26,7 @@ before(async () => {
     if (id === "limited") return void res.writeHead(429, { "Retry-After": "0" }).end(JSON.stringify({ error: "rate_limit_exceeded" }));
     if (id === "broken") return void res.writeHead(500).end(JSON.stringify({ error: "Internal error" }));
     if (id === "denied") return void res.writeHead(403).end(JSON.stringify({ error: "Forbidden" }));
-    const unreadable = ({ empty: "null", object: "{}", list: "[]", text: '"x"', nodata: '{"data":null}', nostatus: '{"id":"nostatus","total":121}', emptystatus: '{"id":"emptystatus","status":"","total":121}' } as Record<string, string>)[id ?? ""];
+    const unreadable = ({ empty: "null", object: "{}", list: "[]", text: '"x"', nodata: '{"data":null}', nostatus: '{"id":"nostatus","total":121}', emptystatus: '{"id":"emptystatus","status":"","total":121}', arraystatus: '{"id":"arraystatus","status":["sent"],"total":121}' } as Record<string, string>)[id ?? ""];
     if (unreadable && !action) return void res.end(unreadable);
     res.end(JSON.stringify(action ? { success: true, status: "paid", paidAt: "2026-12-01" }
       : { id, status: id, clientName: "Acme", items: [], total: 121, issueDate: "2026-12-01" }));
@@ -61,7 +61,7 @@ for (const claude of [false, true]) {
     });
 
     test("an issued invoice is marked as paid", async () => {
-      for (const status of ["sent", "overdue", "partial"]) {
+      for (const status of ["sent", "overdue", "partial", "paid"]) {
         requests = [];
         const result = await pay(status);
         assert.notEqual(result.isError, true, status);
@@ -71,7 +71,7 @@ for (const claude of [false, true]) {
     });
 
     test("an invoice that cannot be read is not marked as paid, and the answer does not say that it may have been", async () => {
-      for (const [id, expected] of [["missing", /not found|NOT_FOUND/i], ["denied", /denied/i], ...["limited", "broken", "empty", "object", "list", "text", "nodata", "nostatus", "emptystatus", "scheduled", "Sent"].map((id) => [id, /could not (?:be )?read/] as const)] as const) {
+      for (const [id, expected] of [["missing", /not found|NOT_FOUND/i], ["denied", /denied/i], ...["limited", "broken", "empty", "object", "list", "text", "nodata", "nostatus", "emptystatus", "arraystatus", "scheduled", "Sent"].map((id) => [id, /could not (?:be )?read/] as const)] as const) {
         requests = [];
         const result = await pay(id);
         assert.equal(result.isError, true, id);

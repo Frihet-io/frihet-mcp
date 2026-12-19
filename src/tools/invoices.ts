@@ -723,7 +723,7 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
       });
       if (invoice?.status === "draft" || invoice?.status === "cancelled") return invoiceNotMarkedPaidResult("not_issued");
       // Only a status of an issued invoice goes on: a missing, empty or unknown one does not show that it was issued.
-      if (!["sent", "partial", "overdue", "paid"].includes(String(invoice?.status))) return invoiceNotMarkedPaidResult("unread");
+      if (!["sent", "partial", "overdue", "paid"].includes(invoice?.status as string)) return invoiceNotMarkedPaidResult("unread");
       const result = await client.markInvoicePaid(id, paidDate);
       return {
         content: [mutateContent(formatRecord("Invoice marked as paid", result))],
