@@ -403,6 +403,8 @@ export async function buildReconciliationReview(
 
   let transactions: Record<string, unknown>[] = [];
   let total = 0;
+  /** Rows of the workspace were left unread, so a missing id proves nothing. */
+  let someUnread = Boolean(input.accountId || input.status || input.from || input.to);
 
   try {
     if (input.transactionId) {
@@ -430,6 +432,7 @@ export async function buildReconciliationReview(
         }
         scanOffset += rawPage.length;
         if (rawPage.length < pageSize || scanOffset >= pageTotal) break;
+        if (scanOffset >= maxScan) someUnread = true;
       }
     } else {
       const listed = await client.listTransactions({
@@ -498,12 +501,20 @@ export async function buildReconciliationReview(
         state: "error",
         error: {
           code: "not_found",
-          message: trLocale(locale, {
+          message: trLocale(locale, someUnread ? {
+            es: "El movimiento no está entre los leídos. Puede existir: solo se leen los que cumplen los filtros, y como máximo 250.",
+            en: "The transaction is not among the ones read. It can still exist: only those that match the filters are read, and 250 at most.",
+            sv: "Transaktionen finns inte bland dem som lästes. Den kan ändå finnas: bara de som matchar filtren läses, och högst 250.",
+          } : {
             es: "Movimiento bancario no encontrado en el espacio de trabajo autorizado.",
             en: "Bank transaction not found in the authorized workspace.",
             sv: "Banktransaktionen hittades inte i den auktoriserade arbetsytan.",
           }),
-          remediation: trLocale(locale, {
+          remediation: trLocale(locale, someUnread ? {
+            es: "Repite sin el filtro de estado, o indica la cuenta y las fechas que lo incluyen.",
+            en: "Repeat without the status filter, or give the account and the dates that include it.",
+            sv: "Försök igen utan statusfiltret, eller ange det konto och de datum som omfattar den.",
+          } : {
             es: "Lista de nuevo los movimientos autorizados antes de inspeccionar candidatos.",
             en: "Refresh the authorized transaction list before inspecting candidates.",
             sv: "Ladda om de auktoriserade transaktionerna innan du granskar förslag.",
