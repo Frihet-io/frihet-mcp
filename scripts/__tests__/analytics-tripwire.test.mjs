@@ -181,13 +181,13 @@ describe("anti-defang contract", () => {
       );
     }
     assert.deepEqual(APPROVED_LOCKFILE_HASHES, {
-      "package-lock.json": "a82162a30696f17ead3acd9d1d96edbef30cd1ed4ad821841757184d66b58bad",
+      "package-lock.json": "906f1e221ded325c3ea0f22bde8590f39b59e9386ecef6220921ed4e1c92d7f2",
       "workers/remote-mcp/package-lock.json": "13d47e01b431c8dff83e31486b7f9ba90dd05f7ab3c183484239f3f06bda855c",
     });
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES[".github/workflows/ci.yml"],
       // adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
-      "885617a5ff4e67abdb973ac69af45abcd28662623c50c5283be08b3eb5a35f36",
+      "d0cdaa9d785b220fc891a1b695f0931a57567b8e77db9ee1d98e18032423f765",
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],

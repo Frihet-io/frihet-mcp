@@ -37,6 +37,7 @@ before(async () => {
     if (req.method === "GET") {
       // A record read (path ends in the synthetic id) feeds send_* and duplicate_*
       // tools the linked client, email, clientName, and items they validate before writing; lists are empty.
+      // It is issued, because mark_invoice_paid refuses a draft before its write (#330).
       const record = url.pathname.split("/").at(-1) === ID;
       res.end(JSON.stringify(record
         ? {
@@ -45,7 +46,7 @@ before(async () => {
             clientId: ID,
             clientName: "Synthetic Client",
             email: "a@example.com",
-            status: "draft",
+            status: "sent",
             items: [{ description: "Synthetic item", quantity: 1, unitPrice: 100 }],
           },
         }

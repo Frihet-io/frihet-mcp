@@ -62,12 +62,12 @@
   },
   "repoFacts": {
     "packageName": "@frihet/mcp-server",
-    "packageVersion": "3.0.1",
+    "packageVersion": "3.1.0",
     "mcpName": "io.frihet/erp",
-    "serverJsonVersion": "3.0.1",
-    "serverJsonPackageVersion": "3.0.1",
+    "serverJsonVersion": "3.1.0",
+    "serverJsonPackageVersion": "3.1.0",
     "canonicalToolCount": 163,
-    "latestReleaseEntryVersion": "3.0.1",
+    "latestReleaseEntryVersion": "3.1.0",
     "fullOauthContractPath": "workers/remote-mcp/full-oauth-release-contract.json",
     "fullOauthContract": {
       "schemaVersion": 1,
@@ -192,8 +192,8 @@
       ],
       "states": {
         "MAIN": {
-          "version": "3.0.1",
-          "detail": "@frihet/mcp-server@3.0.1 (163 canonical operations) plus 12 unreleased commits (34 files) since npm 3.0.1 @ 68eb970 (drift run 49725388604 on 0f2f7d2; release-prep 531526d)."
+          "version": "3.1.0",
+          "detail": "@frihet/mcp-server@3.1.0 (163 canonical operations); npm latest is 3.0.1 @ 68eb970 (release-prep 531526d). Drift run 49725388604 on 0f2f7d2 observed 12 commits (34 files) after that publish."
         },
         "LIVE": {
           "version": "3.0.1",
@@ -262,9 +262,9 @@
       ],
       "states": {
         "MAIN": {
-          "version": "3.0.1",
+          "version": "3.1.0",
           "openApiPaths": 91,
-          "detail": "3.0.1 worker source with 91 OpenAPI paths (#261); held by workers/remote-mcp/full-oauth-release-contract.json (status: hold)."
+          "detail": "3.1.0 worker source with 91 OpenAPI paths (#261); held by workers/remote-mcp/full-oauth-release-contract.json (status: hold)."
         },
         "LIVE": {
           "version": "2.0.2",
@@ -276,7 +276,7 @@
           "detail": "None (held internally prior to full-profile OAuth authority completion)."
         },
         "CANDIDATE": {
-          "version": "3.0.1",
+          "version": "3.1.0",
           "openApiPaths": 91,
           "detail": "Blocked in release-mcp-npm.yml preflight while full-oauth-release-contract status == \"hold\" (reason: separate-full-oauth-authority-not-implemented)."
         }
