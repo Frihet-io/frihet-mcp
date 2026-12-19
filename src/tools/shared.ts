@@ -11,6 +11,7 @@
 import type { ToolAnnotations, Annotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod/v4";
 import type { PaginatedResponse } from "../types.js";
+import { partialScanNotice } from "../partial-scan.js";
 import { log, logToolCall } from "../logger.js";
 import { measureRuntimeAuthStage, measureRuntimeStageSync, measureRuntimeToolStage, recordToolCall } from "../metrics.js";
 import { sanitizeServerRemediation } from "../redaction.js";
@@ -344,6 +345,12 @@ export function formatPaginatedResponse(
   }
 
   return truncateResponse(lines.join("\n"));
+}
+
+/** The notice of a partial search, to put before its results: the end of a long text is cut. */
+export function partialScanText(page: unknown): string {
+  const notice = partialScanNotice(page);
+  return notice ? `${notice.en} / ${notice.es}\n\n` : "";
 }
 
 /** Format an exhaustive list whose backend exposes no pagination controls. */

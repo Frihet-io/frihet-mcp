@@ -282,7 +282,7 @@ export const APPROVED_STATIC_BINDINGS = Object.freeze({
  * reproduced after shadowing `fetch`, so partial function hashes are not enough.
  */
 export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
-  "src/client.ts": "00fd930c2588ddaf584efe543385399eee0168930cfba1b36aa388831554e922", // a comment about 404s is corrected; ticketbaiStatus opens the { data, meta } envelope and ticketbaiSubmit sends an empty body instead of a flag that the API ignores; transport, sinks, credentials and destinations unchanged
+  "src/client.ts": "992178b67e4cd7778fe5c6fba0cec5dc804cde8f4ea2d611a69c636309defc39", // #409: a page keeps `truncated: true` when the API sends it; transport, sinks, credentials and destinations unchanged. Earlier: a comment about 404s is corrected; ticketbaiStatus opens the { data, meta } envelope and ticketbaiSubmit sends an empty body instead of a flag that the API ignores; transport, sinks, credentials and destinations unchanged
   "workers/remote-mcp/src/claude-public-surface.ts": "ed303aa306f9a06e37e0c8a1ebaf8b861cc3c548e360dcd05210294009f61ed8", // consent copy separates invoice usage from optional analytics; no new sink
   "workers/remote-mcp/src/oauth-profile.ts": "b17bfd16cebf96431ba439719bb45ffdb10a2b98319fe802adc85835356cd1c8", // #345: structured warn diagnostics {stage, policy} on 503 admission denials (zero PII); #246: strict versioned admission policy and verified identity boundary, no new sink
   "src/observability.ts": "18ab9f86c3605e28d6af2bd85ee2633ddf12a11a329f80c25703dfc6eb90a8aa",

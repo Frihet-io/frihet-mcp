@@ -15,6 +15,14 @@ All notable changes to `@frihet/mcp-server` are documented here.
 - **`review_invoices`: an outstanding amount above the total.** For a sent, overdue or partial invoice, a stored outstanding amount larger than the invoice total now makes the unpaid balance unavailable instead of being skipped.
 - **MCP Apps: the "Open in Frihet" button is hidden when it cannot be used.** On screens whose rows give no app link it no longer shows as a disabled button.
 
+### Changed
+
+- **A search that the API did not finish now says so (#409).** A text search in the API stops at a limit of 500 records, and the API says when it reached that limit. The server dropped that, so in a company with more records a search could answer "no results", or a total that is too low, as if it were complete. `search_invoices`, `list_products`, `list_clients` and `list_vendors` now keep the results and say, in the text before them and in every profile, that the result is partial and that repeating the call without the text search and reading every page reaches every record. `list_products` with `isActive: true` and no text does the same when one page reads 500 records; its total is right, and `nextCursor` goes on. On the OpenAI v7 and v8 profiles, the text of `search_clients` says it when the recent invoices of the clients come from such a search. The notice is only in the text: no output schema changes, and `structuredContent` has no new field. Without that limit, the answers do not change.
+
+### Removed
+
+- **The refusal of a partial search in `list_clients` and `list_vendors` (#409).** They had code to answer an error with `_meta["io.frihet/searchScanTruncated"]`, which never ran with the real API. They now answer with the results and the notice.
+
 ## [3.1.0] — 2026-12-19
 
 ### Added

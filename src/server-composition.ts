@@ -115,6 +115,19 @@ function matchesSchema(schema: unknown, data: unknown): boolean {
   return parsed.success && sorted(parsed.data) === sorted(data);
 }
 
+const isPageSchema = (schema: unknown): schema is z.ZodObject =>
+  schema instanceof z.ZodObject && ["data", "total", "limit", "offset"].every((key) => key in schema.shape);
+
+/**
+ * The client keeps `truncated: true` in any page (#409), but the schema of a page is closed and does not have it, so the
+ * official MCP client would refuse the whole answer. The tools with a search of 500 records say it in their text.
+ */
+function withoutInternalFlag(schema: unknown, result: CallToolResult): CallToolResult {
+  if (result?.structuredContent?.truncated !== true || !isPageSchema(schema) || "truncated" in schema.shape) return result;
+  const { truncated: _truncated, ...structuredContent } = result.structuredContent;
+  return { ...result, structuredContent };
+}
+
 /**
  * Output privacy boundary shared by EVERY profile (default stdio, remote full
  * host, and the reviewed profiles, which add their own stricter redaction).
@@ -129,7 +142,9 @@ function installOutputPolicyBoundary(server: McpServer, outermost = false): void
   server.registerTool = ((name: string, config: unknown, handler: (...args: unknown[]) => unknown) =>
     registerTool(name, config as Parameters<typeof registerTool>[1], (async (...args: unknown[]) => {
       const rawResult = await handler(...args);
-      const result = measureRuntimeStageSync("policy_redaction", name, () => redactPolicyOutput(rawResult)) as CallToolResult;
+      const redacted = measureRuntimeStageSync("policy_redaction", name, () => redactPolicyOutput(rawResult)) as CallToolResult;
+      // Only outermost: the profiles write the notice of a partial search from the flag.
+      const result = outermost ? withoutInternalFlag((config as { outputSchema?: unknown }).outputSchema, redacted) : redacted;
       // The official TypeScript client checks `structuredContent` against the output schema in errors too, and throws the
       // whole answer away when it does not match: the agent lost the text that said what was wrong. Only outermost: the
       // Claude profile writes the text of an error from this data.
@@ -202,8 +217,7 @@ export function registerMcpSurface(
     const registerTool = server.registerTool.bind(server);
     server.registerTool = (name, config, handler) => {
       const schema = config.outputSchema;
-      if (!(schema instanceof z.ZodObject)
-        || !["data", "total", "limit", "offset"].every((key) => key in schema.shape)) {
+      if (!isPageSchema(schema)) {
         return registerTool(name, config, handler);
       }
       return registerTool(name, {
