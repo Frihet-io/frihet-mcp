@@ -6,7 +6,7 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [3.1.1] — 2026-12-19
 
-Patch release over 3.1.0, with fixes only: no tool is added or removed, and no input or output schema changes.
+Patch release over 3.1.0: no tool is added or removed, and no input or output schema changes.
 
 ### Fixed
 
