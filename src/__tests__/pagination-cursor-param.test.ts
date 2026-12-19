@@ -89,7 +89,7 @@ const CURSOR_TOKEN = "eyJpZCI6Imludl8xMjMifQ"; // opaque base64url-ish token, ma
  * Every public FrihetClient method whose wire-query builder in src/client.ts
  * sends `cursor: params?.after` — i.e. every method that accepts a
  * caller-facing `after` pagination token. Verified via
- * `grep -n "cursor: params?.after" src/client.ts` (8 call sites). Each entry drives the real method with
+ * `grep -n "cursor: apiCursor(" src/client.ts` (8 call sites). Each entry drives the real method with
  * `{ after: CURSOR_TOKEN }` the same way a real caller (or tools/*.ts) would.
  * Add new paginated methods here as they ship so coverage stays exhaustive.
  */
@@ -164,6 +164,26 @@ for (const claude of [false, true]) {
       assert.deepEqual(refused.sort(), OFFSET_ONLY_LISTS);
     });
 
+    // The schema calls it a "document ID", but the API reads only the cursor it returned: with anything else it drops
+    // `offset` too and returns the first page.
+    test("every one refuses a document ID, and a blank `after` leaves `offset` in force", async () => {
+      for (const tool of (await client.listTools()).tools) {
+        if (!tool.inputSchema.properties?.after) continue;
+        for (const after of ["inv_123", "Zk3PqT9xLmN2vB7cR5wY", "MTIz"]) {
+          const requests = captured.length;
+          const result = await client.callTool({ name: tool.name, arguments: { after, offset: 20 } });
+          assert.equal(captured.length, requests, `${tool.name} sent ${after} as a cursor`);
+          assert.equal(result.isError, true, tool.name);
+          assert.equal(result._meta?.["io.frihet/cursorUnsupported"], true, tool.name);
+          assert.match((result.content as Array<{ text: string }>)[0]!.text, /'offset'/, tool.name);
+        }
+        const paged = await client.callTool({ name: tool.name, arguments: { after: "  ", offset: 20 } });
+        assert.notEqual(paged.isError, true, tool.name);
+        assert.equal(lastRequest().query.get("offset"), "20", tool.name);
+        assert.equal(lastRequest().query.has("cursor"), false, tool.name);
+      }
+    });
+
     // The API slices a text search by `offset` and returns before it reads the cursor.
     test("a text search never takes a cursor, and pages by offset", async () => {
       const searched: string[] = [];
@@ -180,6 +200,10 @@ for (const claude of [false, true]) {
         assert.notEqual(paged.isError, true, tool.name);
         assert.equal(lastRequest().query.get("q"), "acme", tool.name);
         assert.equal(lastRequest().query.get("offset"), "20", tool.name);
+        // A blank text is no search: the cursor works.
+        if (OFFSET_ONLY_LISTS.includes(tool.name)) continue;
+        await client.callTool({ name: tool.name, arguments: { [text]: "  ", after: CURSOR_TOKEN } });
+        assert.equal(lastRequest().query.get("cursor"), CURSOR_TOKEN, tool.name);
       }
       assert.deepEqual(searched.sort(), ["list_clients", "list_menu_items", "list_products", "list_properties", "list_vendors", "search_invoices"]);
     });
@@ -191,7 +215,7 @@ for (const claude of [false, true]) {
         assert.equal(result.structuredContent, undefined);
         assert.equal(result._meta?.["io.frihet/cursorUnsupported"], true);
         const text = (result.content as Array<{ text: string }>)[0]!.text;
-        assert.match(text, /'offset'/);
+        for (const part of claude ? ["use 'offset' if the tool has it"] : ["use 'offset' if the tool has it", "usa 'offset' si la herramienta lo tiene"]) assert.ok(text.includes(part), part);
         assert.match(text, /No action was performed/);
         assert.ok(!text.includes(CURSOR_TOKEN), "the refusal must not echo the input");
       });

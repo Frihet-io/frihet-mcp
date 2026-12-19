@@ -14,7 +14,7 @@ import type { PaginatedResponse } from "../types.js";
 import { log, logToolCall } from "../logger.js";
 import { measureRuntimeAuthStage, measureRuntimeStageSync, measureRuntimeToolStage, recordToolCall } from "../metrics.js";
 import { sanitizeServerRemediation } from "../redaction.js";
-import { isLocalInputValidationError } from "../client.js";
+import { isLocalInputValidationError, UNREADABLE_CURSOR } from "../client.js";
 import { classifyToolRecovery } from "../recovery-ladder.js";
 
 /* ------------------------------------------------------------------ */
@@ -175,6 +175,7 @@ export function handleToolError(error: unknown, toolName?: string): {
       && (error.statusCode === 404 || error.statusCode === 403);
     const localValidationRejected = !operationOutcomeUnknown && error.statusCode === 400
       && isLocalInputValidationError(error);
+    if (localValidationRejected && error.errorCode === UNREADABLE_CURSOR) return cursorUnsupportedResult();
     const requestRejected = !operationOutcomeUnknown && error.statusCode === 400
       && !localValidationRejected;
     const conflict = !operationOutcomeUnknown && error.statusCode === 409;
@@ -283,19 +284,19 @@ export function handleToolError(error: unknown, toolName?: string): {
 }
 
 /**
- * Refuse `after` where the ERP ignores the cursor: on a list whose route reads
- * only `limit` and `offset`, and on a text search. Sending it would return the
- * first page again as if it were the next one.
+ * Refuse `after` where the API ignores it: on a list whose route reads only
+ * `limit` and `offset`, on a text search, and when it is not a cursor. Sending it
+ * would return the first page again as if it were the next one.
  */
 export function cursorUnsupportedResult() {
   return {
     content: [{
       type: "text" as const,
       text:
-        "Error: this call cannot be paged by cursor. No action was performed. Repeat it without 'after' and use 'offset' (records already read) with 'limit'. / " +
-        "Error: esta llamada no admite paginación por cursor. No se realizó ninguna acción. Repítela sin 'after' y usa 'offset' (registros ya leídos) con 'limit'.",
+        "Error: this call cannot continue from that 'after'. No action was performed. Repeat it without 'after'; to skip the records already read, use 'offset' if the tool has it. / " +
+        "Error: esta llamada no puede continuar desde ese 'after'. No se realizó ninguna acción. Repítela sin 'after'; para saltar los registros ya leídos, usa 'offset' si la herramienta lo tiene.",
     }],
-    isError: true,
+    isError: true as const,
     _meta: { "io.frihet/cursorUnsupported": true },
   };
 }
