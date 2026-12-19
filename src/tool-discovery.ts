@@ -168,8 +168,6 @@ export interface ParsedQuery {
   protectedObjects?: string[][];
   /** A removal verb was negated and dropped, with a protected object ("don't delete the invoice, fix it"). */
   negatedRemoval?: boolean;
-  /** The negated removal is in a question: "can't you delete the invoice?" can ask for it. Only the order of the page reads this. */
-  negatedInQuestion?: boolean;
   /**
    * The query may ask for a removal in words the parser does not read: a word no family knows, or a removal the parser
    * dropped, stands where a verb would in some part of it ("send it and bin the old one"; see the scan in `parseQuery`),
@@ -1389,8 +1387,6 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
   const unasked = intent ? dropUnaskedRemoval(implicit.text) : { text: full, protect: [], keep: [] };
   const removalWords = (t: string) => t.split(/[^a-z0-9]+/).filter((w) => DELETE_WORDS.has(w) || VOID_WORDS.has(w)).length;
   const negatedRemoval = unasked.protect.length > 0 && removalWords(unasked.text) < removalWords(implicit.text);
-  // Its own part of the text ends in a question: not "can you create a quote? Don't delete the old one", not "don't delete it, ok?".
-  const negatedInQuestion = negatedRemoval && raw.split(/(?<=[.!?;,\n])/).some((part) => /[?\u00bf]/.test(part) && removalWords(fold(part)) > 0);
   full = unasked.text;
   // The cancel/void rewrite reads what the negation analysis left: a negated "cancel" is gone (H4).
   if (intent && lexicon.phrases.includes(VOID_REWRITE)) phrase(VOID_REWRITE);
@@ -1667,7 +1663,6 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
     genitiveObjects,
     protectedObjects,
     negatedRemoval,
-    negatedInQuestion,
     unknownVerb,
     negates: words.some((w) => NEGATORS.has(w) || w === "pas") || /\bn['\u2019]\p{L}/iu.test(raw),
     modifiers: [...modifiers],
@@ -2023,9 +2018,10 @@ export function searchIndex<T extends DiscoverableTool>(
   // removing tools of #4 to #10 move behind ten others. They are never left out: it may ask for a removal in words the
   // parser does not know. Without that verb ("invoice for Acme"; a question whose head verb the parser reads as a write,
   // "can you create an invoice?") or with `unknownVerb`, only the tools of an object that a negated removal protects move.
-  // A typo close to a removal verb moves nothing (`unsure`, "Por favor Elimna la factura y crea otra"), nor does a
-  // question that negates a removal (`negatedInQuestion`).
-  if (page && intent && !query.removal && !query.unsure && !query.negatedInQuestion) {
+  // A typo close to a removal verb moves nothing (`unsure`, "Por favor Elimna la factura y crea otra"). A negated removal
+  // that is a polite request ("can't you delete the invoice?") moves too: a "?" does not tell it from "don't delete the
+  // invoice but can you send it?".
+  if (page && intent && !query.removal && !query.unsure) {
     const asksElse = query.unknownVerb !== true && query.headPrimary.length > 0;
     const down = (e: (typeof kept)[number], i: number) => i > 2 && removing(e.item)
       && (asksElse || (query.negatedRemoval === true && protectedTool(e.item)));

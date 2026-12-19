@@ -1275,22 +1275,6 @@ for (const [label, onClaude] of SURFACES) describe(`${label}: the search_tools p
     } finally { await close(); }
   });
 
-  test("a question that negates a removal can be a polite request for it: its tool stays near the top", async () => {
-    const { client, close } = await open(onClaude);
-    const has = await catalog(client);
-    try {
-      for (const [query, tool] of [
-        ["why don't you delete the invoice?", "delete_invoice"], ["can't you delete the invoice?", "delete_invoice"], ["couldn't you just delete the invoice?", "delete_invoice"],
-        ["why don't we delete the recurring invoice?", "delete_recurring_invoice"], ["won't you delete the vendor?", "delete_vendor"], ["\u00bfno puedes borrar la factura?", "delete_invoice"],
-        ["pourquoi ne pas supprimer la facture ?", "delete_invoice"], ["kan du inte radera fakturan?", "delete_invoice"],
-      ] as const) if (has.has(tool)) { const at = await place(client, query, tool); assert.ok(at > 0 && at <= 5, `"${query}": ${tool} at #${at}`); }
-      // The negation is in another sentence, or the question is only a tag.
-      for (const [query, tool] of [
-        ["Can you create a new quote? Don't delete the old quote.", "delete_quote"], ["don't delete the invoice, ok?", "delete_invoice"], ["don't delete the invoice, send it", "delete_invoice"],
-      ] as const) { const at = await place(client, query, tool); assert.ok(at > 5, `"${query}": ${tool} at #${at}`); }
-    } finally { await close(); }
-  });
-
   test("a removal asked for in words main does not read is #4 on the general page only; not with a negator, for a kept object or for a name that only looks like one", async () => {
     const { client, close } = await open(onClaude);
     const has = await catalog(client);
