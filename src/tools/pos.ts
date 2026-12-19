@@ -156,7 +156,7 @@ export function registerPosTools(server: McpServer, client: IFrihetClient): void
         "y solo mientras el turno de la venta siga abierto. No reembolses en el datáfono antes de comprobarlo. " +
         "En una venta en efectivo esto solo registra el reembolso: una persona entrega el dinero. " +
         "Otras ventas también se pueden rechazar, por ejemplo una pagada por transferencia o una en efectivo con el turno cerrado. " +
-        "Si la llamada no se completa, no digas al cliente que se le ha reembolsado: consulta antes la venta, no lo reintentes y, si la venta no muestra el reembolso, una persona debe revisarla en la app de Frihet. " +
+        "Si la llamada no se completa, no confirmes el reembolso al cliente: consulta antes la venta, no lo reintentes y, si la venta no muestra el reembolso, una persona debe revisarla en la app de Frihet. " +
         "Acción irreversible. Debes pasar confirm=true. Pasa amountCents para reembolso parcial (si lo omites, es total).",
       annotations: DELETE_ANNOTATIONS,
       inputSchema: {

@@ -335,7 +335,7 @@ describe("refund_sale — Trust Area confirmation gate", () => {
         "No reembolses en el datáfono antes de comprobarlo.",
         "En una venta en efectivo esto solo registra el reembolso: una persona entrega el dinero.",
         "Otras ventas también se pueden rechazar",
-        "Si la llamada no se completa, no digas al cliente que se le ha reembolsado: consulta antes la venta, no lo reintentes y, si la venta no muestra el reembolso, una persona debe revisarla en la app de Frihet.",
+        "Si la llamada no se completa, no confirmes el reembolso al cliente: consulta antes la venta, no lo reintentes y, si la venta no muestra el reembolso, una persona debe revisarla en la app de Frihet.",
       ]],
     ] as const) {
       for (const sentence of sentences) assert.ok(text.includes(sentence), sentence);
