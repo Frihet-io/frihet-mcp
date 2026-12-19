@@ -48,9 +48,11 @@ export const TRACK_IDS = Object.freeze([
  * without mutating the deterministic committed baseline.
  */
 export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
-  snapshotDate: "2026-12-19",
-  verifiedAtIso: "2026-12-19T13:00:00Z",
+  // Covers every section that does not carry a `verifiedAtIso` of its own.
+  snapshotDate: "2026-12-16",
+  verifiedAtIso: "2026-12-16T16:15:00Z",
   npmAndRegistry: Object.freeze({
+    verifiedAtIso: "2026-12-19T13:00:00Z",
     packageName: "@frihet/mcp-server",
     registryName: "io.frihet/erp",
     liveVersion: "3.1.0",
@@ -97,6 +99,7 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
     candidateIssue: "#333",
   }),
   oauthSlidingRenewalPr311: Object.freeze({
+    verifiedAtIso: "2026-12-19T13:00:00Z",
     pr: "#311",
     branch: "fix/oauth-sliding-renewal",
     isDraft: true,
@@ -130,6 +133,7 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
       detail: "Hermes PR #134790 (`optional-mcps/`) still open/unmerged after upstream removal; pending owner routing decision.",
     }),
     pr311OauthSlidingRenewal: Object.freeze({
+      verifiedAtIso: "2026-12-19T13:00:00Z",
       pr: "#311",
       branch: "fix/oauth-sliding-renewal",
       isDraft: true,
@@ -144,7 +148,7 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
       liveVersion: "2.0.2",
       status: "HELD_BY_DESIGN",
       decoupled: true,
-      detail: "HELD_BY_DESIGN (`workers/remote-mcp/full-oauth-release-contract.json` status: hold); separate full OAuth authority incomplete and decoupled from `@frihet/mcp-server@3.1.0`.",
+      detail: "HELD_BY_DESIGN (`workers/remote-mcp/full-oauth-release-contract.json` status: hold); separate full OAuth authority incomplete and decoupled from both the published `@frihet/mcp-server@3.1.0` and the candidate `@frihet/mcp-server@3.1.1`.",
     }),
   }),
   frihetSdk: Object.freeze({
@@ -416,6 +420,16 @@ export function assertBaselineSnapshotConsistency(
     );
   }
 
+  for (const [section, value] of [
+    ["npmAndRegistry", snapshot?.npmAndRegistry?.verifiedAtIso],
+    ["oauthSlidingRenewalPr311", snapshot?.oauthSlidingRenewalPr311?.verifiedAtIso],
+    ["ecosystemIntegrations.pr311OauthSlidingRenewal", snapshot?.ecosystemIntegrations?.pr311OauthSlidingRenewal?.verifiedAtIso],
+  ]) {
+    if (typeof value !== "string" || !ISO_UTC_OR_OFFSET_TIMESTAMP_RX.test(value) || Number.isNaN(Date.parse(value))) {
+      throw new Error(`Invalid or missing snapshot.${section}.verifiedAtIso (${JSON.stringify(value)}).`);
+    }
+  }
+
   const liveOpenAiVersion = snapshot?.openaiChatgpt?.livePackageVersion;
   if (typeof liveOpenAiVersion !== "string" || liveOpenAiVersion.trim().length === 0) {
     throw new Error("Invalid or missing snapshot.openaiChatgpt.livePackageVersion.");
@@ -486,30 +500,52 @@ export function assertBaselineSnapshotConsistency(
   }
 }
 
+// Findings of scripts/published-artifact-drift.mjs that concern only the hosted
+// server. Any other id, known or not, counts as an npm or registry finding.
+const HOSTED_DRIFT_FINDINGS = new Set(["REMOTE_VERSION_DRIFT", "REMOTE_UNVERIFIABLE"]);
+
+/** Every sentence about the drift run comes from its findings, so text and data agree. */
+function describeDrift(findings) {
+  const npmOrRegistry = findings.filter((id) => !HOSTED_DRIFT_FINDINGS.has(id));
+  let npmSummary = "no finding";
+  if (npmOrRegistry.length > 0) npmSummary = `npm or registry findings: ${npmOrRegistry.join(", ")}`;
+  else if (findings.length > 0) npmSummary = "no npm or registry finding";
+  return {
+    reported: findings.length === 0 ? "reported no finding" : `reported only ${findings.join(", ")}`,
+    npmSummary,
+    npmAndRegistryAgree: npmOrRegistry.length === 0,
+    hostedFinding: npmOrRegistry.length < findings.length,
+  };
+}
+
 /**
  * Build the deterministic release-train matrix document from committed repo files
  * and declared external baseline snapshots.
  */
-export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT) {
-  const snap = VERIFIED_BASELINE_SNAPSHOT;
+export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT, snap = VERIFIED_BASELINE_SNAPSHOT) {
   assertBaselineSnapshotConsistency(rootDir, snap);
   const facts = collectRepoFacts(rootDir);
   const sdkBaseline = detectSdkTrack(rootDir, { live: false });
+  const drift = describeDrift(snap.npmAndRegistry.driftFindings);
+  const hostedVersionNote = snap.npmAndRegistry.driftFindings.includes("REMOTE_VERSION_DRIFT")
+    ? ` (${snap.remoteFullWorker.host} serves ${snap.remoteFullWorker.liveVersion})`
+    : "";
 
   const tracks = [
     {
       id: "npm_and_mcp_registry",
       title: "npm & Official MCP Registry",
+      verifiedAtIso: snap.npmAndRegistry.verifiedAtIso,
       surface: `${facts.packageName} & ${facts.mcpName}`,
       sourceOfTruth: ["package.json", "server.json", "CHANGELOG.md", "workers/remote-mcp/public/releases.json"],
       states: {
         MAIN: {
           version: facts.packageVersion,
-          detail: `${facts.packageName}@${facts.packageVersion} (${facts.canonicalToolCount} canonical operations); npm latest is ${snap.npmAndRegistry.liveVersion} @ ${snap.npmAndRegistry.liveGitHead}, which was main when it was published (release-prep ${snap.npmAndRegistry.releasePrepCommit}). Drift run ${snap.npmAndRegistry.driftRunId} on ${snap.npmAndRegistry.driftHeadSha} reported only ${snap.npmAndRegistry.driftFindings.join(", ")} (${snap.remoteFullWorker.host} serves ${snap.remoteFullWorker.liveVersion}).`,
+          detail: `${facts.packageName}@${facts.packageVersion} (${facts.canonicalToolCount} canonical operations); npm latest is ${snap.npmAndRegistry.liveVersion} @ ${snap.npmAndRegistry.liveGitHead}, which was main when it was published (release-prep ${snap.npmAndRegistry.releasePrepCommit}). Drift run ${snap.npmAndRegistry.driftRunId} on ${snap.npmAndRegistry.driftHeadSha} ${drift.reported}${hostedVersionNote}.`,
         },
         LIVE: {
           version: snap.npmAndRegistry.liveVersion,
-          detail: `${snap.npmAndRegistry.liveVersion} (@ ${snap.npmAndRegistry.liveGitHead}) live on npm & Official MCP Registry (drift run ${snap.npmAndRegistry.driftRunId} @ ${snap.npmAndRegistry.driftHeadSha}: no npm or registry finding; ${snap.npmAndRegistry.driftTrackerIssue} stays open for ${snap.remoteFullWorker.host}).`,
+          detail: `${snap.npmAndRegistry.liveVersion} (@ ${snap.npmAndRegistry.liveGitHead}) live on npm${drift.npmAndRegistryAgree ? " & Official MCP Registry" : ""} (verified ${snap.npmAndRegistry.verifiedAtIso}; drift run ${snap.npmAndRegistry.driftRunId} @ ${snap.npmAndRegistry.driftHeadSha}: ${drift.npmSummary}${drift.hostedFinding ? `; ${snap.npmAndRegistry.driftTrackerIssue} stays open for ${snap.remoteFullWorker.host}` : ""}).`,
         },
         IN_REVIEW: {
           version: null,
@@ -528,11 +564,11 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT) {
         cascadeWorkflow: ".github/workflows/publish-mcp-registry.yml",
       },
       rollback: {
-        summary: `Repoint npm \`latest\` dist-tag to verified ${snap.npmAndRegistry.rollbackVersion} release and reconcile registry/git tag.`,
+        summary: `Repoint npm \`latest\` dist-tag to verified ${snap.npmAndRegistry.rollbackVersion} release and reconcile the MCP Registry.`,
         steps: [
           `Run \`npm dist-tag add @frihet/mcp-server@${snap.npmAndRegistry.rollbackVersion} latest\` (never unpublish).`,
           "Verify `npm view @frihet/mcp-server dist-tags --json` and `node scripts/published-artifact-drift.mjs`.",
-          `Ensure git release tag \`v${snap.npmAndRegistry.rollbackVersion}\` and MCP Registry \`isLatest\` agree with the active tarball.`,
+          "Reconcile the MCP Registry `isLatest` entry with the version npm `latest` serves. The `npm-only` train creates no git tag or GitHub release, so there is none to move.",
         ],
       },
       driftTracker: snap.npmAndRegistry.driftTrackerIssue,
@@ -834,7 +870,7 @@ export function renderReleaseTrainMarkdown(matrix) {
   const lines = [
     "# Release Train Matrix — 1.0.5+ & 1.0.6 Readiness",
     "",
-    `> Deterministic matrix generated by [\`scripts/prepare-release-train-matrix.mjs\`](../scripts/prepare-release-train-matrix.mjs) from committed repository sources and the \`${matrix.baselineSnapshotDate}\` verified baseline snapshot (\`verifiedAtIso: ${matrix.baselineVerifiedAtIso}\`).`,
+    `> Deterministic matrix generated by [\`scripts/prepare-release-train-matrix.mjs\`](../scripts/prepare-release-train-matrix.mjs) from committed repository sources and the \`${matrix.baselineSnapshotDate}\` verified baseline snapshot (\`verifiedAtIso: ${matrix.baselineVerifiedAtIso}\`). Sections that show their own verification time were checked again at that time.`,
     "> Machine-readable artifact: [`docs/conformance/release-train-105-106-matrix.json`](conformance/release-train-105-106-matrix.json).",
     "",
     "## State Layer Separation (`MAIN` · `LIVE` · `IN_REVIEW` · `CANDIDATE`)",
@@ -863,6 +899,7 @@ export function renderReleaseTrainMarkdown(matrix) {
   for (const track of matrix.tracks) {
     lines.push(`### ${track.title} (\`${track.id}\`)`, "");
     lines.push(`- **Surface:** \`${track.surface}\``);
+    if (track.verifiedAtIso) lines.push(`- **Verified at:** \`${track.verifiedAtIso}\``);
     lines.push(`- **Source of truth:** ${track.sourceOfTruth.map((s) => `\`${s}\``).join(", ")}`);
     lines.push(`- **Rollback summary:** ${track.rollback.summary}`);
     for (const step of track.rollback.steps) {
@@ -875,14 +912,15 @@ export function renderReleaseTrainMarkdown(matrix) {
     const pr = matrix.oauthSlidingRenewalPr311;
     const npmTrack = matrix.tracks.find((t) => t.id === "npm_and_mcp_registry");
     const drift = npmTrack?.driftObservation;
+    const driftText = drift && describeDrift(drift.findings);
     lines.push("## Cross-Cutting Trackers", "");
     if (drift) {
       lines.push(
-        `- **Published Artifact Drift (#276 / #261)**: run \`${drift.runId}\` on \`${drift.headSha}\` reported only \`${drift.findings.join(", ")}\` (hosted full server; npm serves \`${drift.publishedVersion}\` @ \`${drift.publishedGitHead}\` and the MCP Registry serves the same version); candidate \`${drift.candidatePackage}\` (\`npm-only\` dispatch, \`npm dist-tag add @frihet/mcp-server@${drift.rollbackVersion} latest\` rollback) is decoupled from ${drift.decoupledFrom.join(", ")}.`,
+        `- **Published Artifact Drift (#276 / #261)**: run \`${drift.runId}\` on \`${drift.headSha}\` ${driftText.reported} (verified \`${npmTrack.verifiedAtIso}\`; npm serves \`${drift.publishedVersion}\` @ \`${drift.publishedGitHead}\`${driftText.npmAndRegistryAgree ? " and the MCP Registry serves the same version" : ""}); candidate \`${drift.candidatePackage}\` (\`npm-only\` dispatch, \`npm dist-tag add @frihet/mcp-server@${drift.rollbackVersion} latest\` rollback) is decoupled from ${drift.decoupledFrom.join(", ")}.`,
       );
     }
     lines.push(
-      `- **OAuth Sliding Renewal (${pr.pr})**: branch \`${pr.branch}\` (${pr.isDraft ? "Draft PR" : "Open PR"}, \`${pr.mergeStateStatus ?? "UNKNOWN"}\`, window \`${pr.window}\`) — gate: ${pr.gate}.`,
+      `- **OAuth Sliding Renewal (${pr.pr})**: branch \`${pr.branch}\` (${pr.isDraft ? "Draft PR" : "Open PR"}, \`${pr.mergeStateStatus ?? "UNKNOWN"}\`, window \`${pr.window}\`, verified \`${pr.verifiedAtIso}\`) — gate: ${pr.gate}.`,
       "",
     );
   }
@@ -897,7 +935,7 @@ export function renderReleaseTrainMarkdown(matrix) {
       `| \`${eco.fri255LinearAgent.issue}\` | ${eco.fri255LinearAgent.surface} | \`${eco.fri255LinearAgent.status}\` | ${eco.fri255LinearAgent.detail} |`,
       `| \`${eco.fri256Nango.issue}\` | ${eco.fri256Nango.surface} (\`${eco.fri256Nango.pilotSlug}\`) | \`${eco.fri256Nango.status}\` | ${eco.fri256Nango.detail} |`,
       `| \`${eco.fri265Hermes.issue}\` | ${eco.fri265Hermes.surface} (${eco.fri265Hermes.upstreamPr}) | \`${eco.fri265Hermes.status}\` | ${eco.fri265Hermes.detail} |`,
-      `| \`${eco.pr311OauthSlidingRenewal.pr}\` | \`${eco.pr311OauthSlidingRenewal.branch}\` | \`${eco.pr311OauthSlidingRenewal.status}\` | ${eco.pr311OauthSlidingRenewal.detail} |`,
+      `| \`${eco.pr311OauthSlidingRenewal.pr}\` | \`${eco.pr311OauthSlidingRenewal.branch}\` | \`${eco.pr311OauthSlidingRenewal.status}\` | ${eco.pr311OauthSlidingRenewal.detail} Verified \`${eco.pr311OauthSlidingRenewal.verifiedAtIso}\`. |`,
       `| \`${eco.issue336RemoteFullOauth.issue}\` | \`${eco.issue336RemoteFullOauth.surface}\` (\`${eco.issue336RemoteFullOauth.liveVersion}\`) | \`${eco.issue336RemoteFullOauth.status}\` | ${eco.issue336RemoteFullOauth.detail} |`,
       "",
     );
@@ -1115,7 +1153,10 @@ export async function runCli(argv = process.argv.slice(2), rootDir = DEFAULT_ROO
 
 if (process.argv[1] && realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) {
   runCli().then(
-    (code) => process.exit(code),
+    // Not process.exit(): it can cut off --json output that is still being written to a pipe.
+    (code) => {
+      process.exitCode = code;
+    },
     (error) => {
       console.error(`prepare-release-train-matrix failed: ${error instanceof Error ? error.message : String(error)}`);
       process.exit(1);

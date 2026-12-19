@@ -106,11 +106,11 @@ flowchart LR
    - Run `node scripts/verify-openai-v7-to-v8-upgrade.mjs --check` and `npm run package:openai-105-plugin`.
    - Enable `FRIHET_OPENAI_CANDIDATE_V8=1` on `frihet-openai-mcp` via `.github/workflows/deploy-openai-mcp.yml` and submit `marketplace/openai-1.0.5/` only when ready to supersede `1.0.4`.
 2. **Remote Full Worker Unblock (`#336` + `#261` + `#276`):**
-   - Implement dedicated OAuth authority for `https://mcp.frihet.io` in `Frihet-ERP` and `workers/remote-mcp`, lift `workers/remote-mcp/full-oauth-release-contract.json` from `status: hold`, and ship the `91`-path OpenAPI Worker (`3.0.1`+, spec pinned to ERP f89a5c973 by #387).
+   - Implement dedicated OAuth authority for `https://mcp.frihet.io` in `Frihet-ERP` and `workers/remote-mcp`, lift `workers/remote-mcp/full-oauth-release-contract.json` from `status: hold`, and ship the `91`-path OpenAPI Worker (source `3.1.0`, spec pinned to ERP f89a5c973 by #387) in place of the hosted `2.0.2`.
 3. **Claude `#333` & Portal Icon Verification (`#214` / `#354`):**
    - Complete Anthropic portal plugin icon check and capture non-PII live `132`-tool/UI receipts before promoting `candidate/claude-preview6-333` via `npm --prefix workers/remote-mcp run deploy:claude`.
 4. **OAuth Sliding Renewal (`#311`) & Platform `1.0.6` (`QUOTE_ATOMIC_CAS_ERP_GATE`):**
-   - Confirm privacy/consent retention text (`30d idle / 365d cap`) and deploy `Frihet-ERP` `oauthApiKey` PATCH support before merging draft PR `#311`; keep `1.0.6` decoupled until `assertQuotePreconditions` ships in `Frihet-ERP`.
+   - Confirm privacy/consent retention text (`30d idle / 365d cap`) and deploy `Frihet-ERP` `oauthApiKey` PATCH support before merging draft PR `#311`; sliding renewal stays off (`OAUTH_SLIDING_RENEWAL=false`) until the owner also activates it in production. Keep `1.0.6` decoupled until `assertQuotePreconditions` ships in `Frihet-ERP`.
 5. **npm & `frihet-sdk@1.4.0` Releases:**
    - Trigger `.github/workflows/release-mcp-npm.yml` (`release_target: npm-only`) for `@frihet/mcp-server` and manually trigger the `Frihet-io/frihet-sdk` release workflow (`#18` OIDC) for `1.4.0`.
 
