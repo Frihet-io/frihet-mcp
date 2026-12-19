@@ -1208,8 +1208,6 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
       for (const query of [
         "crea una factura para Acme", "show me the unpaid invoices", "cambia la dirección del cliente Acme", "send the quote to Marta",
         "no borres la factura, envíala", "don't delete the quote, send it", "duplicate the last invoice",
-        // Fourth review: the same request as a question.
-        "can you create an invoice for Acme?", "¿Puedes enviar la factura a Acme?", "could you update the client Acme?", "Can you duplicate the last invoice?",
       ]) {
         const names = (await search(client, { query })).tools.map((t) => t.name);
         const first = names.findIndex((n, i) => i > 2 && isRemoving(n));
@@ -1222,25 +1220,31 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
     const { client, close } = await open(false);
     try {
       for (const [query, tool, at] of [
-        ["create the new quote and bin the old one", "delete_quote", 4], ["withdraw my leave request", "leave_cancel", 4],
-        ["skapa en ny faktura och släng den gamla", "delete_invoice", 5], ["don't send the quote, bin it", "delete_quote", 4],
+        ["create the new quote and scrap the old one", "delete_quote", 4], ["withdraw my leave request", "leave_cancel", 4],
+        ["skapa en ny faktura och släng den gamla", "delete_invoice", 5], ["don't send the quote, scrap it", "delete_quote", 4],
         ["show the portal domain and disconnect it", "frihet_portal_domain_remove", 4],
         // Second review: a capital after a full stop, all capitals, a negator in another part, the object before the verb,
         // other separators, and a known verb that the parser drops (Catalan "i").
-        ["Create a new quote for Acme. Scrap the old one.", "delete_quote", 5], ["CREATE THE NEW INVOICE AND BIN THE OLD ONE", "delete_invoice", 5],
-        ["create a quote with no discount and bin the old one", "delete_quote", 5], ["crea la factura nueva y la vieja tírala", "delete_invoice", 5],
-        ["create the new invoice & bin the old one", "delete_invoice", 5], ["send the new quote - bin the old one", "delete_quote", 5],
+        ["Create a new quote for Acme. Scrap the old one.", "delete_quote", 5], ["CREATE THE NEW INVOICE AND SCRAP THE OLD ONE", "delete_invoice", 5],
+        ["create a quote with no discount and scrap the old one", "delete_quote", 5], ["crea la factura nueva y la vieja tírala", "delete_invoice", 5],
+        ["create the new invoice & scrap the old one", "delete_invoice", 5], ["send the new quote - scrap the old one", "delete_quote", 5],
         ["crea una factura nova i esborra la vella", "delete_invoice", 5],
         // Third review: the other separators, a complement or a marked object before the verb, a typo with a capital.
-        ...["?", ";", ":", " +", " /", " (", "!", "\n", " \u2013", " \u2014", " then"].map((sep) => [`create the new quote${sep} bin the old one`, "delete_quote", 5] as const),
-        // Fourth review: "?" after a read, the same removals as a question, and "to" before the word.
-        ["show me the quote? scrap it", "delete_quote", 5], ["list my leave requests? withdraw the last one", "leave_cancel", 4], ["can you show me the quotes? bin the old one", "delete_quote", 7],
-        ["can you create the new quote and bin the old one?", "delete_quote", 5], ["can you bin the old quote?", "delete_quote", 5], ["I want to bin the old quote", "delete_quote", 5],
-        // A question without a verb we know may be a removal.
+        ...["?", ";", ":", " +", " /", " (", "!", "\n", " \u2013", " \u2014", " then"].map((sep) => [`create the new quote${sep} scrap the old one`, "delete_quote", 5] as const),
+        // Fourth review: "?" after a read, also before a capital, the same removals as a question, and "to" before the word.
+        ["show me the quote? Scrap it", "delete_quote", 5], ["list my leave requests? Withdraw the last one", "leave_cancel", 5],
+        ["create the new quote and I want to scrap the old quote", "delete_quote", 5],
+        ["show me the quote? scrap it", "delete_quote", 5], ["list my leave requests? withdraw the last one", "leave_cancel", 4], ["can you show me the quotes? scrap the old one", "delete_quote", 7],
+        ["can you create the new quote and scrap the old one?", "delete_quote", 5], ["can you bin the old quote?", "delete_quote", 5],
+        // A question moves nothing: what it asks for may be a removal.
         ["how about tossing the duplicate invoice?", "delete_invoice", 4], ["can the duplicate invoice go in the bin?", "delete_invoice", 4],
-        ["create the new quote\nbin the old one", "delete_quote", 4],
-        ["create a quote for Acme and for Globex bin it", "delete_quote", 5], ["create the new invoice and the second invoice scrap it", "delete_invoice", 6],
-        ["crea la factura nueva y la última tírala", "delete_invoice", 5], ["create the new quote and last quote bin it", "delete_quote", 5], ["create the new quote and the quote bin it", "delete_quote", 5],
+        ["can my leave request be withdrawn?", "leave_cancel", 4], ["can you make the client Acme disappear?", "delete_client", 5],
+        // Fifth review: a verb we know, and the removal in where the thing goes or how it ends.
+        ["send the old quote to the bin", "delete_quote", 4], ["mark invoice 12 as deleted", "delete_invoice", 5], ["MARK INVOICE 12 AS DELETED", "delete_invoice", 5], ["¿puedes mandar la factura vieja a la papelera?", "delete_invoice", 4],
+        ["manda la factura vieja a la papelera", "delete_invoice", 5], ["marca la factura 12 como eliminada", "delete_invoice", 4], ["envoie la vieille facture à la corbeille", "delete_invoice", 5],
+        ["create the new quote\nscrap the old one", "delete_quote", 4],
+        ["create a quote for Acme and for Globex scrap it", "delete_quote", 5], ["create the new invoice and the second invoice scrap it", "delete_invoice", 6],
+        ["crea la factura nueva y la última tírala", "delete_invoice", 5], ["create the new quote and last quote scrap it", "delete_quote", 5], ["create the new quote and the quote scrap it", "delete_quote", 5],
         ["Por favor Elimna la factura y crea otra", "delete_invoice", 5],
         // Past the 256 characters the parser reads.
         [`create a quote for Acme ${"as agreed on the phone ".repeat(10)} and then delete the old quote`, "delete_quote", 6],

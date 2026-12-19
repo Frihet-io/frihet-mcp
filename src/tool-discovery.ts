@@ -168,9 +168,11 @@ export interface ParsedQuery {
   protectedObjects?: string[][];
   /** A removal verb was negated and dropped, with a protected object ("don't delete the invoice, fix it"). */
   negatedRemoval?: boolean;
-  /** The query is a question whose head verb is a write we know ("can you create an invoice?", not "can the DUPLICATE invoice go?"). `headPrimary` is empty then. */
-  questionVerb?: boolean;
-  /** A word no family knows, or a removal the parser dropped, stands where a verb would in some part of the query ("send it and bin the old one"). See the scan in `parseQuery` for where it looks. */
+  /**
+   * The query may ask for a removal in words the parser does not read: a word no family knows, or a removal the parser
+   * dropped, stands where a verb would in some part of it ("send it and bin the old one"; see the scan in `parseQuery`),
+   * or it names where a removed thing goes or how it ends (`REMOVAL_OUTCOME`, "send the old quote to the bin").
+   */
   unknownVerb?: boolean;
   /** A word of `NEGATORS` or French "pas" in the words the parser reads, or "n'" anywhere in the query. Other ways to negate are not seen ("rien", "guere" without "ne"). */
   negates?: boolean;
@@ -412,6 +414,16 @@ const isRemovalWord = (w: string) => REMOVAL_WORDS.has(w) || REMOVAL_WORDS.has(d
  * Label invoice needs sending"). pt "tira" only takes someone or something off the team or a record card.
  */
 const NOT_A_PERSON = /^(?:the|a|an|this|that|these|those|it|them|me|us|him|her|my|our|your|their|his|its|all|every|off|up|away|out|go|un|una|unos|unas|el|la|los|las|lo|mi|mis|su|sus|perder|andar|correr|volar|llorar|reir|todo|todos|todas|tu|tus|nuestro|nuestra|nuestros|nuestras|vuestro|vuestra|cada|cualquier|alguien|nadie|everyone|everybody|someone|nobody|anymore|again|now|today|tomorrow|yet|already|still|back|once|twice|properly|correctly|automatically|anything|nothing)$/;
+/**
+ * Where a removed thing goes, or how it ends, in words `fold` leaves without accents (#385). Only the general page reads
+ * it, to leave the removing tools where they are: a false match costs that and nothing else.
+ */
+const REMOVAL_OUTCOME = new RegExp(`\\b(?:${[
+  "bins?|binned|binning|rubbish|garbage|trash|recycle|deleted|deletion|removed|removal|erased|gone|go(?:es)? away|disappears?|vanish|withdrawn",
+  "papelera|basura|eliminad[oa]s?|borrad[oa]s?|desapare[cz]\\p{L}*",
+  "poubelle|corbeille|supprimee?s?|disparai\\p{L}*", "papierkorb|geloscht\\p{L}*|verschwind\\p{L}*",
+  "lixo|lixeira|apagad[oa]s?|excluid[oa]s?", "cestino|spazzatura|eliminat[aeio]|spari(?:re|sca)", "papperskorgen|raderad\\p{L}*|forsvinn\\p{L}*",
+].join("|")})(?!\\p{L})`, "u");
 const COLLOQUIAL_VERBS: ReadonlySet<string> = new Set(["bin", "scrap", "ditch", "nuke", "axe", "zap", "cargate", "fulmina", "elimine", "anule"]);
 const COLLOQUIAL = new RegExp(String.raw`(?<=^ *|[^a-z0-9 ] *|\b(?:and|then|please|pls|just|(?:want|need) to|you|us|y|e|luego|favor) )(?:${[...COLLOQUIAL_VERBS].join("|")})\b(?= (?:the|this|that|these|those|my|our|el|la|los|las|este|esta|ese|esa|mi|mis|su|sus)((?: [a-z0-9.]+){1,3}))`, "g");
 /** Another request, in forms the verb families lack: "needs SENDING", "por ENVIAR", "maste SKICKAS", "HAS to go out". */
@@ -1474,7 +1486,7 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
   // ("invoice 12"; "y la vieja tirala" goes on), a capitalised name or the word after a negator. It reads the whole text,
   // also past the limit of the parser.
   let open = true, negated = false, sentence = true, before = "";
-  const unknownVerb = intent && (raw.replace(/\b\p{L}+n['\u2019]t\b/giu, "not").match(/[\p{L}\p{N}_]+|[,;.:&+/()!?\n\u2013\u2014]|(?<=\s)-(?=\s)/gu) ?? []).some((word) => {
+  const unknownVerb = REMOVAL_OUTCOME.test(fold(raw)) || intent && (raw.replace(/\b\p{L}+n['\u2019]t\b/giu, "not").match(/[\p{L}\p{N}_]+|[,;.:&+/()!?\n\u2013\u2014]|(?<=\s)-(?=\s)/gu) ?? []).some((word) => {
     const w = word.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(), last = before, starts = sentence;
     before = /^\d+$/.test(w) && PREPOSITIONS.has(last) ? last : w; // "for 300 EUROS"
     sentence = /^[;.:!?\n]$/.test(w);
@@ -1647,7 +1659,6 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
     genitiveObjects,
     protectedObjects,
     negatedRemoval,
-    questionVerb: headFamily === undefined && verbHead(headWord) && !DETERMINERS.has(spoken[spoken.findIndex((w) => stem(w) === headWord) - 1] ?? ""),
     unknownVerb,
     negates: words.some((w) => NEGATORS.has(w) || w === "pas") || /\bn['\u2019]\p{L}/iu.test(raw),
     modifiers: [...modifiers],
@@ -1995,13 +2006,13 @@ export function searchIndex<T extends DiscoverableTool>(
       for (const n of [1, 2, 3]) behindThird((it) => (floors.get(it) ?? -1) >= n || (held(it) && !removing(it)), -1, false, n);
     }
   }
-  // General page (#385): when the query has a head verb we know (`headPrimary`, `questionVerb`) and does not read as a
-  // removal, the removing tools of #4 to #10 move behind ten others. They are never left out: it may ask for a removal in
-  // words the parser does not know. Without that verb ("invoice for Acme", "how about tossing the invoice?") or with
+  // General page (#385): when the query has a head verb we know (`headPrimary`) and does not read as a removal, the
+  // removing tools of #4 to #10 move behind ten others. They are never left out: it may ask for a removal in words the
+  // parser does not know. Without that verb ("invoice for Acme", or a question: "can you create an invoice?") or with
   // `unknownVerb`, only the tools of an object that a negated removal protects move. A typo close to a removal verb moves
   // nothing (`unsure`, "Por favor Elimna la factura y crea otra").
   if (generalPage && intent && !query.removal && !query.unsure) {
-    const asksElse = query.unknownVerb !== true && (query.headPrimary.length > 0 || query.questionVerb === true);
+    const asksElse = query.unknownVerb !== true && query.headPrimary.length > 0;
     const down = (e: (typeof kept)[number], i: number) => i > 2 && removing(e.item)
       && (asksElse || (query.negatedRemoval === true && protectedTool(e.item)));
     const tenth = kept.filter((e, i) => !down(e, i))[9];
