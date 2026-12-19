@@ -7,6 +7,8 @@
  * Set FRIHET_MCP_DEBUG=1 to enable debug-level logs.
  */
 
+import { PIPELINE_STAGES } from "./telemetry-spans.js";
+
 export interface LogEntry {
   level: "debug" | "info" | "warn" | "error";
   message: string;
@@ -67,6 +69,35 @@ function operationalErrorCode(value: unknown, statusCode: number | undefined): s
   return typeof value === "string" && LOCAL_ERROR_CODES.has(value) ? value : "unknown_error";
 }
 
+const STAGE_STAT_FIELDS = [
+  "count", "errorCount", "coldCount", "warmCount", "p50Ms", "p95Ms", "coldP95Ms", "warmP95Ms", "totalMs", "maxMs",
+] as const;
+
+/** The per-stage timing summary of the shutdown log: closed stage names, rounded non-negative numbers only. */
+function sanitizeStageTelemetry(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as Record<string, unknown>;
+  const rawStages = raw.stages && typeof raw.stages === "object" ? raw.stages as Record<string, unknown> : {};
+  const stages: Record<string, Record<string, number | null>> = {};
+  for (const stage of PIPELINE_STAGES) {
+    const stats = rawStages[stage];
+    if (!stats || typeof stats !== "object") continue;
+    const safeStats: Record<string, number | null> = {};
+    for (const field of STAGE_STAT_FIELDS) {
+      const n = (stats as Record<string, unknown>)[field];
+      if (n === null) safeStats[field] = null;
+      else if (typeof n === "number" && Number.isFinite(n) && n >= 0) safeStats[field] = Math.min(Math.round(n), Number.MAX_SAFE_INTEGER);
+    }
+    stages[stage] = safeStats;
+  }
+  const totalSamples = safeInteger(raw.totalSamples, 0, Number.MAX_SAFE_INTEGER);
+  const dominantStage = typeof raw.dominantStage === "string" && (PIPELINE_STAGES as readonly string[]).includes(raw.dominantStage)
+    ? raw.dominantStage
+    : null;
+  if (totalSamples === undefined && Object.keys(stages).length === 0) return undefined;
+  return { ...(totalSamples !== undefined ? { totalSamples } : {}), dominantStage, stages };
+}
+
 function safeInteger(value: unknown, min: number, max: number): number | undefined {
   return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max
     ? value
@@ -120,6 +151,8 @@ function sanitizeMetadata(metadata: Record<string, unknown> | undefined): Record
   if (policy) safe.policy = policy;
   if (typeof metadata.success === "boolean") safe.success = metadata.success;
   if (typeof metadata.stub === "boolean") safe.stub = metadata.stub;
+  const stageTelemetry = sanitizeStageTelemetry(metadata.stageTelemetry);
+  if (stageTelemetry) safe.stageTelemetry = stageTelemetry;
 
   return Object.keys(safe).length > 0 ? safe : undefined;
 }

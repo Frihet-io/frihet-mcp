@@ -4,6 +4,25 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`describe_tool` answers for the fiscal aliases that `tools/list` shows (#395).** On the grouped surfaces, `describe_tool("frihet_modelo_303_summary")` (and 130, 390, 347 and 180, each where `tools/list` lists it) now returns the canonical tool's description, under its canonical name, instead of an error. An alias that a surface does not list stays unknown there. On `claude_grouped_local` and `claude_grouped_remote` the four `describe_tool` answers for the listed aliases change accordingly; `tools/list` does not change.
+
+- **No derived total when a stored amount disagrees with the lines (#400).** For a document without a stored total, the server no longer derives one when a stored withholding, surcharge, tax (`tax`, `taxAmount` or `totalTax`) or subtotal differs from what the lines and rates give by more than 0.01 once both are rounded to cents; the total is reported as unavailable instead. Tax and subtotal stay as the lines and rates give them; a stored withholding or surcharge amount is shown as stored; an unknown withholding shows no rate or amount, as before. A contradiction (a zero rate with a positive amount) is answered as before. A stored total is still used as is. Affects the answers of `get_invoice`, `get_quote`, `create_invoice`, `create_quote` and the invoice and quote lists on the OpenAI profiles, the OpenAI draft and receivables tools, `get_business_period_summary`, `search_clients` and `search_vendors` (OpenAI v7 and v8), `review_invoices`, `review_monthly_billing`, `prepare_monthly_billing_plan` (which keeps its tax decision and shows no amount), `get_daily_operational_brief` and `review_today`. Nothing is written differently.
+- **The shutdown log carries the per-stage timing summary (#400).** The `shutdown_metrics` line of a stdio process that served tool calls now includes the closed list of pipeline stages with bounded counters and timings, the total of samples and the dominant stage. Other keys and values are dropped.
+
+- **`mark_invoice_paid` writes only for an issued status.** It goes on only when the stored status is exactly `sent`, `partial`, `overdue` or `paid`. An empty, unknown, wrongly cased or non-text status now gets the "could not be read or its status was not recognised" answer, with no write, like a missing status already did.
+- **`review_invoices`: an outstanding amount above the total.** For a sent, overdue or partial invoice, a stored outstanding amount larger than the invoice total now makes the unpaid balance unavailable instead of being skipped.
+- **MCP Apps: the "Open in Frihet" button is hidden when it cannot be used.** On screens whose rows give no app link it no longer shows as a disabled button.
+
+### Changed
+
+- **A search that the API did not finish now says so (#409).** A text search in the API stops at a limit of 500 records, and the API says when it reached that limit. The server dropped that, so in a company with more records a search could answer "no results", or a total that is too low, as if it were complete. `search_invoices`, `list_products`, `list_clients` and `list_vendors` now keep the results and say, in the text before them and in every profile, that the result is partial and that repeating the call without the text search and reading every page reaches every record. `list_products` with `isActive: true` and no text does the same when one page reads 500 records; its total is right, and `nextCursor` goes on. On the OpenAI v7 and v8 profiles, the text of `search_clients` says it when the recent invoices of the clients come from such a search. The notice is only in the text: no output schema changes, and `structuredContent` has no new field. Without that limit, the answers do not change.
+
+### Removed
+
+- **The refusal of a partial search in `list_clients` and `list_vendors` (#409).** They had code to answer an error with `_meta["io.frihet/searchScanTruncated"]`, which never ran with the real API. They now answer with the results and the notice.
+
 ## [3.1.0] — 2026-12-19
 
 ### Added

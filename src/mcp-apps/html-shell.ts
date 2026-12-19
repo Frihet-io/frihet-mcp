@@ -460,7 +460,7 @@ function uBtns(){
   rows.forEach(function(r){if(r&&chkR[r.id])hid--;});
   if(chip){chip.hidden=cnt===0;chip.textContent=cnt>0?cnt+" "+T("sc")+(hid?" · "+hid+" "+T("nh"):""):"";}
   if(bClr){bClr.hidden=cnt===0;bClr.textContent=T("cs");}
-  if(bOpen){bOpen.textContent=T("oa");bOpen.disabled=!(brOk&&Boolean(rUrl()));}
+  if(bOpen){bOpen.textContent=T("oa");bOpen.hidden=bOpen.disabled=!(brOk&&Boolean(rUrl()));}
   if(bFol)bFol.textContent=cnt>0?T("fb")+" ("+cnt+")":T("fb");
   bAtt.textContent=cnt>0?T("at")+" ("+cnt+")":T("at");
   bPrev.textContent=T("pv");bNext.textContent=T("nx");

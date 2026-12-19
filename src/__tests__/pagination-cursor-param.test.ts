@@ -26,6 +26,7 @@
 
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createServer, type Server, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -34,13 +35,15 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { FrihetClient } from "../client.js";
 import { applyClaudeCandidateProfile } from "../claude-profile.js";
-import { applyOpenAIProfile } from "../openai-profile.js";
+import { claudeToolResult } from "../claude-output-privacy.js";
+import { registerOpenAI103CandidateTools } from "../openai-103/openai-expansion-103.js";
 import { registerClientTools } from "../tools/clients.js";
 import { registerVendorTools } from "../tools/vendors.js";
-import { localMcpSurfaceComposition, registerMcpSurface } from "../server-composition.js";
+import { localMcpSurfaceComposition, registerMcpSurface, remoteMcpSurfaceComposition } from "../server-composition.js";
 import { initLangfuse } from "../observability.js";
 import { clientItemOutput, vendorItemOutput, paginatedOutput } from "../tools/shared.js";
 import type { IFrihetClient } from "../client-interface.js";
+import { erpServer, mcpSurface } from "./helpers/erp-parity.js";
 
 interface CapturedRequest {
   method: string;
@@ -308,36 +311,13 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
     assert.ok(queriedTerms.includes("Canarias Blue|20"), "Page 2 must query split terms with matching offset");
   });
 
-  test("list_clients and list_vendors apply a conservative refusal (isError: true, no structuredContent) on truncated=true or q+after across Standard, Claude, and OpenAI profiles", async () => {
+  test("list_clients and list_vendors refuse q+after before any request, in the general and Claude profiles", async () => {
     const queriedTerms: string[] = [];
-    const mockClient = {
-      listClients: async (params: { q?: string; offset?: number; limit?: number; after?: string }) => {
-        queriedTerms.push(`${params.q ?? ""}|${params.offset ?? 0}|${params.after ?? ""}`);
-        if (params.q === "TruncatedCorp" || params.after === "force_truncated_scan") {
-          return {
-            data: [{ id: "cli_t1", name: "Truncated Corp 1" }],
-            total: 1,
-            limit: params.limit ?? 20,
-            offset: params.offset ?? 0,
-            truncated: true,
-            meta: { requestId: "req_1" },
-          };
-        }
-        return { data: [], total: undefined as unknown as number, limit: params.limit ?? 20, offset: params.offset ?? 0 };
-      },
-      listVendors: async (params: { q?: string; offset?: number; limit?: number; after?: string }) => {
-        if (params.q === "TruncatedVendor" || params.after === "force_truncated_scan") {
-          return {
-            data: [{ id: "ven_t1", name: "Truncated Vendor 1" }],
-            total: 1,
-            limit: params.limit ?? 20,
-            offset: params.offset ?? 0,
-            truncated: true,
-          };
-        }
-        return { data: [], total: 0, limit: params.limit ?? 20, offset: params.offset ?? 0 };
-      },
-    } as unknown as IFrihetClient;
+    const list = async (params: { q?: string; offset?: number; limit?: number; after?: string }) => {
+      queriedTerms.push(`${params.q ?? ""}|${params.offset ?? 0}|${params.after ?? ""}`);
+      return { data: [], total: undefined as unknown as number, limit: params.limit ?? 20, offset: params.offset ?? 0 };
+    };
+    const mockClient = { listClients: list, listVendors: list } as unknown as IFrihetClient;
 
     const tools = new Map<string, (args: any) => Promise<any>>();
     const fakeServer = {
@@ -355,67 +335,25 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
     await listClientsTool({ q: "SLCanarias", offset: 20, limit: 20 });
     assert.deepEqual(queriedTerms, ["SLCanarias|20|"], "Must not fallback when total is undefined on page 2+");
 
-    // 2. Direct handler: truncated 500-doc scan refuses conservatively (isError=true, no structuredContent)
-    queriedTerms.length = 0;
-    const truncRes = await listClientsTool({ q: "TruncatedCorp", offset: 0, limit: 20 });
-    assert.deepEqual(queriedTerms, ["TruncatedCorp|0|"], "Must not fallback when 500-doc scan is truncated");
-    assert.equal(truncRes.isError, true, "Truncated 500-doc scan must return isError=true");
-    assert.equal(truncRes.structuredContent, undefined, "Truncated scan must NOT emit structuredContent that protected profiles would render as exhaustive");
-    assert.match(truncRes.content[0].text, /500-document|500 documentos/i);
-
-    // 3. Direct handler: combining q with after cursor refuses conservatively without calling backend
+    // 2. Direct handler: combining q with after cursor refuses conservatively without calling backend
     queriedTerms.length = 0;
     const cursorSearchRes = await listClientsTool({ q: "CanariasBlue", after: "cur_1" });
+    const vendorCursorSearchRes = await listVendorsTool({ q: "VendorBlue", after: "cur_1" });
     assert.deepEqual(queriedTerms, [], "Must fail closed before calling backend when q and after are combined");
     assert.equal(cursorSearchRes.isError, true);
     assert.equal(cursorSearchRes.structuredContent, undefined);
     assert.match(cursorSearchRes.content[0].text, /ignores 'after'|ignora 'after'/i);
-
-    const vendorCursorSearchRes = await listVendorsTool({ q: "VendorBlue", after: "cur_1" });
     assert.equal(vendorCursorSearchRes.isError, true);
     assert.equal(vendorCursorSearchRes.structuredContent, undefined);
 
-    // 4. Real MCP SDK + Claude Candidate Profile (`applyClaudeCandidateProfile`):
-    //    Verify neither truncated=true nor q+after is ever presented as an exhaustive list.
-    //    `claudeToolResult` (`src/claude-output-privacy.ts`) maps allowlisted diagnostic
-    //    flags (`io.frihet/searchScanTruncated` and `io.frihet/cursorWithQueryUnsupported`)
-    //    to static, PII-free remediation strings while withholding `structuredContent`.
-    const claudeServer = new McpServer({ name: "claude-trunc-test", version: "1.0.0" });
+    // 3. Claude profile: a static, PII-free text replaces the one of the tool.
+    const claudeServer = new McpServer({ name: "claude-cursor-test", version: "1.0.0" });
     applyClaudeCandidateProfile(claudeServer);
     registerClientTools(claudeServer, mockClient);
-    registerVendorTools(claudeServer, mockClient);
-    const claudeClient = new Client({ name: "claude-trunc-client", version: "1.0.0" });
+    const claudeClient = new Client({ name: "claude-cursor-client", version: "1.0.0" });
     const [claudeCt, claudeSt] = InMemoryTransport.createLinkedPair();
     await Promise.all([claudeClient.connect(claudeCt), claudeServer.connect(claudeSt)]);
     try {
-      const claudeTruncClients = await claudeClient.callTool({
-        name: "list_clients",
-        arguments: { q: "TruncatedCorp" },
-      });
-      assert.equal(claudeTruncClients.isError, true, "Claude profile must receive isError=true on truncated client search");
-      assert.equal(claudeTruncClients.structuredContent, undefined, "Claude profile must NOT receive structuredContent on truncated client search");
-      const claudeTruncClientText = (claudeTruncClients.content as Array<{ type: string; text: string }>)[0]!.text;
-      assert.equal(
-        claudeTruncClientText,
-        "SEARCH_SCAN_TRUNCATED: The text search hit the ERP 500-document scan cap (truncated=true) and was withheld so an incomplete scan is never mistaken for an exhaustive list. Narrow 'q' with a more specific term or paginate without 'q' using 'after'.",
-      );
-      assert.equal(
-        (claudeTruncClients._meta as Record<string, unknown> | undefined)?.["io.frihet/searchScanTruncated"],
-        true,
-      );
-
-      const claudeTruncVendors = await claudeClient.callTool({
-        name: "list_vendors",
-        arguments: { q: "TruncatedVendor" },
-      });
-      assert.equal(claudeTruncVendors.isError, true, "Claude profile must receive isError=true on truncated vendor search");
-      assert.equal(claudeTruncVendors.structuredContent, undefined, "Claude profile must NOT receive structuredContent on truncated vendor search");
-      const claudeTruncVendorText = (claudeTruncVendors.content as Array<{ type: string; text: string }>)[0]!.text;
-      assert.equal(
-        claudeTruncVendorText,
-        "SEARCH_SCAN_TRUNCATED: The text search hit the ERP 500-document scan cap (truncated=true) and was withheld so an incomplete scan is never mistaken for an exhaustive list. Narrow 'q' with a more specific term or paginate without 'q' using 'after'.",
-      );
-
       const claudeQAfter = await claudeClient.callTool({
         name: "list_clients",
         arguments: { q: "CanariasBlue", after: "cur_1" },
@@ -433,42 +371,6 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
       );
     } finally {
       await Promise.allSettled([claudeClient.close(), claudeServer.close()]);
-    }
-
-    // 5. Real MCP SDK + OpenAI Reviewed Profile (`applyOpenAIProfile`):
-    //    Verify that:
-    //    (a) passing `q` (or `q + after`) is rejected by the strict reviewed input contract, and
-    //    (b) if the backend ever returns `truncated=true` on a list call, OpenAI receives `isError=true`
-    //        with the refusal text intact and NEVER replaces it with "Frihet returned N reviewed summary record(s)".
-    const openaiServer = new McpServer({ name: "openai-trunc-test", version: "1.0.0" });
-    applyOpenAIProfile(openaiServer);
-    registerClientTools(openaiServer, mockClient);
-    registerVendorTools(openaiServer, mockClient);
-    const openaiClient = new Client({ name: "openai-trunc-client", version: "1.0.0" });
-    const [openaiCt, openaiSt] = InMemoryTransport.createLinkedPair();
-    await Promise.all([openaiClient.connect(openaiCt), openaiServer.connect(openaiSt)]);
-    try {
-      const openaiTruncClients = await openaiClient.callTool({
-        name: "list_clients",
-        arguments: { after: "force_truncated_scan" },
-      });
-      assert.equal(openaiTruncClients.isError, true, "OpenAI profile must receive isError=true on truncated client scan");
-      assert.equal(openaiTruncClients.structuredContent, undefined, "OpenAI profile must NOT receive structuredContent on truncated client scan");
-      const openaiClientText = (openaiTruncClients.content as Array<{ type: string; text: string }>)[0]!.text;
-      assert.match(openaiClientText, /500-document|500 documentos/i);
-      assert.doesNotMatch(openaiClientText, /reviewed summary record/i);
-
-      const openaiTruncVendors = await openaiClient.callTool({
-        name: "list_vendors",
-        arguments: { after: "force_truncated_scan" },
-      });
-      assert.equal(openaiTruncVendors.isError, true, "OpenAI profile must receive isError=true on truncated vendor scan");
-      assert.equal(openaiTruncVendors.structuredContent, undefined);
-      const openaiVendorText = (openaiTruncVendors.content as Array<{ type: string; text: string }>)[0]!.text;
-      assert.match(openaiVendorText, /500-document|500 documentos/i);
-      assert.doesNotMatch(openaiVendorText, /reviewed summary record/i);
-    } finally {
-      await Promise.allSettled([openaiClient.close(), openaiServer.close()]);
     }
   });
 
@@ -692,11 +594,10 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
     assert.equal("email" in listed.structuredContent.data[0], false);
     assert.equal(vendorItemOutput.safeParse(listed.structuredContent.data[0]).success, true);
 
-    // Truncated fallback scan on vendor must also refuse conservatively
+    // The retry with split words was partial: the answer says so, although the first search was complete.
     const truncFallback = await tools.get("list_vendors")!({ q: "Truncated_Vendor" });
-    assert.equal(truncFallback.isError, true);
-    assert.equal(truncFallback.structuredContent, undefined);
-    assert.match(truncFallback.content[0].text, /500-document|500 documentos/i);
+    assert.equal(truncFallback.isError, undefined);
+    assert.match(truncFallback.content[0].text, /^PARTIAL RESULT.*500 records/);
 
     const fetched = await tools.get("get_vendor")!({ id: "ven_1" });
     const parsedFetched = vendorItemOutput.safeParse(fetched.structuredContent);
@@ -726,3 +627,239 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
   });
 });
 
+
+/**
+ * A text search in the API stops at a limit of 500 records (read, or for clients matched); then it answers `truncated: true` (#409).
+ * Real FrihetClient, real HTTP, and the official client, which checks each answer against the published output schema.
+ * The schemas are approved and closed, so only the text says it.
+ */
+describe("A search that the API did not finish says that it is partial, in its text only (#409)", () => {
+  type Row = Record<string, unknown>;
+  const ROWS: Record<string, Row> = {
+    "/v1/invoices": { id: "inv_1", clientName: "Acme", documentNumber: "F-1", status: "paid", issueDate: "2026-07-01", total: 121, items: [] },
+    "/v1/products": { id: "prd_1", name: "Acme service", unitPrice: 25, taxRate: 21, isActive: true },
+    "/v1/clients": { id: "cli_1", name: "Acme" },
+    "/v1/vendors": { id: "ven_1", name: "Acme" },
+  };
+  const ALL = ["search_invoices", "list_products", "list_clients", "list_vendors"];
+  // The last column is the sha256 of the answers without the flag, taken from the code before #409. A change of the text or
+  // data of these four tools that has nothing to do with #409 moves it: then take the new value from the test output.
+  const PROFILES = [
+    ["general", localMcpSurfaceComposition(false, false), ALL, "c01f0febbc51712e615eb28c778bc09740930528aa7ae1c1cccc33a386beb059"],
+    ["grouped", localMcpSurfaceComposition(false, true), ALL, "c01f0febbc51712e615eb28c778bc09740930528aa7ae1c1cccc33a386beb059"],
+    ["apps", localMcpSurfaceComposition(false, false, false, false, false, { mcpAppsMode: true }), ALL, "c01f0febbc51712e615eb28c778bc09740930528aa7ae1c1cccc33a386beb059"],
+    ["claude", localMcpSurfaceComposition(false, false, true), ALL, "e1ae88c15dd3dc79a26491ef09d8907fac002bbeaf657e694ed4e2f1fad930b9"],
+    ["claude grouped", localMcpSurfaceComposition(false, true, true), ALL, "e1ae88c15dd3dc79a26491ef09d8907fac002bbeaf657e694ed4e2f1fad930b9"],
+    ["claude next", localMcpSurfaceComposition(false, false, true, false, false, { claudeCandidateNext: true }), ALL, "e1ae88c15dd3dc79a26491ef09d8907fac002bbeaf657e694ed4e2f1fad930b9"],
+    ["openai", localMcpSurfaceComposition(true, false), ALL, "fa6bf8aad7f8cd72d419f68bfa3232828c52967c0f53257c255fabbd5a1c005c"],
+    ["openai v7", localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV7: true }), ALL, "19c1f6c8eb3fa747995732e911e7719fc546ce2c6c97b3cff098c1ea45046e7c"],
+    ["openai v8", localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV8: true }), ALL, "19c1f6c8eb3fa747995732e911e7719fc546ce2c6c97b3cff098c1ea45046e7c"],
+    ["google", localMcpSurfaceComposition(false, false, false, true), ALL.slice(0, 3), "c581ba7404005ed97b731ddb76cbb89c238d3a1035aa5203bcb19c7bf26545c9"],
+    ["muse", localMcpSurfaceComposition(false, false, false, false, true), ALL.slice(0, 3), "c581ba7404005ed97b731ddb76cbb89c238d3a1035aa5203bcb19c7bf26545c9"],
+  ] as const;
+  // The whole advice is pinned: only a call without the text search reaches every record on every affected tool.
+  const NOTICE = /^PARTIAL RESULT: the API stopped this search at its limit of 500 records, so results can be missing and the total can be too low\. Do not conclude that a record does not exist\. To find the rest, repeat the call without the text search and read every page\.(?= \/ RESULTADO PARCIAL| Frihet returned|\n)/;
+  const textOf = (result: Row) => (result.content as Array<{ text: string }>).map((block) => block.text).join("\n");
+
+  for (const [profile, composition, names, pin] of PROFILES) {
+    test(`${profile}: the results stay, with the notice before them and no new field`, async (t) => {
+      let extra: Row = {};
+      let empty = false;
+      const { backend, requests } = await erpServer(t, ({ url }, res) => {
+        const data = empty ? [] : [ROWS[url.pathname]];
+        res.end(JSON.stringify({ data, total: data.length, limit: 5, offset: 0, ...extra, meta: { requestId: "req_1" } }));
+      });
+      const client = await mcpSurface(t, backend, composition);
+      const { tools } = await client.listTools();
+      assert.deepEqual(names.filter((name) => !tools.some((tool) => tool.name === name)), []);
+      assert.deepEqual(ALL.filter((name) => tools.some((tool) => tool.name === name)), [...names], "a tool of this profile is not covered");
+
+      const unflagged: Row[] = [];
+      for (const name of names) {
+        const tool = tools.find((item) => item.name === name)!;
+        // The OpenAI profiles have no text search in the two directories.
+        const text = ["query", "q"].find((key) => tool.inputSchema.properties?.[key]);
+        const call = async () => {
+          const before = requests.length;
+          const result = await client.callTool({ name, arguments: { ...(text ? { [text]: "acme" } : {}), limit: 5 } }) as Row;
+          assert.equal(requests.length, before + 1, name);
+          assert.equal(requests.at(-1)!.url.searchParams.get("q"), text ? "acme" : null, name);
+          assert.equal(result.isError, undefined, name);
+          return result;
+        };
+
+        for (empty of [false, true]) {
+          extra = {};
+          const whole = await call();
+          unflagged.push(whole);
+          const page = whole.structuredContent as { data: Row[]; total: number };
+          assert.deepEqual([page.data.length, page.total], empty ? [0, 0] : [1, 1], name);
+
+          extra = { truncated: true };
+          const partial = await call();
+          assert.deepEqual(partial.structuredContent, page, name);
+          assert.match(textOf(partial), NOTICE, name);
+          // The notice, and then exactly the answer without the flag.
+          assert.ok(textOf(partial).endsWith(textOf(whole)), name);
+          assert.doesNotMatch(textOf(partial).slice(0, -textOf(whole).length), /_1|Found|returned/, name);
+          assert.doesNotMatch(JSON.stringify(partial), /truncated/, name);
+          assert.deepEqual(Object.keys(partial), Object.keys(whole), name);
+
+          // Any value that is not `true` says nothing.
+          for (extra of [{ truncated: false }, { truncated: "true" }]) assert.deepEqual(await call(), whole, name);
+        }
+      }
+      assert.equal(createHash("sha256").update(JSON.stringify(unflagged)).digest("hex"), pin, "an answer without the flag changed");
+    });
+  }
+
+  test("no descriptor of these tools says `truncated`: the approved profiles did not approve that field", async (t) => {
+    const { backend } = await erpServer(t, (_req, res) => res.end("{}"));
+    const approved = [
+      ...PROFILES.map(([profile, composition]) => [profile, composition] as const),
+      ["openai remote", remoteMcpSurfaceComposition(true, false)],
+      ["claude grouped remote", remoteMcpSurfaceComposition(false, true, true)],
+      ["google grouped", localMcpSurfaceComposition(false, true, false, true)],
+      ["muse grouped", localMcpSurfaceComposition(false, true, false, false, true)],
+    ] as const;
+    for (const [profile, composition] of approved) {
+      const client = await mcpSurface(t, backend, composition);
+      const tools = (await client.listTools()).tools.filter(({ name }) => ALL.includes(name) || name === "search_clients");
+      const expected = /google|muse/.test(profile) ? 3 : /v7|v8/.test(profile) ? 5 : 4;
+      assert.equal(tools.length, expected, profile);
+      for (const tool of tools) assert.doesNotMatch(JSON.stringify(tool), /truncated/i, `${profile}: ${tool.name}`);
+    }
+  });
+
+  test("the general text has the notice in Spanish too, and before the rows, where a long answer is not cut", async (t) => {
+    const rows = Array.from({ length: 100 }, (_, i) => ({ id: `prd_${i}`, name: "x".repeat(1_000) }));
+    const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify({ data: rows, total: 100, limit: 100, offset: 0, truncated: true })));
+    const client = await mcpSurface(t, backend);
+    const text = textOf(await client.callTool({ name: "list_products", arguments: { q: "x" } }) as Row);
+    assert.match(text, /\[Response truncated\./);
+    assert.match(text, /^PARTIAL RESULT: the API stopped this search at its limit of 500 records, so results can be missing and the total can be too low\. Do not conclude that a record does not exist\. To find the rest, repeat the call without the text search and read every page\. \/ RESULTADO PARCIAL: la API detuvo esta búsqueda en su límite de 500 registros, así que pueden faltar resultados y el total puede ser demasiado bajo\. No concluyas que un registro no existe\. Para encontrar el resto, repite la llamada sin la búsqueda de texto y lee todas las páginas\.\n\nFound 100/);
+  });
+
+  // This list reads 500 records, keeps the active ones, and gives a cursor to go on. Its total is right.
+  test("list_products by `isActive` says to continue from the cursor, not that the total is wrong", async (t) => {
+    // Both languages pinned whole: an added, removed or changed sentence fails
+    const EN = "PARTIAL RESULT: this call read only the first 500 records from its position, so more results can exist even if this page is short or empty. To go on, repeat the call with 'after' set to nextCursor.";
+    const ES = "RESULTADO PARCIAL: esta llamada solo leyó los primeros 500 registros desde su posición, así que puede haber más resultados aunque esta página sea corta o esté vacía. Para seguir, repite la llamada con 'after' igual a nextCursor.";
+    let bilingual = 0;
+    const nextCursor = Buffer.from('{"__id":"prd_500"}').toString("base64url");
+    const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify({ data: [], total: 3, limit: 5, offset: 0, nextCursor, truncated: true })));
+    for (const [profile, composition] of PROFILES) {
+      const client = await mcpSurface(t, backend, composition);
+      await client.listTools();
+      const result = await client.callTool({ name: "list_products", arguments: { isActive: true, limit: 5 } }) as Row;
+      assert.deepEqual(result.structuredContent, { data: [], total: 3, limit: 5, offset: 0, nextCursor }, profile);
+      const text = textOf(result);
+      assert.ok(text.startsWith(EN), profile);
+      const after = text.slice(EN.length);
+      if (after.startsWith(" / ")) {
+        bilingual++;
+        assert.ok(after.startsWith(` / ${ES}\n\nFound `), profile);
+      } else {
+        assert.match(after, /^(\n| Frihet returned)/, profile);
+      }
+      assert.doesNotMatch(textOf(result), /total can be/, profile);
+    }
+    assert.ok(bilingual > 0);
+  });
+
+  // "CanariasBlue" finds nothing, so the two directories look for "Canarias Blue" too. A partial first search does not stop that.
+  test("list_clients and list_vendors still retry with split words, and say it if either search was partial", async (t) => {
+    let partialQuery = "";
+    let found = true;
+    const { backend, requests } = await erpServer(t, ({ url }, res) => {
+      const q = url.searchParams.get("q");
+      const data = found && q === "Canarias Blue" ? [ROWS[url.pathname]] : [];
+      res.end(JSON.stringify({ data, total: data.length, limit: 20, offset: 0, ...(q === partialQuery ? { truncated: true } : {}) }));
+    });
+    const client = await mcpSurface(t, backend);
+    await client.listTools();
+    for (const name of ["list_clients", "list_vendors"]) {
+      for (partialQuery of ["CanariasBlue", "Canarias Blue", ""]) {
+        for (found of [true, false]) {
+          const label = `${name}, partial: "${partialQuery}", found: ${found}`;
+          requests.length = 0;
+          const result = await client.callTool({ name, arguments: { q: "CanariasBlue" } }) as Row;
+          assert.deepEqual(requests.map(({ url }) => url.searchParams.get("q")), ["CanariasBlue", "Canarias Blue"], label);
+          const page = result.structuredContent as { data: Row[] };
+          assert.equal(page.data.length, found ? 1 : 0, label);
+          assert.ok(!("truncated" in page), label);
+          if (partialQuery) assert.match(textOf(result), NOTICE, label);
+          else assert.doesNotMatch(textOf(result), /PARTIAL/, label);
+        }
+      }
+    }
+  });
+
+  // The client keeps the flag in every page. A list with no notice of its own must not fail because of it.
+  test("a list that has no text search still answers if the API sends the flag", async (t) => {
+    const { backend } = await erpServer(t, (_req, res) =>
+      res.end(JSON.stringify({ data: [ROWS["/v1/invoices"]], total: 1, limit: 5, offset: 0, truncated: true })));
+    for (const [profile, composition] of PROFILES) {
+      const client = await mcpSurface(t, backend, composition);
+      await client.listTools();
+      const result = await client.callTool({ name: "list_invoices", arguments: { limit: 5 } }) as Row;
+      assert.equal(result.isError, undefined, profile);
+      assert.equal((result.structuredContent as { data: Row[] }).data.length, 1, profile);
+      assert.doesNotMatch(JSON.stringify(result), /truncated/, profile);
+    }
+  });
+
+  // There the flag is in the schema, and it also means that a type has more hits than the page: the notice would be false.
+  test("global_search keeps its flag and gets no notice about 500 records", async (t) => {
+    const page = { data: [{ type: "clients", id: "cli_1" }], total: 1, limit: 25, offset: 0, hasMore: false, query: "acme", types: ["clients"], truncated: true };
+    const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify(page)));
+    for (const composition of [PROFILES[0][1], PROFILES[3][1]]) {
+      const client = await mcpSurface(t, backend, composition);
+      await client.listTools();
+      const result = await client.callTool({ name: "global_search", arguments: { q: "acme" } }) as Row;
+      assert.deepEqual(result.structuredContent, page);
+      assert.doesNotMatch(textOf(result), /PARTIAL RESULT/);
+    }
+    // Neither does an answer of another shape, where the flag would mean something else.
+    const other = claudeToolResult({ content: [], structuredContent: { entries: [], truncated: true } }, "audit_gl_entries") as Row;
+    assert.deepEqual(other.structuredContent, { entries: [], truncated: true });
+    assert.doesNotMatch(textOf(other), /PARTIAL RESULT/);
+  });
+
+  for (const [profile, composition] of PROFILES.filter(([name]) => name === "openai v7" || name === "openai v8")) {
+    test(`${profile}: search_clients says in its text that the invoices of a client can be missing`, async (t) => {
+      let truncated = true;
+      const { backend } = await erpServer(t, ({ url }, res) => {
+        const data = url.pathname === "/v1/clients" ? [ROWS["/v1/clients"]] : [];
+        res.end(JSON.stringify({ data, total: data.length, limit: 5, offset: 0, ...(truncated && url.pathname === "/v1/invoices" ? { truncated: true } : {}) }));
+      });
+      const client = await mcpSurface(t, backend, composition);
+      await client.listTools();
+      const read = async () => {
+        const result = await client.callTool({ name: "search_clients", arguments: { query: "Acme" } }) as Row;
+        assert.equal(result.isError, undefined);
+        assert.doesNotMatch(JSON.stringify(result), /truncated/);
+        const data = result.structuredContent as { disambiguationNote: string; matchStatus: string; matches: Array<{ context: Row }> };
+        // The directory itself was read in full.
+        assert.equal(data.matchStatus, "exact");
+        assert.deepEqual(data.matches[0]!.context, { recentInvoices: [], recentActivities: [] });
+        assert.doesNotMatch(data.disambiguationNote, /500/);
+        return textOf(result);
+      };
+      const partial = await read();
+      // The text of the tool itself, which the profile replaces, says it too.
+      const tools = new Map<string, (args: Row) => Promise<Row>>();
+      registerOpenAI103CandidateTools({ registerTool: (name: string, _config: unknown, handler: (args: Row) => Promise<Row>) => tools.set(name, handler) } as unknown as McpServer, backend);
+      // Both languages pinned whole
+      const EN = "PARTIAL RESULT: only the first 500 invoices were searched for the recent invoices of these clients, so recentInvoices can be incomplete or empty. Do not conclude that a client has no invoices. The field coverage is about the clients, not about their invoices.";
+      const ES = "RESULTADO PARCIAL: las facturas recientes de estos clientes solo se buscaron en las primeras 500 facturas, así que recentInvoices puede estar incompleto o vacío. No concluyas que un cliente no tiene facturas. El campo coverage se refiere a los clientes, no a sus facturas.";
+      assert.ok(textOf(await tools.get("search_clients")!({ query: "Acme" })).startsWith(`${EN} / ${ES}\n\nClient Search:`));
+      truncated = false;
+      const whole = await read();
+      assert.ok(partial.startsWith(EN));
+      assert.match(partial.slice(EN.length), /^(\n| Frihet returned)/);
+      assert.ok(partial.endsWith(whole));
+      assert.doesNotMatch(whole, /PARTIAL|500/);
+    });
+  }
+});

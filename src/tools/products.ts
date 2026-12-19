@@ -5,7 +5,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
 import type { IFrihetClient } from "../client-interface.js";
-import { withToolLogging, formatPaginatedResponse, formatRecord, listContent, getContent, mutateContent, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, deleteResultOutput, productItemOutput, cursorUnsupportedResult } from "./shared.js";
+import { withToolLogging, formatPaginatedResponse, partialScanText, formatRecord, listContent, getContent, mutateContent, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, deleteResultOutput, productItemOutput, cursorUnsupportedResult } from "./shared.js";
 
 export function registerProductTools(server: McpServer, client: IFrihetClient): void {
   // -- list_products --
@@ -46,7 +46,7 @@ export function registerProductTools(server: McpServer, client: IFrihetClient): 
       if (q?.trim() && after?.trim()) return cursorUnsupportedResult();
       const result = await client.listProducts({ limit, offset, after, fields, q, isActive });
       return {
-        content: [listContent(formatPaginatedResponse("products", result))],
+        content: [listContent(partialScanText(result) + formatPaginatedResponse("products", result))],
         structuredContent: result as unknown as Record<string, unknown>,
       };
     }),
