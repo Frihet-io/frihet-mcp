@@ -4,6 +4,12 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`mark_invoice_paid` writes only for an issued status.** It goes on only when the stored status is exactly `sent`, `partial`, `overdue` or `paid`. An empty, unknown, wrongly cased or non-text status now gets the "could not be read or its status was not recognised" answer, with no write, like a missing status already did.
+- **`review_invoices`: an outstanding amount above the total.** A stored outstanding amount larger than the invoice total now makes the unpaid balance unavailable instead of being skipped.
+- **MCP Apps: the "Open in Frihet" button is hidden when it cannot be used.** On screens whose rows give no app link it no longer shows as a disabled button.
+
 ## [3.1.0] — 2026-12-19
 
 ### Added
