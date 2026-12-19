@@ -403,7 +403,7 @@ export async function buildReconciliationReview(
 
   let transactions: Record<string, unknown>[] = [];
   let total = 0;
-  /** Rows of the workspace were left unread, so a missing id proves nothing. */
+  /** Some rows may have been left unread, so a missing id does not prove that the transaction does not exist. */
   let someUnread = Boolean(input.accountId || input.status || input.from || input.to);
 
   try {
@@ -511,9 +511,9 @@ export async function buildReconciliationReview(
             sv: "Banktransaktionen hittades inte i den auktoriserade arbetsytan.",
           }),
           remediation: trLocale(locale, someUnread ? {
-            es: "Repite sin el filtro de estado, o indica la cuenta y las fechas que lo incluyen.",
-            en: "Repeat without the status filter, or give the account and the dates that include it.",
-            sv: "Försök igen utan statusfiltret, eller ange det konto och de datum som omfattar den.",
+            es: "Repite sin filtros, o con filtros que lo incluyan, como su cuenta y sus fechas.",
+            en: "Repeat without filters, or with filters that include it, such as its account and its dates.",
+            sv: "Försök igen utan filter, eller med filter som omfattar den, till exempel dess konto och datum.",
           } : {
             es: "Lista de nuevo los movimientos autorizados antes de inspeccionar candidatos.",
             en: "Refresh the authorized transaction list before inspecting candidates.",

@@ -275,7 +275,7 @@ describe("reconciliation-review safety (#351): missing is not zero, no auto-sele
     assert.doesNotMatch(formatReconciliationReviewText(demo) + demo.data.note, /raw, recognized/);
   });
 
-  test("one transaction: it says that it does not exist only when every row was read", async () => {
+  test("one transaction: it says that it does not exist only when every row was read without filters", async () => {
     const rows = Array.from({ length: 300 }, (_, i) => ({ id: `t${i}`, date: "2026-12-01", amount: 5, description: "Card", status: "raw" }));
     const ask = async (count: number, input: Parameters<typeof buildReconciliationReview>[1]) => {
       const api = {
@@ -291,8 +291,8 @@ describe("reconciliation-review safety (#351): missing is not zero, no auto-sele
       const model = await buildReconciliationReview(api, input);
       return [model.state, model.error?.code, model.error?.message, model.error?.remediation].join(" | ");
     };
-    const absent = /^error \| not_found \| Bank transaction not found in the authorized workspace\./;
-    const unread = /^error \| not_found \| The transaction is not among the ones read\. It can still exist: only those that match the filters are read, and 250 at most\. \| Repeat without the status filter, or/;
+    const absent = /^error \| not_found \| Bank transaction not found in the authorized workspace\. \| Refresh the authorized transaction list before inspecting candidates\.$/;
+    const unread = /^error \| not_found \| The transaction is not among the ones read\. It can still exist: only those that match the filters are read, and 250 at most\. \| Repeat without filters, or with filters that include it, such as its account and its dates\.$/;
     assert.match(await ask(250, { transactionId: "other", locale: "en" }), absent);
     assert.match(await ask(251, { transactionId: "other", locale: "en" }), unread);
     assert.match(await ask(300, { transactionId: "t299", locale: "en" }), unread); // it exists, after the last row read
@@ -300,8 +300,8 @@ describe("reconciliation-review safety (#351): missing is not zero, no auto-sele
     for (const filter of [{ status: "matched" }, { accountId: "a" }, { from: "2026-01-01" }, { to: "2026-12-31" }]) {
       assert.match(await ask(3, { transactionId: filter.status ? "t1" : "other", locale: "en", ...filter }), unread, JSON.stringify(filter));
     }
-    assert.match(await ask(3, { transactionId: "t1", status: "matched", locale: "es" }), /no está entre los leídos\. Puede existir:.*250.*\| Repite sin el filtro de estado/);
-    assert.match(await ask(3, { transactionId: "t1", status: "matched", locale: "sv" }), /finns inte bland dem som lästes\. Den kan ändå finnas:.*250.*\| Försök igen utan statusfiltret/);
+    assert.match(await ask(3, { transactionId: "t1", status: "matched", locale: "es" }), / \| El movimiento no está entre los leídos\. Puede existir: solo se leen los que cumplen los filtros, y como máximo 250\. \| Repite sin filtros, o con filtros que lo incluyan, como su cuenta y sus fechas\.$/);
+    assert.match(await ask(3, { transactionId: "t1", status: "matched", locale: "sv" }), / \| Transaktionen finns inte bland dem som lästes\. Den kan ändå finnas: bara de som matchar filtren läses, och högst 250\. \| Försök igen utan filter, eller med filter som omfattar den, till exempel dess konto och datum\.$/);
   });
 
   test("empty suggestions: nothing is selected and the text says so", async () => {
