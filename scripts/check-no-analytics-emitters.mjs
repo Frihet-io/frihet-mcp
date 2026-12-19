@@ -327,7 +327,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/check-openai-public-surface.mjs": "1c24ac70b9e6a1c80a179a574bd7ac3b6bf7e488ee667b093ba26e16c6616986", // #341: compare descriptor auth.scopes against requested FRIHET_CONNECTOR_SCOPE rather than authorizationServer.scopes_supported (no new network sink or probe)
   "scripts/__tests__/openai-public-surface.test.mjs": "62be72268be10c00da2b5b01efd1b1dc9a59e56444c1a5be0a0bab445b4c4d7c", // #341: fixture and regression for descriptor auth.scopes vs FRIHET_CONNECTOR_SCOPE
   ".github/workflows/ci.yml": "d0cdaa9d785b220fc891a1b695f0931a57567b8e77db9ee1d98e18032423f765", // 3.1.0 release: pre-install lockfile pin follows the 3.1.0 root version; no network sink, no new action. Earlier: #393: adds the offline canary:mcp:check step (3.0.1 release: pre-install lockfile pin for package-lock.json follows the 3.0.1 root version, adbacd06 -> a82162a3); no network sink, no new action. Earlier: adds one local step running scripts/check-colab-notebooks.mjs and scripts/run-colab-notebooks.mjs (static notebook gate; headless execution of the demo notebook against the local build in a throwaway venv, pip install from PyPI with exact pins); no analytics sink, no new GitHub action. Earlier: 3.0.0 release: pre-install lockfile pin for package-lock.json follows the 3.0.0 root version (d61731b7 -> adbacd06); the rest of the file is the check:test-counts step already approved; no network sink, no new action
-  "scripts/__tests__/conformance-phase0.test.mjs": "8d297ffab31b3420fbc00d2386f6f090088c958d08e4d7d7973342e1fb5b626b",
+  "scripts/__tests__/conformance-phase0.test.mjs": "a794cc739f71260d0b91ed382c7691ee79a93044676e142d25ca16a7664fc3f6",
   "scripts/__tests__/conformance-provenance.test.mjs": "c12334f25dca21d4c8133a4e9c1bcbf569335b854dbfab4f73683e964cddd8ec",
   "scripts/__tests__/openai-worker-review-wire.test.mjs": "83e0ef30c411c938dfc4ca0ff08cbdc067f470cd93a1111763f3934d77f7ebd5",
   "scripts/__tests__/published-artifact-drift.test.mjs": "f33fe3ab8229af5d8c688881e20d0895238edc71ecc6b5e92c0fc7250a112630", // remote axis, issue-on-red planner, main() and workflow contract tests; stubbed fetch and stubbed GitHub API, no live calls
@@ -335,7 +335,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/analytics-tripwire.sh": "ddc434ddb44b7e7c9cb55f935d3b64c2b7e4e299fe7da1398f107e020068defd",
   "scripts/assert-publish-anchor.mjs": "2c1627b3f0703c1c62e1c4890ea3654c6b77abd7d1c155f8cc1b157c63ae5571",
   "scripts/audit-mcp-refs.mjs": "05c6e6264087ac45aeaee9b2693fc0e5c759039582945c7fb869432f074f7ed0", // accepts opt-in 1.0.5+ workflow registrations in openai-105/openai-expansion-105.js and review_monthly_billing in mcp-apps/register.js; AST-only, no network sink
-  "scripts/canary-mcp.mjs": "678396a72e7b453e374080cb134429904efd35b67884c2a76988db20740010fb", // #393: --check lists every drifting tool, not only the first
+  "scripts/canary-mcp.mjs": "657d975f91c64cc0db9d4a71d9895091b3b47c5480fc35ecb1538f21cfc5cba9", // #393: --check lists every drifting tool, not only the first
   "scripts/check-openai-worker-topology.mjs": "7cd82f608260b2450593735aee1f3b5fa250845825472ef63b5c2a92a03cf04a",
   "scripts/check-openai-review-descriptor.mjs": "494acb06357f8ce080cb755b96d40b4959811223271b6d1419448e4fa76065cd",
   "scripts/conformance/applicability.json": "a561dcb009c695cd3d5287aaa1aef6f0c43518b38a377c6ed5770b1f4d68eb25",
@@ -346,7 +346,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/conformance/pinned-versions.mjs": "676d1f9706c19b52ce483a31d5fe3ab4ce0eb984e429a8c71531d945a75cd4b5",
   "scripts/conformance/provenance.mjs": "1031655d961085d98ef09d831abfe366beec4e8adb9bb3171e31922fc15ada55",
   "scripts/conformance/run-phase0.mjs": "8298c4dc4c586622b79caa6a7f86d6376b3970d52c2b8a8af1dcb74585b112f7",
-  "scripts/conformance/validate-baseline.mjs": "e0e7542904f14dd7573900af0f5e29693adbcfca21105eb527fd82b51c623948",
+  "scripts/conformance/validate-baseline.mjs": "42eebd73a2668f60e94a9a163fbea6d28b8d32a41b91bb16c8a6b478259d02f1",
   "scripts/generate-agent-onboarding.mjs": "64c195c341c9c822f17026617db56326b34282a90f5c16a10ddf5bb195360e06",
   "scripts/generate-openai-submission.mjs": "ccea077c4b2b9fb975daf34a5936658dd99c989c14028fcfb8e03b5bdc3b02ec", // candidate submission copy only; no new emitter
   "scripts/generate-public-capability-contract.mjs": "7c6f08e3a28c9bc2cd50a9e791571eaf4987b2c618f4c614ae55c9ed811cf1f2",
