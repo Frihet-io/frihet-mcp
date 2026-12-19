@@ -177,7 +177,7 @@ function claudeErrorText(meta: Record<string, unknown>): string {
     return "CURSOR_WITH_QUERY_UNSUPPORTED: Text search ('q') cannot be combined with cursor pagination ('after') because the ERP backend slices search results by 'offset'/'limit' and ignores 'after'. No action was performed. Use 'offset' and 'limit' when searching with 'q', or omit 'q' when paginating with 'after'.";
   }
   if (meta["io.frihet/cursorUnsupported"] === true) {
-    return "CURSOR_UNSUPPORTED: This list has no cursor pagination ('after'). No action was performed. Repeat the call without 'after' and use 'offset' (records already read) with 'limit'.";
+    return "CURSOR_UNSUPPORTED: This call cannot be paged by cursor ('after'). No action was performed. Repeat it without 'after' and use 'offset' (records already read) with 'limit'.";
   }
   if (meta["io.frihet/searchScanTruncated"] === true) {
     return "SEARCH_SCAN_TRUNCATED: The text search hit the ERP 500-document scan cap (truncated=true) and was withheld so an incomplete scan is never mistaken for an exhaustive list. Narrow 'q' with a more specific term or paginate without 'q' using 'after'.";

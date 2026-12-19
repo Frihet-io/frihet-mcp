@@ -156,15 +156,32 @@ for (const claude of [false, true]) {
       for (const tool of (await client.listTools()).tools) {
         if (!tool.inputSchema.properties?.after) continue;
         const requests = captured.length;
-        const needsQuery = tool.inputSchema.required?.includes("query");
-        const result = await client.callTool({
-          name: tool.name, arguments: { after: CURSOR_TOKEN, ...(needsQuery ? { query: "acme" } : {}) },
-        });
+        const result = await client.callTool({ name: tool.name, arguments: { after: CURSOR_TOKEN } });
         if (captured.length === requests) refused.push(tool.name);
         else assert.equal(lastRequest().query.get("cursor"), CURSOR_TOKEN, tool.name);
         assert.equal(result.isError === true, captured.length === requests, tool.name);
       }
       assert.deepEqual(refused.sort(), OFFSET_ONLY_LISTS);
+    });
+
+    // The API slices a text search by `offset` and returns before it reads the cursor.
+    test("a text search never takes a cursor, and pages by offset", async () => {
+      const searched: string[] = [];
+      for (const tool of (await client.listTools()).tools) {
+        const text = ["q", "query"].find((p) => tool.inputSchema.properties?.[p]);
+        if (!text || !tool.inputSchema.properties?.after) continue;
+        searched.push(tool.name);
+        const requests = captured.length;
+        const refused = await client.callTool({ name: tool.name, arguments: { [text]: "acme", after: CURSOR_TOKEN } });
+        assert.equal(captured.length, requests, `${tool.name} sent a cursor the API ignores`);
+        assert.equal(refused.isError, true, tool.name);
+        assert.match((refused.content as Array<{ text: string }>)[0]!.text, /'offset'/, tool.name);
+        const paged = await client.callTool({ name: tool.name, arguments: { [text]: "acme", offset: 20, after: " " } });
+        assert.notEqual(paged.isError, true, tool.name);
+        assert.equal(lastRequest().query.get("q"), "acme", tool.name);
+        assert.equal(lastRequest().query.get("offset"), "20", tool.name);
+      }
+      assert.deepEqual(searched.sort(), ["list_clients", "list_menu_items", "list_products", "list_properties", "list_vendors", "search_invoices"]);
     });
 
     for (const name of OFFSET_ONLY_LISTS) {

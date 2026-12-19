@@ -9,8 +9,9 @@
  * built for `requestPaginated` always sends it under the `cursor` key
  * (`cursor: params?.after`) — the query param the backend actually reads
  * (`req.query.cursor`, functions/src/publicApi.ts in Frihet-ERP). `after`
- * is never sent on the wire. The lists without `after` page by `offset` only:
- * their routes read no cursor. See src/__tests__/pagination-cursor-param.test.ts.
+ * is never sent on the wire. The eight lists whose routes read no cursor take no
+ * `after` here: their tools refuse it (`cursorUnsupportedResult`). See
+ * src/__tests__/pagination-cursor-param.test.ts.
  */
 
 import { rejectRedirectResponse } from "./fetch-no-redirect.js";
