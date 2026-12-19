@@ -170,7 +170,7 @@ function readMatchedDocId(tx: Record<string, unknown>): string | null {
   return null;
 }
 
-/** The same rule as the suggestions of the API: `reconciled`, "matched" or "categorized". */
+/** The API gives no suggestions for a row that is `reconciled`, "matched" or "categorized". A linked document counts too. */
 function isTransactionMatched(tx: Record<string, unknown>): boolean {
   return tx.reconciled === true || tx.status === "matched" || tx.status === "categorized" || tx.status === "reconciled" || readMatchedDocId(tx) !== null;
 }
@@ -523,7 +523,7 @@ export async function buildReconciliationReview(
     let suggestionsRes: BankTransactionSuggestions | null = null;
     let suggestionsErrorNote: string | undefined;
 
-    try {
+    if (!isTransactionMatched(matchedTx)) try {
       const candidateRes = await client.getBankingTransactionSuggestions(input.transactionId, { limit: 10 });
       toolsUsed.push("get_banking_transaction_suggestions");
       if (candidateRes.transactionId !== input.transactionId) {

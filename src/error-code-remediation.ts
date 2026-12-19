@@ -33,15 +33,15 @@ export const STATIC_ERROR_CODE_REMEDIATION: Readonly<Record<string, string>> = {
   INVOICE_STATE_CHANGED:
     "The invoice changed while it was being issued. Read it with get_invoice before issuing it again. / La factura cambió mientras se emitía. Consúltala con get_invoice antes de volver a emitirla.",
   UNKNOWN_SERIES_ID:
-    "The numbering series of this document is not configured in the workspace, so it was not issued or numbered. A person can check the series in the numbering settings of the Frihet app. / La serie de numeración de este documento no está configurada en el espacio de trabajo, así que no se emitió ni se numeró. Una persona puede revisar las series en los ajustes de numeración de la app de Frihet.",
+    "The numbering series that was sent or stored does not exist in this workspace, so this request issued and changed no document. Use a series that exists, or none. If the document already exists, read it before doing anything else: it can be already issued. / La serie de numeración enviada o guardada no existe en este espacio de trabajo, así que esta solicitud no emitió ni cambió ningún documento. Usa una serie que exista, o ninguna. Si el documento ya existe, consúltalo antes de hacer nada más: puede estar ya emitido.",
   MISSING_FISCAL_INFO:
     "The workspace has no fiscal details, so the PDF cannot be generated. A person must add the business name and the tax ID in the Frihet app; after that, ask for the PDF again. / El espacio de trabajo no tiene datos fiscales, así que no se puede generar el PDF. Una persona debe añadir la razón social y el NIF en la app de Frihet; después, vuelve a pedir el PDF.",
   ALREADY_CLOCKED_IN:
     "This employee already has an open shift or an entry for today, so no new entry was created. Do not retry. / Este empleado ya tiene un turno abierto o un fichaje de hoy, así que no se creó otro. No lo reintentes.",
   ALREADY_CLOCKED_OUT:
-    "This entry was already closed, so nothing changed. Do not retry. / Este fichaje ya estaba cerrado, así que no cambió nada. No lo reintentes.",
+    "Nothing changed: this entry, or the shift of today, is already closed. Do not retry. An entry from an earlier day can still be open: read it and, if it is, a person must close it in the Frihet app. / No cambió nada: este fichaje, o el turno de hoy, ya está cerrado. No lo reintentes. Un fichaje de un día anterior puede seguir abierto: consúltalo y, si lo está, una persona debe cerrarlo en la app de Frihet.",
   NO_ACTIVE_SHIFT:
-    "There is no open shift to close, so nothing changed. Check the entry ID. / No hay ningún turno abierto que cerrar, así que no cambió nada. Revisa el ID del fichaje.",
+    "Nothing changed: the API found no open shift for today. Do not retry. An entry from an earlier day can still be open: read it and, if it is, a person must close it in the Frihet app. / No cambió nada: la API no encontró ningún turno abierto de hoy. No lo reintentes. Un fichaje de un día anterior puede seguir abierto: consúltalo y, si lo está, una persona debe cerrarlo en la app de Frihet.",
   PLAN_UPGRADE_REQUIRED:
     "This action requires a higher Frihet workspace plan. Check current plan limits with get_business_context and upgrade the workspace plan if needed. / Esta acción requiere un plan superior de Frihet. Revisa los límites del plan actual con get_business_context.",
   EXPENSE_LEDGER_POSTED_NOT_DELETABLE:

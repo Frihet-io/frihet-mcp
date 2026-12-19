@@ -761,6 +761,13 @@ describe("409/422 conflict, precondition, and static error-code remediation", ()
       }
     }
 
+    // The API also answers these to an invoice that is already issued, and to an entry of an earlier day that is still open.
+    assert.match(STATIC_ERROR_CODE_REMEDIATION.UNKNOWN_SERIES_ID!, /read it before doing anything else: it can be already issued.*puede estar ya emitido/);
+    for (const code of ["ALREADY_CLOCKED_OUT", "NO_ACTIVE_SHIFT"]) {
+      assert.match(STATIC_ERROR_CODE_REMEDIATION[code]!, /Do not retry.*earlier day can still be open.*No lo reintentes.*día anterior puede seguir abierto/);
+    }
+    for (const code of ["INVOICE_CANCELLED", "ALREADY_CLOCKED_IN"]) assert.match(STATIC_ERROR_CODE_REMEDIATION[code]!, /do not retry.*no lo reintentes/i);
+
     // Prototype property names and uncertain 409 outcomes never trigger static hints or conflict flags.
     for (const protoCode of ["toString", "constructor", "__proto__"]) {
       const result = handleToolError(new FrihetApiError(409, protoCode, privateMessage, privateDetail));
