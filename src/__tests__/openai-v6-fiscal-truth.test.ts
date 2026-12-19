@@ -136,12 +136,19 @@ describe("OpenAI v6 authoritative net payable & withholding truth (#4541, #321)"
       { irpfRate: 15, irpfAmount: 0 },
       { equivalenceSurchargeRate: 5.2, surchargeAmount: 9 },
       { taxAmount: 5 },
+      { tax: 5 },
+      { totalTax: 5 },
+      { subtotal: 100, tax: 5 },
+      { taxAmount: 21.02 },
       { taxRate: undefined, taxAmount: 21 },
       { subtotal: 500 },
     ]) {
       assert.equal(derivedTotal(disagreeing), null, JSON.stringify(disagreeing));
     }
     assert.equal(derivedTotal({}), 121);
+    assert.equal(derivedTotal({ tax: 21, taxAmount: 21.01 }), 121);
+    // Only the withholding that disagrees becomes unknown; a known zero withholding stays none
+    assert.equal(computeAuthoritativeDocumentBreakdown({ ...line100, irpfRate: 0, taxAmount: 5 }, { isPartialProjection: false }).withholdingStatus, "none");
     assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15, taxAmount: 21, subtotal: 100 }), 106);
     assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15.01 }), 106);
     assert.equal(derivedTotal({ equivalenceSurchargeRate: 5.2, surchargeAmount: 5.2 }), 126.2);

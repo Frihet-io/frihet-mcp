@@ -246,7 +246,8 @@ export function computeAuthoritativeDocumentBreakdown(
     };
   }
 
-  // Nothing confirms a derived total, so every stored amount must agree with the lines and rates (as in the ERP importer).
+  // Nothing confirms a derived total, so every stored amount must agree with the lines and rates: within 0.01 once both
+  // are rounded to cents, the tolerance that Frihet's spreadsheet import applies to totals, tax and withholding.
   const differs = (stored: number | null, computed: number): boolean =>
     stored !== null && Math.abs(roundCurrency(stored - computed)) > 0.01;
   const storedSubtotal = finiteNumberOrNull(doc.subtotal);
@@ -255,7 +256,8 @@ export function computeAuthoritativeDocumentBreakdown(
     contradictorySurcharge ||
     (rawIrpfRate !== null && differs(rawIrpfAmount, rateComputedIrpf)) ||
     (rawSurchargeRate !== null && differs(rawSurchargeAmount, rateComputedSurcharge)) ||
-    differs(finiteNumberOrNull(doc.taxAmount), totalTax) ||
+    // The API names the stored tax `tax`; some records use `taxAmount` or `totalTax`.
+    [doc.taxAmount, doc.tax, doc.totalTax].some((stored) => differs(finiteNumberOrNull(stored), totalTax)) ||
     // The subtotal can be stored before or after the document discount.
     (differs(storedSubtotal, subtotal) && differs(storedSubtotal, subtotalBeforeDiscount))
   ) {
@@ -267,7 +269,7 @@ export function computeAuthoritativeDocumentBreakdown(
       indirectTaxAmount: totalTax,
       surchargeRate: rawSurchargeRate,
       surchargeAmount: rawSurchargeAmount,
-      withholdingStatus: hasPositiveIrpf ? "applied" : "unknown",
+      withholdingStatus: hasPositiveIrpf ? "applied" : contradictoryIrpf || isPartial ? "unknown" : "none",
       irpfRate: rawIrpfRate,
       irpfAmount: rawIrpfAmount,
       netTotal: null,
