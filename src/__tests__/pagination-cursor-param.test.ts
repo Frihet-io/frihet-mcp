@@ -657,7 +657,8 @@ describe("A search that the API did not finish says that it is partial, in its t
     ["google", localMcpSurfaceComposition(false, false, false, true), ALL.slice(0, 3), "c581ba7404005ed97b731ddb76cbb89c238d3a1035aa5203bcb19c7bf26545c9"],
     ["muse", localMcpSurfaceComposition(false, false, false, false, true), ALL.slice(0, 3), "c581ba7404005ed97b731ddb76cbb89c238d3a1035aa5203bcb19c7bf26545c9"],
   ] as const;
-  const NOTICE = /^PARTIAL RESULT: only the first 500 records were searched/;
+  // The whole advice is pinned: only a call without the text search reaches every record on every affected tool.
+  const NOTICE = /^PARTIAL RESULT: the API stopped this search at its limit of 500 records, so results can be missing and the total can be too low\. Do not conclude that a record does not exist\. To find the rest, repeat the call without the text search and read every page\./;
   const textOf = (result: Row) => (result.content as Array<{ text: string }>).map((block) => block.text).join("\n");
 
   for (const [profile, composition, names, pin] of PROFILES) {
@@ -736,7 +737,7 @@ describe("A search that the API did not finish says that it is partial, in its t
     const client = await mcpSurface(t, backend);
     const text = textOf(await client.callTool({ name: "list_products", arguments: { q: "x" } }) as Row);
     assert.match(text, /\[Response truncated\./);
-    assert.match(text, /^PARTIAL RESULT.*RESULTADO PARCIAL.*primeros 500 registros.*\n\nFound 100/);
+    assert.match(text, /^PARTIAL RESULT.*RESULTADO PARCIAL.*límite de 500 registros.*repite la llamada sin la búsqueda de texto y lee todas las páginas\.\n\nFound 100/);
   });
 
   // This list reads 500 records, keeps the active ones, and gives a cursor to go on. Its total is right.
