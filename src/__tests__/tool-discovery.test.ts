@@ -1216,7 +1216,7 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
     } finally { await close(); }
   });
 
-  test("these removals in words the parser does not know keep their tool where #394 had it: the word stands where a verb would", async () => {
+  test("these removals in words the parser does not know keep their tool where #394 had it: the word stands where a verb would, or says where the thing goes or how it ends", async () => {
     const { client, close } = await open(false);
     try {
       for (const [query, tool, at] of [
@@ -1236,12 +1236,16 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
         ["create the new quote and I want to scrap the old quote", "delete_quote", 5],
         ["show me the quote? scrap it", "delete_quote", 5], ["list my leave requests? withdraw the last one", "leave_cancel", 4], ["can you show me the quotes? scrap the old one", "delete_quote", 7],
         ["can you create the new quote and scrap the old one?", "delete_quote", 5], ["can you bin the old quote?", "delete_quote", 5],
-        // A question moves nothing: what it asks for may be a removal.
+        // A question with a verb that writes moves nothing: what it asks for may be a removal.
+        ["can you stop keeping invoice 12?", "delete_invoice", 4],
         ["how about tossing the duplicate invoice?", "delete_invoice", 4], ["can the duplicate invoice go in the bin?", "delete_invoice", 4],
         ["can my leave request be withdrawn?", "leave_cancel", 4], ["can you make the client Acme disappear?", "delete_client", 5],
-        // Fifth review: a verb we know, and the removal in where the thing goes or how it ends.
+        // Fifth and sixth review: a verb we know, and the removal in where the thing goes or how it ends.
         ["send the old quote to the bin", "delete_quote", 4], ["mark invoice 12 as deleted", "delete_invoice", 5], ["MARK INVOICE 12 AS DELETED", "delete_invoice", 5], ["¿puedes mandar la factura vieja a la papelera?", "delete_invoice", 4],
-        ["manda la factura vieja a la papelera", "delete_invoice", 5], ["marca la factura 12 como eliminada", "delete_invoice", 4], ["envoie la vieille facture à la corbeille", "delete_invoice", 5],
+        ["manda la factura vieja a la papelera", "delete_invoice", 5], ["marca la factura 12 como eliminada", "delete_invoice", 4], ["change la facture 12 en supprimée", "delete_invoice", 5],
+        ["envia a fatura 12 para a lixeira", "delete_invoice", 5], ["manda la fattura 12 nel cestino", "delete_invoice", 5], ["skicka faktura 12 till papperskorgen", "delete_invoice", 5],
+        ["envia la factura a la paperera", "delete_invoice", 5], ["marca la factura com a esborrada", "delete_invoice", 5], ["markera fakturan som borttagen", "delete_invoice", 5],
+        ["marca la factura 12 como anulada", "delete_invoice", 5], ["update invoice 12 to cancelled", "delete_invoice", 5], ["mark my leave request as cancelled", "leave_cancel", 5],
         ["create the new quote\nscrap the old one", "delete_quote", 4],
         ["create a quote for Acme and for Globex scrap it", "delete_quote", 5], ["create the new invoice and the second invoice scrap it", "delete_invoice", 6],
         ["crea la factura nueva y la última tírala", "delete_invoice", 5], ["create the new quote and last quote scrap it", "delete_quote", 5], ["create the new quote and the quote scrap it", "delete_quote", 5],
@@ -1257,6 +1261,7 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
         "send the quote to Marta, Globex and Initech", "create an invoice for Acme, 300 euros", "create an invoice for Acme, for 300 euros",
         "create an invoice for Acme and these products", "create a quote for Acme, 2nd version", "create a quote, under Acme",
         "create the invoice and her quote", "crea la fattura e il preventivo", "create an invoice, create a quote, ".repeat(12),
+        "show me the cancelled invoices", "crea una factura con IVA excluido",
       ]) {
         const names = (await search(client, { query })).tools.map((t) => t.name);
         assert.ok(names.findIndex((n, i) => i > 2 && isRemoving(n)) >= 10, `"${query}": ${names.slice(0, 11).join(", ")}`);

@@ -415,14 +415,17 @@ const isRemovalWord = (w: string) => REMOVAL_WORDS.has(w) || REMOVAL_WORDS.has(d
  */
 const NOT_A_PERSON = /^(?:the|a|an|this|that|these|those|it|them|me|us|him|her|my|our|your|their|his|its|all|every|off|up|away|out|go|un|una|unos|unas|el|la|los|las|lo|mi|mis|su|sus|perder|andar|correr|volar|llorar|reir|todo|todos|todas|tu|tus|nuestro|nuestra|nuestros|nuestras|vuestro|vuestra|cada|cualquier|alguien|nadie|everyone|everybody|someone|nobody|anymore|again|now|today|tomorrow|yet|already|still|back|once|twice|properly|correctly|automatically|anything|nothing)$/;
 /**
- * Where a removed thing goes, or how it ends, in words `fold` leaves without accents (#385). Only the general page reads
- * it, to leave the removing tools where they are: a false match costs that and nothing else.
+ * Where a removed thing goes, or how it ends, in words `fold` leaves without accents (#385). "Cancelled" and "void" count
+ * only as the new state ("mark it AS cancelled"), not as a filter ("the cancelled invoices"). Only the general page reads
+ * it, to leave the removing tools where they are: a false match costs that and nothing else. The list is not complete, and
+ * has no German: the only German verbs that the parser knows ask for a removal, so the rule that it stops never starts.
  */
 const REMOVAL_OUTCOME = new RegExp(`\\b(?:${[
-  "bins?|binned|binning|rubbish|garbage|trash|recycle|deleted|deletion|removed|removal|erased|gone|go(?:es)? away|disappears?|vanish|withdrawn",
-  "papelera|basura|eliminad[oa]s?|borrad[oa]s?|desapare[cz]\\p{L}*",
-  "poubelle|corbeille|supprimee?s?|disparai\\p{L}*", "papierkorb|geloscht\\p{L}*|verschwind\\p{L}*",
-  "lixo|lixeira|apagad[oa]s?|excluid[oa]s?", "cestino|spazzatura|eliminat[aeio]|spari(?:re|sca)", "papperskorgen|raderad\\p{L}*|forsvinn\\p{L}*",
+  "bins?|binned|binning|dustbin|waste ?basket|rubbish|garbage|trash(?:ed)?|recycle|deleted|deletion|removed|removal|erased|discarded|gone|go(?:es)? away|disappear(?:s|ed)?|vanish(?:ed)?|withdrawn",
+  "papeleras?|basura|basurero|eliminad[oa]s?|borrad[oa]s?|dad[oa]s? de baja|desapare[cz]\\p{L}*", "paperer(?:a|es)|escombraries|brossa|esborra(?:t|ts|da|des)",
+  "poubelle|corbeille|supprimee?s?|disparai\\p{L}*",
+  "lixo|lixeiras?|apagad[oa]s?|removid[oa]s?|(?<!iva )excluid[oa]s?", "cestino|spazzatura|eliminat[aeio]?|spari(?:re|sca)", "papperskorg(?:en)?|soptunnan?|radera[dt]\\p{L}*|borttag\\p{L}*|forsv[iu]nn\\p{L}*",
+  "(?:as|to|como|comme|com(?: a)?|come|som) (?:void|cancel|annul|anul|makuler)\\p{L}*",
 ].join("|")})(?!\\p{L})`, "u");
 const COLLOQUIAL_VERBS: ReadonlySet<string> = new Set(["bin", "scrap", "ditch", "nuke", "axe", "zap", "cargate", "fulmina", "elimine", "anule"]);
 const COLLOQUIAL = new RegExp(String.raw`(?<=^ *|[^a-z0-9 ] *|\b(?:and|then|please|pls|just|(?:want|need) to|you|us|y|e|luego|favor) )(?:${[...COLLOQUIAL_VERBS].join("|")})\b(?= (?:the|this|that|these|those|my|our|el|la|los|las|este|esta|ese|esa|mi|mis|su|sus)((?: [a-z0-9.]+){1,3}))`, "g");
@@ -2008,7 +2011,7 @@ export function searchIndex<T extends DiscoverableTool>(
   }
   // General page (#385): when the query has a head verb we know (`headPrimary`) and does not read as a removal, the
   // removing tools of #4 to #10 move behind ten others. They are never left out: it may ask for a removal in words the
-  // parser does not know. Without that verb ("invoice for Acme", or a question: "can you create an invoice?") or with
+  // parser does not know. Without that verb ("invoice for Acme", or a question with a verb that writes: "can you create an invoice?") or with
   // `unknownVerb`, only the tools of an object that a negated removal protects move. A typo close to a removal verb moves
   // nothing (`unsure`, "Por favor Elimna la factura y crea otra").
   if (generalPage && intent && !query.removal && !query.unsure) {
