@@ -185,7 +185,7 @@ function claudeErrorText(meta: Record<string, unknown>): string {
     return "INVOICE_NOT_ISSUED: This invoice is a draft or is cancelled, so it was not marked as paid. No action was performed. Marking a draft as paid can issue it with its definitive number, which cannot be undone: ask the user before issuing it. This tool does not mark cancelled invoices or credit notes as paid.";
   }
   if (meta["io.frihet/invoiceUnread"] === true) {
-    return "INVOICE_UNREAD: Frihet could not read this invoice, so it was not marked as paid. No action was performed. Try again later.";
+    return "INVOICE_UNREAD: Frihet could not read this invoice or did not recognise its status, so it was not marked as paid. No action was performed. Try again later, or check the invoice in Frihet.";
   }
   if (meta["io.frihet/statusUnsupported"] === true) {
     return "STATUS_UNSUPPORTED: The API cannot filter by this 'status'. No request was sent. Repeat the call without 'status' and read the state of each row.";

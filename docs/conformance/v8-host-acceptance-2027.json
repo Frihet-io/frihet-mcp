@@ -62,8 +62,8 @@
       "maxHtmlBytesLimit": 47500,
       "resources": {
         "ui://frihet/today-summary.html": {
-          "bytes": 47404,
-          "sha256": "4cc5470cedabbb31fb05c79b09ba454f40b1efe75c6fd6197f3a0e4202e981af",
+          "bytes": 47417,
+          "sha256": "3b5acb91e03c65ad4f8ac9e0c5199e156a5caadc8b0301a86f60844744a15ce4",
           "widgetOriginCompatible": true,
           "hasStrictCsp": true,
           "hasEmptyConnectDomains": true,
@@ -71,8 +71,8 @@
           "lookNextAbsent": true
         },
         "ui://frihet/invoice-review.html": {
-          "bytes": 47376,
-          "sha256": "40f7daa63754661594533b981425d5ea2b8698fe53118c8be1b1c1e192b61571",
+          "bytes": 47389,
+          "sha256": "ff4bb6029de1b4f873da1a01d64d769eed79b139d92234a4f62fdf04be5a3bf4",
           "widgetOriginCompatible": true,
           "hasStrictCsp": true,
           "hasEmptyConnectDomains": true,
@@ -80,8 +80,8 @@
           "lookNextAbsent": true
         },
         "ui://frihet/expense-review.html": {
-          "bytes": 47368,
-          "sha256": "0570bd11bf22b17dad21446f986f2fd60834a9c3d54ece3b83d961d1423d35e2",
+          "bytes": 47381,
+          "sha256": "f4c92a707dba664e341173c673d1ed01918834e4d1f7741fd4bd26f17b728b24",
           "widgetOriginCompatible": true,
           "hasStrictCsp": true,
           "hasEmptyConnectDomains": true,
@@ -89,8 +89,8 @@
           "lookNextAbsent": true
         },
         "ui://frihet/monthly-billing-review.html": {
-          "bytes": 47459,
-          "sha256": "c4f95e895f1f90ccae3763cb27f2e144285ff2cbf66ccf73066e3c3104201d6e",
+          "bytes": 47472,
+          "sha256": "8827d352dd5756ecbe6d2eec11d270ed141dcba25e4c5370be5d254f46b4be46",
           "widgetOriginCompatible": true,
           "hasStrictCsp": true,
           "hasEmptyConnectDomains": true,

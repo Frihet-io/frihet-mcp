@@ -179,6 +179,9 @@ describe("OpenAI v6 authoritative net payable & withholding truth (#4541, #321)"
     assert.deepEqual([unratedWithholding.withholdingStatus, unratedWithholding.irpfRate, unratedWithholding.irpfAmount], ["applied", null, 15]);
     const lineRate = computeAuthoritativeDocumentBreakdown({ items: [{ quantity: 1, unitPrice: 100, taxRate: 10 }], taxRate: 21, tax: 5 }, { isPartialProjection: false });
     assert.deepEqual([lineRate.netTotal, lineRate.indirectTaxRate, lineRate.indirectTaxAmount], [null, 10, 10]);
+    // A disagreeing stored subtotal is not shown as the subtotal: it stays as the lines give it
+    const storedSubtotal = breakdown({ subtotal: 500 });
+    assert.deepEqual([storedSubtotal.netTotal, storedSubtotal.subtotal], [null, 100]);
     assert.deepEqual([unratedSurcharge.netTotal, unratedSurcharge.surchargeRate, unratedSurcharge.surchargeAmount], [null, null, 9]);
     assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15, taxAmount: 21, subtotal: 100 }), 106);
     assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15.01 }), 106);

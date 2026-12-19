@@ -326,6 +326,9 @@ describe("Two-sided invoice continuity & partial payment edge cases (Estudio Nor
       { id: "c1", status: "partial", clientName: "C", total: 2238.5, paidAmount: 1000, outstandingAmount: 2238.5 },
       { id: "c2", status: "partial", clientName: "C", total: 2238.5, paidAmount: -50, outstandingAmount: 2000 },
       { id: "c3", status: "partial", clientName: "C", total: 2238.5, outstandingAmount: 2238.5 },
+      // A stored outstanding amount above the total is not dropped in favour of a derived balance
+      { id: "c4", status: "partial", clientName: "C", total: 100, paidAmount: 40, outstandingAmount: 150 },
+      { id: "c5", status: "sent", clientName: "C", total: 100, outstandingAmount: 150 },
     ]) {
       const m = await buildInvoiceReview(makeInvoiceClient(badDoc), { locale: "es" });
       assert.equal(m.data.rows[0]?.unpaidBalance.kind, "unavailable", `${badDoc.id} should fail closed`);
