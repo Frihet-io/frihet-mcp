@@ -94,7 +94,7 @@ describe("prepare-release-train-matrix", () => {
 
     const byId = Object.fromEntries(matrix.tracks.map((t) => [t.id, t]));
 
-    assert.equal(byId.npm_and_mcp_registry.states.MAIN.version, "3.0.1");
+    assert.equal(byId.npm_and_mcp_registry.states.MAIN.version, "3.1.0");
     assert.equal(byId.npm_and_mcp_registry.states.LIVE.version, "3.0.1");
     assert.equal(byId.npm_and_mcp_registry.states.CANDIDATE.version, "3.1.0");
     assert.equal(byId.npm_and_mcp_registry.driftTracker, "#276");

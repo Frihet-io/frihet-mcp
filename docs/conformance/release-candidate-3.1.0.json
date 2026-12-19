@@ -1,7 +1,7 @@
 {
   "schemaVersion": "2027-release-candidate-v2",
   "packageName": "@frihet/mcp-server",
-  "checkedInVersionFrozenAt": "3.0.1",
+  "checkedInVersionFrozenAt": "3.1.0",
   "publishedBaseline": {
     "npmLatest": "3.0.1",
     "npmGitHead": "68eb970",
@@ -15,12 +15,12 @@
   "candidate": {
     "targetSemver": "3.1.0",
     "bumpKind": "minor",
-    "reason": "Backward-compatible additive capabilities since 3.0.1: La Muda C=8/R=7 StatusCircle + 17 locales, Lumen 7-boundary live QA continuity, real .tgz content-verified packaging (excluding QA sandbox/harness/journeys/canary), authenticated 5-stage perf + Langfuse spans, semantic benchmark V2, and blind multimodel eval. Zero breaking canonical tool removals.",
+    "reason": "Additive capabilities since 3.0.1, with some calls now refused and some fields left out (see CHANGELOG.md): La Muda C=8/R=7 StatusCircle + 17 locales, Lumen 7-boundary live QA continuity, real .tgz content-verified packaging (excluding QA sandbox/harness/journeys/canary), authenticated 5-stage perf + Langfuse spans, semantic benchmark V2, and blind multimodel eval. Zero breaking canonical tool removals.",
     "openaiV8PluginCandidateVersion": "1.0.5",
     "status": "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
     "liveDriftSnapshotAtGeneration": {
       "source": "git_history_verified",
-      "commitsSincePublishedNpm": 52,
+      "commitsSincePublishedNpm": 44,
       "filesChangedSincePublishedNpm": 224
     },
     "realTarballPack": {
