@@ -2026,7 +2026,7 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
           const projected = await reviewedOutputSchema.safeParseAsync(
             result.structuredContent,
           );
-          if (!projected.success) {
+          if (!projected.success && result.isError !== true) {
             if (config.annotations?.readOnlyHint === false) {
               const operationId = isRecord(result.structuredContent)
                 && typeof result.structuredContent.id === "string"
@@ -2052,7 +2052,9 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
               isError: true,
             };
           }
-          result.structuredContent = projected.data;
+          // An error keeps its text, which has the reason, without the data that does not fit.
+          if (projected.success) result.structuredContent = projected.data;
+          else delete result.structuredContent;
         }
       }
 

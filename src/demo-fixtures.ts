@@ -186,6 +186,14 @@ export function demoMoney(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+/** The amounts of an example invoice or quote, from its lines and rates. */
+export function demoTotals(row: { items?: unknown; taxRate?: unknown; irpfRate?: unknown }): { subtotal: number; taxAmount: number; irpfAmount?: number; total: number } {
+  const subtotal = demoMoney(((row.items ?? []) as DemoLine[]).reduce((s, i) => s + i.quantity * i.unitPrice, 0));
+  const taxAmount = demoMoney(subtotal * (Number(row.taxRate ?? 0) / 100));
+  const irpfAmount = demoMoney(subtotal * (Number(row.irpfRate ?? 0) / 100));
+  return { subtotal, taxAmount, ...(irpfAmount ? { irpfAmount } : {}), total: demoMoney(subtotal + taxAmount - irpfAmount) };
+}
+
 function invoice(opts: {
   id: string;
   clientId: string;
@@ -199,10 +207,7 @@ function invoice(opts: {
   irpfRate?: number;
   clientLocation?: string;
 }): Record<string, unknown> {
-  const subtotal = demoMoney(opts.items.reduce((s, i) => s + i.quantity * i.unitPrice, 0));
-  const taxAmount = demoMoney(subtotal * (opts.taxRate / 100));
-  const irpfAmount = opts.irpfRate ? demoMoney(subtotal * (opts.irpfRate / 100)) : 0;
-  const total = demoMoney(subtotal + taxAmount - irpfAmount);
+  const { subtotal, taxAmount, irpfAmount = 0, total } = demoTotals(opts);
   return {
     id: opts.id,
     documentNumber: `F-${opts.issueDate.slice(0, 4)}-${opts.id.split("_").at(-1)}`,
@@ -431,4 +436,13 @@ export function simulateAction(
   fields: Record<string, unknown> = {},
 ): Record<string, unknown> & DemoStamp {
   return { id, success: true, ...fields, updatedAt: DEMO_NOW, ...WRITE_STAMP };
+}
+
+/** Simulate an edit: the whole example record with the new values. The 404 of demoRecord for any other id. */
+export function demoEdit(
+  collection: readonly Record<string, unknown>[],
+  id: string,
+  fields: Record<string, unknown>,
+): Record<string, unknown> & DemoStamp {
+  return simulateAction(id, { ...demoRecord(collection, id), ...fields });
 }

@@ -102,7 +102,11 @@ export function remoteMcpSurfaceComposition(
   };
 }
 
-/** As the client checks it: zod drops the keys that a closed schema does not know, and the JSON schema refuses them. */
+/**
+ * As the client checks it: zod drops the keys that a closed schema does not know, and the JSON schema refuses them.
+ * ponytail: zod, not the JSON schema validator of the client, so a schema that changes or refines its values can lose data
+ * that the client would accept. No error of ours has such data.
+ */
 function matchesSchema(schema: unknown, data: unknown): boolean {
   if (!schema) return true;
   const parsed = (schema instanceof z.ZodType ? schema : z.object(schema as z.ZodRawShape)).safeParse(data);
@@ -120,15 +124,16 @@ function matchesSchema(schema: unknown, data: unknown): boolean {
  * validates and sends it. Hosts must not wrap these methods before calling
  * registerMcpSurface (stdio index.ts and the remote Worker do not).
  */
-function installOutputPolicyBoundary(server: McpServer): void {
+function installOutputPolicyBoundary(server: McpServer, outermost = false): void {
   const registerTool = server.registerTool.bind(server);
   server.registerTool = ((name: string, config: unknown, handler: (...args: unknown[]) => unknown) =>
     registerTool(name, config as Parameters<typeof registerTool>[1], (async (...args: unknown[]) => {
       const rawResult = await handler(...args);
       const result = measureRuntimeStageSync("policy_redaction", name, () => redactPolicyOutput(rawResult)) as CallToolResult;
       // The official TypeScript client checks `structuredContent` against the output schema in errors too, and throws the
-      // whole answer away when it does not match: the agent lost the text that said what was wrong.
-      if (result?.isError !== true || result.structuredContent === undefined
+      // whole answer away when it does not match: the agent lost the text that said what was wrong. Only outermost: the
+      // Claude profile writes the text of an error from this data.
+      if (!outermost || result?.isError !== true || result.structuredContent === undefined
         || matchesSchema((config as { outputSchema?: unknown }).outputSchema, result.structuredContent)) return result;
       const { structuredContent: _data, ...error } = result;
       return error;
@@ -171,7 +176,7 @@ export function registerMcpSurface(
     // General surfaces only: reviewed profiles keep their frozen descriptors.
     installContextEconomyToolsList(server);
   }
-  installOutputPolicyBoundary(server);
+  installOutputPolicyBoundary(server, true);
   if (options.claudeMode) {
     // Directory reads annotations.title. Install before grouped discovery eagerly
     // registers its meta-tools, and clone annotations to preserve shared hints.

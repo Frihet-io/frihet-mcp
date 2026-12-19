@@ -27,6 +27,10 @@ const PROFILES = [
   ["general", localMcpSurfaceComposition(false, true)], ["claude", localMcpSurfaceComposition(false, true, true)],
   ["openai", localMcpSurfaceComposition(true, false)], ["google", localMcpSurfaceComposition(false, false, false, true)],
   ["muse", localMcpSurfaceComposition(false, false, false, false, true)],
+  ["openai v7", localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV7: true })],
+  ["openai v8", localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV8: true })],
+  ["claude next", localMcpSurfaceComposition(false, false, true, false, false, { claudeCandidateNext: true })],
+  ["apps", localMcpSurfaceComposition(false, false, false, false, false, { mcpAppsMode: true })],
 ] as const;
 
 /** The kinds of record that the demo has, and an id of each. */
@@ -55,10 +59,13 @@ function exampleArguments(tool: string, schema: JsonSchema): Row {
   return { ...object(schema), ...(schema.properties?.confirm ? { confirm: true } : {}), ...(tool === "update_deposit" ? { amount: 5 } : {}) };
 }
 
-let api: Server, baseUrl: string;
+const NOT_FOUND_TEXT = /404|not.?found|could not be found|not deployed|submission is stored/i;
+
+let api: Server, baseUrl: string, requests = 0;
 before(async () => {
   initLangfuse({});
   api = createServer((req, res) => {
+    requests++;
     req.resume();
     res.writeHead(404, { "content-type": "application/json" });
     res.end(JSON.stringify({ error: "Record not found" }));
@@ -116,7 +123,7 @@ for (const [profile, composition] of PROFILES) {
           if (result.isError && /not.found/i.test(text)) missing.push(tool.name);
         }
         // The demo has no deposits, reservations, sales, channels, time entries, kitchen tickets or recurring invoices.
-        const expected = ["get_deposit", "get_kitchen_ticket", "get_recurring_invoice", "get_reservation", "get_sale", "get_time_entry", "refund_sale", "sync_channel", "update_deposit", "update_time_entry"];
+        const expected = ["get_deposit", "get_kitchen_ticket", "get_recurring_invoice", "get_reservation", "get_sale", "get_time_entry", "refund_sale", "sync_channel", "update_deposit", "update_kitchen_ticket", "update_recurring_invoice", "update_time_entry"];
         assert.deepEqual(missing.sort(), expected.filter((name) => tools.some((tool) => tool.name === name)));
       });
     });
@@ -129,22 +136,33 @@ for (const [profile, composition] of PROFILES) {
           assert.equal(unknown.isError, true, name);
           assert.match(JSON.stringify(unknown.content), /not.found/i, name);
         }
+        const openai = profile.startsWith("openai");
+        if (names.includes("update_invoice")) {
+          const { structuredContent } = await client.callTool({ name: "update_invoice", arguments: { id: "demo_inv_001", items: [{ description: "Hora", quantity: 2, unitPrice: 50 }] } });
+          const { clientName, subtotal, taxAmount, total } = structuredContent as Row;
+          assert.deepEqual([clientName, subtotal, taxAmount, total], [fixtures.demoInvoices[0]!.clientName, 100, 21, 121]);
+        }
+        if (names.includes("verifactu_resubmit")) {
+          const { structuredContent } = await client.callTool({ name: "verifactu_resubmit", arguments: { invoiceId: "demo_inv_001", confirm: true } });
+          assert.equal((structuredContent as Row).status, "pending");
+        }
         if (!names.includes("update_client")) return;
-        const result = await client.callTool({ name: "update_client", arguments: { id: "demo_cli_001", phone: "600000000", ...(profile === "openai" ? { confirm: true } : {}) } });
+        const result = await client.callTool({ name: "update_client", arguments: { id: "demo_cli_001", phone: "600000000", ...(openai ? { confirm: true } : {}) } });
         const edited = result.structuredContent as Row;
         assert.deepEqual([edited.name, edited.phone], [fixtures.demoClients.find((row) => row.id === "demo_cli_001")!.name, "600000000"]);
-        if (profile !== "openai") assert.match(edited._demoNotice as string, /not persisted/);
+        if (!openai) assert.match(edited._demoNotice as string, /not persisted/);
       });
     });
 
-    test("when the API answers 404, the text of the error reaches the agent", async () => {
+    test("when the API answers 404, the text of the error says so", async () => {
       await withClient(new FrihetClient("fri_test_key", baseUrl), async (client, tools) => {
         let errors = 0;
         for (const tool of tools) {
+          const sent = requests;
           const result = await client.callTool({ name: tool.name, arguments: exampleArguments(tool.name, tool.inputSchema as JsonSchema) });
-          if (result.isError !== true) continue;
+          if (result.isError !== true || requests === sent) continue; // refused before any request
           errors++;
-          assert.match((result.content as Array<{ text: string }>)[0]!.text, /\S{3}/, tool.name);
+          assert.match((result.content as Array<{ text: string }>)[0]!.text, NOT_FOUND_TEXT, tool.name);
         }
         assert.ok(errors > tools.length / 2, `${errors} of ${tools.length}`);
       });

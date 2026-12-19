@@ -24,6 +24,7 @@ import {
   demoQuotes,
   demoTransactions,
   demoRecord,
+  demoEdit,
 } from "../demo-fixtures.js";
 import type { IFrihetClient } from "../client-interface.js";
 import type { UpstreamInvoicePaymentLinkResponse } from "../invoice-payment-link.js";
@@ -394,6 +395,10 @@ export class Sandbox106DemoFrihetClient extends DemoFrihetClient {
     return demoRecord(sandbox106RecurringInvoices, id);
   }
 
+  override async updateRecurringInvoice(id: string, data: Rec): Promise<Rec> {
+    return demoEdit(sandbox106RecurringInvoices, id, data);
+  }
+
   override async listTimeEntries(
     params?: Parameters<IFrihetClient["listTimeEntries"]>[0],
   ): Promise<PaginatedResponse<Rec>> {
@@ -410,6 +415,10 @@ export class Sandbox106DemoFrihetClient extends DemoFrihetClient {
 
   override async getTimeEntry(id: string): Promise<Rec> {
     return demoRecord(sandbox106TimeEntries, id);
+  }
+
+  override async updateTimeEntry(id: string, data: Rec): Promise<Rec> {
+    return demoEdit(sandbox106TimeEntries, id, data);
   }
 
   override async getTimeSummary(
