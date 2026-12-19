@@ -225,6 +225,43 @@ describe("reconciliation-review safety (#351): missing is not zero, no auto-sele
     documentId: id, documentType: "invoice", suggested: false, amountDiff: 0, dateDiff: 0, reasons: ["r"], breakdown: [], ...extra,
   });
 
+  test("rows as the app stores them: a reconciled one is not pending, and no candidates are asked for it", async () => {
+    const asked: string[] = [];
+    const stored = [
+      { id: "t1", connectionId: "acc_1", date: "2026-11-05", description: "Cobro", amount: 121, currency: "EUR", status: "matched", reconciled: true, reconciledWith: "invoice", reconciledId: "inv_9" },
+      { id: "t2", connectionId: "acc_1", date: "2026-11-04", description: "Cuota", amount: -90, currency: "EUR", status: "categorized", reconciled: true },
+      { id: "t3", connectionId: "acc_1", date: "2026-11-03", description: "Compra", amount: -15, currency: "EUR", status: "recognized", reconciled: false },
+      { id: "t4", connectionId: "acc_1", date: "2026-11-02", description: "Sync", amount: -7, currency: "EUR", reconciled: false },
+      { id: "t5", connectionId: "acc_1", date: "2026-11-01", description: "Traspaso", amount: 50, currency: "EUR", status: "excluded", reconciled: false },
+    ];
+    const api = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { name: "Acme Iberia SL", currency: "EUR" } }),
+      listTransactions: async (p?: { status?: string }) => {
+        const data = stored.filter((r) => !p?.status || r.status === p.status);
+        return { data, total: data.length, limit: 10, offset: 0 };
+      },
+      listInvoices: async () => ({ data: [], total: 0, limit: 50, offset: 0 }),
+      listExpenses: async () => ({ data: [], total: 0, limit: 50, offset: 0 }),
+      getBankingTransactionSuggestions: async (transactionId: string) => { asked.push(transactionId); return { transactionId, limit: 5, suggestions: [] }; },
+    } as unknown as Parameters<typeof makeReadOnlyGuardClient>[0], []);
+    const list = await buildReconciliationReview(api, { locale: "en" });
+    assert.deepEqual(list.data.rows.map((r) => r.cells.candidates), ["Matched (inv_9)", "Matched", "0", "0", "Excluded"]);
+    assert.deepEqual(asked, ["t3", "t4"]);
+    assert.equal(list.data.cards.find((c) => c.label === "Unmatched")?.value, "2");
+    const detail = await buildReconciliationReview(api, { transactionId: "t1", locale: "en" });
+    const field = (label: string) => detail.data.detail?.fields.find((f) => f.label === label)?.value;
+    assert.deepEqual([field("Account ID"), field("Linked document")], ["acc_1", "inv_9"]);
+
+    // A word that the app never stores finds nothing: that is not the same as "there are none".
+    const wrong = await buildReconciliationReview(api, { status: "posted", locale: "en" });
+    assert.equal(wrong.state, "empty");
+    assert.match(formatReconciliationReviewText(wrong), /raw, recognized, matched, categorized or excluded/);
+    assert.match(wrong.data.note, /raw, recognized, matched, categorized or excluded/);
+    const none = await buildReconciliationReview(api, { status: "raw", locale: "en" });
+    assert.equal(none.state, "empty");
+    assert.doesNotMatch(formatReconciliationReviewText(none), /recognized/);
+  });
+
   test("empty suggestions: nothing is selected and the text says so", async () => {
     const model = await detailFor([]);
     assert.equal(model.data.autoSelected, null);

@@ -684,6 +684,53 @@ describe("409/422 conflict, precondition, and static error-code remediation", ()
         expectedMeta: { "io.frihet/accessDenied": true },
       },
       {
+        status: 409,
+        code: "INVOICE_CANCELLED",
+        expectedBase: BASE_409,
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.INVOICE_CANCELLED,
+        expectedMeta: { "io.frihet/conflict": true },
+      },
+      {
+        status: 409,
+        code: "INVOICE_STATE_CHANGED",
+        expectedBase: BASE_409,
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.INVOICE_STATE_CHANGED,
+        expectedMeta: { "io.frihet/conflict": true },
+      },
+      {
+        status: 422,
+        code: "UNKNOWN_SERIES_ID",
+        expectedBase: BASE_422,
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.UNKNOWN_SERIES_ID,
+      },
+      {
+        status: 422,
+        code: "MISSING_FISCAL_INFO",
+        expectedBase: BASE_422,
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.MISSING_FISCAL_INFO,
+      },
+      {
+        status: 409,
+        code: "ALREADY_CLOCKED_IN",
+        expectedBase: BASE_409,
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.ALREADY_CLOCKED_IN,
+        expectedMeta: { "io.frihet/conflict": true },
+      },
+      {
+        status: 409,
+        code: "ALREADY_CLOCKED_OUT",
+        expectedBase: BASE_409,
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.ALREADY_CLOCKED_OUT,
+        expectedMeta: { "io.frihet/conflict": true },
+      },
+      {
+        status: 400,
+        code: "NO_ACTIVE_SHIFT",
+        expectedBase: "Bad request. Check your input parameters. / Solicitud incorrecta. Revisa los parametros.",
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.NO_ACTIVE_SHIFT,
+        expectedMeta: { "io.frihet/requestRejected": true },
+      },
+      {
         status: 422,
         code: "VALIDATION_ERROR",
         expectedBase: BASE_422,
@@ -697,6 +744,7 @@ describe("409/422 conflict, precondition, and static error-code remediation", ()
     ];
 
     for (const c of cases) {
+      if ("expectedHint" in c) assert.ok(c.expectedHint, `${c.code} has a hint`);
       for (const rawCode of [c.code, c.code.toLowerCase()]) {
         const result = handleToolError(new FrihetApiError(c.status, rawCode, privateMessage, privateDetail));
         assert.equal(result.isError, true);

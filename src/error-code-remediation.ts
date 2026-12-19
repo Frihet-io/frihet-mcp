@@ -28,6 +28,20 @@ export const STATIC_ERROR_CODE_REMEDIATION: Readonly<Record<string, string>> = {
     "A credit note cannot be created for a draft invoice. Issue or finalize the original invoice first, or edit/delete the draft directly. / No se puede crear una rectificativa sobre una factura en borrador. Emite primero la factura original o edita/elimina el borrador.",
   ORIGINAL_INVOICE_FULLY_CREDITED:
     "The original invoice has already been fully credited. Read the invoice and existing credit notes before taking further action. / La factura original ya ha sido abonada en su totalidad. Consulta la factura y sus rectificativas antes de continuar.",
+  INVOICE_CANCELLED:
+    "The invoice is cancelled and cannot be issued, so do not retry. If the work still has to be invoiced, create a new invoice. / La factura está cancelada y no se puede emitir: no lo reintentes. Si el trabajo aún se tiene que facturar, crea una factura nueva.",
+  INVOICE_STATE_CHANGED:
+    "The invoice changed while it was being issued. Read it with get_invoice before issuing it again. / La factura cambió mientras se emitía. Consúltala con get_invoice antes de volver a emitirla.",
+  UNKNOWN_SERIES_ID:
+    "The numbering series of this document is not configured in the workspace, so it was not issued or numbered. A person can check the series in the numbering settings of the Frihet app. / La serie de numeración de este documento no está configurada en el espacio de trabajo, así que no se emitió ni se numeró. Una persona puede revisar las series en los ajustes de numeración de la app de Frihet.",
+  MISSING_FISCAL_INFO:
+    "The workspace has no fiscal details, so the PDF cannot be generated. A person must add the business name and the tax ID in the Frihet app; after that, ask for the PDF again. / El espacio de trabajo no tiene datos fiscales, así que no se puede generar el PDF. Una persona debe añadir la razón social y el NIF en la app de Frihet; después, vuelve a pedir el PDF.",
+  ALREADY_CLOCKED_IN:
+    "This employee already has an open shift or an entry for today, so no new entry was created. Do not retry. / Este empleado ya tiene un turno abierto o un fichaje de hoy, así que no se creó otro. No lo reintentes.",
+  ALREADY_CLOCKED_OUT:
+    "This entry was already closed, so nothing changed. Do not retry. / Este fichaje ya estaba cerrado, así que no cambió nada. No lo reintentes.",
+  NO_ACTIVE_SHIFT:
+    "There is no open shift to close, so nothing changed. Check the entry ID. / No hay ningún turno abierto que cerrar, así que no cambió nada. Revisa el ID del fichaje.",
   PLAN_UPGRADE_REQUIRED:
     "This action requires a higher Frihet workspace plan. Check current plan limits with get_business_context and upgrade the workspace plan if needed. / Esta acción requiere un plan superior de Frihet. Revisa los límites del plan actual con get_business_context.",
   EXPENSE_LEDGER_POSTED_NOT_DELETABLE:

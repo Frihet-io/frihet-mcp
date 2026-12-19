@@ -166,11 +166,25 @@ function readTransactionDate(tx: Record<string, unknown>): string | null {
 function readMatchedDocId(tx: Record<string, unknown>): string | null {
   if (typeof tx.matchedDocumentId === "string" && tx.matchedDocumentId.trim()) return tx.matchedDocumentId.trim();
   if (typeof tx.matchedDocId === "string" && tx.matchedDocId.trim()) return tx.matchedDocId.trim();
+  if (typeof tx.reconciledId === "string" && tx.reconciledId.trim()) return tx.reconciledId.trim();
   return null;
 }
 
+/** The same rule as the suggestions of the API: `reconciled`, "matched" or "categorized". */
 function isTransactionMatched(tx: Record<string, unknown>): boolean {
-  return tx.status === "matched" || tx.status === "reconciled" || readMatchedDocId(tx) !== null;
+  return tx.reconciled === true || tx.status === "matched" || tx.status === "categorized" || tx.status === "reconciled" || readMatchedDocId(tx) !== null;
+}
+
+/** The API compares the filter with the stored word, so any other word finds no row. The demo rows have their own words. */
+const STORED_STATUSES: readonly string[] = ["raw", "recognized", "matched", "categorized", "excluded"];
+
+function unknownStatusNote(locale: McpAppLocale, status: unknown, source: string): string | undefined {
+  if (source !== "live_api" || typeof status !== "string" || STORED_STATUSES.includes(status)) return undefined;
+  return trLocale(locale, {
+    es: "Ese estado no existe en los movimientos guardados, así que el filtro no encuentra ninguno. Usa raw, recognized, matched, categorized o excluded, o quita el filtro.",
+    en: "No stored transaction has that status, so the filter finds none. Use raw, recognized, matched, categorized or excluded, or remove the filter.",
+    sv: "Ingen sparad transaktion har den statusen, så filtret hittar inget. Använd raw, recognized, matched, categorized eller excluded, eller ta bort filtret.",
+  });
 }
 
 function projectTransactionRow(
@@ -290,7 +304,7 @@ function buildDetailBlock(
     { label: trLocale(locale, { es: "Estado", en: "Status", sv: "Status" }), value: status },
     {
       label: trLocale(locale, { es: "Cuenta (ID)", en: "Account ID", sv: "Konto-ID" }),
-      value: typeof tx.accountId === "string" && tx.accountId.trim() ? tx.accountId : missingText,
+      value: [tx.accountId, tx.connectionId].find((id): id is string => typeof id === "string" && id.trim() !== "") ?? missingText,
     },
     ...(matchedDocId
       ? [{ label: trLocale(locale, { es: "Documento enlazado", en: "Linked document", sv: "Kopplat dokument" }), value: matchedDocId }]
@@ -639,9 +653,7 @@ export async function buildReconciliationReview(
     return entries.map((b) => formatCurrencyScalar(b.amount, b.currency, locale)).join(" · ");
   };
 
-  const unmatchedCount = rows.filter(
-    (r) => r.status !== "matched" && r.status !== "reconciled" && r.status !== "excluded" && r.matchedDocId === null,
-  ).length;
+  const unmatchedCount = transactions.filter((tx) => !isTransactionMatched(tx) && tx.status !== "excluded").length;
   const withCandidatesCount = rows.filter((r) => (r.candidateCount ?? 0) > 0).length;
   const coverageComplete = input.transactionId ? true : offset + rows.length >= total;
 
@@ -680,7 +692,7 @@ export async function buildReconciliationReview(
     },
   ];
 
-  const note = trLocale(locale, {
+  const note = (state === "empty" ? unknownStatusNote(locale, input.status, source) : undefined) ?? trLocale(locale, {
     es: "Vista comparativa de conciliación bancaria en solo lectura: muestra candidatos, puntuación y diferencias para revisión humana sin confirmar ni aplicar emparejamientos automáticamente.",
     en: "Read-only bank reconciliation review surface: surfaces candidate matches, scores, and diffs for human inspection without auto-selecting or applying any match.",
     sv: "Skrivskyddad bankavstämningsvy: visar kandidatmatchningar, poäng och avvikelser för manuell granskning utan att välja eller spara något automatiskt.",
@@ -833,6 +845,7 @@ export function formatReconciliationReviewText(model: ReconciliationReviewViewMo
         en: "_No bank transactions match the current filter._",
         sv: "_Inga banktransaktioner matchar aktuellt filter._",
       }),
+      ...[unknownStatusNote(model.locale, model.query?.status, model.provenance.source)].filter((line) => line !== undefined),
     ].join("\n");
   }
 
