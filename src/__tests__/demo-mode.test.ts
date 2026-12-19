@@ -663,7 +663,7 @@ describe("Demo financial list filters", () => {
         }
       }
       const filtered = await client.callTool({ name: "list_transactions", arguments: {
-        from: "2026-07-01", to: "2026-07-01", accountId: "demo_bank_001", status: "posted", category: "software",
+        from: "2026-07-01", to: "2026-07-01", accountId: "demo_bank_001", category: "software",
       } });
       assert.equal(filtered.isError, undefined);
       const page = filtered.structuredContent as { data: Record<string, unknown>[]; total: number };
