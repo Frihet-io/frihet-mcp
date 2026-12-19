@@ -147,14 +147,23 @@ describe("OpenAI v6 authoritative net payable & withholding truth (#4541, #321)"
     }
     assert.equal(derivedTotal({}), 121);
     assert.equal(derivedTotal({ tax: 21, taxAmount: 21.01 }), 121);
-    // A tax that disagrees leaves a known zero withholding as none; a contradictory surcharge (as on main) and a partial
-    // projection leave it unknown, so the monthly plan asks the user
+    // A tax that disagrees leaves a known zero withholding as none; a contradictory surcharge leaves it unknown, as on
+    // main; a partial projection cannot establish it
     const status = (doc: Record<string, unknown>, isPartialProjection = false) =>
       computeAuthoritativeDocumentBreakdown({ ...line100, ...doc }, { isPartialProjection }).withholdingStatus;
     assert.equal(status({ irpfRate: 0, taxAmount: 5 }), "none");
     assert.equal(status({ irpfRate: 0, equivalenceSurchargeRate: 0, surchargeAmount: 9 }), "unknown");
     assert.equal(status({ irpfRate: 0, taxAmount: 5 }, true), "unknown");
     assert.equal(status({ irpfRate: 15, irpfAmount: 99 }), "applied");
+    // Only the total is withheld: the rest of the breakdown is as without the disagreement, and a stored amount stays
+    const breakdown = (doc: Record<string, unknown>) =>
+      computeAuthoritativeDocumentBreakdown({ ...line100, ...doc }, { isPartialProjection: false });
+    const { netTotal: _n, provenance: _p, ...agreeing } = breakdown({});
+    const { netTotal, provenance, ...disagreeing } = breakdown({ tax: 5 });
+    assert.deepEqual([netTotal, provenance, disagreeing], [null, "unavailable", agreeing]);
+    assert.deepEqual([disagreeing.irpfRate, disagreeing.irpfAmount, disagreeing.surchargeRate, disagreeing.surchargeAmount], [0, 0, 0, 0]);
+    assert.equal(breakdown({ irpfRate: 15, irpfAmount: 99 }).irpfAmount, 99);
+    assert.equal(breakdown({ irpfRate: 15, taxAmount: 5 }).irpfAmount, 15);
     assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15, taxAmount: 21, subtotal: 100 }), 106);
     assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15.01 }), 106);
     assert.equal(derivedTotal({ equivalenceSurchargeRate: 5.2, surchargeAmount: 5.2 }), 126.2);

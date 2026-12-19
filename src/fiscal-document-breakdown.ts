@@ -246,21 +246,7 @@ export function computeAuthoritativeDocumentBreakdown(
     };
   }
 
-  // Nothing confirms a derived total, so every stored amount must agree with the lines and rates: within 0.01 once both
-  // are rounded to cents, the tolerance that Frihet's spreadsheet import applies to totals, tax and withholding.
-  const differs = (stored: number | null, computed: number): boolean =>
-    stored !== null && Math.abs(roundCurrency(stored - computed)) > 0.01;
-  const storedSubtotal = finiteNumberOrNull(doc.subtotal);
-  if (
-    contradictoryIrpf ||
-    contradictorySurcharge ||
-    (rawIrpfRate !== null && differs(rawIrpfAmount, rateComputedIrpf)) ||
-    (rawSurchargeRate !== null && differs(rawSurchargeAmount, rateComputedSurcharge)) ||
-    // The API names the stored tax `tax`; some records use `taxAmount` or `totalTax`.
-    [doc.taxAmount, doc.tax, doc.totalTax].some((stored) => differs(finiteNumberOrNull(stored), totalTax)) ||
-    // The subtotal can be stored before or after the document discount.
-    (differs(storedSubtotal, subtotal) && differs(storedSubtotal, subtotalBeforeDiscount))
-  ) {
+  if (contradictoryIrpf || contradictorySurcharge) {
     return {
       currency,
       subtotal,
@@ -269,9 +255,7 @@ export function computeAuthoritativeDocumentBreakdown(
       indirectTaxAmount: totalTax,
       surchargeRate: rawSurchargeRate,
       surchargeAmount: rawSurchargeAmount,
-      // As before this check, a contradictory surcharge leaves it unknown (the monthly plan then asks the user); a tax or
-      // subtotal that disagrees does not make a known zero withholding unknown.
-      withholdingStatus: hasPositiveIrpf ? "applied" : contradictorySurcharge || isPartial ? "unknown" : "none",
+      withholdingStatus: hasPositiveIrpf ? "applied" : "unknown",
       irpfRate: rawIrpfRate,
       irpfAmount: rawIrpfAmount,
       netTotal: null,
@@ -285,6 +269,38 @@ export function computeAuthoritativeDocumentBreakdown(
     : isPartial
       ? "unknown"
       : "none";
+
+  // Nothing confirms a derived total, so every stored amount must agree with the lines and rates: within 0.01 once both
+  // are rounded to cents, the tolerance that Frihet's spreadsheet import applies to totals, tax and withholding.
+  const differs = (stored: number | null, computed: number): boolean =>
+    stored !== null && Math.abs(roundCurrency(stored - computed)) > 0.01;
+  const storedSubtotal = finiteNumberOrNull(doc.subtotal);
+  const storedAmountDisagrees =
+    (rawIrpfRate !== null && differs(rawIrpfAmount, rateComputedIrpf)) ||
+    (rawSurchargeRate !== null && differs(rawSurchargeAmount, rateComputedSurcharge)) ||
+    // The API names the stored tax `tax`; some records use `taxAmount` or `totalTax`.
+    [doc.taxAmount, doc.tax, doc.totalTax].some((stored) => differs(finiteNumberOrNull(stored), totalTax)) ||
+    // The subtotal can be stored before or after the document discount.
+    (differs(storedSubtotal, subtotal) && differs(storedSubtotal, subtotalBeforeDiscount));
+  if (storedAmountDisagrees) {
+    // Only the total is withheld: the rest is the breakdown that the lines and rates give, with a stored amount shown as
+    // stored. A known withholding stays known, so the monthly plan decides as before.
+    return {
+      currency,
+      subtotal,
+      discountAmount: totalDiscount,
+      indirectTaxRate: uniformTaxRate,
+      indirectTaxAmount: totalTax,
+      surchargeRate: rawSurchargeRate ?? (surchargeAmount > 0 ? null : 0),
+      surchargeAmount: rawSurchargeAmount ?? surchargeAmount,
+      withholdingStatus,
+      irpfRate: rawIrpfRate ?? (hasPositiveIrpf || withholdingStatus === "unknown" ? null : docIrpfRate),
+      irpfAmount: rawIrpfAmount ?? (hasPositiveIrpf ? irpfAmount : withholdingStatus === "unknown" ? null : 0),
+      netTotal: null,
+      unpaidBalanceDeterminable: false,
+      provenance: "unavailable",
+    };
+  }
 
   // Fail closed when partial projection cannot establish withholding status and no stored total exists.
   const canPublishDerivedNet = withholdingStatus !== "unknown";
