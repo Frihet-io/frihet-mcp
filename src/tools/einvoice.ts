@@ -92,6 +92,11 @@ function unavailableResult(opts: {
   };
 }
 
+/** A 404 of a route that exists: the API did not find the record. No data: the output schemas have no place for this. */
+function notFoundResult(en: string, es: string): { content: Array<{ type: "text"; text: string }>; isError: true } {
+  return { content: [{ type: "text", text: `Error: ${en} / ${es}` }], isError: true };
+}
+
 /* ------------------------------------------------------------------ */
 /*  Shared format union                                                 */
 /* ------------------------------------------------------------------ */
@@ -575,7 +580,6 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       purchaseOrderReference,
     }) =>
       withToolLogging("einvoice_export", async () => {
-        const plannedEndpoint = `/v1/invoices/${invoiceId}/einvoice/export`;
         try {
           const result = await _client.exportEInvoice({
             invoiceId,
@@ -602,13 +606,10 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            // HONEST unavailable — the export CF is genuinely absent. Do NOT
-            // fabricate a download URL pointing at a non-existent stub file.
-            return unavailableResult({
-              tool: "einvoice_export",
-              plannedEndpoint,
-              what: "E-invoice XML export",
-            });
+            return notFoundResult(
+              "the API did not find this invoice, so nothing was exported. Check the id.",
+              "La API no ha encontrado esta factura, así que no se ha exportado nada. Revisa el id.",
+            );
           }
           throw err;
         }
@@ -663,7 +664,6 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
             isError: true,
           };
         }
-        const plannedEndpoint = `/v1/invoices/${invoiceId}/face/submit`;
         const resolvedMode = mode ?? "production";
         try {
           const response = await _client.faceSubmit({ invoiceId, mode: resolvedMode });
@@ -700,15 +700,10 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            // HONEST unavailable — the FACe submit CF is genuinely absent. Do
-            // NOT fabricate a registro: a fake "submitted" B2G reference would
-            // make an agent report a filing that never happened.
-            return unavailableResult({
-              tool: "face_submit",
-              plannedEndpoint,
-              what: "FACe (Spain B2G) submission",
-              workaround: "No registro was created — do not treat this as an accepted submission.",
-            });
+            return notFoundResult(
+              "the API did not find this invoice, so nothing was sent to FACe. Check the id.",
+              "La API no ha encontrado esta factura, así que no se ha enviado nada a FACe. Revisa el id.",
+            );
           }
           throw err;
         }
@@ -741,7 +736,6 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     },
     async ({ invoiceId }) =>
       withToolLogging("face_status", async () => {
-        const plannedEndpoint = `/v1/invoices/${invoiceId}/face/status`;
         try {
           const response = await _client.faceStatus({ invoiceId });
           const receipt = faceStatusOutput.safeParse(response);
@@ -775,13 +769,10 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            // HONEST unavailable — do NOT fabricate a "Registrada" (1200) state
-            // for a submission that was never made.
-            return unavailableResult({
-              tool: "face_status",
-              plannedEndpoint,
-              what: "FACe submission status",
-            });
+            return notFoundResult(
+              "no FACe submission is stored for this invoice, or the id is wrong. This does not prove that nothing was sent.",
+              "No hay ningún envío a FACe guardado para esta factura, o el id es incorrecto. Esto no prueba que no se envió nada.",
+            );
           }
           throw err;
         }
@@ -851,7 +842,6 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
             isError: true,
           };
         }
-        const plannedEndpoint = `/v1/invoices/${invoiceId}/ticketbai/submit`;
         try {
           const result = await _client.ticketbaiSubmit({ invoiceId });
           return {
@@ -875,14 +865,10 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            // HONEST unavailable — do NOT fabricate a TBAI identifier + QR URL.
-            // A fake TicketBAI id printed on an invoice is a fiscal forgery.
-            return unavailableResult({
-              tool: "ticketbai_submit",
-              plannedEndpoint,
-              what: "TicketBAI (Basque Country) submission",
-              workaround: "No TBAI identifier was issued — do not print a QR or treat this as filed.",
-            });
+            return notFoundResult(
+              "the API did not find this invoice, so nothing was sent to TicketBAI. Check the id.",
+              "La API no ha encontrado esta factura, así que no se ha enviado nada a TicketBAI. Revisa el id.",
+            );
           }
           throw err;
         }
@@ -929,17 +915,12 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            // The API answers 404 when the invoice has no stored submission. No data: the output schema has no place for this.
-            return {
-              content: [{
-                type: "text" as const,
-                text: "Error: no accepted TicketBAI submission is stored for this invoice. A rejected or interrupted one is not stored, " +
-                  "so this does not prove that nothing was sent. / " +
-                  "No hay ningún envío TicketBAI aceptado guardado para esta factura. Uno rechazado o interrumpido no se guarda, " +
-                  "así que esto no prueba que no se envió nada.",
-              }],
-              isError: true as const,
-            };
+            return notFoundResult(
+              "no accepted TicketBAI submission is stored for this invoice, or the id is wrong. " +
+                "A rejected or interrupted submission is not stored, so this does not prove that nothing was sent.",
+              "No hay ningún envío TicketBAI aceptado guardado para esta factura, o el id es incorrecto. " +
+                "Uno rechazado o interrumpido no se guarda, así que esto no prueba que no se envió nada.",
+            );
           }
           throw err;
         }
