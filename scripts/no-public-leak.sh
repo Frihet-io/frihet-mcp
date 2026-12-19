@@ -6,7 +6,12 @@
 # Scope: marketing/strategy prose surfaces plus public functional payroll
 # contracts. Unsupported provider labels must not survive in client, schema,
 # demo, or tool source after the ERP contract removes them. One restricted brand
-# must not appear in the paths that checks 1, 1b and 1c scan.
+# must not appear in any tracked file, in any tracked file name or in dist/,
+# outside the exemptions listed in check 1c.
+#
+# What reaches the log: checks 1, 1b, 1c and 7 print file names only, and 1, 1b
+# and 1c mask the brand inside a name. Check 5 prints file names as they are.
+# Checks 2, 3, 4 and 6 print the matching line as it is.
 #
 # Exit 0 = clean. Exit 1 = leak found.
 # =============================================================================
@@ -19,10 +24,18 @@ note() { echo "  ✗ $1"; fail=1; }
 # Third-party brand that no public surface may name (legal restriction).
 restricted_brand="holded"
 
+# Fails with message $2 if $1, a list of file names, is not empty. The names are
+# printed with the brand masked, because a name can contain it.
+report_brand_files() {
+  [ -n "$1" ] || return 0
+  printf '%s\n' "$1" | sed -E "s/$restricted_brand/[restricted brand]/gI"
+  note "$2"
+}
+
 # 1. Worker descriptions must NEVER name a competitor (served live on mcp.frihet.io).
-if grep -rinE "$restricted_brand" --exclude-dir=node_modules --exclude-dir=.wrangler workers/ 2>/dev/null; then
-  note "Competitor 'Holded' found in workers/ (public Worker description) — remove."
-fi
+report_brand_files \
+  "$(grep -rilE "$restricted_brand" --exclude-dir=node_modules --exclude-dir=.wrangler workers/ 2>/dev/null)" \
+  "Restricted brand found in workers/ (public Worker description) — remove."
 
 # 1b. Payroll contract source must match the ERP's accepted format enum. Keep
 # this explicit list load-bearing: a stale label in any runtime/interface/schema
@@ -34,35 +47,32 @@ functional_payroll_contracts=(
   src/tools/payroll.ts
   src/tools/shared.ts
 )
-if grep -inE "$restricted_brand" "${functional_payroll_contracts[@]}" 2>/dev/null; then
-  note "Unsupported payroll provider label found in a public functional contract."
-fi
+report_brand_files \
+  "$(grep -ilE "$restricted_brand" "${functional_payroll_contracts[@]}" 2>/dev/null)" \
+  "Unsupported payroll provider label found in a public functional contract."
 
-# 1c. Nor may anything that ships in the npm package or is read as public docs or
-# a public listing name it. Only the root test directories are exempt: their guard
-# lists must spell it, and neither ships in the package. Keep every entry of
-# package.json "files" covered here (pinned by no-public-leak.test.mjs). Only
-# filenames reach the log. The output is tested instead of the exit status because
-# grep also fails when an optional path such as dist/ is absent.
-restricted_brand_surfaces=(
-  # npm package (src/ is what dist/ is built from; npm always adds package.json)
-  src dist docs assets scripts/postinstall.js package.json README.md LICENSE
-  # root public docs
-  CHANGELOG.md USAGE_EXAMPLES.md SECURITY.md AGENTS.md CLAUDE.md
-  REGISTRY-SUBMISSION-CHECKLIST.md CLAUDE_SUBMISSION_TECHNICAL_HANDOFF.md
-  # registry, marketplace, plugin and extension listings, and what they point to
-  server.json glama.json smithery.yaml context7.json gemini-extension.json
-  mcp_config.json .mcp.json .claude-plugin .cursor-plugin .antigravity-plugin
-  marketplace plugins skills skill rules examples
+# 1c. The whole repository is public, so no tracked file may name it, in its
+# content or in its file name, and neither may dist/ when it is present (it is
+# built, not tracked, and ships in the npm package). The only exemptions are the
+# three root test directories and this script: they hold the guard lists, which
+# must spell the brand. They apply to content and to file names alike.
+restricted_brand_exempt=(
+  ":!src/__tests__/" ":!dist/__tests__/" ":!scripts/__tests__/"
+  ":!scripts/no-public-leak.sh"
 )
-restricted_brand_hits="$(
-  grep -rilE "$restricted_brand" "${restricted_brand_surfaces[@]}" 2>/dev/null \
-    | grep -vE "^(src|dist)/__tests__/"
-)"
-if [ -n "$restricted_brand_hits" ]; then
-  printf '%s\n' "$restricted_brand_hits"
-  note "Restricted brand found on a public surface (npm package, public docs or listings) — remove."
-fi
+tracked_brand_hits="$(git -c core.quotePath=false grep --no-color -ilE "$restricted_brand" -- . "${restricted_brand_exempt[@]}")"
+# 0 = found, 1 = not found; anything else means that nothing was checked.
+[ $? -le 1 ] || note "Restricted brand scan of the tracked files could not run."
+report_brand_files "$(
+  {
+    printf '%s\n' "$tracked_brand_hits"
+    git -c core.quotePath=false ls-files -- . "${restricted_brand_exempt[@]}" | grep -iE "$restricted_brand"
+    if [ -d dist ]; then
+      { grep -rilE "$restricted_brand" dist; find dist | grep -iE "$restricted_brand"; } \
+        | grep -v "^dist/__tests__/"
+    fi
+  } | sed '/^$/d' | sort -u
+)" "Restricted brand found on a public surface (tracked file, file name or dist/) — remove."
 
 # 2. No comparative "alternatives to <competitor list>" framing on any prose surface.
 if grep -rinE "alternativ(e|a)s? to (holded|quickbooks|anfix|contasimple|quipu|odoo|billin|sage|factorial|a3erp|declarando|txerpa|xero|zoho)" \

@@ -142,7 +142,7 @@ Mirrors:
     outstanding-cache check (R14) answer `import_balance_inconsistent`, with the 1-cent
     tolerance of `apps/erp/lib/accounting/legacyPaymentSettlement.ts:37`.
 
-Evaluation order: source identity → source system → status → balance.
+Evaluation order: source identity → status → balance.
 Safe retry: every verified import finding answers "leave the record as it is, do not import
 the file again" — a re-import would duplicate history.
 

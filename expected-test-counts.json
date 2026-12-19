@@ -3,7 +3,7 @@
   "packages": {
     "root": {
       "run": "npm test",
-      "tests": 2887
+      "tests": 2900
     },
     "worker": {
       "run": "npm test --prefix workers/remote-mcp",

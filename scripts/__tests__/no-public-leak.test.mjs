@@ -8,17 +8,25 @@ import test from 'node:test';
 
 const scanner = fileURLToPath(new URL('../no-public-leak.sh', import.meta.url));
 
-function scanTrackedFile(content, file = 'credential.txt') {
+// dist/ is built and ignored by git, so its files are written but not tracked.
+function scanFiles(files) {
   const directory = mkdtempSync(path.join(tmpdir(), 'frihet-secret-tripwire-'));
   try {
     execFileSync('git', ['init', '--quiet', directory]);
-    mkdirSync(path.dirname(path.join(directory, file)), { recursive: true });
-    writeFileSync(path.join(directory, file), content);
-    execFileSync('git', ['-C', directory, 'add', file]);
+    writeFileSync(path.join(directory, '.git/info/exclude'), '/dist/\n');
+    for (const [file, content] of files) {
+      mkdirSync(path.dirname(path.join(directory, file)), { recursive: true });
+      writeFileSync(path.join(directory, file), content);
+    }
+    execFileSync('git', ['-C', directory, '-c', 'core.excludesFile=/dev/null', 'add', '--all']);
     return spawnSync('bash', [scanner], { cwd: directory, encoding: 'utf8' });
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+}
+
+function scanTrackedFile(content, file = 'credential.txt') {
+  return scanFiles([[file, content]]);
 }
 
 for (const [name, secret] of [
@@ -47,14 +55,18 @@ test('credential tripwire accepts a clean tracked file', () => {
 // covers the case-insensitive match.
 const restrictedBrand = ['HOL', 'DED'].join('');
 
-function assertBrandRejected(file) {
+function assertBrandHidden(output) {
+  assert.equal(output.includes('marker='), false, 'matching line must stay out of logs');
+  assert.equal(output.toLowerCase().includes(restrictedBrand.toLowerCase()), false, 'brand must stay out of logs');
+}
+
+function assertBrandRejected(file, message = /Restricted brand found on a public surface/) {
   const result = scanTrackedFile(`marker=${restrictedBrand}\n`, file);
   const output = `${result.stdout}${result.stderr}`;
   assert.equal(result.status, 1, `${file} must be scanned`);
   assert.ok(output.split('\n').includes(file), `output must name ${file}`);
-  assert.match(output, /Restricted brand found on a public surface/);
-  assert.equal(output.includes('marker='), false, 'matching line must stay out of logs');
-  assert.equal(output.includes(restrictedBrand), false, 'brand must stay out of logs');
+  assert.match(output, message);
+  assertBrandHidden(output);
 }
 
 for (const file of [
@@ -90,6 +102,11 @@ for (const file of [
   'skill/SKILL.md',
   'rules/AGENTS.md',
   'examples/colab/README.md',
+  'evals/README.md',
+  '.github/workflows/ci.yml',
+  'artifacts/report.json',
+  'scripts/tool.mjs',
+  'tsconfig.json',
 ]) {
   test(`restricted brand tripwire rejects ${file} without printing the line`, () => {
     assertBrandRejected(file);
@@ -105,7 +122,55 @@ test('restricted brand tripwire covers every path in package.json "files"', () =
   }
 });
 
-for (const file of ['src/__tests__/guard.test.ts', 'dist/__tests__/guard.test.js']) {
+for (const [file, message] of [
+  ['workers/remote-mcp/src/index.ts', /Restricted brand found in workers\//],
+  ['src/client.ts', /Unsupported payroll provider label/],
+]) {
+  test(`dedicated brand check on ${file} prints the file name only`, () => {
+    assertBrandRejected(file, message);
+  });
+}
+
+for (const [name, file] of [
+  ['lower-case tracked', `docs/migrate-from-${restrictedBrand.toLowerCase()}.md`],
+  ['upper-case tracked', `plugins/x/${restrictedBrand}.json`],
+  ['dist/', `dist/${restrictedBrand.toLowerCase()}/index.js`],
+]) {
+  test(`restricted brand tripwire rejects a ${name} file name and masks it`, () => {
+    const result = scanTrackedFile('clean\n', file);
+    const output = `${result.stdout}${result.stderr}`;
+    const masked = file.replace(new RegExp(restrictedBrand, 'i'), '[restricted brand]');
+    assert.equal(result.status, 1);
+    assert.ok(output.split('\n').includes(masked), output);
+    assert.match(output, /Restricted brand found on a public surface/);
+    assertBrandHidden(output);
+  });
+}
+
+test('restricted brand tripwire exempts three root test folders and the gate, nothing else', () => {
+  // Every path tracked in this repository, plus a __tests__ file in each of its directories.
+  const root = fileURLToPath(new URL('../..', import.meta.url));
+  const tracked = execFileSync('git', ['-C', root, 'ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  const files = new Set([...tracked, 'dist/index.js', 'dist/__tests__/guard.js', 'dist/tools/__tests__/guard.js']);
+  for (const file of tracked) {
+    for (let dir = path.posix.dirname(file); ; dir = path.posix.dirname(dir)) {
+      files.add(path.posix.join(dir, '__tests__/guard.js'));
+      if (dir === '.') break;
+    }
+  }
+  const exempt = /^(?:(?:src|dist|scripts)\/__tests__\/|scripts\/no-public-leak\.sh$)/;
+  const result = scanFiles([...files].map((file) => [file, `marker=${restrictedBrand}\n`]));
+  const named = new Set(result.stdout.split('\n').filter((line) => files.has(line)));
+  assert.equal(result.status, 1);
+  assert.deepEqual([...named].sort(), [...files].filter((file) => !exempt.test(file)).sort());
+});
+
+for (const file of [
+  'src/__tests__/guard.test.ts',
+  'dist/__tests__/guard.test.js',
+  'scripts/__tests__/guard.test.mjs',
+  'scripts/no-public-leak.sh',
+]) {
   test(`restricted brand tripwire accepts a guard list in ${file}`, () => {
     const result = scanTrackedFile(`marker=${restrictedBrand}\n`, file);
     assert.equal(result.status, 0, result.stdout);
