@@ -7,12 +7,11 @@
  * einvoice/export, face/submit, face/status, ticketbai/submit, ticketbai/status.
  * On a successful fetch the tools return the real CF response unchanged.
  *
- * COMPLIANCE-CRITICAL 404-fallback contract: the stub is dispatched ONLY when the
- * CF returns a genuine 404 (jurisdiction without a deployed CF / endpoint not yet
- * shipped). Any other failure — 4xx auth/validation, 5xx signature/submission
- * error, network error — is RE-THROWN by isNotFoundError()=false and surfaced as a
- * tool error. A real FACe/TicketBAI signature or submission failure MUST NEVER be
- * masked as a successful (queued/accepted) stub.
+ * A 404 of those five means that the API did not find the invoice or its submission, and
+ * the tool says so. The four tools whose routes the API does not have (send, status,
+ * validate, export-datev) answer "unavailable" to a 404. Any other failure (4xx, 5xx,
+ * network) is re-thrown and surfaced as a tool error: a real signature or submission
+ * failure MUST NEVER look like a success.
  *
  * All 10 tools use the shared withToolLogging wrapper (Langfuse tracing applied
  * globally via patchServerWithTracing in register-all.ts).
@@ -607,8 +606,8 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
             return notFoundResult(
-              "the API did not find this invoice, so nothing was exported. Check the id.",
-              "La API no ha encontrado esta factura, así que no se ha exportado nada. Revisa el id.",
+              "the API did not find this invoice, so this call exported nothing. Check the id.",
+              "La API no ha encontrado esta factura, así que esta llamada no ha exportado nada. Revisa el id.",
             );
           }
           throw err;
@@ -701,8 +700,8 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
             return notFoundResult(
-              "the API did not find this invoice, so nothing was sent to FACe. Check the id.",
-              "La API no ha encontrado esta factura, así que no se ha enviado nada a FACe. Revisa el id.",
+              "the API did not find this invoice, so this call sent nothing to FACe. Check the id.",
+              "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a FACe. Revisa el id.",
             );
           }
           throw err;
@@ -770,8 +769,8 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
             return notFoundResult(
-              "no FACe submission is stored for this invoice, or the id is wrong. This does not prove that nothing was sent.",
-              "No hay ningún envío a FACe guardado para esta factura, o el id es incorrecto. Esto no prueba que no se envió nada.",
+              "the API did not find a FACe submission for this invoice. Usually none is stored, or the id is wrong. This does not prove that nothing was sent.",
+              "La API no ha encontrado un envío a FACe de esta factura. Lo habitual es que no haya ninguno guardado o que el id sea incorrecto. Esto no prueba que no se envió nada.",
             );
           }
           throw err;
@@ -866,8 +865,8 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
             return notFoundResult(
-              "the API did not find this invoice, so nothing was sent to TicketBAI. Check the id.",
-              "La API no ha encontrado esta factura, así que no se ha enviado nada a TicketBAI. Revisa el id.",
+              "the API did not find this invoice, so this call sent nothing to TicketBAI. Check the id.",
+              "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a TicketBAI. Revisa el id.",
             );
           }
           throw err;
@@ -992,16 +991,12 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
 /* ------------------------------------------------------------------ */
 
 /**
- * Returns true ONLY for a genuine 404 Not Found, indicating the CF endpoint is
- * not deployed for this jurisdiction / not yet shipped. This is the single gate
- * that authorises the stub fallback.
+ * Returns true ONLY for a 404. Each tool says what its 404 means: the API has no such
+ * route, or it did not find the record.
  *
- * COMPLIANCE INVARIANT: it MUST stay strict on 404. Any other status — 401/403
- * (auth), 422 (validation), 5xx (signature/submission failure on the live FACe or
- * TicketBAI CF), or a network/timeout error — returns false, so the caller
- * re-throws and the failure surfaces as a tool error. Widening this predicate
- * would let a real e-invoice signature/submission failure be masked as a
- * successful stub (e.g. status="submitted"/"accepted"), which is non-compliant.
+ * COMPLIANCE INVARIANT: it MUST stay strict on 404. Any other status (401/403, 422, 5xx)
+ * or a network error returns false, so the caller re-throws and the failure surfaces as
+ * a tool error.
  *
  * Detects both FrihetApiError shape (statusCode) and generic HTTP errors (status).
  */

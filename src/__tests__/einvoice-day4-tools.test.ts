@@ -6,7 +6,7 @@
  *
  * Coverage:
  *   1. Tool registration — all 6 Day 4 tools registered (127→133)
- *   2. 404-fallback path — CF endpoint not yet deployed → stub fires
+ *   2. 404 — the tool says what the API did not find
  *   3. Success path — live client data passed through correctly
  *   4. Error paths — 403/422/500 are rethrown (not swallowed)
  *   5. ksef_submit stub — always returns _notImplemented=true
@@ -287,6 +287,32 @@ class StubMcpServer {
   }
 }
 
+/** The whole text of each 404: what the API did not find, and what that says about a submission. */
+const NOT_FOUND_TEXT = {
+  einvoice_export: [
+    "the API did not find this invoice, so this call exported nothing. Check the id.",
+    "La API no ha encontrado esta factura, así que esta llamada no ha exportado nada. Revisa el id.",
+  ],
+  face_submit: [
+    "the API did not find this invoice, so this call sent nothing to FACe. Check the id.",
+    "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a FACe. Revisa el id.",
+  ],
+  face_status: [
+    "the API did not find a FACe submission for this invoice. Usually none is stored, or the id is wrong. This does not prove that nothing was sent.",
+    "La API no ha encontrado un envío a FACe de esta factura. Lo habitual es que no haya ninguno guardado o que el id sea incorrecto. Esto no prueba que no se envió nada.",
+  ],
+  ticketbai_submit: [
+    "the API did not find this invoice, so this call sent nothing to TicketBAI. Check the id.",
+    "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a TicketBAI. Revisa el id.",
+  ],
+  ticketbai_status: [
+    "no accepted TicketBAI submission is stored for this invoice, or the id is wrong. A rejected or interrupted submission is not stored, so this does not prove that nothing was sent.",
+    "No hay ningún envío TicketBAI aceptado guardado para esta factura, o el id es incorrecto. Uno rechazado o interrumpido no se guarda, así que esto no prueba que no se envió nada.",
+  ],
+} as const;
+const notFound = (tool: keyof typeof NOT_FOUND_TEXT) =>
+  ({ content: [{ type: "text", text: `Error: ${NOT_FOUND_TEXT[tool].join(" / ")}` }], isError: true });
+
 // ── Client stubs ─────────────────────────────────────────────────────────────
 
 /** Simulates CF endpoint not yet deployed (returns 404). */
@@ -491,15 +517,11 @@ describe("Day 4 E-Invoice Tools — Registration", () => {
 // ── einvoice_export tests ─────────────────────────────────────────────────────
 
 describe("einvoice_export — 404 says what was not found (no fabrication)", () => {
-  test("404 → isError, the reason and no data: the route exists, so it is not \"not deployed\"", async () => {
+  test("404 → isError, the whole text and no data", async () => {
     const server = await makeServer(make404Client());
     const tool = server.tools.get("einvoice_export")!;
     const result = await tool.handler({ invoiceId: "inv_001", format: "facturae", signed: true });
-    assert.equal((result as Record<string, unknown>)["isError"], true);
-    assert.equal(result.structuredContent, undefined);
-    const text = JSON.stringify(result.content);
-    assert.match(text, /nothing was exported/);
-    assert.doesNotMatch(text, /not deployed|xmlUrl/);
+    assert.deepEqual(result, notFound("einvoice_export"));
   });
 
   test("403 error returns isError response (not stub)", async () => {
@@ -614,15 +636,11 @@ describe("einvoice_export — real HTTP boundary", () => {
 // ── face_submit tests ─────────────────────────────────────────────────────────
 
 describe("face_submit — 404 says what was not found (no fabrication)", () => {
-  test("404 → isError, the reason and no data: the route exists, so it is not \"not deployed\"", async () => {
+  test("404 → isError, the whole text and no data", async () => {
     const server = await makeServer(make404Client());
     const tool = server.tools.get("face_submit")!;
     const result = await tool.handler({ invoiceId: "inv_face_001", mode: "production", confirm: true });
-    assert.equal((result as Record<string, unknown>)["isError"], true);
-    assert.equal(result.structuredContent, undefined);
-    const text = JSON.stringify(result.content);
-    assert.match(text, /nothing was sent to FACe/);
-    assert.doesNotMatch(text, /not deployed|registroFACe/);
+    assert.deepEqual(result, notFound("face_submit"));
   });
 
   test("403 error returns isError response (not stub)", async () => {
@@ -717,15 +735,11 @@ describe("fiscal submit interlocks", () => {
 // ── face_status tests ─────────────────────────────────────────────────────────
 
 describe("face_status — 404 says what was not found (no fabrication)", () => {
-  test("404 → isError, the reason and no data: the route exists, so it is not \"not deployed\"", async () => {
+  test("404 → isError, the whole text and no data", async () => {
     const server = await makeServer(make404Client());
     const tool = server.tools.get("face_status")!;
     const result = await tool.handler({ invoiceId: "inv_face_001" });
-    assert.equal((result as Record<string, unknown>)["isError"], true);
-    assert.equal(result.structuredContent, undefined);
-    const text = JSON.stringify(result.content);
-    assert.match(text, /no FACe submission is stored/);
-    assert.doesNotMatch(text, /not deployed|1200/);
+    assert.deepEqual(result, notFound("face_status"));
   });
 
   test("403 error returns isError response (not stub)", async () => {
@@ -751,15 +765,11 @@ describe("face_status — live client", () => {
 // ── ticketbai_submit tests ────────────────────────────────────────────────────
 
 describe("ticketbai_submit — 404 says what was not found (no fabrication)", () => {
-  test("404 → isError, the reason and no data: the route exists, so it is not \"not deployed\"", async () => {
+  test("404 → isError, the whole text and no data", async () => {
     const server = await makeServer(make404Client());
     const tool = server.tools.get("ticketbai_submit")!;
     const result = await tool.handler({ invoiceId: "inv_tbai_001", confirm: true });
-    assert.equal((result as Record<string, unknown>)["isError"], true);
-    assert.equal(result.structuredContent, undefined);
-    const text = JSON.stringify(result.content);
-    assert.match(text, /nothing was sent to TicketBAI/);
-    assert.doesNotMatch(text, /not deployed|tbaiIdentifier/);
+    assert.deepEqual(result, notFound("ticketbai_submit"));
   });
 
   test("403 error returns isError response (not stub)", async () => {
@@ -786,13 +796,11 @@ describe("ticketbai_submit — live client", () => {
 // ── ticketbai_status tests ────────────────────────────────────────────────────
 
 describe("ticketbai_status — 404 says that no submission is stored (no fabrication)", () => {
-  test("404 → isError and no data, NO fabricated accepted status", async () => {
+  test("404 → isError, the whole text and no data", async () => {
     const server = await makeServer(make404Client());
     const tool = server.tools.get("ticketbai_status")!;
     const result = await tool.handler({ invoiceId: "inv_tbai_001" });
-    assert.equal((result as Record<string, unknown>)["isError"], true);
-    assert.equal(result.structuredContent, undefined);
-    assert.match(JSON.stringify(result.content), /no accepted TicketBAI submission is stored.*or the id is wrong.*does not prove that nothing was sent/);
+    assert.deepEqual(result, notFound("ticketbai_status"));
   });
 
   test("403 error returns isError response (not stub)", async () => {
