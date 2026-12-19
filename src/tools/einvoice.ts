@@ -896,15 +896,10 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     {
       title: "Get TicketBAI Submission Status",
       description:
-        "Read the stored TicketBAI submission of an invoice. " +
-        "Returns estado (the stored state), accepted, the TBAI identifier, the CSV, the QR URL, submittedAt and errors. " +
-        "It does not ask the hacienda again: ticketbai_submit already waits for its answer. " +
-        "Only accepted submissions are stored, so a missing one does not prove that nothing was sent. " +
-        "\n\n" +
-        "/ Lee el envío TicketBAI guardado de una factura. " +
-        "Devuelve estado, accepted, el identificador TBAI, el CSV, la URL del QR, submittedAt y errors. " +
-        "No vuelve a consultar a la hacienda: ticketbai_submit ya espera su respuesta. " +
-        "Solo se guardan los envíos aceptados: que no haya ninguno no prueba que no se envió nada.",
+        "Read Frihet's internal record of the TicketBAI submission of an invoice: estado (the status value), accepted, TBAI identifier, " +
+        "CSV, QR URL, submittedAt and errors (each error of the hacienda). Only accepted submissions are stored. " +
+        "/ Lee el envío TicketBAI guardado de una factura: estado, accepted, identificador TBAI, CSV, URL del QR, " +
+        "submittedAt y errors. Un envío rechazado no se guarda.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         invoiceId: z.string().describe("Frihet invoice ID (same as used in ticketbai_submit) / ID de la factura"),
