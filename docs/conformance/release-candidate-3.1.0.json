@@ -1,7 +1,7 @@
 {
   "schemaVersion": "2027-release-candidate-v2",
   "packageName": "@frihet/mcp-server",
-  "checkedInVersionFrozenAt": "3.0.1",
+  "checkedInVersionFrozenAt": "3.1.0",
   "publishedBaseline": {
     "npmLatest": "3.0.1",
     "npmGitHead": "68eb970",
@@ -15,20 +15,20 @@
   "candidate": {
     "targetSemver": "3.1.0",
     "bumpKind": "minor",
-    "reason": "Backward-compatible additive capabilities since 3.0.1: La Muda C=8/R=7 StatusCircle + 17 locales, Lumen 7-boundary live QA continuity, real .tgz content-verified packaging (excluding QA sandbox/harness/journeys/canary), authenticated 5-stage perf + Langfuse spans, semantic benchmark V2, and blind multimodel eval. Zero breaking canonical tool removals.",
+    "reason": "Additive capabilities since 3.0.1, with some calls now refused and some fields left out (see CHANGELOG.md): La Muda C=8/R=7 StatusCircle + 17 locales, Lumen 7-boundary live QA continuity, real .tgz content-verified packaging (excluding QA sandbox/harness/journeys/canary), authenticated 5-stage perf + Langfuse spans, semantic benchmark V2, and blind multimodel eval. Zero breaking canonical tool removals.",
     "openaiV8PluginCandidateVersion": "1.0.5",
     "status": "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
     "liveDriftSnapshotAtGeneration": {
       "source": "git_history_verified",
-      "commitsSincePublishedNpm": 61,
-      "filesChangedSincePublishedNpm": 244
+      "commitsSincePublishedNpm": 44,
+      "filesChangedSincePublishedNpm": 224
     },
     "realTarballPack": {
       "targetVersion": "3.1.0",
       "tarballFilename": "frihet-mcp-server-3.1.0.tgz",
-      "tarballBytes": 691029,
-      "tarballSha256": "6232bbf264b6024694e32a95edb4c885bd840380f25f31150fd4223c4ec72a27",
-      "contentMerkleSha256": "e293535bd446b3aa68763236e621b368f811f27095aa66fa48eb6f9415ae894a",
+      "tarballBytes": 691943,
+      "tarballSha256": "e132991f17df057e7a3e2d5e01b60452c1e7c314ab1fb6790fce3ed33f9fec84",
+      "contentMerkleSha256": "04c0ee750aff572e2b8990ecdf00f8d9fb0b3646d48df2debe2dbdf8211114a0",
       "reproducibleAcrossTwoCleanPacks": true,
       "entryCount": 216,
       "transitiveRuntimeModulesFromEntrypoint": 87,
