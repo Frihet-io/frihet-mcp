@@ -269,7 +269,9 @@ export function computeAuthoritativeDocumentBreakdown(
       indirectTaxAmount: totalTax,
       surchargeRate: rawSurchargeRate,
       surchargeAmount: rawSurchargeAmount,
-      withholdingStatus: hasPositiveIrpf ? "applied" : contradictoryIrpf || isPartial ? "unknown" : "none",
+      // As before this check, a contradictory surcharge leaves it unknown (the monthly plan then asks the user); a tax or
+      // subtotal that disagrees does not make a known zero withholding unknown.
+      withholdingStatus: hasPositiveIrpf ? "applied" : contradictorySurcharge || isPartial ? "unknown" : "none",
       irpfRate: rawIrpfRate,
       irpfAmount: rawIrpfAmount,
       netTotal: null,

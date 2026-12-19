@@ -147,8 +147,14 @@ describe("OpenAI v6 authoritative net payable & withholding truth (#4541, #321)"
     }
     assert.equal(derivedTotal({}), 121);
     assert.equal(derivedTotal({ tax: 21, taxAmount: 21.01 }), 121);
-    // Only the withholding that disagrees becomes unknown; a known zero withholding stays none
-    assert.equal(computeAuthoritativeDocumentBreakdown({ ...line100, irpfRate: 0, taxAmount: 5 }, { isPartialProjection: false }).withholdingStatus, "none");
+    // A tax that disagrees leaves a known zero withholding as none; a contradictory surcharge (as on main) and a partial
+    // projection leave it unknown, so the monthly plan asks the user
+    const status = (doc: Record<string, unknown>, isPartialProjection = false) =>
+      computeAuthoritativeDocumentBreakdown({ ...line100, ...doc }, { isPartialProjection }).withholdingStatus;
+    assert.equal(status({ irpfRate: 0, taxAmount: 5 }), "none");
+    assert.equal(status({ irpfRate: 0, equivalenceSurchargeRate: 0, surchargeAmount: 9 }), "unknown");
+    assert.equal(status({ irpfRate: 0, taxAmount: 5 }, true), "unknown");
+    assert.equal(status({ irpfRate: 15, irpfAmount: 99 }), "applied");
     assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15, taxAmount: 21, subtotal: 100 }), 106);
     assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15.01 }), 106);
     assert.equal(derivedTotal({ equivalenceSurchargeRate: 5.2, surchargeAmount: 5.2 }), 126.2);
