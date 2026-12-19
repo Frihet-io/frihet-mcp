@@ -126,6 +126,67 @@ describe("OpenAI v6 authoritative net payable & withholding truth (#4541, #321)"
     assert.equal(amountOnlyIrpf.irpfAmount, 140);
     assert.equal(amountOnlyIrpf.netTotal, 2000);
 
+    // Without a stored total, a stored amount that disagrees with the lines and rates leaves the total unavailable (#400)
+    const line100 = { items: [{ quantity: 1, unitPrice: 100 }], taxRate: 21 };
+    const derivedTotal = (fields: Record<string, unknown>) =>
+      computeAuthoritativeDocumentBreakdown({ ...line100, ...fields }, { isPartialProjection: false }).netTotal;
+    for (const disagreeing of [
+      { irpfRate: 0, irpfAmount: 15 },
+      { irpfRate: 15, irpfAmount: 99 },
+      { irpfRate: 15, irpfAmount: 0 },
+      { equivalenceSurchargeRate: 5.2, surchargeAmount: 9 },
+      { taxAmount: 5 },
+      { tax: 5 },
+      { totalTax: 5 },
+      { subtotal: 100, tax: 5 },
+      { taxAmount: 21.02 },
+      { taxRate: undefined, taxAmount: 21 },
+      { subtotal: 500 },
+    ]) {
+      assert.equal(derivedTotal(disagreeing), null, JSON.stringify(disagreeing));
+    }
+    assert.equal(derivedTotal({}), 121);
+    assert.equal(derivedTotal({ tax: 21, taxAmount: 21.01 }), 121);
+    // A tax that disagrees leaves a known zero withholding as none; a contradictory surcharge leaves it unknown, as on
+    // main; a partial projection cannot establish it
+    const status = (doc: Record<string, unknown>, isPartialProjection = false) =>
+      computeAuthoritativeDocumentBreakdown({ ...line100, ...doc }, { isPartialProjection }).withholdingStatus;
+    assert.equal(status({ irpfRate: 0, taxAmount: 5 }), "none");
+    assert.equal(status({ irpfRate: 0, equivalenceSurchargeRate: 0, surchargeAmount: 9 }), "unknown");
+    assert.equal(status({ irpfRate: 0, taxAmount: 5 }, true), "unknown");
+    assert.equal(status({ irpfRate: 15, irpfAmount: 99 }), "applied");
+    // Only the total is withheld: the rest of the breakdown is as without the disagreement, and a stored amount stays
+    const breakdown = (doc: Record<string, unknown>) =>
+      computeAuthoritativeDocumentBreakdown({ ...line100, ...doc }, { isPartialProjection: false });
+    const { netTotal: _n, provenance: _p, ...agreeing } = breakdown({});
+    const { netTotal, provenance, ...disagreeing } = breakdown({ tax: 5 });
+    assert.deepEqual([netTotal, provenance, disagreeing], [null, "unavailable", agreeing]);
+    assert.deepEqual([disagreeing.irpfRate, disagreeing.irpfAmount, disagreeing.surchargeRate, disagreeing.surchargeAmount], [0, 0, 0, 0]);
+    assert.equal(breakdown({ irpfRate: 15, irpfAmount: 99 }).irpfAmount, 99);
+    assert.equal(breakdown({ irpfRate: 15, taxAmount: 5 }).irpfAmount, 15);
+    // An unknown withholding shows no rate or amount, as on main
+    for (const doc of [{ irpfRate: 0, taxAmount: 5 }, { irpfRate: 0, irpfAmount: 0, taxAmount: 5 }]) {
+      const partial = computeAuthoritativeDocumentBreakdown({ ...line100, ...doc }, { isPartialProjection: true });
+      assert.deepEqual([partial.withholdingStatus, partial.irpfRate, partial.irpfAmount, partial.netTotal], ["unknown", null, null, null]);
+    }
+    // A surcharge amount without a rate is not compared, so the total stays; with a rate it is, and it is shown as stored
+    assert.equal(derivedTotal({ surchargeAmount: 9 }), 130);
+    const surcharge = breakdown({ equivalenceSurchargeRate: 5.2, surchargeAmount: 9 });
+    assert.deepEqual([surcharge.netTotal, surcharge.surchargeRate, surcharge.surchargeAmount], [null, 5.2, 9]);
+    const unratedSurcharge = breakdown({ surchargeAmount: 9, tax: 5 });
+    // A stored withholding amount without a rate shows no rate; the indirect rate is the one of the lines
+    const unratedWithholding = breakdown({ irpfAmount: 15, tax: 5 });
+    assert.deepEqual([unratedWithholding.withholdingStatus, unratedWithholding.irpfRate, unratedWithholding.irpfAmount], ["applied", null, 15]);
+    const lineRate = computeAuthoritativeDocumentBreakdown({ items: [{ quantity: 1, unitPrice: 100, taxRate: 10 }], taxRate: 21, tax: 5 }, { isPartialProjection: false });
+    assert.deepEqual([lineRate.netTotal, lineRate.indirectTaxRate, lineRate.indirectTaxAmount], [null, 10, 10]);
+    assert.deepEqual([unratedSurcharge.netTotal, unratedSurcharge.surchargeRate, unratedSurcharge.surchargeAmount], [null, null, 9]);
+    assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15, taxAmount: 21, subtotal: 100 }), 106);
+    assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 15.01 }), 106);
+    assert.equal(derivedTotal({ equivalenceSurchargeRate: 5.2, surchargeAmount: 5.2 }), 126.2);
+    assert.equal(derivedTotal({ discountRate: 10, subtotal: 90 }), 108.9);
+    assert.equal(derivedTotal({ discountRate: 10, subtotal: 100 }), 108.9);
+    assert.equal(derivedTotal({ irpfRate: 15, irpfAmount: 99, total: 106 }), 106);
+
     // Partial projection without total or IRPF must not fabricate netTotal or list row total
     const partialUnknown = computeAuthoritativeDocumentBreakdown(
       {
