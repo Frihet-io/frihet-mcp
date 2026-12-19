@@ -2026,7 +2026,9 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
           const projected = await reviewedOutputSchema.safeParseAsync(
             result.structuredContent,
           );
-          if (!projected.success && result.isError !== true) {
+          // A 404 of withBackendGuard: nothing was written, and its text has the reason. Its data is not in any reviewed schema.
+          const notFound = result.isError === true && isRecord(result.structuredContent) && result.structuredContent.code === "LOOKUP_UNAVAILABLE";
+          if (!projected.success && !notFound) {
             if (config.annotations?.readOnlyHint === false) {
               const operationId = isRecord(result.structuredContent)
                 && typeof result.structuredContent.id === "string"
@@ -2052,7 +2054,6 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
               isError: true,
             };
           }
-          // An error keeps its text, which has the reason, without the data that does not fit.
           if (projected.success) result.structuredContent = projected.data;
           else delete result.structuredContent;
         }

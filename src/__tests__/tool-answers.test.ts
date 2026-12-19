@@ -138,9 +138,19 @@ for (const [profile, composition] of PROFILES) {
         }
         const openai = profile.startsWith("openai");
         if (names.includes("update_invoice")) {
-          const { structuredContent } = await client.callTool({ name: "update_invoice", arguments: { id: "demo_inv_001", items: [{ description: "Hora", quantity: 2, unitPrice: 50 }] } });
-          const { clientName, subtotal, taxAmount, total } = structuredContent as Row;
-          assert.deepEqual([clientName, subtotal, taxAmount, total], [fixtures.demoInvoices[0]!.clientName, 100, 21, 121]);
+          const items = [{ description: "Hora", quantity: 2, unitPrice: 50 }]; // demo_inv_009: 1.800 + 21 % - 15 %
+          const edits: Array<[string, Row, Row]> = [
+            ["demo_inv_001", { items }, { subtotal: 100, taxAmount: 21, total: 121, clientName: fixtures.demoInvoices[0]!.clientName }],
+            ["demo_inv_009", { irpfRate: 0 }, { irpfAmount: 0, total: 2178 }],
+            ["demo_inv_009", { irpfRate: 7 }, { irpfAmount: 126, total: 2052 }],
+            ["demo_inv_001", { items, discountRate: 10 }, { subtotal: 100, taxAmount: 18.9, total: 108.9 }],
+            ["demo_inv_001", { items, equivalenceSurchargeRate: 5.2 }, { taxAmount: 21, total: 126.2 }],
+            ["demo_inv_001", { clientId: "demo_cli_002" }, { clientName: fixtures.demoClients.find((row) => row.id === "demo_cli_002")!.name }],
+          ];
+          for (const [id, change, expected] of edits) {
+            const { structuredContent } = await client.callTool({ name: "update_invoice", arguments: { id, ...change } });
+            assert.deepEqual(Object.fromEntries(Object.keys(expected).map((key) => [key, (structuredContent as Row)[key]])), expected, JSON.stringify(change));
+          }
         }
         if (names.includes("verifactu_resubmit")) {
           const { structuredContent } = await client.callTool({ name: "verifactu_resubmit", arguments: { invoiceId: "demo_inv_001", confirm: true } });
@@ -151,6 +161,16 @@ for (const [profile, composition] of PROFILES) {
         const edited = result.structuredContent as Row;
         assert.deepEqual([edited.name, edited.phone], [fixtures.demoClients.find((row) => row.id === "demo_cli_001")!.name, "600000000"]);
         if (!openai) assert.match(edited._demoNotice as string, /not persisted/);
+      });
+    });
+
+    if (profile.startsWith("openai")) test("a write that breaks after it was sent still says that it may have completed", async () => {
+      const backend = new FrihetClient("fri_test_key", baseUrl);
+      backend.createClient = async () => { throw new TypeError("the API answered something else"); };
+      await withClient(backend, async (client) => {
+        const result = await client.callTool({ name: "create_client", arguments: { name: "Ana", confirm: true } });
+        assert.match(JSON.stringify(result.content), /may already have completed this write/);
+        assert.equal(result._meta?.["io.frihet/operationMayHaveCompleted"], true);
       });
     });
 

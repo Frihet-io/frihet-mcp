@@ -186,12 +186,16 @@ export function demoMoney(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-/** The amounts of an example invoice or quote, from its lines and rates. */
-export function demoTotals(row: { items?: unknown; taxRate?: unknown; irpfRate?: unknown }): { subtotal: number; taxAmount: number; irpfAmount?: number; total: number } {
-  const subtotal = demoMoney(((row.items ?? []) as DemoLine[]).reduce((s, i) => s + i.quantity * i.unitPrice, 0));
-  const taxAmount = demoMoney(subtotal * (Number(row.taxRate ?? 0) / 100));
-  const irpfAmount = demoMoney(subtotal * (Number(row.irpfRate ?? 0) / 100));
-  return { subtotal, taxAmount, ...(irpfAmount ? { irpfAmount } : {}), total: demoMoney(subtotal + taxAmount - irpfAmount) };
+/** The amounts of an example invoice or quote, from its lines and rates. An amount whose rate is absent is absent too. */
+export function demoTotals(row: Record<string, unknown>): { subtotal: number; taxAmount: number; irpfAmount?: number; total: number } {
+  const subtotal = demoMoney(((row.items ?? []) as DemoLine[]).reduce((s, i) => s + (i.quantity || 0) * (i.unitPrice || 0), 0));
+  const base = subtotal * (1 - Number(row.discountRate ?? 0) / 100);
+  const part = (rate: unknown) => demoMoney(base * (Number(rate ?? 0) / 100));
+  const taxAmount = part(row.taxRate), irpfAmount = part(row.irpfRate);
+  return {
+    subtotal, taxAmount, ...(row.irpfRate === undefined ? {} : { irpfAmount }),
+    total: demoMoney(demoMoney(base) + taxAmount + part(row.equivalenceSurchargeRate) - irpfAmount),
+  };
 }
 
 function invoice(opts: {

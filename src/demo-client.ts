@@ -120,10 +120,12 @@ const DEMO_OWNER_CAPABILITIES = Object.entries(DEMO_PERMISSION_MATRIX.owner!)
   .flatMap(([resource, actions]) => actions.map((action) => `${resource}:${action}`))
   .sort();
 
-/** The edit of an example invoice or quote, with the amounts of its new lines or rates. */
+const RATES = ["items", "taxRate", "irpfRate", "discountRate", "equivalenceSurchargeRate"];
+/** The edit of an example invoice or quote, with the name of its new client and the amounts of its new lines or rates. */
 function withTotals(collection: Rec[], id: string, data: Rec): Rec {
   const row: Rec = { ...demoRecord(collection, id), ...data };
-  return ["items", "taxRate", "irpfRate"].some((key) => key in data) ? { ...data, ...demoTotals(row) } : data;
+  const name = "clientName" in data ? undefined : demoClients.find((client) => client.id === data.clientId)?.name;
+  return { ...data, ...(name ? { clientName: name } : {}), ...(RATES.some((key) => key in data) ? demoTotals(row) : {}) };
 }
 
 export class DemoFrihetClient implements IFrihetClient {
@@ -149,17 +151,7 @@ export class DemoFrihetClient implements IFrihetClient {
   }
   async createInvoice(input: Rec): Promise<Rec> {
     const { provisionalDraft: _requestFlag, ...data } = input; // request-only flag, never part of the record
-    const items = Array.isArray(data.items) ? (data.items as { quantity: number; unitPrice: number }[]) : [];
-    const subtotal = Math.round(items.reduce((s, i) => s + (i.quantity || 0) * (i.unitPrice || 0), 0) * 100) / 100;
-    const taxRate = typeof data.taxRate === "number" ? data.taxRate : 21;
-    const taxAmount = Math.round(subtotal * (taxRate / 100) * 100) / 100;
-    return simulateWrite("demo_inv", data, {
-      status: data.status ?? "draft",
-      subtotal,
-      taxAmount,
-      total: Math.round((subtotal + taxAmount) * 100) / 100,
-      currency: "EUR",
-    });
+    return simulateWrite("demo_inv", data, { status: data.status ?? "draft", ...demoTotals({ ...data, taxRate: data.taxRate ?? 21 }), currency: "EUR" });
   }
   async updateInvoice(id: string, data: Rec): Promise<Rec> {
     return demoEdit(demoInvoices, id, withTotals(demoInvoices, id, data));
