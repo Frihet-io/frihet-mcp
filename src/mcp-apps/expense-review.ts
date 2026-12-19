@@ -333,7 +333,7 @@ function buildDetailBlock(
     itemColumns: [
       { key: "description", label: trLocale(locale, { es: "Concepto", en: "Description", sv: "Beskrivning" }) },
       { key: "quantity", label: trLocale(locale, { es: "Cant.", en: "Qty", sv: "Antal" }), numeric: true },
-      { key: "unitPrice", label: trLocale(locale, { es: "Precio", en: "Unit price", sv: "Á-pris" }), numeric: true },
+      { key: "unitPrice", label: trLocale(locale, { es: "Precio", en: "Unit price", sv: "À-pris" }), numeric: true },
     ],
     items,
     receiptProvenance: row.receiptProvenance,
@@ -468,7 +468,7 @@ export async function buildExpenseReview(
       note: trLocale(locale, { es: "Divisas separadas sin conversión", en: "Separate currencies, unconverted", sv: "Valutor åtskilda utan omräkning" }),
     },
     {
-      label: trLocale(locale, { es: "Marcado como deducible", en: "Marked deductible", sv: "Markerad som avdragsgill" }),
+      label: trLocale(locale, { es: "Marcado como deducible", en: "Marked deductible", sv: "Markerat som avdragsgillt" }),
       value: formatBucketLine(deductibleBuckets),
       note: trLocale(locale, {
         es: `${deductibleCount} gasto(s)`,

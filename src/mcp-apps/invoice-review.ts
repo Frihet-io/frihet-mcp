@@ -344,7 +344,7 @@ function resolveDeliveryContinuity(
       guidance: trLocale(locale, {
         es: `${num} ya emitida y guardada sin duplicados. El envío previo quedó sin confirmar: comprueba si llegó antes de reintentar (reconcilia recibo sin crear una segunda factura).`,
         en: `${num} is already issued with a single number. Prior email send is unconfirmed: verify before retrying so delivery reconciles without creating a second invoice.`,
-        sv: `${num} är redan utfärdad med ett enda nummer. Tidigare sändning är obekräftad: kontrollera före nytt försök så ingen ny faktura skapas.`,
+        sv: `${num} är redan utfärdad med ett enda nummer. Tidigare sändning är obekräftad: kontrollera före nytt försök så att ingen ny faktura skapas.`,
       }),
     };
   }

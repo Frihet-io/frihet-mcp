@@ -300,7 +300,7 @@ function buildDetailBlock(
       value: trLocale(locale, {
         es: "Desactivada (solo revisión comparativa)",
         en: "Disabled (review alternatives only)",
-        sv: "Inaktiverad (endast jämförande granskning)",
+        sv: "Inaktiverat (endast jämförande granskning)",
       }),
     },
     ...(suggestionsErrorNote
@@ -669,7 +669,7 @@ export async function buildReconciliationReview(
     },
     {
       label: trLocale(locale, { es: "Selección automática", en: "Auto-selection", sv: "Automatval" }),
-      value: trLocale(locale, { es: "Desactivada", en: "Off", sv: "Avstängd" }),
+      value: trLocale(locale, { es: "Desactivada", en: "Off", sv: "Avstängt" }),
       note: suggestionsUnavailableCount > 0
         ? trLocale(locale, {
             es: `${suggestionsUnavailableCount} consulta(s) de sugerencias no disponibles`,

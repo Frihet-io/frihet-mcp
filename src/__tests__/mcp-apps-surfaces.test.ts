@@ -1056,8 +1056,11 @@ describe("the review screens agree with 0, 1 and 2 records in Swedish (#405)", (
     for (const n of [0, 1, 2]) {
       const twin = (i: number, taxDeductible: boolean) => ({ id: `e${i}${taxDeductible}`, date: `2026-11-0${i + 1}`, vendor: `Shop ${i}`, description: "Taxi", category: "travel", amount: 10 + i, currency: "SEK", taxDeductible });
       const api = makeReadOnlyGuardClient({ getBusinessContext: business, listExpenses: page([{ id: "other", date: "2026-11-09", vendor: "Solo", description: "Bus", category: "travel", amount: 3, currency: "SEK", taxDeductible: false }, ...times(n, (i) => [twin(i, true), twin(i, false)]).flat()]) });
-      has(await buildExpenseReview(api, { locale: "sv", nowIso: "2026-11-15T09:00:00Z" }), [...texts[n]!, "saknas/ej tillgängligt"]);
+      has(await buildExpenseReview(api, { locale: "sv", nowIso: "2026-11-15T09:00:00Z" }), [...texts[n]!, "saknas/ej tillgängligt", "Markerat som avdragsgillt"]);
     }
+    const one = { id: "e1", date: "2026-11-01", vendor: "Shop", description: "Taxi", category: "travel", amount: 10, currency: "SEK" };
+    const api = makeReadOnlyGuardClient({ getBusinessContext: business, getExpense: async () => one, listExpenses: page([one]) });
+    has(await buildExpenseReview(api, { expenseId: "e1", locale: "sv" }), ["À-pris"]);
   });
 
   test("reconciliation: suggestion lookups that fail", async () => {
@@ -1069,11 +1072,13 @@ describe("the review screens agree with 0, 1 and 2 records in Swedish (#405)", (
     const texts = ["", "1 förslagsuppslagning ej tillgänglig\"", "2 förslagsuppslagningar ej tillgängliga"];
     for (const n of [1, 2]) {
       const json = JSON.stringify(await buildReconciliationReview(client(n), { locale: "sv" }));
-      assert.ok(json.includes(texts[n]!), `"${texts[n]}" is missing`);
+      for (const t of [texts[n]!, '"Avstängt"']) assert.ok(json.includes(t), `"${t}" is missing`);
       assert.doesNotMatch(json, /\((?:er|ar)\)/u);
     }
     // The note of a row is about its "förslag", which are plural.
-    has((await buildReconciliationReview(client(1), { transactionId: "tx_0", locale: "sv" })).data.rows, ["Ej tillgängliga"]);
+    const detail = (await buildReconciliationReview(client(1), { transactionId: "tx_0", locale: "sv" })).data;
+    has(detail.rows, ["Ej tillgängliga"]);
+    has(detail.detail, ["Inaktiverat (endast"]);
   });
 
   test("monthly billing: invoices in the lookback and clients already billed", async () => {
