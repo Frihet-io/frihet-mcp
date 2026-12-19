@@ -11,7 +11,7 @@
  *   - reads/lists → MCP fixture data stamped `_demo:true` (READ notice).
  *   - lists without fixtures → EMPTY PaginatedResponse, still stamped.
  *   - reading or editing a record that the demo does not have → the 404 of the API (demoRecord, demoEdit).
- *     The webhook, document and action methods have no example records: they answer for any id.
+ *     Most of the other methods that take an id (webhooks, PDFs, deletes, sending…) do not look it up and answer for any id.
  *   - writes → plausible fixture-shaped object with a `demo_`-prefixed id
  *     (WRITE notice "…Simulated — not persisted.").
  *   - fiscal / e-invoice / email / payroll → SIMULATED labeled response, NEVER
@@ -140,16 +140,17 @@ export function demoEdit(
   return simulateAction(id, { ...demoRecord(collection, id), ...fields });
 }
 
-const RATES = ["items", "taxRate", "irpfRate", "discountRate", "equivalenceSurchargeRate"];
-/** The edit of an example invoice or quote, with the name of its new client and the amounts of its new lines or rates. */
+const RATES = ["items", "taxRate", "irpfRate", "discountRate", "equivalenceSurchargeRate", "prepayment"];
+/** The edit of an example invoice or quote, with the name of its new client and the amounts of its new lines, rates or prepayment. */
 function withTotals(collection: Rec[], id: string, data: Rec): Rec {
   const row: Rec = { ...demoRecord(collection, id), ...data };
   const name = "clientName" in data ? undefined : demoClients.find((client) => client.id === data.clientId)?.name;
   return { ...data, ...(name ? { clientName: name } : {}), ...(RATES.some((key) => key in data) ? demoTotals(row) : {}) };
 }
-/** A simulated invoice or quote, with the client, the dates, the amounts and the number that the API gives to a new one. */
+/** A simulated invoice or quote: the fields that the OpenAI outputs require, and example amounts (21 % when no rate is given). */
 function newDocument(kind: "inv" | "quo", input: Rec): Rec {
-  const { provisionalDraft, ...data } = input; // request-only flag, never part of the record: a draft without a number yet
+  // Request-only flags, never part of the record. `provisionalDraft` asks for a draft without a number.
+  const { provisionalDraft, createClientIfMissing: _flag, ...data } = input;
   const client = demoClients.find((row) => data.clientId ? row.id === data.clientId : row.name === data.clientName);
   const issueDate = data.issueDate ?? DEMO_NOW.slice(0, 10), taxRate = data.taxRate ?? 21;
   return simulateWrite(`demo_${kind}`, data, {

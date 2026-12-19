@@ -185,7 +185,7 @@ export function demoMoney(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-/** The amounts of an example invoice or quote, from its lines and rates. `irpfAmount` only when the record has an `irpfRate`. */
+/** The amounts of an example invoice or quote, from its lines, rates and prepayment. `irpfAmount` only when the record has an `irpfRate`. */
 export function demoTotals(row: Record<string, unknown>): { subtotal: number; taxAmount: number; irpfAmount?: number; total: number } {
   const subtotal = demoMoney(((row.items ?? []) as DemoLine[]).reduce((s, i) => s + (i.quantity || 0) * (i.unitPrice || 0), 0));
   const base = demoMoney(subtotal - subtotal * (Number(row.discountRate ?? 0) / 100));
@@ -193,7 +193,7 @@ export function demoTotals(row: Record<string, unknown>): { subtotal: number; ta
   const taxAmount = part(row.taxRate), irpfAmount = part(row.irpfRate);
   return {
     subtotal, taxAmount, ...(row.irpfRate === undefined ? {} : { irpfAmount }),
-    total: demoMoney(base + taxAmount + part(row.equivalenceSurchargeRate) - irpfAmount),
+    total: demoMoney(base + taxAmount + part(row.equivalenceSurchargeRate) - irpfAmount - Number(row.prepayment ?? 0)),
   };
 }
 

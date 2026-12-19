@@ -2,7 +2,8 @@
  * Every tool, called through the official client, which checks each answer against the output schema that the tool
  * published and throws the whole answer away when it does not match.
  *
- * Two answers got lost that way: the ones of the demo mode for records it has only in part, and the errors that carry data.
+ * Three kinds of answer got lost that way: the ones of the demo mode for records it has only in part, the errors that carry
+ * data, and the ones where the Claude privacy filter filled a field that was absent.
  */
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
@@ -48,6 +49,7 @@ function exampleArguments(tool: string, schema: JsonSchema): Row {
     if (s.type === "boolean") return true;
     if (s.type === "array") return [value(key, s.items ?? { type: "string" })];
     if (s.type === "object") return object(s);
+    if (tool === "describe_tool") return "get_client";
     if (/countryCode/i.test(key)) return "ES";
     if (/url/i.test(key)) return "https://example.com/hook";
     if (/email/i.test(key)) return "a@example.com";
@@ -56,7 +58,11 @@ function exampleArguments(tool: string, schema: JsonSchema): Row {
     return IDS.find(([kind]) => kind.test(key === "id" ? tool : key))?.[1] ?? "demo_other_001";
   };
   const object = (s: JsonSchema): Row => Object.fromEntries((s.required ?? []).map((key) => [key, value(key, s.properties![key]!)]));
-  return { ...object(schema), ...(schema.properties?.confirm ? { confirm: true } : {}), ...(tool === "update_deposit" ? { amount: 5 } : {}) };
+  // What some tools ask for and their schema does not say: a client for a new document, and something to change in an edit.
+  const keys = Object.keys(schema.properties ?? {});
+  const change = tool.startsWith("update_") ? ["description", "phone", "notes"].find((key) => keys.includes(key)) : undefined;
+  const optional = keys.filter((key) => key === "confirm" || key === change || (key === "clientName" && tool.startsWith("create_")));
+  return { ...object(schema), ...Object.fromEntries(optional.map((key) => [key, value(key, schema.properties![key]!)])), ...(tool === "update_deposit" ? { amount: 5 } : {}) };
 }
 
 const NOT_FOUND_TEXT = /404|not.?found|could not be found|not deployed|submission is stored/i;
@@ -112,18 +118,21 @@ for (const [profile, composition] of PROFILES) {
       try { await run(client, (await client.listTools()).tools); } finally { await Promise.allSettled([client.close(), mcp.close()]); }
     };
 
-    test("demo mode: the answer fits the output schema, or says that the record is not there", async () => {
+    test("demo mode: the client accepts every answer, and only a missing record or an absent backend is an error", async () => {
       await withClient(new DemoFrihetClient(), async (client, tools) => {
-        const missing: string[] = [];
+        const missing: string[] = [], refused: string[] = [];
         for (const tool of tools) {
           const args = exampleArguments(tool.name, tool.inputSchema as JsonSchema);
           const result = await client.callTool({ name: tool.name, arguments: args });
           const text = JSON.stringify(result.content);
           assert.doesNotMatch(text, /-32602|reviewed output contract/, `${tool.name} ${JSON.stringify(args)}`);
-          if (result.isError && /not.found/i.test(text)) missing.push(tool.name);
+          if (!result.isError) continue;
+          if (/not.found/i.test(text)) missing.push(tool.name);
+          else if (!/not deployed|not yet|unavailable|no disponible/i.test(text)) refused.push(`${tool.name} ${JSON.stringify(args)}: ${text}`);
         }
         // The demo has no deposits, reservations, sales, channels, time entries, kitchen tickets or recurring invoices.
         const expected = ["get_deposit", "get_kitchen_ticket", "get_recurring_invoice", "get_reservation", "get_sale", "get_time_entry", "refund_sale", "sync_channel", "update_deposit", "update_kitchen_ticket", "update_recurring_invoice", "update_time_entry"];
+        assert.deepEqual(refused, []);
         assert.deepEqual(missing.sort(), expected.filter((name) => tools.some((tool) => tool.name === name)));
       });
     });
@@ -149,6 +158,7 @@ for (const [profile, composition] of PROFILES) {
             ["demo_inv_001", { items: [{ description: "Hora", quantity: 1, unitPrice: 11.03 }], discountRate: 10 }, { taxAmount: 2.09, total: 12.02 }], // the base is rounded before the tax
             ["demo_inv_009", { discountRate: 10 }, { subtotal: 1800, taxAmount: 340.2, irpfAmount: 243, total: 1717.2 }],
             ["demo_inv_009", { taxRate: 10 }, { taxAmount: 180, total: 1710 }],
+            ["demo_inv_001", { items, prepayment: 10 }, { taxAmount: 21, total: 111 }],
             ["demo_inv_001", { clientId: "demo_cli_002", clientName: "Otro nombre" }, { clientName: "Otro nombre" }],
             ["demo_inv_001", { clientId: "demo_cli_002" }, { clientName: fixtures.demoClients.find((row) => row.id === "demo_cli_002")!.name }],
           ];
@@ -162,8 +172,13 @@ for (const [profile, composition] of PROFILES) {
           assert.equal((structuredContent as Row).total, 5280);
         }
         if (names.includes("create_invoice")) {
-          const { structuredContent } = await client.callTool({ name: "create_invoice", arguments: { clientName: "Ana", items: [{ description: "Hora", quantity: 2, unitPrice: 50 }], ...(openai ? { confirm: true } : {}) } });
-          assert.equal((structuredContent as Row).total ?? 121, 121); // the OpenAI v6 output has no total
+          const second = fixtures.demoClients.find((row) => row.id === "demo_cli_002")!;
+          const create = async (who: Row) => (await client.callTool({ name: "create_invoice", arguments: { ...who, items: [{ description: "Hora", quantity: 2, unitPrice: 50 }], ...(openai ? { confirm: true } : {}) } })).structuredContent as Row;
+          assert.equal((await create({ clientName: second.name })).clientId, second.id);
+          if (profile !== "openai") assert.equal((await create({ clientId: second.id })).clientName, second.name); // OpenAI v6 asks for the name
+          const structuredContent = await create({ clientName: "Ana", ...(openai ? {} : { createClientIfMissing: true }) });
+          if (profile !== "openai") assert.equal(structuredContent.total, 121); // the OpenAI v6 output has no total
+          assert.ok(!("createClientIfMissing" in structuredContent));
           const { documentNumber, invoiceNumber } = structuredContent as Row;
           assert.deepEqual([documentNumber, invoiceNumber], openai ? [undefined, "DEMO-F-0001"] : [undefined, undefined]); // only OpenAI numbers a draft
         }
