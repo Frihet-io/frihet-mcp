@@ -809,21 +809,81 @@ describe("A search that the API did not finish says that it is partial, in its t
     }
   });
 
-  // There the flag is in the schema, and it also means that a type has more hits than the page: the notice would be false.
-  test("global_search keeps its flag and gets no notice about 500 records", async (t) => {
-    const page = { data: [{ type: "clients", id: "cli_1" }], total: 1, limit: 25, offset: 0, hasMore: false, query: "acme", types: ["clients"], truncated: true };
+  // In the global search the flag is in the schema, and it also means that a type has more hits than were read, so the
+  // advice about 500 records and about repeating without the text would be false there. It has its own notice.
+  // Both languages pinned whole: an added, removed or changed sentence fails.
+  const GLOBAL_EN = "PARTIAL RESULT: the API did not read every match of this search in at least one of the types searched, so results can be missing and the total can be too low. Do not conclude that a record does not exist. To find the rest, read the list tool of each type searched (list_invoices, list_expenses, list_vendors, list_clients or list_products) page by page, without a text search.";
+  const GLOBAL_ES = "RESULTADO PARCIAL: la API no leyó todas las coincidencias de esta búsqueda en al menos uno de los tipos buscados, así que pueden faltar resultados y el total puede ser demasiado bajo. No concluyas que un registro no existe. Para encontrar el resto, lee la herramienta de listado de cada tipo buscado (list_invoices, list_expenses, list_vendors, list_clients o list_products) página a página, sin búsqueda de texto.";
+  const GLOBAL_ROWS = [{ type: "clients", id: "cli_1", name: "Acme" }, { type: "invoices", id: "inv_1", documentNumber: "F-1", total: 121 }];
+  const globalPage = (extra: Row, data: Row[] = GLOBAL_ROWS) =>
+    ({ data, total: data.length, limit: 25, offset: 0, hasMore: false, query: "acme", types: ["clients", "invoices"], ...extra });
+
+  for (const [profile, composition] of [
+    ...PROFILES.filter(([name]) => ["general", "grouped", "apps"].includes(name)),
+    ["remote general", remoteMcpSurfaceComposition(false, false)],
+  ] as const) {
+    test(`${profile}: global_search says in its text that a global search is partial, and keeps its flag`, async (t) => {
+      let answer: Row = {};
+      const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify(answer)));
+      const client = await mcpSurface(t, backend, composition);
+      await client.listTools();
+      const call = async (page: Row) => {
+        answer = page;
+        const result = await client.callTool({ name: "global_search", arguments: { q: "acme" } }) as Row;
+        assert.equal(result.isError, undefined, profile);
+        assert.deepEqual(result.structuredContent, page, profile);
+        return textOf(result);
+      };
+      for (const data of [GLOBAL_ROWS, []]) {
+        const whole = await call(globalPage({}, data));
+        assert.doesNotMatch(whole, /PARTIAL|RESULTADO/, profile);
+        // Any value that is not `true` says nothing.
+        assert.equal(await call(globalPage({ truncated: false }, data)), whole, profile);
+        // The notice in both languages, and then exactly the text of the same answer without the flag.
+        assert.equal(await call(globalPage({ truncated: true }, data)), `${GLOBAL_EN} / ${GLOBAL_ES}\n\n${whole}`, profile);
+      }
+    });
+  }
+
+  // Its text is the JSON of the data, so the flag is already there; the default notice about 500 records would be false.
+  test("claude: global_search keeps its flag in the JSON of its text and gets no notice", async (t) => {
+    const page = globalPage({ truncated: true });
     const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify(page)));
-    for (const composition of [PROFILES[0][1], PROFILES[3][1]]) {
+    for (const [profile, composition] of PROFILES.filter(([name]) => name.startsWith("claude"))) {
       const client = await mcpSurface(t, backend, composition);
       await client.listTools();
       const result = await client.callTool({ name: "global_search", arguments: { q: "acme" } }) as Row;
-      assert.deepEqual(result.structuredContent, page);
-      assert.doesNotMatch(textOf(result), /PARTIAL RESULT/);
+      // The privacy boundary of this profile drops some fields of the rows; the flag stays.
+      assert.equal((result.structuredContent as Row).truncated, true, profile);
+      assert.equal(textOf(result), JSON.stringify(result.structuredContent, null, 2), profile);
     }
     // Neither does an answer of another shape, where the flag would mean something else.
     const other = claudeToolResult({ content: [], structuredContent: { entries: [], truncated: true } }, "audit_gl_entries") as Row;
     assert.deepEqual(other.structuredContent, { entries: [], truncated: true });
     assert.doesNotMatch(textOf(other), /PARTIAL RESULT/);
+  });
+
+  // The profile writes its own text for this tool and keeps the English notice in it, as for the other tools.
+  test("openai v8: search_workspace_context says in its text that the search is partial", async (t) => {
+    let answer: Row = {};
+    const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify(answer)));
+    const composition = PROFILES.find(([name]) => name === "openai v8")![1];
+    const client = await mcpSurface(t, backend, composition);
+    await client.listTools();
+    const FIXED = "Frihet returned the reviewed search_workspace_context result in structuredContent.";
+    for (const data of [GLOBAL_ROWS, []]) {
+      const call = async (extra: Row) => {
+        answer = globalPage(extra, data);
+        const result = await client.callTool({ name: "search_workspace_context", arguments: { query: "acme" } }) as Row;
+        assert.equal(result.isError, undefined);
+        const out = result.structuredContent as { truncated: boolean; returned: number; types: string[] };
+        assert.deepEqual([out.truncated, out.returned, out.types], [extra.truncated === true, data.length, ["clients", "invoices"]]);
+        return textOf(result);
+      };
+      assert.equal(await call({}), FIXED);
+      assert.equal(await call({ truncated: false }), FIXED);
+      assert.equal(await call({ truncated: true }), `${GLOBAL_EN} ${FIXED}`);
+    }
   });
 
   for (const [profile, composition] of PROFILES.filter(([name]) => name === "openai v7" || name === "openai v8")) {

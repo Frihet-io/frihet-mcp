@@ -22,6 +22,7 @@ import {
   listContent,
   READ_ONLY_ANNOTATIONS,
   formatPaginatedResponse,
+  partialScanText,
 } from "./shared.js";
 
 const GLOBAL_SEARCH_TYPES = ["invoices", "expenses", "vendors", "clients", "products"] as const;
@@ -94,7 +95,7 @@ export function registerSearchTools(server: McpServer, client: IFrihetClient): v
           offset,
         });
         return {
-          content: [listContent(formatPaginatedResponse("search", result))],
+          content: [listContent(partialScanText(result) + formatPaginatedResponse("search", result))],
           structuredContent: result as unknown as Record<string, unknown>,
         };
       }),
