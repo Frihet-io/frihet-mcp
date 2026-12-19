@@ -721,8 +721,7 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
         if ([400, 401, 403, 404].includes(error?.statusCode ?? 0)) throw error;
         return undefined;
       });
-      // The records that the demo mode simulates have no status.
-      if (typeof invoice?.status !== "string" && invoice?._demo !== true) return invoiceNotMarkedPaidResult("unread");
+      if (typeof invoice?.status !== "string") return invoiceNotMarkedPaidResult("unread");
       if (invoice.status === "draft" || invoice.status === "cancelled") return invoiceNotMarkedPaidResult("not_issued");
       const result = await client.markInvoicePaid(id, paidDate);
       return {

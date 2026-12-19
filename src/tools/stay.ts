@@ -27,6 +27,7 @@ import {
   propertyItemOutput,
   cursorUnsupportedResult,
 } from "./shared.js";
+import { pageForTool, pageOfStates, propertyForTool, reservationForTool, reservationStates, statusUnsupportedResult } from "../stored-records.js";
 
 export function registerStayTools(server: McpServer, client: IFrihetClient): void {
   // -- list_reservations --
@@ -74,7 +75,10 @@ export function registerStayTools(server: McpServer, client: IFrihetClient): voi
     async (args) =>
       withToolLogging("list_reservations", async () => {
         if (args.after?.trim()) return cursorUnsupportedResult();
-        const result = await client.listReservations(args);
+        const { status, limit, offset, ...filters } = args;
+        if (status === "no_show") return statusUnsupportedResult(); // the app has no such state for a reservation
+        const result = pageForTool(status === undefined ? await client.listReservations(args) : await pageOfStates(reservationStates(status), { limit, offset },
+          (stored, page) => client.listReservations({ ...filters, ...page, status: stored }), { field: "checkIn", newestFirst: false }), reservationForTool);
         return {
           content: [listContent(formatPaginatedResponse("reservations", result))],
           structuredContent: result as unknown as Record<string, unknown>,
@@ -100,7 +104,7 @@ export function registerStayTools(server: McpServer, client: IFrihetClient): voi
     },
     async ({ id }) =>
       withToolLogging("get_reservation", async () => {
-        const result = await client.getReservation(id);
+        const result = reservationForTool(await client.getReservation(id));
         return {
           content: [getContent(formatRecord("Reservation", result))],
           structuredContent: result as unknown as Record<string, unknown>,
@@ -166,7 +170,7 @@ export function registerStayTools(server: McpServer, client: IFrihetClient): voi
     },
     async (args) =>
       withToolLogging("create_reservation", async () => {
-        const result = await client.createReservation(args);
+        const result = reservationForTool(await client.createReservation(args));
         return {
           content: [mutateContent(formatRecord("Reservation created", result))],
           structuredContent: result as unknown as Record<string, unknown>,
@@ -211,7 +215,7 @@ export function registerStayTools(server: McpServer, client: IFrihetClient): voi
     async (args) =>
       withToolLogging("list_properties", async () => {
         if (args.after?.trim()) return cursorUnsupportedResult();
-        const result = await client.listProperties(args);
+        const result = pageForTool(await client.listProperties(args), propertyForTool);
         return {
           content: [listContent(formatPaginatedResponse("properties", result))],
           structuredContent: result as unknown as Record<string, unknown>,

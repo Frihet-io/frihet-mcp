@@ -85,16 +85,17 @@ for (const claude of [false, true]) {
   });
 }
 
-test("demo mode: an invoice that was just created as sent can be marked as paid, and a sample draft cannot", async () => {
+test("demo mode: an example invoice that was sent can be marked as paid, and a draft cannot", async () => {
   const mcp = new McpServer({ name: "mark-paid-demo", version: "1.0.0" }), client = new Client({ name: "mark-paid-demo-test", version: "1.0.0" });
   const demo = new DemoFrihetClient();
   registerMcpSurface(mcp, demo, localMcpSurfaceComposition(false, true, false));
   const [ct, st] = InMemoryTransport.createLinkedPair();
   await Promise.all([client.connect(ct), mcp.connect(st)]);
   try {
-    const created = await demo.createInvoice({ clientName: "Acme", status: "sent", items: [] });
-    assert.notEqual((await client.callTool({ name: "mark_invoice_paid", arguments: { id: created.id as string } })).isError, true);
-    const draft = (await demo.listInvoices({ status: "draft" })).data[0]!;
-    assert.equal((await client.callTool({ name: "mark_invoice_paid", arguments: { id: draft.id as string } })).isError, true);
+    for (const [status, refused] of [["sent", false], ["draft", true]] as const) {
+      const example = (await demo.listInvoices({ status })).data[0]!;
+      const result = await client.callTool({ name: "mark_invoice_paid", arguments: { id: example.id as string } });
+      assert.equal(result.isError === true, refused, status);
+    }
   } finally { await Promise.allSettled([client.close(), mcp.close()]); }
 });

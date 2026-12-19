@@ -105,8 +105,9 @@ function sanitizeValue(value: unknown, copies: readonly string[], depth = 0,
   if (value === null || typeof value === "boolean" || typeof value === "number") return value;
   if (Array.isArray(value)) return value.map((item) => sanitizeValue(item, copies, depth + 1, identities));
   if (typeof value !== "object") return REDACTED;
+  // A field that is absent stays absent: as "[redacted]" it broke the output schema of kitchen_flow_summary.
   return Object.fromEntries(Object.entries(value).flatMap(([key, item]) =>
-    isSensitiveField(key) ? [] : [[key, sanitizeValue(item, copies, depth + 1, identities,
+    isSensitiveField(key) || item === undefined ? [] : [[key, sanitizeValue(item, copies, depth + 1, identities,
       key === "id" || key === "name" ? identities.get(value) : undefined)]],
   ));
 }
@@ -151,7 +152,7 @@ const SAFE_META_FLAGS = [
   "io.frihet/confirmationRequired", "io.frihet/localValidationRejected", "io.frihet/requestRejected",
   "io.frihet/conflict",
   "io.frihet/searchScanTruncated", "io.frihet/cursorWithQueryUnsupported",
-  "io.frihet/cursorUnsupported", "io.frihet/invoiceNotIssued", "io.frihet/invoiceUnread",
+  "io.frihet/cursorUnsupported", "io.frihet/statusUnsupported", "io.frihet/invoiceNotIssued", "io.frihet/invoiceUnread",
 ] as const;
 
 /** Claude does not expose opaque tool metadata as an actionable error message.
@@ -185,6 +186,9 @@ function claudeErrorText(meta: Record<string, unknown>): string {
   if (meta["io.frihet/invoiceUnread"] === true) {
     return "INVOICE_UNREAD: Frihet could not read this invoice, so it was not marked as paid. No action was performed. Try again later.";
   }
+  if (meta["io.frihet/statusUnsupported"] === true) {
+    return "STATUS_UNSUPPORTED: The API cannot filter by this 'status'. No request was sent. Repeat the call without 'status' and read the state of each row.";
+  }
   if (meta["io.frihet/searchScanTruncated"] === true) {
     return "SEARCH_SCAN_TRUNCATED: The text search hit the ERP 500-document scan cap (truncated=true) and was withheld so an incomplete scan is never mistaken for an exhaustive list. Narrow 'q' with a more specific term or paginate without 'q' using 'after'.";
   }
@@ -216,6 +220,7 @@ export function claudeToolResult(result: Record<string, unknown>, toolName?: str
     || safeMeta["io.frihet/conflict"] === true
     || safeMeta["io.frihet/cursorWithQueryUnsupported"] === true
     || safeMeta["io.frihet/cursorUnsupported"] === true
+    || safeMeta["io.frihet/statusUnsupported"] === true
     || safeMeta["io.frihet/searchScanTruncated"] === true
     || safeMeta["io.frihet/operationOutcomeUnknown"] === true
     || safeMeta["io.frihet/transportOutcomeUnknown"] === true

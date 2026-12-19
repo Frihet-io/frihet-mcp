@@ -44,7 +44,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "84c23ef27f710a955c99479a5e8fdf8dcad9759f279d8d8e590acad22002de33", // merge of main (#387 sync): union of test files. Earlier: merge of main (#397 sync): union of test files. Earlier: merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
+  "package.json": "9a0928db39ba7e2895d5751192f1a1330699a39c2ba5c865d8fb5abba494820b", // tool-answers.test added. Earlier: merge of main (#412 sync): stored-records.test added. Earlier: merge of main (#387 sync): union of test files. Earlier: merge of main (#397 sync): union of test files. Earlier: merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -282,7 +282,7 @@ export const APPROVED_STATIC_BINDINGS = Object.freeze({
  * reproduced after shadowing `fetch`, so partial function hashes are not enough.
  */
 export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
-  "src/client.ts": "439d6cf0779dc824504f849dc3c402d99af993a278e6132d5040377e01bfaffa", // #399: a non-blank `after` that does not decode to a JSON object or array is refused before any request, and eight lists no longer send `cursor`; transport, sinks, credentials and retries unchanged
+  "src/client.ts": "00fd930c2588ddaf584efe543385399eee0168930cfba1b36aa388831554e922", // a comment about 404s is corrected; ticketbaiStatus opens the { data, meta } envelope and ticketbaiSubmit sends an empty body instead of a flag that the API ignores; transport, sinks, credentials and destinations unchanged
   "workers/remote-mcp/src/claude-public-surface.ts": "ed303aa306f9a06e37e0c8a1ebaf8b861cc3c548e360dcd05210294009f61ed8", // consent copy separates invoice usage from optional analytics; no new sink
   "workers/remote-mcp/src/oauth-profile.ts": "b17bfd16cebf96431ba439719bb45ffdb10a2b98319fe802adc85835356cd1c8", // #345: structured warn diagnostics {stage, policy} on 503 admission denials (zero PII); #246: strict versioned admission policy and verified identity boundary, no new sink
   "src/observability.ts": "18ab9f86c3605e28d6af2bd85ee2633ddf12a11a329f80c25703dfc6eb90a8aa",

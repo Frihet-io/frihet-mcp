@@ -38,6 +38,7 @@ import {
   anomalyItemOutput,
   cursorUnsupportedResult,
 } from "./shared.js";
+import { anomalyForTool, pageForTool } from "../stored-records.js";
 import { withBackendGuard } from "./backend-availability.js";
 
 export function registerHrTools(server: McpServer, client: IFrihetClient): void {
@@ -344,7 +345,7 @@ export function registerHrTools(server: McpServer, client: IFrihetClient): void 
     async ({ type, severity, from, to, limit, offset }) =>
       withToolLogging("anomaly_list", () =>
         withBackendGuard("anomaly_list", "/v1/anomalies", async () => {
-          const result = await client.listAnomalies({ type, severity, from, to, limit, offset });
+          const result = pageForTool(await client.listAnomalies({ type, severity, from, to, limit, offset }), anomalyForTool);
           return {
             content: [listContent(formatPaginatedResponse("anomalies", result))],
             structuredContent: result as unknown as Record<string, unknown>,

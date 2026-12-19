@@ -154,7 +154,7 @@ export interface IFrihetClient {
   validateEInvoiceXml(params: { xml: string; format: string }): Promise<{ valid: boolean; errors: Array<{ severity: string; location: string; message: string; rule: string }>; validator: "kosit" | "mustang" | "xsd" | "schematron"; durationMs: number }>;
   exportDatev(params: { periodStart: string; periodEnd: string; format: string }): Promise<{ fileUrl: string; filename: string; rowCount: number; fiscalPeriod: string; encoding: "cp1252" }>;
 
-  // E-Invoicing Day 4 endpoints (PR #414 + FACe PR #411 + TicketBAI PR #356; 404 → stub fallback)
+  // E-Invoicing Day 4 endpoints (PR #414 + FACe PR #411 + TicketBAI PR #356)
   exportEInvoice(params: {
     invoiceId: string;
     format: import("./client.js").McpEInvoiceExportFormat;
@@ -166,8 +166,8 @@ export interface IFrihetClient {
   }): Promise<import("./client.js").EInvoiceExportResult>;
   faceSubmit(params: { invoiceId: string; mode: "mock" | "sandbox" | "production" }): Promise<{ status: "submitted"; numeroRegistro: string; codigo: string; descripcion: string; idempotent?: boolean }>;
   faceStatus(params: { invoiceId: string }): Promise<{ numeroRegistro: string; estadoTramitacion: string | null; codigo: string | null; descripcion: string | null; motivo: string | null }>;
-  ticketbaiSubmit(params: { invoiceId: string; sandbox: boolean }): Promise<{ tbaiId: string; territory: "bizkaia" | "gipuzkoa" | "araba"; status: "submitted" | "accepted" | "rejected" | "error"; sandbox: boolean; qrUrl?: string }>;
-  ticketbaiStatus(params: { invoiceId: string }): Promise<{ tbaiId: string; territory: "bizkaia" | "gipuzkoa" | "araba"; status: "submitted" | "accepted" | "rejected" | "error"; rejectionReason?: string; error?: string }>;
+  ticketbaiSubmit(params: { invoiceId: string }): Promise<{ accepted: boolean; csv: string; tbaiIdentifier: string; qrUrl: string; idempotent?: boolean }>;
+  ticketbaiStatus(params: { invoiceId: string }): Promise<{ accepted: boolean; csv: string; tbaiIdentifier: string; estado: string; qrUrl: string | null; submittedAt: string | null; errors: string[] | null }>;
   // kSeFSubmit omitted — always-stub (public KSeF endpoint not yet exposed)
 
   // Stay — vacation rental endpoints (/v1/stay/*)
