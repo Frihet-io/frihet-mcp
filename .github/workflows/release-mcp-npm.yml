@@ -667,10 +667,12 @@ jobs:
           # transparency log) that links this version to the workflow
           # run, the workflow file and the source commit it was built
           # from; `npm audit signatures` verifies it for installed
-          # packages. It says where the tarball was built. It does not
-          # compare the tarball's bytes with anything: stage 5
-          # (verify-npm) does, the sha256 of the registry tarball against
-          # the one packed in build-pack.
+          # packages. The attestation names the published tarball by its
+          # sha512 digest, which npm compares with the registry's
+          # dist.integrity when it verifies the attestation. It does not
+          # show that this tarball is the one build-pack packed and the
+          # gates checked: stage 5 (verify-npm) does, comparing the sha256
+          # of the registry tarball with the one from build-pack.
           npm publish --provenance --access public
 
   # ───────────────────────────────────────────────────────────────────────
