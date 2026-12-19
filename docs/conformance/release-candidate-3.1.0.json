@@ -21,7 +21,7 @@
     "liveDriftSnapshotAtGeneration": {
       "source": "git_history_verified",
       "commitsSincePublishedNpm": 48,
-      "filesChangedSincePublishedNpm": 222
+      "filesChangedSincePublishedNpm": 234
     },
     "realTarballPack": {
       "targetVersion": "3.1.0",
