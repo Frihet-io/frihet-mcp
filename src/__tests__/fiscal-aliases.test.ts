@@ -86,6 +86,15 @@ describe("fiscal-aliases: describe_tool on the grouped surface (#395)", () => {
     assert.equal((await describeTool("frihet_modelo_999_summary")).isError, true);
     assert.equal((await describeTool("constructor")).isError, true);
   });
+
+  test("an alias that a surface does not list stays unknown there (180 on Claude grouped)", async (t) => {
+    const client = await mcpSurface(t, makeClient(), remoteMcpSurfaceComposition(false, true, true));
+    const listed = new Set((await client.listTools()).tools.map((tool) => tool.name));
+    assert.ok(listed.has("frihet_modelo_303_summary") && !listed.has("frihet_modelo_180_summary"));
+    const describeTool = async (name: string) => client.callTool({ name: "describe_tool", arguments: { name } });
+    assert.equal((await describeTool("frihet_modelo_180_summary")).isError, true);
+    assert.ok(!(await describeTool("frihet_modelo_303_summary")).isError);
+  });
 });
 
 describe("fiscal-aliases: fail-open", () => {
