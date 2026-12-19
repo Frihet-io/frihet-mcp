@@ -26,7 +26,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
-  mkdtempSync,
   mkdirSync,
   writeFileSync,
   readFileSync,
@@ -37,6 +36,7 @@ import { join, dirname } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { mkdtempSync } from "./helpers/temp-dir.mjs";
 
 const SCRIPT = "scripts/cross-surface-authority.mjs";
 

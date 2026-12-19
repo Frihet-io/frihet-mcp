@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -9,6 +9,7 @@ import { test } from "node:test";
 // Pinned-canonical mode of scripts/sync-openapi.mjs (#261). Everything runs
 // offline: the "ERP repo" is a throwaway git repo, `gh` is a stub on PATH and
 // `fetch` is replaced by a preload, so no host is ever contacted.
+import { mkdtempSync } from "./helpers/temp-dir.mjs";
 
 const COMMITTED = readFileSync("workers/remote-mcp/public/openapi.json", "utf8");
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
