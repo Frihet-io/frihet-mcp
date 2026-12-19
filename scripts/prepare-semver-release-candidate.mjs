@@ -1,14 +1,26 @@
 #!/usr/bin/env node
 /**
- * Deterministic `@frihet/mcp-server@3.1.0` Release Candidate Preparer & Drift Gate.
+ * Deterministic `@frihet/mcp-server@3.1.1` Release Candidate Preparer & Drift Gate.
  *
- * - Expects `package.json` at the candidate version; npm `latest` stays at 3.0.1 until the owner publishes.
- * - Absorbs drift baseline (`49684237094`: commits after published npm 3.0.1 @ `68eb970`,
- *   remote Worker @ `2.0.2`), stages an isolated temporary copy at `version: "3.1.0"`,
- *   and packs it twice with `npm pack` to check that the tarball contents are reproducible.
- * - Decouples `#336` (mcp.frihet.io OAuth authority hold), `#311` (conflicting draft PR
+ * - Expects `package.json` at the released 3.1.0 (npm 3.1.0 @ `db45ac8`).
+ * - Stages an isolated temporary copy at `version: "3.1.1"` and packs it twice with `npm pack`
+ *   to check that the tarball contents are reproducible. Any change to the shipped files moves
+ *   the content hash: run `--write` in the same PR.
+ * - Decouples `#336` (mcp.frihet.io OAuth authority hold), `#311` (draft PR
  *   `fix/oauth-sliding-renewal`), and `#333` (Claude `preview.6` interlocks).
- * - Preserves an auditable open-issue classification table for all 16 open `frihet-mcp` issues.
+ * - docs/conformance/release-candidate-3.1.0.json is the record of the published 3.1.0; `--write`
+ *   writes the 3.1.1 file, and the wave3 test pins the sha256 of the record, so an overwritten
+ *   record fails wave3. A branch that changed the record must restore it from main.
+ *
+ * Releasing 3.1.1: in the release PR, set CHECKED_IN_VERSION to CANDIDATE_SEMVER and run
+ * `--write` again (checkedInVersionFrozenAt changes; the content hash does not), change the
+ * package version in wave2 and its texts, `reason` and the first lines of this header (the same
+ * files as the 3.1.0 release PR #424 change the version elsewhere).
+ * After publishing it, point this gate at the next version: CANDIDATE_SEMVER,
+ * FROZEN_LIVE_NPM_VERSION, PUBLISHED_NPM_GIT_HEAD, CHECKED_IN_VERSION back to the published
+ * version, bumpKind, reason and this header; the default version of
+ * verify-installed-tarball-e2e.mjs; the versions in the wave2 and wave3 tests and the pinned
+ * record; then `--write` a new release-candidate-<next>.json.
  *
  * Usage:
  *   node scripts/prepare-semver-release-candidate.mjs --write
@@ -28,43 +40,24 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyRealTarballAndCleanInstall } from "./verify-installed-tarball-e2e.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
-const OUT_PATH = new URL("../docs/conformance/release-candidate-3.1.0.json", import.meta.url);
-
-export const CANDIDATE_SEMVER = "3.1.0";
-export const FROZEN_LIVE_NPM_VERSION = "3.0.1";
-export const CHECKED_IN_VERSION = CANDIDATE_SEMVER;
-export const PUBLISHED_NPM_GIT_HEAD = "68eb970";
-
-export const OPEN_ISSUES_TRIAGE = Object.freeze([
-  { number: 276, lane: "release-drift", title: "published-artifact drift: PUBLISHED_SURFACE_DRIFT, REMOTE_VERSION_DRIFT", action: "candidate_3_1_0_prepared_awaiting_owner_go" },
-  { number: 261, lane: "release-drift", title: "OpenAPI drift: a published spec no longer matches the API", action: "track_with_erp_deploy" },
-  { number: 336, lane: "oauth-authority-hold", title: "mcp.frihet.io (full profile) cannot be redeployed: no dedicated OAuth authority", action: "held_decoupled_do_not_deploy_2_0_2" },
-  { number: 333, lane: "claude-next", title: "Claude profile: MCP-side confirm interlocks in the next connector candidate", action: "decoupled_preview_6_candidate" },
-  { number: 351, lane: "mcp-apps", title: "MCP Apps: review invoices and reconciliation candidates before taking action", action: "la_muda_and_lumen_continuity_landed_pending_live_host_eval" },
-  { number: 352, lane: "claude-workflows", title: "Claude workflow: guide first connection and workspace setup", action: "runtime_skill_ready_pending_preview_6" },
-  { number: 353, lane: "claude-workflows", title: "Claude workflow: let users prepare actionable, redacted product feedback", action: "runtime_skill_ready_pending_preview_6" },
-  { number: 354, lane: "claude-directory", title: "Claude Directory: verify listing metadata and real first-use examples", action: "pending_cowork_web_mobile_live_session" },
-  { number: 214, lane: "claude-directory", title: "Claude Directory: expand from full catalog with provider-specific policy and live evidence", action: "connector_published_keep_open_until_full_parity" },
-  { number: 273, lane: "openai-v8", title: "feat(chatgpt): publish the official ChatGPT plugin 1.0.2 with 4 workflow skills", action: "superseded_by_1_0_4_live_keep_until_v8_1_0_5" },
-  { number: 330, lane: "erp-coordination", title: "effect-policy: calibrate interlocks with backend evidence", action: "calibrated_in_mcp_pending_erp_backend_parity" },
-  { number: 331, lane: "discovery", title: "discovery: recall on user-phrased queries (~68% top-3) and supplier-bill wrong object", action: "keep_open_for_continuous_discovery_ratchet" },
-  { number: 299, lane: "ecosystem-backlog", title: "Your skill frihet-mcp in the 1VR health-check report + design partner invitation", action: "external_partner_review" },
-  { number: 93, lane: "ecosystem-backlog", title: "Demo GIF -> real MCP conversation", action: "media_backlog" },
-  { number: 92, lane: "ecosystem-backlog", title: "Glama: remove duplicate legacy listing", action: "external_directory_cleanup" },
-  { number: 51, lane: "ecosystem-backlog", title: "Roadmap (demand-gated): SEPA remesas, stock/inventory, CRM pipeline, modelos 111/115/190/349", action: "demand_gated_backlog" },
-]);
+export const CANDIDATE_SEMVER = "3.1.1";
+export const FROZEN_LIVE_NPM_VERSION = "3.1.0";
+export const CHECKED_IN_VERSION = FROZEN_LIVE_NPM_VERSION;
+export const PUBLISHED_NPM_GIT_HEAD = "db45ac8";
+const OUT_NAME = `docs/conformance/release-candidate-${CANDIDATE_SEMVER}.json`;
+const OUT_PATH = new URL(`../${OUT_NAME}`, import.meta.url);
 
 export const DECOUPLED_LANES = Object.freeze({
   issue336: {
     surface: "mcp.frihet.io (full-profile Cloudflare Worker)",
     liveVersion: "2.0.2",
     status: "HELD_BY_DESIGN",
-    reason: "Dedicated OAuth authority contract incomplete (#336); npm 3.1.0 candidate must NOT wait for full-profile Worker.",
+    reason: "Dedicated OAuth authority contract incomplete (#336); npm candidates do not wait for the full-profile Worker.",
   },
   pr311: {
     branch: "fix/oauth-sliding-renewal",
-    status: "DRAFT_CONFLICTING_HELD",
-    reason: "Requires rebase against main + owner privacy/consent copy confirmation + ERP PATCH endpoint coordination.",
+    status: "DRAFT_HELD",
+    reason: "Draft kept in step with main; on that branch sliding renewal stays off (OAUTH_SLIDING_RENEWAL=false) until the owner confirms the privacy and consent text, the ERP PATCH endpoint exists, and the owner activates it in production.",
   },
   issue333: {
     surface: "Claude plugin preview.6 write interlocks",
@@ -109,7 +102,7 @@ export async function stageDeterministicCandidatePack({ runInstalledSmokes = tru
   assert.equal(
     pkg.version,
     CHECKED_IN_VERSION,
-    `Checked-in package.json must be the candidate ${CHECKED_IN_VERSION}`,
+    `Checked-in package.json must be ${CHECKED_IN_VERSION} (CHECKED_IN_VERSION)`,
   );
 
   const realPackResult = await verifyRealTarballAndCleanInstall({
@@ -141,8 +134,6 @@ export async function buildReleaseCandidateReport({ runInstalledSmokes = true } 
     publishedBaseline: {
       npmLatest: FROZEN_LIVE_NPM_VERSION,
       npmGitHead: PUBLISHED_NPM_GIT_HEAD,
-      driftRunId: "49725388604",
-      previousDriftRunId: "49684237094",
       remoteWorkerLiveVersion: "2.0.2",
       openaiLivePlugin: "1.0.4",
       claudePluginLive: "v1.18.0-preview.5",
@@ -150,22 +141,17 @@ export async function buildReleaseCandidateReport({ runInstalledSmokes = true } 
     },
     candidate: {
       targetSemver: CANDIDATE_SEMVER,
-      bumpKind: "minor",
+      bumpKind: "patch",
       reason:
-        "Additive capabilities since 3.0.1, with some calls now refused and some fields left out (see CHANGELOG.md): La Muda C=8/R=7 StatusCircle + 17 locales, Lumen 7-boundary live QA continuity, real .tgz content-verified packaging (excluding QA sandbox/harness/journeys/canary), authenticated 5-stage perf + Langfuse spans, semantic benchmark V2, and blind multimodel eval. Zero breaking canonical tool removals.",
+        "Next patch after 3.1.0; changes, if any, are listed under [Unreleased] in CHANGELOG.md.",
       openaiV8PluginCandidateVersion: String(openai105Pkg.version ?? "1.0.5"),
       status: "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
       liveDriftSnapshotAtGeneration: gitInfo,
       realTarballPack: stagedPack,
     },
     decoupledLanes: DECOUPLED_LANES,
-    openIssuesClassification: {
-      totalOpenTracked: OPEN_ISSUES_TRIAGE.length,
-      closedByScriptCount: 0,
-      items: OPEN_ISSUES_TRIAGE,
-    },
     rollbackRunbook: [
-      "npm: run `npm dist-tag add @frihet/mcp-server@3.0.1 latest` if 3.1.0 exhibits post-publish regressions.",
+      `npm: run \`npm dist-tag add @frihet/mcp-server@${FROZEN_LIVE_NPM_VERSION} latest\` if ${CANDIDATE_SEMVER} exhibits post-publish regressions.`,
       "OpenAI ChatGPT: keep v7/v8 schema parity while 1.0.4 remains live; rollback Worker deployment via Cloudflare Worker version promote.",
       "Claude: leave preview.5 + connector #214 untouched while iterating preview.6 (#333).",
       "mcp.frihet.io: kept at 2.0.2 until #336 OAuth authority gate is cleared.",
@@ -198,16 +184,15 @@ async function main() {
   if (process.argv.includes("--write")) {
     writeFileSync(OUT_PATH, `${JSON.stringify(report, null, 2)}\n`, "utf8");
     console.log(
-      `WROTE docs/conformance/release-candidate-3.1.0.json — ` +
+      `WROTE ${OUT_NAME} — ` +
         `candidate=${report.candidate.targetSemver}, entries=${report.candidate.realTarballPack.entryCount}, ` +
-        `merkle=${report.candidate.realTarballPack.contentMerkleSha256.slice(0, 12)}, ` +
-        `openIssuesClassified=${report.openIssuesClassification.totalOpenTracked}`,
+        `merkle=${report.candidate.realTarballPack.contentMerkleSha256.slice(0, 12)}`,
     );
     return;
   }
 
   if (process.argv.includes("--check")) {
-    assert.ok(existsSync(OUT_PATH), "Missing docs/conformance/release-candidate-3.1.0.json");
+    assert.ok(existsSync(OUT_PATH), `Missing ${OUT_NAME}`);
     const existing = JSON.parse(readFileSync(OUT_PATH, "utf8"));
     const savedChecks = existing?.candidate?.realTarballPack?.cleanRoomInstalledChecks;
     assert.ok(savedChecks && savedChecks.postinstallExitCode === 0, "Missing valid cleanRoomInstalledChecks");
@@ -221,7 +206,7 @@ async function main() {
     assert.deepEqual(
       normalizeVolatilePackFields(report, isCheckWithoutFull),
       normalizeVolatilePackFields(existing, isCheckWithoutFull),
-      "release-candidate-3.1.0.json drifted; run scripts/prepare-semver-release-candidate.mjs --write",
+      `${OUT_NAME} drifted; run scripts/prepare-semver-release-candidate.mjs --write`,
     );
     assert.equal(report.checkedInVersionFrozenAt, CHECKED_IN_VERSION);
     assert.equal(report.candidate.realTarballPack.includesEntrypoint, true);
@@ -230,7 +215,7 @@ async function main() {
     assert.equal(report.candidate.realTarballPack.includesQaHarness, false);
     assert.equal(report.candidate.realTarballPack.includesCanary, false);
     assert.equal(report.decoupledLanes.issue336.status, "HELD_BY_DESIGN");
-    assert.equal(report.decoupledLanes.pr311.status, "DRAFT_CONFLICTING_HELD");
+    assert.equal(report.decoupledLanes.pr311.status, "DRAFT_HELD");
     console.log(
       `GREEN — release candidate ${report.candidate.targetSemver} verified (entries=${report.candidate.realTarballPack.entryCount}, merkle=${report.candidate.realTarballPack.contentMerkleSha256.slice(0, 12)})`,
     );
