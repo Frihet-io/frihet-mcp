@@ -34,6 +34,7 @@ import {
   bankAccountItemOutput,
   bankTransactionItemOutput,
   bankTransactionSuggestionsOutput,
+  cursorUnsupportedResult,
 } from "./shared.js";
 
 /** Keep the documented `ibanLast4`; never pass the full IBAN or account number. */
@@ -130,7 +131,8 @@ export function registerBankingTools(server: McpServer, client: IFrihetClient): 
     },
     async ({ accountId, from, to, status, category, limit, offset, after }) =>
       withToolLogging("list_transactions", async () => {
-        const result = await client.listTransactions({ accountId, from, to, status, category, limit, offset, after });
+        if (after?.trim()) return cursorUnsupportedResult();
+        const result = await client.listTransactions({ accountId, from, to, status, category, limit, offset });
         return {
           content: [listContent(formatPaginatedResponse("transactions", result))],
           structuredContent: result as unknown as Record<string, unknown>,

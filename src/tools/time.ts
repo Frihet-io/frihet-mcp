@@ -32,6 +32,7 @@ import {
   deleteResultOutput,
   timeEntryItemOutput,
   timeSummaryOutput,
+  cursorUnsupportedResult,
 } from "./shared.js";
 
 export function registerTimeTools(server: McpServer, client: IFrihetClient): void {
@@ -63,7 +64,8 @@ export function registerTimeTools(server: McpServer, client: IFrihetClient): voi
     },
     async ({ userId, projectId, from, to, billable, limit, offset, after }) =>
       withToolLogging("list_time_entries", async () => {
-        const result = await client.listTimeEntries({ userId, projectId, from, to, billable, limit, offset, after });
+        if (after?.trim()) return cursorUnsupportedResult();
+        const result = await client.listTimeEntries({ userId, projectId, from, to, billable, limit, offset });
         return {
           content: [listContent(formatPaginatedResponse("time_entries", result))],
           structuredContent: result as unknown as Record<string, unknown>,

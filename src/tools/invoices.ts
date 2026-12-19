@@ -6,7 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
 import type { IFrihetClient } from "../client-interface.js";
 import { InvoicePaymentLinkOutputSchema, paymentLinkInvoiceId, projectInvoicePaymentLinkOutput } from "../invoice-payment-link.js";
-import { invoiceIssueResultOutput, invoiceSeriesListOutput } from "./shared.js";
+import { invoiceIssueResultOutput, invoiceSeriesListOutput, cursorUnsupportedResult } from "./shared.js";
 import { withToolLogging, confirmationRequiredError, formatPaginatedResponse, formatRecord, listContent, getContent, mutateContent, enrichResponse, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, documentDeleteResultOutput, invoiceItemOutput, actionResultOutput, creditNoteResultOutput, pdfResultOutput, einvoiceResultOutput } from "./shared.js";
 
 const invoiceItemSchema = z.object({
@@ -536,6 +536,7 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
       outputSchema: paginatedOutput(invoiceItemOutput, { projectable: true }),
     },
     async ({ query, status, from, to, limit, offset, fields, after }) => withToolLogging("search_invoices", async () => {
+      if (query?.trim() && after?.trim()) return cursorUnsupportedResult();
       const result = query
         ? await client.searchInvoices(query, { limit, offset, after, fields, status, from, to })
         : await client.listInvoices({ limit, offset, after, fields, status, from, to });
