@@ -6,6 +6,11 @@
  * - Stages an isolated temporary copy at `version: "3.1.1"` and packs it twice with `npm pack`
  *   to check that the tarball contents are reproducible. Any change to the shipped files moves
  *   the content hash: run `--write` in the same PR.
+ * - Comparable across environments: `contentMerkleSha256` (hash over the path, size and sha256 of
+ *   every extracted file) and `entryCount`. Not comparable: `tarballSha256` and `tarballBytes`
+ *   describe the compressed `.tgz` stream, which differs between environments even when the
+ *   extracted files are identical (one commit measured 694253, 694250 and 694227 bytes), so
+ *   `--check` masks both before comparing the record.
  * - Decouples `#336` (mcp.frihet.io OAuth authority hold), `#311` (draft PR
  *   `fix/oauth-sliding-renewal`), and `#333` (Claude `preview.6` interlocks).
  * - docs/conformance/release-candidate-3.1.0.json is the record of the published 3.1.0; `--write`
@@ -168,8 +173,8 @@ function normalizeVolatilePackFields(report, normalizeInstalledChecks = false) {
       realTarballPack: report.candidate.realTarballPack
         ? {
             ...report.candidate.realTarballPack,
-            tarballSha256: "normalized_gzip_header_independent",
-            tarballBytes: "normalized_gzip_header_independent",
+            tarballSha256: "masked_compressed_stream_differs_across_environments",
+            tarballBytes: "masked_compressed_stream_differs_across_environments",
             ...(normalizeInstalledChecks ? { cleanRoomInstalledChecks: "verified_in_artifact" } : {}),
           }
         : null,

@@ -400,10 +400,11 @@ jobs:
 
       - name: Pack — deterministic + evidence
         id: pack
-        # --dry-run + --pack-destination emits the tarball without
-        # publishing, into a deterministic name. We then sha256 the file
-        # and emit a sorted manifest of every shipped file so the
-        # registry byte readback has a known-good reference.
+        # `npm pack --pack-destination=... --json` writes the tarball into
+        # .release-evidence (npm pack never publishes) and reports its file
+        # name. We then sha256 the whole tarball file, which is the
+        # reference the registry byte readback compares against, and hash
+        # the sorted list of paths inside it.
         run: |
           set -euo pipefail
           mkdir -p .release-evidence
@@ -419,9 +420,10 @@ jobs:
           fi
           TARBALL_SHA="$(sha256sum "$TARBALL" | awk '{print $1}')"
           TARBALL_SIZE="$(wc -c < "$TARBALL" | tr -d ' ')"
-          # Sorted file manifest — sha256 of every file inside the tarball.
-          # Used by the registry-byte-readback job to assert the bytes
-          # npm shipped == the bytes we packed here.
+          # Path-list hash — sha256 of the sorted list of paths inside the
+          # tarball (paths only, not file contents). verify-npm compares it
+          # with the registry tarball's path list; the content proof there
+          # is the whole-tarball sha256 comparison (TARBALL_SHA above).
           tar -tf "$TARBALL" | LC_ALL=C sort | sha256sum | awk '{print $1}' > file-manifest.sha256
           FILE_MANIFEST_SHA="$(cat file-manifest.sha256)"
           echo "tarball=$TARBALL" >&2
@@ -727,10 +729,10 @@ jobs:
             echo "  registry:         $REGISTRY_SHA"
             exit 1
           fi
-          # File-manifest match — every shipped path + content in our
-          # pack must be present in the registry tarball. Catches a
-          # tampered tarball with the same outer sha (would require a
-          # sha256 collision, but defence-in-depth).
+          # Path-list match — the sha256 of the sorted list of paths in the
+          # registry tarball must equal the one computed in build-pack. It
+          # compares paths only, not file contents: what proves the content
+          # is the whole-tarball sha256 comparison above.
           REGISTRY_MANIFEST="$(tar -tf registry.tarball | LC_ALL=C sort | sha256sum | awk '{print $1}')"
           if [ "$REGISTRY_MANIFEST" != "$EXPECTED_FILE_MANIFEST_SHA" ]; then
             echo "::error::registry tarball file-manifest mismatch"
