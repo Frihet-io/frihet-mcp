@@ -526,8 +526,7 @@ export function applyToolExposureProfile(
     options?.securitySchemes,
     options?.describeToolExample,
     options?.demoMode === true,
-    // Frozen profiles (an allowlist: Claude) pin the search_tools text; only the general profile states the
-    // language limit and ranks lower the removals nobody asked for.
+    // Frozen profiles (an allowlist: Claude) pin the search_tools text; only the general profile states the language limit.
     allowlist === undefined,
   );
 
@@ -816,7 +815,7 @@ function registerMetaTools(
         });
       }
 
-      const outcome = searchIndex(entries, parsed, groupFilter, generalProfile);
+      const outcome = searchIndex(entries, parsed, groupFilter, true);
       const page = outcome.hits.slice(0, limit).map(({ item, score }) => {
         const e = item.tool;
         return {

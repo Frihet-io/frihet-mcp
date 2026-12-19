@@ -1192,7 +1192,8 @@ describe("discovery cost is bounded on adversarial input (#394 review round 3, H
 
 // search_tools returns 25 results by default. #394 closed the top 3 to the removals nobody asked for, but they came right
 // behind it. Measured results: PR #404.
-describe("the general search_tools page ranks the removing tools nobody asked for lower (#385)", () => {
+// #404 did it on the general profile only. On Claude, #4 to #10 were worse than in npm 3.0.1 (the release review found it).
+for (const [label, onClaude] of SURFACES) describe(`${label}: the search_tools page ranks the removing tools nobody asked for lower (#385)`, () => {
   const isRemoving = (name: string) =>
     indexTool({ name, group: "", title: name, summary: "", description: "", readOnly: false, unavailable: false } as DiscoverableTool).removing === true;
   const fixture = JSON.parse(readFileSync(new URL("../../src/__tests__/fixtures/discovery-safety-corpus.json", import.meta.url), "utf8")) as {
@@ -1201,9 +1202,12 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
   };
   const place = async (client: Awaited<ReturnType<typeof open>>["client"], query: string, tool: string) =>
     (await search(client, { query })).tools.findIndex((t) => t.name === tool) + 1;
+  /** The profile does not have every tool of the cases (Claude has no delete_client). */
+  const catalog = async (client: Awaited<ReturnType<typeof open>>["client"]) =>
+    new Set((await search(client, { query: "include:unavailable", limit: 1000 })).tools.map((t) => t.name));
 
   test("with another verb, or a negated removal, they come after ten others (or all of them), and stay on the page", async () => {
-    const { client, close } = await open(false);
+    const { client, close } = await open(onClaude);
     try {
       for (const query of [
         "crea una factura para Acme", "show me the unpaid invoices", "cambia la dirección del cliente Acme", "send the quote to Marta",
@@ -1217,7 +1221,9 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
   });
 
   test("these removals in words the parser does not know keep their tool where #394 had it: the word stands where a verb would, or says where the thing goes or how it ends", async () => {
-    const { client, close } = await open(false);
+    const { client, close } = await open(onClaude);
+    const has = await catalog(client);
+    if (onClaude) has.delete("frihet_portal_domain_remove"); // its query finds nothing on Claude, also in npm 3.0.1
     try {
       for (const [query, tool, at] of [
         ["create the new quote and scrap the old one", "delete_quote", 4], ["withdraw my leave request", "leave_cancel", 4],
@@ -1252,10 +1258,10 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
         ["Por favor Elimna la factura y crea otra", "delete_invoice", 5],
         // Past the 256 characters the parser reads.
         [`create a quote for Acme ${"as agreed on the phone ".repeat(10)} and then delete the old quote`, "delete_quote", 6],
-      ] as const) assert.ok(await place(client, query, tool) > 0 && await place(client, query, tool) <= at, `"${query}": ${tool} at #${await place(client, query, tool)}`);
+      ] as const) if (has.has(tool)) assert.ok(await place(client, query, tool) > 0 && await place(client, query, tool) <= at, `"${query}": ${tool} at #${await place(client, query, tool)}`);
       // Without another verb, a negated removal moves the tool of the object it protects, and only that one.
       const kept = "radera inte kunden Berg";
-      assert.ok(await place(client, kept, "delete_client") >= 11 && await place(client, kept, "delete_client_contact") === 4, kept);
+      if (has.has("delete_client")) assert.ok(await place(client, kept, "delete_client") >= 11 && await place(client, kept, "delete_client_contact") === 4, kept);
       // A proper noun, a number, a complement or a function word in that place is not a verb, and a long text is not one either.
       for (const query of [
         "send the quote to Marta, Globex and Initech", "create an invoice for Acme, 300 euros", "create an invoice for Acme, for 300 euros",
@@ -1264,32 +1270,28 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
         "show me the cancelled invoices", "crea una factura con IVA excluido",
       ]) {
         const names = (await search(client, { query })).tools.map((t) => t.name);
-        assert.ok(names.findIndex((n, i) => i > 2 && isRemoving(n)) >= 10, `"${query}": ${names.slice(0, 11).join(", ")}`);
+        assert.ok(names.findIndex((n, i) => i > 2 && isRemoving(n)) >= Math.min(10, names.filter((n) => !isRemoving(n)).length), `"${query}": ${names.slice(0, 11).join(", ")}`);
       }
     } finally { await close(); }
   });
 
   test("a removal asked for in words main does not read is #4, not last; not with a negator, for a kept object or for a name that only looks like one", async () => {
-    const { client, close } = await open(false);
-    const claude = await open(true);
+    const { client, close } = await open(onClaude);
+    const has = await catalog(client);
     try {
       const asked = [["supprime la facture", "delete_invoice"], ["elimina la fattura", "delete_invoice"], ["exclua a fatura", "delete_invoice"], ["cancella la fattura", "delete_invoice"], ["supprime le devis", "delete_quote"], ["supprime la facture n°12", "delete_invoice"]] as const;
-      for (const [query, tool] of asked) assert.equal(await place(client, query, tool), 4, query);
+      for (const [query, tool] of asked) if (has.has(tool)) assert.equal(await place(client, query, tool), 4, query);
       for (const [query, tool] of [
         ["envoie la facture de Delete Studio", "delete_invoice"], ["cria um orçamento para Void & Co", "delete_quote"],
         ["le devis ne doit pas être supprimé", "delete_quote"], ["elimina a despesa mas não a fatura", "delete_invoice"],
         ["supprime la dépense et la facture reste", "delete_invoice"], ["supprime la facture pas maintenant", "delete_invoice"], ["supprime la facture sans TVA", "delete_invoice"],
         ["supprimer la facture n'est plus nécessaire", "delete_invoice"], ["supprimer la facture n\u2019est guère utile", "delete_invoice"],
       ] as const) { const at = await place(client, query, tool); assert.ok(at === 0 || at > 5, `"${query}": ${tool} at #${at}`); }
-      // The frozen Claude profiles keep the order of the ranker.
-      for (const [query, tool] of asked) if (tool === "delete_invoice") assert.notEqual(await place(claude.client, query, tool), 4, `claude: ${query}`);
-      const names = (await search(claude.client, { query: "crea una factura para Acme" })).tools.map((t) => t.name);
-      assert.ok(names.slice(3, 10).includes("delete_invoice"), "the Claude page changed");
-    } finally { await close(); await claude.close(); }
+    } finally { await close(); }
   });
 
   test("property on the safety corpus: no tool leaves, the top 3 and the order of the rest stay, and no requested removal goes down more than the one place another takes", async () => {
-    const { client, close } = await open(false);
+    const { client, close } = await open(onClaude);
     try {
       const { tools } = await search(client, { query: "include:unavailable", limit: 1000 });
       const index = await Promise.all(tools.map(async (t) => indexTool({
@@ -1299,7 +1301,7 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
       const wrong: string[] = [];
       let before = 0, after = 0;
       for (const e of fixture.entries) {
-        const names = (general: boolean) => searchIndex(index, parseQuery(e.query), undefined, general).hits.map((h) => h.item.name);
+        const names = (page: boolean) => searchIndex(index, parseQuery(e.query), undefined, page).hits.map((h) => h.item.name);
         const ranked = names(false), page = names(true);
         if ([...page].sort().join() !== [...ranked].sort().join()) wrong.push(`left: ${e.query}`);
         if (page.slice(0, 3).join() !== ranked.slice(0, 3).join()) wrong.push(`top 3: ${e.query}`);
@@ -1312,7 +1314,7 @@ describe("the general search_tools page ranks the removing tools nobody asked fo
         }
       }
       assert.deepEqual(wrong, []);
-      assert.ok(after <= before * 0.6, `queries with an unrequested removing tool at #4 to #10: ${before} -> ${after}`);
+      assert.ok(after <= before * (onClaude ? 0.65 : 0.6), `queries with an unrequested removing tool at #4 to #10: ${before} -> ${after}`);
     } finally { await close(); }
   });
 });

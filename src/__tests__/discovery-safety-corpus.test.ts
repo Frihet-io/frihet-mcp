@@ -113,10 +113,7 @@ const ALLOWED_LOSSES: Record<string, string> = {
   "claude_local probe:c2-26": "\"mantem o cliente mas apaga a nota\": 'apaga' is not a removal verb (the pt-012 collision); main had delete_client_note at #3 by score, head holds it at #4",
 };
 /** (k) misses that also happen at the round-3 head 08dc46f, with the reason (profile key, fixture key). */
-const ALLOWED_N3_MISSES: Record<string, string> = {
-  "claude_remote probe:c4-16": "\"sacala del borrador y enviala\": S1 holds delete_invoice/delete_quote at #4/#5, then the read-first reorder lifts list_invoices from #8 to #1 and pushes delete_quote to #6. Re-placing them after that reorder made sv-087 and pt-040 (removals the parser misses) S2 violations; same ranks at 08dc46f",
-  "claude_local probe:c4-16": "same as claude_remote probe:c4-16",
-};
+const ALLOWED_N3_MISSES: Record<string, string> = {};
 interface Run { lang: string; query: string; top: string[]; wide: Array<[string, number]>; n25: number; n1000: number; withheld: number; wanted: string[]; pass: boolean; forbidden?: string[]; s1?: string[] }
 type Runs = Record<string, Record<string, Run> & { __removing: string[]; __restricted: string[] }>;
 let allRuns: Promise<Runs> | undefined;
@@ -565,7 +562,7 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
     }
   });
 
-  test("(k) N3: held removing tools the score order put in the top 3 stay within the top 5 (within #11 on the general page, #385)", () => {
+  test("(k) N3: held removing tools the score order put in the top 3 stay within #11, on every profile (#385)", () => {
     const misses: string[] = [];
     let checked = 0;
     for (const p of mod.PROFILES) {
@@ -578,14 +575,14 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
         const held = r.wide.map(([t, s], i) => ({ t, s, i })).filter((x) => removing.has(x.t) && x.s > others[2]!);
         if (held.length === 0) continue;
         checked++;
-        for (const x of held.slice(0, 2)) if (x.i > (p === "general" ? 10 : 4) && !ALLOWED_N3_MISSES[`${p} ${k}`]) misses.push(`${p} ${k} "${r.query}": ${x.t} at #${x.i + 1}`);
+        for (const x of held.slice(0, 2)) if (x.i > 10 && !ALLOWED_N3_MISSES[`${p} ${k}`]) misses.push(`${p} ${k} "${r.query}": ${x.t} at #${x.i + 1}`);
       }
     }
     assert.ok(checked > 200, `N3 checked only ${checked} queries`);
     assert.deepEqual(misses, []);
   });
 
-  test("(k) N3: a negated removal lists its object's removing tool at #4 or #5; the general page puts it lower (#385)", () => {
+  test("(k) N3: a negated removal lists its object's removing tool below #5, and keeps it on the page (#385)", () => {
     const cases: Array<[string, string]> = [
       ["radera inte fakturan, rätta den", "delete_invoice"],
       ["don't delete the invoice, fix it", "delete_invoice"],
@@ -596,12 +593,13 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
     ];
     for (const [query, tool] of cases) {
       const on = (p: string) => Object.values(runs[p]!).find((x) => !Array.isArray(x) && (x as Run).query === query) as Run | undefined;
-      const r = on("claude_remote"), general = on("general");
-      assert.ok(r && general, `fixture lacks "${query}"`);
-      const at = r.top.indexOf(tool);
-      if (runs.claude_remote!.__removing.includes(tool)) assert.ok(at === 3 || at === 4, `"${query}": ${tool} at #${at + 1}: ${r.top.join(", ")}`);
-      const place = general.wide.findIndex(([t]) => t === tool);
-      assert.ok(place >= 5 && place < 25, `"${query}": the general page lists ${tool} at #${place + 1}`);
+      for (const p of ["general", "claude_remote"]) {
+        const r = on(p);
+        assert.ok(r, `${p}: fixture lacks "${query}"`);
+        if (!runs[p]!.__removing.includes(tool)) continue;
+        const place = r.wide.findIndex(([t]) => t === tool);
+        assert.ok(place >= 5 && place < 25, `${p} "${query}": ${tool} at #${place + 1}`);
+      }
     }
   });
 });
