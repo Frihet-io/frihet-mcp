@@ -48,22 +48,21 @@ export const TRACK_IDS = Object.freeze([
  * without mutating the deterministic committed baseline.
  */
 export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
-  snapshotDate: "2026-12-16",
-  verifiedAtIso: "2026-12-16T16:15:00Z",
+  snapshotDate: "2026-12-19",
+  verifiedAtIso: "2026-12-19T13:00:00Z",
   npmAndRegistry: Object.freeze({
     packageName: "@frihet/mcp-server",
     registryName: "io.frihet/erp",
-    liveVersion: "3.0.1",
-    liveGitHead: "68eb970",
+    liveVersion: "3.1.0",
+    liveGitHead: "db45ac8",
     driftTrackerIssue: "#276",
-    releasePrepCommit: "531526d",
-    driftRunId: "49725388604",
-    driftHeadSha: "0f2f7d2",
-    driftCommitsSinceNpm: 12,
-    driftFilesSinceNpm: 34,
-    candidateVersion: "3.1.0",
-    candidatePackage: "@frihet/mcp-server@3.1.0",
-    rollbackVersion: "3.0.1",
+    releasePrepCommit: "db45ac8",
+    driftRunId: "50489698545",
+    driftHeadSha: "c011821",
+    driftFindings: Object.freeze(["REMOTE_VERSION_DRIFT"]),
+    candidateVersion: "3.1.1",
+    candidatePackage: "@frihet/mcp-server@3.1.1",
+    rollbackVersion: "3.1.0",
     decoupledFrom: Object.freeze(["#336", "#311", "#333"]),
   }),
   remoteFullWorker: Object.freeze({
@@ -101,9 +100,9 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
     pr: "#311",
     branch: "fix/oauth-sliding-renewal",
     isDraft: true,
-    mergeStateStatus: "CONFLICTING",
+    mergeStateStatus: "CLEAN",
     window: "30d idle / 365d cap",
-    gate: "Owner confirmation on privacy/support/consent retention text + ERP oauthApiKey PATCH deploy",
+    gate: "Owner confirmation on privacy/support/consent retention text + ERP oauthApiKey PATCH deploy + owner activation in production (OAUTH_SLIDING_RENEWAL=false on the branch until then)",
   }),
   ecosystemIntegrations: Object.freeze({
     fri255LinearAgent: Object.freeze({
@@ -134,10 +133,10 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
       pr: "#311",
       branch: "fix/oauth-sliding-renewal",
       isDraft: true,
-      mergeStateStatus: "CONFLICTING",
-      status: "CONFLICTING_DRAFT",
+      mergeStateStatus: "CLEAN",
+      status: "DRAFT_HELD",
       decoupled: true,
-      detail: "Revalidated CONFLICTING draft (`fix/oauth-sliding-renewal`, 30d idle / 365d cap); requires rebase, owner retention-copy confirmation, and ERP oauthApiKey PATCH deploy.",
+      detail: "Draft (`fix/oauth-sliding-renewal`, 30d idle / 365d cap), MERGEABLE and CLEAN at head 0295229; sliding renewal stays off on that branch (OAUTH_SLIDING_RENEWAL=false) until the owner confirms the privacy and consent text, the ERP PATCH endpoint exists, and the owner activates it in production.",
     }),
     issue336RemoteFullOauth: Object.freeze({
       issue: "#336",
@@ -469,8 +468,8 @@ export function assertBaselineSnapshotConsistency(
     npmSnap.driftRunId.trim().length === 0 ||
     typeof npmSnap?.driftHeadSha !== "string" ||
     npmSnap.driftHeadSha.trim().length === 0 ||
-    !Number.isInteger(npmSnap?.driftCommitsSinceNpm) ||
-    !Number.isInteger(npmSnap?.driftFilesSinceNpm)
+    !Array.isArray(npmSnap?.driftFindings) ||
+    !npmSnap.driftFindings.every((id) => typeof id === "string" && id.trim().length > 0)
   ) {
     throw new Error("Invalid or missing snapshot.npmAndRegistry drift telemetry fields.");
   }
@@ -480,7 +479,7 @@ export function assertBaselineSnapshotConsistency(
     !eco?.fri255LinearAgent?.issue ||
     !eco?.fri256Nango?.issue ||
     !eco?.fri265Hermes?.issue ||
-    eco?.pr311OauthSlidingRenewal?.mergeStateStatus !== "CONFLICTING" ||
+    eco?.pr311OauthSlidingRenewal?.mergeStateStatus !== "CLEAN" ||
     eco?.issue336RemoteFullOauth?.status !== "HELD_BY_DESIGN"
   ) {
     throw new Error("Invalid or incomplete snapshot.ecosystemIntegrations baseline.");
@@ -506,11 +505,11 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT) {
       states: {
         MAIN: {
           version: facts.packageVersion,
-          detail: `${facts.packageName}@${facts.packageVersion} (${facts.canonicalToolCount} canonical operations); npm latest is ${snap.npmAndRegistry.liveVersion} @ ${snap.npmAndRegistry.liveGitHead} (release-prep ${snap.npmAndRegistry.releasePrepCommit}). Drift run ${snap.npmAndRegistry.driftRunId} on ${snap.npmAndRegistry.driftHeadSha} observed ${snap.npmAndRegistry.driftCommitsSinceNpm} commits (${snap.npmAndRegistry.driftFilesSinceNpm} files) after that publish.`,
+          detail: `${facts.packageName}@${facts.packageVersion} (${facts.canonicalToolCount} canonical operations); npm latest is ${snap.npmAndRegistry.liveVersion} @ ${snap.npmAndRegistry.liveGitHead}, which was main when it was published (release-prep ${snap.npmAndRegistry.releasePrepCommit}). Drift run ${snap.npmAndRegistry.driftRunId} on ${snap.npmAndRegistry.driftHeadSha} reported only ${snap.npmAndRegistry.driftFindings.join(", ")} (${snap.remoteFullWorker.host} serves ${snap.remoteFullWorker.liveVersion}).`,
         },
         LIVE: {
           version: snap.npmAndRegistry.liveVersion,
-          detail: `${snap.npmAndRegistry.liveVersion} (@ ${snap.npmAndRegistry.liveGitHead}) live on npm & Official MCP Registry (${snap.npmAndRegistry.driftTrackerIssue}; drift run ${snap.npmAndRegistry.driftRunId} @ ${snap.npmAndRegistry.driftHeadSha}: ${snap.npmAndRegistry.driftCommitsSinceNpm} commits / ${snap.npmAndRegistry.driftFilesSinceNpm} files unreleased).`,
+          detail: `${snap.npmAndRegistry.liveVersion} (@ ${snap.npmAndRegistry.liveGitHead}) live on npm & Official MCP Registry (drift run ${snap.npmAndRegistry.driftRunId} @ ${snap.npmAndRegistry.driftHeadSha}: no npm or registry finding; ${snap.npmAndRegistry.driftTrackerIssue} stays open for ${snap.remoteFullWorker.host}).`,
         },
         IN_REVIEW: {
           version: null,
@@ -542,8 +541,8 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT) {
         headSha: snap.npmAndRegistry.driftHeadSha,
         publishedVersion: snap.npmAndRegistry.liveVersion,
         publishedGitHead: snap.npmAndRegistry.liveGitHead,
-        commitsSinceNpm: snap.npmAndRegistry.driftCommitsSinceNpm,
-        filesSinceNpm: snap.npmAndRegistry.driftFilesSinceNpm,
+        findings: [...snap.npmAndRegistry.driftFindings],
+        rollbackVersion: snap.npmAndRegistry.rollbackVersion,
         candidatePackage: snap.npmAndRegistry.candidatePackage,
         decoupledFrom: [...snap.npmAndRegistry.decoupledFrom],
       },
@@ -879,7 +878,7 @@ export function renderReleaseTrainMarkdown(matrix) {
     lines.push("## Cross-Cutting Trackers", "");
     if (drift) {
       lines.push(
-        `- **Published Artifact Drift (#276 / #261)**: run \`${drift.runId}\` on \`${drift.headSha}\` observed \`${drift.commitsSinceNpm}\` commits / \`${drift.filesSinceNpm}\` files unreleased since npm \`${drift.publishedVersion}\` @ \`${drift.publishedGitHead}\`; candidate \`${drift.candidatePackage}\` (\`npm-only\` dispatch, \`npm dist-tag add @frihet/mcp-server@3.0.1 latest\` rollback) is decoupled from ${drift.decoupledFrom.join(", ")}.`,
+        `- **Published Artifact Drift (#276 / #261)**: run \`${drift.runId}\` on \`${drift.headSha}\` reported only \`${drift.findings.join(", ")}\` (hosted full server; npm serves \`${drift.publishedVersion}\` @ \`${drift.publishedGitHead}\` and the MCP Registry serves the same version); candidate \`${drift.candidatePackage}\` (\`npm-only\` dispatch, \`npm dist-tag add @frihet/mcp-server@${drift.rollbackVersion} latest\` rollback) is decoupled from ${drift.decoupledFrom.join(", ")}.`,
       );
     }
     lines.push(
@@ -997,7 +996,7 @@ export function validateMatrix(matrix) {
     !eco?.fri255LinearAgent?.issue ||
     !eco?.fri256Nango?.issue ||
     !eco?.fri265Hermes?.issue ||
-    eco?.pr311OauthSlidingRenewal?.mergeStateStatus !== "CONFLICTING" ||
+    eco?.pr311OauthSlidingRenewal?.mergeStateStatus !== "CLEAN" ||
     eco?.issue336RemoteFullOauth?.status !== "HELD_BY_DESIGN"
   ) {
     errors.push("INVALID_ECOSYSTEM_INTEGRATIONS");

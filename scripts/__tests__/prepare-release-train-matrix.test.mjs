@@ -95,33 +95,33 @@ describe("prepare-release-train-matrix", () => {
     const byId = Object.fromEntries(matrix.tracks.map((t) => [t.id, t]));
 
     assert.equal(byId.npm_and_mcp_registry.states.MAIN.version, "3.1.0");
-    assert.equal(byId.npm_and_mcp_registry.states.LIVE.version, "3.0.1");
-    assert.equal(byId.npm_and_mcp_registry.states.CANDIDATE.version, "3.1.0");
+    assert.equal(byId.npm_and_mcp_registry.states.LIVE.version, "3.1.0");
+    assert.equal(byId.npm_and_mcp_registry.states.CANDIDATE.version, "3.1.1");
     assert.equal(byId.npm_and_mcp_registry.driftTracker, "#276");
     assert.deepEqual(byId.npm_and_mcp_registry.driftObservation, {
-      runId: "49725388604",
-      headSha: "0f2f7d2",
-      publishedVersion: "3.0.1",
-      publishedGitHead: "68eb970",
-      commitsSinceNpm: 12,
-      filesSinceNpm: 34,
-      candidatePackage: "@frihet/mcp-server@3.1.0",
+      runId: "50489698545",
+      headSha: "c011821",
+      publishedVersion: "3.1.0",
+      publishedGitHead: "db45ac8",
+      findings: ["REMOTE_VERSION_DRIFT"],
+      rollbackVersion: "3.1.0",
+      candidatePackage: "@frihet/mcp-server@3.1.1",
       decoupledFrom: ["#336", "#311", "#333"],
     });
     assert.equal(byId.npm_and_mcp_registry.promotionPath.inputs.release_target, "npm-only");
-    assert.match(byId.npm_and_mcp_registry.rollback.steps[0], /npm dist-tag add @frihet\/mcp-server@3\.0\.1 latest/);
+    assert.match(byId.npm_and_mcp_registry.rollback.steps[0], /npm dist-tag add @frihet\/mcp-server@3\.1\.0 latest/);
 
     assert.equal(byId.remote_full_worker.states.MAIN.openApiPaths, 91); // #387: synced to the ERP spec at f89a5c973
     assert.equal(byId.remote_full_worker.states.LIVE.openApiPaths, 87);
     assert.equal(byId.remote_full_worker.states.LIVE.version, "2.0.2");
     assert.equal(byId.remote_full_worker.repoCheck.fullOauthHoldEnforced, true);
 
-    assert.equal(matrix.baselineSnapshotDate, "2026-12-16");
-    assert.equal(matrix.baselineVerifiedAtIso, "2026-12-16T16:15:00Z");
+    assert.equal(matrix.baselineSnapshotDate, "2026-12-19");
+    assert.equal(matrix.baselineVerifiedAtIso, "2026-12-19T13:00:00Z");
     assert.equal(matrix.oauthSlidingRenewalPr311.pr, "#311");
     assert.equal(matrix.oauthSlidingRenewalPr311.branch, "fix/oauth-sliding-renewal");
     assert.equal(matrix.oauthSlidingRenewalPr311.isDraft, true);
-    assert.equal(matrix.oauthSlidingRenewalPr311.mergeStateStatus, "CONFLICTING");
+    assert.equal(matrix.oauthSlidingRenewalPr311.mergeStateStatus, "CLEAN");
 
     assert.equal(matrix.ecosystemIntegrations.fri255LinearAgent.issue, "FRI-255");
     assert.match(matrix.ecosystemIntegrations.fri255LinearAgent.detail, /private Custom MCP read verified/i);
@@ -130,8 +130,9 @@ describe("prepare-release-train-matrix", () => {
     assert.equal(matrix.ecosystemIntegrations.fri265Hermes.issue, "FRI-265");
     assert.equal(matrix.ecosystemIntegrations.fri265Hermes.upstreamPr, "#134790");
     assert.equal(matrix.ecosystemIntegrations.fri265Hermes.upstreamPath, "optional-mcps/");
-    assert.equal(matrix.ecosystemIntegrations.pr311OauthSlidingRenewal.mergeStateStatus, "CONFLICTING");
+    assert.equal(matrix.ecosystemIntegrations.pr311OauthSlidingRenewal.mergeStateStatus, "CLEAN");
     assert.equal(matrix.ecosystemIntegrations.pr311OauthSlidingRenewal.isDraft, true);
+    assert.equal(matrix.ecosystemIntegrations.pr311OauthSlidingRenewal.status, "DRAFT_HELD");
     assert.equal(matrix.ecosystemIntegrations.issue336RemoteFullOauth.issue, "#336");
     assert.equal(matrix.ecosystemIntegrations.issue336RemoteFullOauth.status, "HELD_BY_DESIGN");
 
@@ -313,6 +314,16 @@ describe("prepare-release-train-matrix", () => {
         }),
       /drift telemetry/,
     );
+    for (const driftFindings of [undefined, "REMOTE_VERSION_DRIFT", [""]]) {
+      assert.throws(
+        () =>
+          assertBaselineSnapshotConsistency(REPO_ROOT, {
+            ...VERIFIED_BASELINE_SNAPSHOT,
+            npmAndRegistry: { ...VERIFIED_BASELINE_SNAPSHOT.npmAndRegistry, driftFindings },
+          }),
+        /drift telemetry/,
+      );
+    }
     assert.throws(
       () =>
         assertBaselineSnapshotConsistency(REPO_ROOT, {
@@ -329,17 +340,20 @@ describe("prepare-release-train-matrix", () => {
     );
   });
 
-  test("rendered markdown includes reconciled drift run 49725388604 and ecosystem boundaries", () => {
+  test("rendered markdown includes reconciled drift run 50489698545 and ecosystem boundaries", () => {
     const md = renderReleaseTrainMarkdown(buildReleaseTrainMatrix(REPO_ROOT));
-    assert.match(md, /49725388604/);
-    assert.match(md, /0f2f7d2/);
-    assert.match(md, /@frihet\/mcp-server@3\.1\.0/);
+    assert.match(md, /50489698545/);
+    assert.match(md, /c011821/);
+    assert.match(md, /candidate `@frihet\/mcp-server@3\.1\.1`/);
+    assert.match(md, /`npm dist-tag add @frihet\/mcp-server@3\.1\.0 latest` rollback/);
+    assert.doesNotMatch(md, /49725388604|0f2f7d2|68eb970|531526d/);
     assert.match(md, /FRI-255/);
     assert.match(md, /FRI-256/);
     assert.match(md, /frihet-nango/);
     assert.match(md, /FRI-265/);
     assert.match(md, /#134790/);
-    assert.match(md, /CONFLICTING/);
+    assert.match(md, /`fix\/oauth-sliding-renewal` \(Draft PR, `CLEAN`/);
+    assert.doesNotMatch(md, /CONFLICTING/);
     assert.match(md, /HELD_BY_DESIGN/);
   });
 
