@@ -249,7 +249,7 @@ function wholeBody(schema, root) {
   const targets = {};
   const visit = (value, names = false) => {
     if (!value || typeof value !== "object") return;
-    if (!names && typeof value.$ref === "string" && !Object.hasOwn(targets, value.$ref)) visit(targets[value.$ref] = resolveRef(value.$ref, root));
+    if (typeof value.$ref === "string" && !Object.hasOwn(targets, value.$ref)) visit(targets[value.$ref] = resolveRef(value.$ref, root));
     for (const [key, child] of Object.entries(value)) if (names || !DATA.includes(key)) visit(child, !names && NAMED.includes(key));
   };
   visit(schema);
@@ -650,7 +650,7 @@ function detectSchemaDrift(opId, shape, pinned) {
     }
     // A lost limit lets more through, with two exceptions: a body that was not an object, and loses its type, may no longer
     // accept what it did, and a body pinned as a whole may change in any way.
-    for (const lost of reviewed.filter((c) => c.startsWith(WHOLE) || /^[^:]*(?<!\.properties)\.type: /.test(c))) fail(`no longer has ${lost.slice(0, 200)}`);
+    for (const lost of reviewed.filter((c) => c.startsWith(WHOLE) || /^[^:]*(?<!\.properties)\.type: /.test(c))) fail(`no longer has ${lost.slice(0, 200)}. It can be harmless: review it, then run --update`);
   }
   for (const had of pinned.sufficientBodies ?? []) {
     if (!shape.sufficientBodies.some((asked) => within(asked, had))) {

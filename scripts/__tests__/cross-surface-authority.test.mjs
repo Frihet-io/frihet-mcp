@@ -885,7 +885,7 @@ test("--update refuses to pin what it cannot read (exit 2)", () => {
 /* A body that uses a keyword the gate cannot compare alone is pinned as a whole. None in the committed spec does today. */
 const text = { type: "string" };
 const nowhere = { $ref: "nowhere" };
-const DATA_REFS = { type: "object", additionalProperties: text, properties: { a: { default: nowhere, example: nowhere, examples: [nowhere], const: nowhere, enum: [nowhere] } } };
+const DATA_REFS = { type: "object", additionalProperties: text, properties: { a: { default: nowhere, example: nowhere, examples: [nowhere], const: nowhere, enum: [nowhere] }, properties: { example: nowhere } } };
 const CONTEXT = [
   ["a field moves out of reach of an additionalProperties schema", 1,
     { type: "object", additionalProperties: text, properties: { qty: { type: "number" } } },
@@ -915,6 +915,9 @@ const CONTEXT = [
     const schema = { type: "object", additionalProperties: text, [map]: { example: { $ref: "#/components/schemas/Branch" } } };
     return [`in ${map}, example is a name and its $ref is followed`, 1, schema, schema, text, { type: "number" }];
   }),
+  ["a $ref in the place of a map of names is followed", 1,
+    { type: "object", additionalProperties: { properties: { $ref: "#/components/schemas/Branch" } } },
+    { type: "object", additionalProperties: { properties: { $ref: "#/components/schemas/Branch" } } }, { a: text }, { a: { type: "number" } }],
   ["a body of any type becomes an object", 1, { properties: { a: text } }, { type: "object", properties: { a: text } }],
   ["a body that may be a list becomes an object", 1, { type: ["object", "array"], properties: { a: text } }, { type: "object", properties: { a: text } }],
   ["a body of any type gets its type from a part", 1, { properties: { a: text } }, { properties: { a: text }, allOf: [{ type: "object" }] }],
