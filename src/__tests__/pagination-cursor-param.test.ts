@@ -164,8 +164,8 @@ for (const claude of [false, true]) {
       assert.deepEqual(refused.sort(), OFFSET_ONLY_LISTS);
     });
 
-    // The schema calls it a "document ID", but the API reads only the cursor it returned. With anything else it
-    // drops `offset` too and returns the first page, except in list_products with `isActive: true`.
+    // The schema calls it a "document ID", but the API reads only the cursor it returned. In the lists that read
+    // it, anything else drops `offset` too and returns the first page, except in list_products with `isActive: true`.
     test("every one refuses a document ID, and a blank `after` leaves `offset` in force", async () => {
       for (const tool of (await client.listTools()).tools) {
         if (!tool.inputSchema.properties?.after) continue;
