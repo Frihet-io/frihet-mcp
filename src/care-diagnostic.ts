@@ -85,7 +85,6 @@ export type CareCauseCode =
   | "activation_not_observable"
   // imported_invoice_history
   | "import_source_identity_missing"
-  | "import_source_system_unknown"
   | "import_status_invalid"
   | "import_balance_inconsistent"
   | "no_import_finding"
@@ -154,10 +153,6 @@ const CAUSE_COPY: Readonly<Record<CareCauseCode, CareCopy>> = {
   import_source_identity_missing: {
     es: "Esta factura importada no conserva de qué sistema viene.",
     en: "This imported invoice doesn't keep a record of the system it came from.",
-  },
-  import_source_system_unknown: {
-    es: "Esta factura importada indica un sistema de origen que no reconocemos.",
-    en: "This imported invoice names a source system we don't recognise.",
   },
   import_status_invalid: {
     es: "El estado de esta factura importada no es uno de los estados de Frihet.",
@@ -449,8 +444,6 @@ async function diagnoseCorrectionBlocked(client: CareReadClient, read: Read, inv
 
 // ---------------------------------------------------------------- case 2: imported history
 
-/** Frihet-ERP `apps/erp/shared/historicalImportBatchContract.ts:34` HistoricalImportSourceSystem. */
-const IMPORT_SOURCE_SYSTEMS: ReadonlySet<string> = new Set(["csv", "holded", "google_sheets"]);
 /** Frihet-ERP `apps/erp/lib/accounting/receivableOpenAmount.ts:133` INVOICE_STATUSES. */
 const INVOICE_STATUSES: ReadonlySet<string> = new Set(["draft", "sent", "partial", "paid", "overdue", "cancelled"]);
 /** receivableOpenAmount.ts:144 POS_SETTLED_METHODS. */
@@ -602,10 +595,7 @@ async function diagnoseImportedHistory(client: CareReadClient, read: Read, invoi
   const imported = invoice.source === "historical_import" || importedAtSet;
   if (!imported) return answer("unknown", "no_import_finding", "unknown", "general_help", "frihet_support");
 
-  // Only a source system that is present and outside the ERP type; an absent one is not a finding.
-  if (invoice.source === "historical_import" && filled(invoice.sourceSystem) && !IMPORT_SOURCE_SYSTEMS.has(invoice.sourceSystem as string)) {
-    return answer("verified", "import_source_system_unknown", "unknown", "keep_record_do_not_reimport", "frihet_support");
-  }
+  // `sourceSystem` is not read: neither an absent nor an unusual one is a finding.
   if (typeof invoice.status !== "string" || !INVOICE_STATUSES.has(invoice.status)) {
     return answer("verified", "import_status_invalid", "unknown", "keep_record_do_not_reimport", "frihet_support");
   }

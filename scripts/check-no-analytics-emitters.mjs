@@ -351,7 +351,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/generate-openai-submission.mjs": "ccea077c4b2b9fb975daf34a5936658dd99c989c14028fcfb8e03b5bdc3b02ec", // candidate submission copy only; no new emitter
   "scripts/generate-public-capability-contract.mjs": "7c6f08e3a28c9bc2cd50a9e791571eaf4987b2c618f4c614ae55c9ed811cf1f2",
   "scripts/no-legacy-region.sh": "560cc8a7b9c35d39418f5331833eaa28840d4528e7bfc863918b8d5ff2574ef7",
-  "scripts/no-public-leak.sh": "35e9056bfdf7a6c563cfc3b1286e906f03700df76deaaa8bdaa7ca0878bd5cf3",
+  "scripts/no-public-leak.sh": "1b39ac4ade74a619822769fd6f76f9cc98a5663685d2a8b87bfd26ed5c233d96", // restricted-brand scan widened to src, dist, docs and the registry/skill files; local grep only, no network, no emitter
   "scripts/postinstall.js": "02947d11d324048f69bc92d253d7c41f947aa338d1d6315b1579492689d462e3",
   "scripts/published-artifact-drift.mjs": "11271e8378b4797ec6acc3ab55beb453fc1f481bc58eefbddb8e9d52e10fb890", // adds a read-only GET of https://mcp.frihet.io/health (first-party origin) and --json-out; no telemetry
   "scripts/published-drift-issue.mjs": "8222431a25091ec20ee693adcf627bbef569efca878d4523ee8ecd97b5afaf07", // CI-only reporter: GitHub REST issues API with the workflow token; not shipped, no telemetry

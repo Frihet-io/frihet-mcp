@@ -5,7 +5,8 @@
 #
 # Scope: marketing/strategy prose surfaces plus public functional payroll
 # contracts. Unsupported provider labels must not survive in client, schema,
-# demo, or tool source after the ERP contract removes them.
+# demo, or tool source after the ERP contract removes them. One restricted brand
+# must not appear in the paths that checks 1, 1b and 1c scan.
 #
 # Exit 0 = clean. Exit 1 = leak found.
 # =============================================================================
@@ -15,8 +16,11 @@ cd "$(git rev-parse --show-toplevel)"
 fail=0
 note() { echo "  ✗ $1"; fail=1; }
 
+# Third-party brand that no public surface may name (legal restriction).
+restricted_brand="holded"
+
 # 1. Worker descriptions must NEVER name a competitor (served live on mcp.frihet.io).
-if grep -rinE "holded" --exclude-dir=node_modules --exclude-dir=.wrangler workers/ 2>/dev/null; then
+if grep -rinE "$restricted_brand" --exclude-dir=node_modules --exclude-dir=.wrangler workers/ 2>/dev/null; then
   note "Competitor 'Holded' found in workers/ (public Worker description) — remove."
 fi
 
@@ -30,8 +34,21 @@ functional_payroll_contracts=(
   src/tools/payroll.ts
   src/tools/shared.ts
 )
-if grep -inE "holded" "${functional_payroll_contracts[@]}" 2>/dev/null; then
+if grep -inE "$restricted_brand" "${functional_payroll_contracts[@]}" 2>/dev/null; then
   note "Unsupported payroll provider label found in a public functional contract."
+fi
+
+# 1c. Nor may shipped code, public docs, or marketplace/skill/registry files name it.
+# Only the root test directories are exempt: their guard lists must spell it, and
+# neither ships in the package. The output is tested instead of the exit status
+# because grep also fails when an optional path such as dist/ is absent.
+restricted_brand_hits="$(
+  grep -rinE "$restricted_brand" src dist docs README.md marketplace skills skill server.json glama.json 2>/dev/null \
+    | grep -vE "^(src|dist)/__tests__/"
+)"
+if [ -n "$restricted_brand_hits" ]; then
+  printf '%s\n' "$restricted_brand_hits"
+  note "Restricted brand found on a public surface (shipped code, docs, marketplace, skills or registry files) — remove."
 fi
 
 # 2. No comparative "alternatives to <competitor list>" framing on any prose surface.
