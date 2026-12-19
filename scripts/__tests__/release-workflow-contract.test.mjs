@@ -2,7 +2,7 @@
 /**
  * Release workflow contract tests (Phase B repair).
  *
- * The hostile test matrix in `docs/release-hostile-tests.md` describes 17
+ * The hostile test matrix in `docs/release-hostile-tests.md` describes 19
  * failure modes. These tests execute the actual workflow YAML and assert the
  * control logic — not the prose. Every test is a real assertion against
  * `.github/workflows/release-mcp-npm.yml`, against the production
@@ -1174,6 +1174,234 @@ test("Release workflow — hostile case 9: rerun after partial success (idempote
     /EXISTING_TARGET.*SOURCE_COMMIT/,
     "an existing release must target the exact source commit or fail closed",
   );
+});
+
+// ── Release version guard: `version` is compared with what npm has published ──
+
+const VERSION_GUARD = "scripts/release-version-guard.mjs";
+const VERSION_GUARD_STEP = "Version above npm latest, or already published";
+
+// Imported inside each test: a missing guard fails these tests, not the whole file.
+const loadVersionGuard = () => import("../release-version-guard.mjs");
+
+const NPM_404 = { status: 1, stdout: "", stderr: "npm error code E404\nnpm error 404 No match found for version\n" };
+const NPM_DOWN = { status: 1, stdout: "", stderr: "npm error code ENOTFOUND\nnpm error network getaddrinfo ENOTFOUND registry.npmjs.org\n" };
+const npmPrints = (stdout) => ({ status: 0, stdout, stderr: "" });
+
+test("Release version guard — comparison follows semver precedence, pre-releases included", async () => {
+  const { compareSemver } = await loadVersionGuard();
+  // semver.org §11 example chain plus the release cases, each list in ascending order.
+  const ascending = [
+    ["1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0"],
+    ["1.9.0", "1.10.0", "2.0.0", "2.1.0", "2.1.1"],
+    ["3.0.9", "3.1.0", "3.1.1-rc.1", "3.1.1", "3.2.0-rc.1", "3.2.0"],
+    ["1.0.0-1", "1.0.0-2", "1.0.0-10", "1.0.0--1", "1.0.0-A", "1.0.0-a"],
+    ["1.0.0-9007199254740992", "1.0.0-9007199254740993"],
+    ["9007199254740992.0.0", "9007199254740993.0.0"],
+  ];
+  for (const list of ascending) {
+    for (const [i, a] of list.entries()) {
+      for (const [j, b] of list.entries()) {
+        assert.equal(compareSemver(a, b), Math.sign(i - j), `${a} vs ${b}`);
+      }
+    }
+  }
+  assert.equal(compareSemver("3.1.0+build.2", "3.1.0"), 0, "build metadata has no precedence");
+  for (const bad of ["", " ", "v3.1.0", "3.1", "3.1.0.0", "03.1.0", "3.1.0-", "3.1.0-01", "3.1.0-a..b", " 3.1.0", "3.1.0\n", undefined, null]) {
+    assert.throws(() => compareSemver(bad, "3.1.0"), /not valid semver/, `left ${JSON.stringify(bad)}`);
+    assert.throws(() => compareSemver("3.1.0", bad), /not valid semver/, `right ${JSON.stringify(bad)}`);
+  }
+});
+
+test("Release version guard — decision passes only for a published version or one above latest", async () => {
+  const { checkReleaseVersion } = await loadVersionGuard();
+  const decide = (version, exact, latest) => {
+    const calls = [];
+    const result = checkReleaseVersion(version, (args) => {
+      calls.push(args.join(" "));
+      if (args[1] === `@frihet/mcp-server@${version}` && args[2] === "version") return exact;
+      if (args[1] === "@frihet/mcp-server" && args[2] === "dist-tags.latest") return latest;
+      throw new Error(`unexpected npm call: ${args.join(" ")}`);
+    });
+    return { ...result, calls };
+  };
+  const latest310 = npmPrints("3.1.0\n");
+
+  // Already published: an idempotent rerun, also for a version below latest.
+  for (const version of ["3.1.0", "3.0.1"]) {
+    const rerun = decide(version, npmPrints(`${version}\n`), latest310);
+    assert.equal(rerun.ok, true);
+    assert.match(rerun.message, /already published/);
+  }
+  // Not published and above latest. An empty answer with exit 0 also counts as not published.
+  for (const unknown of [NPM_404, npmPrints("")]) {
+    for (const version of ["3.1.1", "3.2.0-rc.1", "3.10.0"]) {
+      const result = decide(version, unknown, latest310);
+      assert.equal(result.ok, true, `${version}: ${result.message}`);
+      assert.deepEqual(result.calls, [
+        `view @frihet/mcp-server@${version} version`,
+        "view @frihet/mcp-server dist-tags.latest",
+      ]);
+    }
+    for (const version of ["3.0.2", "3.1.0", "3.1.0-rc.1", "2.99.99"]) {
+      const result = decide(version, unknown, latest310);
+      assert.equal(result.ok, false, `${version} must be refused`);
+      assert.equal(
+        result.message,
+        `version ${version} is not above npm latest 3.1.0. Without this check npm 11 would refuse it only `
+          + "after the release is approved, and could miss it if latest is deprecated or a pre-release. Bump package.json above 3.1.0 and dispatch again.",
+      );
+    }
+  }
+  // A pre-release `latest` is compared like any other version.
+  assert.equal(decide("3.2.0", NPM_404, npmPrints("3.2.0-rc.1\n")).ok, true);
+  assert.equal(decide("3.1.1", NPM_404, npmPrints("3.2.0-rc.1\n")).ok, false);
+
+  // npm down, killed or not installed, on either read.
+  const failures = [
+    NPM_DOWN,
+    { status: null, stdout: "", stderr: "", error: new Error("spawnSync npm ETIMEDOUT") },
+    { status: null, stdout: "9.9.9\n", stderr: "", signal: "SIGTERM" },
+    // Timed out, but npm handled the signal and chose its own exit code.
+    { status: 0, stdout: "9.9.9\n", stderr: "", error: new Error("spawnSync npm ETIMEDOUT") },
+    { ...NPM_404, error: new Error("spawnSync npm ETIMEDOUT") },
+    { status: 1, stdout: "9.9.9\n", stderr: "npm error code E500\n" },
+  ];
+  for (const failure of failures) {
+    const exact = decide("9.9.9", failure, latest310);
+    assert.equal(exact.ok, false, "an unreadable version must not count as unpublished");
+    assert.match(exact.message, /cannot tell whether .* is published/);
+    const latest = decide("99.0.0", NPM_404, failure);
+    assert.equal(latest.ok, false);
+    assert.match(latest.message, /cannot read npm latest/);
+  }
+  // Only npm's own `code E404` line, in the old and the new format, means "not published".
+  for (const prefix of ["npm error", "npm ERR!"]) {
+    const stderr = `${prefix} code E404\n${prefix} 404 No match found for version 3.1.1\n`;
+    assert.equal(decide("3.1.1", { status: 1, stdout: "", stderr }, latest310).ok, true, prefix);
+  }
+  // Any other text with a 404 in it is an outage.
+  for (const stderr of [
+    "npm error code E500\nnpm error 500 Internal Server Error - GET https://registry.npmjs.org/404\n",
+    "npm error code E502\nnpm error 502 Bad Gateway: upstream answered 404 Not Found\n",
+    "npm error 404 Not Found\n",
+    "npm error code E4040\n",
+    "npm error code E500\nnpm error proxy log: npm error code E404\n",
+    "npm warn code E404\n",
+    "code E404\n",
+    "E404\n",
+  ]) {
+    const result = decide("3.1.1", { status: 1, stdout: "", stderr }, latest310);
+    assert.equal(result.ok, false, `${JSON.stringify(stderr)} must not count as unpublished`);
+    assert.match(result.message, /cannot tell whether .* is published/);
+  }
+  assert.equal(decide("3.1.1", { status: 1, stdout: "npm error code E404\n", stderr: "" }, latest310).ok, false);
+  // npm output is cut to one line: a second line could be read as another workflow command.
+  const hostile = "npm error code E500\r\n::notice::forged\n\n  ::stop-commands::x\n";
+  for (const failure of [
+    { status: 1, stdout: "", stderr: hostile },
+    { status: 1, stdout: hostile, stderr: "" },
+    { status: null, stdout: "", stderr: "", error: new Error(hostile) },
+  ]) {
+    for (const { message } of [decide("3.1.1", failure, latest310), decide("3.1.1", NPM_404, failure)]) {
+      assert.ok(message.endsWith(": npm error code E500 ::notice::forged ::stop-commands::x"), JSON.stringify(message));
+    }
+  }
+  // A package npm does not know has no `latest` to compare with.
+  assert.equal(decide("99.0.0", NPM_404, NPM_404).ok, false);
+  for (const unreadable of ["", "\n", "undefined\n", "v3.1.0\n", "3.1\n", "3.0.0\n3.1.0\n", "{}\n"]) {
+    const result = decide("99.0.0", NPM_404, npmPrints(unreadable));
+    assert.equal(result.ok, false, `latest ${JSON.stringify(unreadable)} must fail closed`);
+    assert.match(result.message, /cannot read npm latest/);
+  }
+  // npm answering with another version is not proof that this one is published.
+  assert.equal(decide("3.1.1", npmPrints("3.1.0\n"), latest310).ok, false);
+
+  // Versions that npm would read as a range, a tag or another version: refused before any npm call.
+  for (const version of [undefined, "", "v3.2.0", " 3.2.0", "3.2.0 ", "3.2.0\n", "3.2.0+x", "latest", "^3.0.0", "3.2", "03.2.0", "--json"]) {
+    const result = decide(version, npmPrints(`${version}\n`), latest310);
+    assert.equal(result.ok, false, `${JSON.stringify(version)} must be refused`);
+    assert.deepEqual(result.calls, []);
+  }
+});
+
+test("Release version guard — npm runs with a time limit and a fixed output format", async () => {
+  const { runNpm } = await loadVersionGuard();
+  const calls = [];
+  const answer = npmPrints("3.1.0\n");
+  assert.equal(runNpm(["view", "x", "version"], (...call) => { calls.push(call); return answer; }), answer);
+  // Command-line flags win over npm_config_* variables and .npmrc. Each of these settings
+  // changes what the guard reads: quotes, usage text, a hidden or restyled `code E404`
+  // line, or a `dist-tags.latest` looked up through another tag.
+  assert.deepEqual(calls, [[
+    "npm",
+    ["view", "x", "version", "--json=false", "--usage=false", "--loglevel=error", "--heading=npm", "--color=false", "--tag=latest"],
+    { encoding: "utf8", timeout: 120_000 },
+  ]]);
+});
+
+test("Release version guard — preflight runs it on the resolved version and the input says so", () => {
+  const wf = loadWorkflow();
+  const description = wf.match(/^      version:\n        description: >-\n((?:          .*\n)+)/m)?.[1]
+    .replace(/\s+/g, " ").trim();
+  assert.equal(
+    description,
+    "Exact version to publish. MUST equal package.json#version and MUST be above npm `latest` "
+      + "(semver precedence) unless that exact version is already published (idempotent rerun).",
+  );
+
+  const preflight = findStage(parseWorkflowStages(wf), "preflight");
+  assert.doesNotMatch(preflight.body, /^    (?:if|continue-on-error):/m, "preflight is never optional");
+  const steps = preflight.body.split(/^      - /m).slice(1);
+  const index = (name) => steps.findIndex((step) => step.startsWith(`name: ${name}\n`));
+  const resolved = index("Resolve release version + identity");
+  const guard = index(VERSION_GUARD_STEP);
+  assert.ok(resolved >= 0, "the version is resolved in preflight");
+  assert.ok(guard > resolved, "the guard must run in preflight, after the version is resolved");
+  // Whole step pinned: no `if`, `continue-on-error`, `shell` or `|| true` can be added unseen.
+  const executable = steps[guard].split("\n").filter((line) => line.trim() && !/^\s*#/.test(line)).join("\n");
+  assert.equal(executable, [
+    `name: ${VERSION_GUARD_STEP}`,
+    "        env:",
+    "          VERSION: ${{ steps.id.outputs.version }}",
+    `        run: node ${VERSION_GUARD} "$VERSION"`,
+  ].join("\n"));
+
+  // Run the step's own command with a stub `npm` first on PATH: real CLI, real exit code, no network.
+  // Like npm, the stub quotes its answer under npm_config_json=true unless --json=false is passed.
+  const root = mkdtempSync(join(tmpdir(), "release-version-guard-"));
+  try {
+    writeFileSync(join(root, "npm"), [
+      "#!/bin/sh",
+      'q=; [ "$npm_config_json" != true ] || q=\\"',
+      'case " $* " in *" --json=false "*) q= ;; esac',
+      'case "$1 $2 $3" in',
+      '  "view @frihet/mcp-server@3.0.1 version") echo "${q}3.0.1${q}" ;;',
+      '  "view @frihet/mcp-server dist-tags.latest") [ -z "$STUB_DOWN" ] || { printf "npm error code ENOTFOUND\\n::notice::forged\\n" >&2; exit 1; }; echo "${q}3.1.0${q}" ;;',
+      '  *) echo "npm error code E404" >&2; exit 1 ;;',
+      "esac",
+      "",
+    ].join("\n"));
+    chmodSync(join(root, "npm"), 0o755);
+    const command = executable.match(/^        run: (.+)$/m)[1];
+    const runStep = (version, env = {}) => spawnSync("bash", ["-e", "-c", command], {
+      env: { PATH: `${root}:${dirname(process.execPath)}:/usr/bin:/bin`, HOME: root, VERSION: version, ...env },
+      encoding: "utf8",
+    });
+    for (const [version, env] of [["3.1.1"], ["3.0.1"], ["3.1.1", { npm_config_json: "true" }], ["3.0.1", { npm_config_json: "true" }]]) {
+      const result = runStep(version, env);
+      assert.equal(result.status, 0, `${version}: ${result.stdout}${result.stderr}`);
+      assert.match(result.stdout, /^OK — /m, "a pass must come from main(), not from a script that did nothing");
+      assert.doesNotMatch(result.stdout, /::error::/);
+    }
+    for (const [version, env] of [["3.0.2", {}], ["", {}], ["3.1.1", { STUB_DOWN: "1" }]]) {
+      const result = runStep(version, env);
+      assert.equal(result.status, 1, `${JSON.stringify(version)} must stop the release`);
+      assert.match(result.stdout, /^::error::[^\r\n]+\n$/, "exactly one annotation line");
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("Release workflow — publish anchor runs before any publish-time build", () => {

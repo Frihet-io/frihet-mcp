@@ -36,7 +36,8 @@ on:
       version:
         description: >-
           Exact version to publish. MUST equal package.json#version and
-          MUST be a strict semver bump over the latest published tag.
+          MUST be above npm `latest` (semver precedence) unless that exact
+          version is already published (idempotent rerun).
         required: true
         type: string
       release_target:
@@ -140,6 +141,14 @@ jobs:
           fi
           echo "version=$INPUT_VERSION" >> "$GITHUB_OUTPUT"
           echo "OK — version $INPUT_VERSION matches package.json"
+
+      - name: Version above npm latest, or already published
+        # `npm publish` moves `latest` to what it publishes, so a lower version
+        # could take `latest` back. Fails closed when npm gives no clear answer.
+        # Runs in a dry run too: it only reads the registry.
+        env:
+          VERSION: ${{ steps.id.outputs.version }}
+        run: node scripts/release-version-guard.mjs "$VERSION"
 
       - name: Assert publish anchor (origin/main HEAD + clean tree)
         id: anchor
