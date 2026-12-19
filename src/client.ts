@@ -198,8 +198,8 @@ function pathSegment(value: string): string {
 
 /**
  * The cursor to send. A blank one is none. One that is not base64url JSON, such
- * as a document ID, is refused: the API would ignore it, and `offset` with it,
- * and return the first page as if it were the next one.
+ * as a document ID, is refused: the API would ignore it, in most lists `offset`
+ * with it, and return the first page as if it were the next one.
  */
 function apiCursor(after: string | undefined): string | undefined {
   const cursor = after?.trim();
