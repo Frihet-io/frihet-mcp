@@ -596,7 +596,7 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
       for (const p of ["general", "claude_remote"]) {
         const r = on(p);
         assert.ok(r, `${p}: fixture lacks "${query}"`);
-        if (!runs[p]!.__removing.includes(tool)) continue;
+        if (p !== "general" && !runs[p]!.__removing.includes(tool)) continue; // Claude has no delete_client
         const place = r.wide.findIndex(([t]) => t === tool);
         assert.ok(place >= 5 && place < 25, `${p} "${query}": ${tool} at #${place + 1}`);
       }
