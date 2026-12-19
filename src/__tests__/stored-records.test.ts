@@ -80,6 +80,7 @@ const resubmitted = (status: string): Row => status === "skipped"
 const TBAI = { accepted: true, csv: "CSV-9", tbaiIdentifier: "TBAI-9", qrUrl: "https://example.test/qr" };
 const taxAnswer = (method: string, path: string): Row | undefined => {
   const [, word, action] = /^\/fiscal\/verifactu\/([^/]+)\/(status|resubmit)$/.exec(path) ?? [];
+  if (word === "test" || word === "real") return { ...verifactu("accepted"), sandbox: word === "test" }; // the environment was recorded
   if (word) return action === "status" ? verifactu(word) : resubmitted(word);
   const [, id, step] = /^\/invoices\/([^/]+)\/ticketbai\/(submit|status)$/.exec(path) ?? [];
   if (id && step === "submit" && method === "POST") return { ...TBAI, ...(id === "again" ? { idempotent: true } : {}) };
@@ -95,6 +96,7 @@ before(async () => {
     requests.push(url);
     res.setHeader("Content-Type", "application/json");
     if (url.pathname.endsWith("/ticketbai/submit")) req.on("data", (body: Buffer) => bodies.push(String(body)));
+    if (url.pathname === "/invoices/none/ticketbai/status") return void res.writeHead(404).end(JSON.stringify({ error: "No TicketBAI submission found for this invoice." }));
     const tax = taxAnswer(req.method ?? "", url.pathname);
     if (tax) return void req.on("end", () => res.end(JSON.stringify({ data: tax, meta: {} }))).resume();
     const [, path, id] = /^(\/(?:pos\/sales|stay\/reservations|stay\/properties|banking\/accounts|banking\/transactions|anomalies))(?:\/([^/]+))?/.exec(url.pathname) ?? [];
@@ -231,6 +233,10 @@ for (const claude of [false, true]) {
         const { page } = await call("verifactu_status", { invoiceId: stored });
         assert.deepEqual([page.status, page.storedStatus, page.accepted, page.environment], [status, status === stored ? undefined : stored, stored === "accepted", "unknown"], stored);
       }
+      for (const invoiceId of ["test", "real"]) {
+        const { page } = await call("verifactu_status", { invoiceId });
+        assert.deepEqual([page.status, page.sandbox, "environment" in page], ["accepted", invoiceId === "test", false], invoiceId);
+      }
       for (const answer of ["accepted", "rejected", "error", "skipped"]) {
         const { page, text } = await call("verifactu_resubmit", { invoiceId: answer, confirm: true });
         assert.deepEqual([page.status, page.skipped], [said[answer], answer === "skipped" ? true : undefined], answer);
@@ -256,8 +262,14 @@ for (const claude of [false, true]) {
       assert.match((await call("ticketbai_submit", { invoiceId: "again", confirm: true })).text, /Nothing was sent again.*the one of that earlier submission/);
       const { page, text } = await call("ticketbai_status", { invoiceId: "rejected" });
       assert.deepEqual([page.accepted, page.estado, page.tbaiIdentifier], [false, "rejected", "TBAI-9"]);
-      assert.match(text, /Status: rejected.*Accepted: no.*TBAI-9.*Errors: B4_2000003/);
+      assert.match(text, /Status: rejected.*Accepted: no.*TBAI-9.*CSV-9.*example\.test\/qr.*Submitted at: 2.*Errors: B4_2000003/);
       assert.doesNotMatch(text, /undefined/);
+      const none = await client.callTool({ name: "ticketbai_status", arguments: { invoiceId: "none" } });
+      assert.equal(none.isError, true);
+      assert.match(JSON.stringify(none.content), /does not prove that nothing was sent/);
+      const { text: description } = await call("describe_tool", { name: "ticketbai_status" });
+      for (const word of ["estado", "accepted", "TBAI identifier", "CSV", "QR URL", "submittedAt", "errors"]) assert.ok(description.includes(word), word);
+      assert.doesNotMatch(description, /rejectionReason|territory/);
     });
   });
 }

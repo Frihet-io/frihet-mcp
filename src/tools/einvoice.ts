@@ -40,6 +40,9 @@ import {
   UPDATE_ANNOTATIONS,
 } from "./shared.js";
 
+const demoLine = (result: object): string =>
+  (result as { _demo?: unknown })._demo === true ? "Simulated answer of the demo mode: no submission was made.\n" : "";
+
 /* ------------------------------------------------------------------ */
 /*  Honest "backend endpoint not yet available" result                  */
 /* ------------------------------------------------------------------ */
@@ -60,9 +63,6 @@ import {
  *
  * The agent gets the truth ("not available yet"), never fabricated business data.
  */
-const demoLine = (result: object): string =>
-  (result as { _demo?: unknown })._demo === true ? "Simulated answer of the demo mode: no submission was made.\n" : "";
-
 function unavailableResult(opts: {
   tool: string;
   plannedEndpoint: string;
@@ -899,10 +899,12 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         "Read the stored TicketBAI submission of an invoice. " +
         "Returns estado (the stored state), accepted, the TBAI identifier, the CSV, the QR URL, submittedAt and errors. " +
         "It does not ask the hacienda again: ticketbai_submit already waits for its answer. " +
+        "Only accepted submissions are stored, so a missing one does not prove that nothing was sent. " +
         "\n\n" +
         "/ Lee el envío TicketBAI guardado de una factura. " +
         "Devuelve estado, accepted, el identificador TBAI, el CSV, la URL del QR, submittedAt y errors. " +
-        "No vuelve a consultar a la hacienda: ticketbai_submit ya espera su respuesta.",
+        "No vuelve a consultar a la hacienda: ticketbai_submit ya espera su respuesta. " +
+        "Solo se guardan los envíos aceptados: que no haya ninguno no prueba que no se envió nada.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         invoiceId: z.string().describe("Frihet invoice ID (same as used in ticketbai_submit) / ID de la factura"),
@@ -911,7 +913,6 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     },
     async ({ invoiceId }) =>
       withToolLogging("ticketbai_status", async () => {
-        const plannedEndpoint = `/v1/invoices/${invoiceId}/ticketbai/status`;
         try {
           const result = await _client.ticketbaiStatus({ invoiceId });
           return {
@@ -933,13 +934,17 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            // HONEST unavailable — do NOT fabricate an "accepted" hacienda
-            // acknowledgement for a TicketBAI that was never submitted.
-            return unavailableResult({
-              tool: "ticketbai_status",
-              plannedEndpoint,
-              what: "TicketBAI submission status",
-            });
+            // The API answers 404 when the invoice has no stored submission. No data: the output schema has no place for this.
+            return {
+              content: [{
+                type: "text" as const,
+                text: "Error: no accepted TicketBAI submission is stored for this invoice. A rejected or interrupted one is not stored, " +
+                  "so this does not prove that nothing was sent. / " +
+                  "No hay ningún envío TicketBAI aceptado guardado para esta factura. Uno rechazado o interrumpido no se guarda, " +
+                  "así que esto no prueba que no se envió nada.",
+              }],
+              isError: true as const,
+            };
           }
           throw err;
         }

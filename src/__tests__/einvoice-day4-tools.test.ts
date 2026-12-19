@@ -788,16 +788,14 @@ describe("ticketbai_submit — live client", () => {
 
 // ── ticketbai_status tests ────────────────────────────────────────────────────
 
-describe("ticketbai_status — 404 returns honest unavailable (no fabrication)", () => {
-  test("404 → isError + _unavailable, NO fabricated accepted status", async () => {
+describe("ticketbai_status — 404 says that no submission is stored (no fabrication)", () => {
+  test("404 → isError and no data, NO fabricated accepted status", async () => {
     const server = await makeServer(make404Client());
     const tool = server.tools.get("ticketbai_status")!;
     const result = await tool.handler({ invoiceId: "inv_tbai_001" });
     assert.equal((result as Record<string, unknown>)["isError"], true);
-    const sc = result.structuredContent!;
-    assert.equal(sc["_unavailable"], true);
-    assert.equal(sc["status"], undefined, "must not fabricate an accepted status");
-    assert.equal(sc["tbaiIdentifier"], undefined);
+    assert.equal(result.structuredContent, undefined);
+    assert.match(JSON.stringify(result.content), /no accepted TicketBAI submission is stored.*does not prove that nothing was sent/);
   });
 
   test("403 error returns isError response (not stub)", async () => {
