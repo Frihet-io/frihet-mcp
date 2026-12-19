@@ -164,7 +164,12 @@ describe("anti-defang contract", () => {
       "track",
       "unregister",
     ]);
-    assert.equal(Object.keys(APPROVED_STATIC_BINDINGS).length, 11);
+    assert.equal(Object.keys(APPROVED_STATIC_BINDINGS).length, 12);
+    // #336: the twelfth binding is the dedicated Full authority, and only that one was added.
+    assert.equal(
+      APPROVED_STATIC_BINDINGS["workers/remote-mcp/src/api-url.ts|FULL_OAUTH_API_KEY_PROVISIONING_URL"],
+      "https://europe-west1-gen-lang-client-0335716041.cloudfunctions.net/fullOAuthApiKeyProvisioning",
+    );
     assert.equal(Object.keys(APPROVED_SOURCE_FILE_HASHES).length, 15);
     assert.equal(Object.values(APPROVED_SOURCE_FILE_HASHES).every((hash) => /^[a-f0-9]{64}$/u.test(hash)), true);
     for (const sink of Object.keys(APPROVED_NETWORK_SINKS)) {

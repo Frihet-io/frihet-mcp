@@ -10,8 +10,11 @@
 
 import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
+import fullOAuthReleaseContract from "../full-oauth-release-contract.json";
 import {
   classifyOAuthAuthorityFailure,
+  isFullOAuthReleaseReady,
+  OAUTH_AUTHORITY_CODES,
   OAUTH_HONOR_CODES,
   OAUTH_REQUIRE_CODE,
   oauthProvisioningPreflightError,
@@ -65,12 +68,15 @@ import {
 import { boundOAuthProfile, CLAUDE_ORIGIN, claudeAdmissionUnavailableResponse, isClaudeIdentityAdmitted, isVerifiedClaudeIdentity, resolveWorkerAccessProfile } from "./oauth-profile.js";
 
 type AuthEnv = Env & { OAUTH_PROVIDER: OAuthHelpers };
+/** Set only by createAuthHandler; unset (the bare app) reads as hold. */
+type AuthVariables = { fullOAuthReady: boolean };
+type AuthApp = { Bindings: AuthEnv; Variables: AuthVariables };
 const OAUTH_CALLBACK_MAX_BODY_BYTES = 20 * 1024;
 
-const app = new Hono<{ Bindings: AuthEnv }>();
+const app = new Hono<AuthApp>();
 
 // full-oauth-release-contract.json holds new full-profile grants until their
-// own credential authority exists. Disclose that before login or consent:
+// own credential authority is released. Disclose that before login or consent:
 // showing broad read/write consent for a request for `read` cannot fix it.
 function fullOAuthUnavailableResponse(): Response {
   return Response.json({
@@ -80,6 +86,56 @@ function fullOAuthUnavailableResponse(): Response {
     status: 503,
     headers: { "Cache-Control": "no-store", Pragma: "no-cache" },
   });
+}
+
+function isFullOAuthHeld(c: { get(key: "fullOAuthReady"): boolean | undefined }): boolean {
+  return c.get("fullOAuthReady") !== true;
+}
+
+/**
+ * Every full-profile key is read+write (ERP FULL_OAUTH_PROVISIONING_CONTRACT
+ * permissions), so the full host grants exactly `read write` and refuses any
+ * other request at /authorize, /callback and /token: a read-only request is
+ * never upgraded, and a read+write key never gets a narrower token label.
+ */
+function isExactFullScope(scope: unknown): boolean {
+  return Array.isArray(scope)
+    && scope.length === 2
+    && scope.includes("read")
+    && scope.includes("write");
+}
+
+function fullScopeRejectedResponse(
+  remedy = "Request scope \"read write\". No permissions have been granted.",
+): Response {
+  return Response.json({
+    error: "invalid_scope",
+    error_description: `The general Frihet MCP grants read and write access together. ${remedy}`,
+  }, {
+    status: 400,
+    headers: { "Cache-Control": "no-store", Pragma: "no-cache" },
+  });
+}
+
+/**
+ * The /token half of the exact-scope rule. The OAuth library narrows a token to
+ * the requested scope while it still carries the read+write key, so a full-host
+ * code or refresh request naming any other scope is refused. An omitted or empty
+ * scope (RFC 6749 3.2) keeps the grant's scope. formData() is the library's own
+ * parser, so both read the same values.
+ */
+export async function rejectNarrowedFullTokenRequest(request: Request): Promise<Response | undefined> {
+  const form = await request.clone().formData().catch(() => undefined);
+  const grantType = form?.get("grant_type");
+  if (grantType !== "authorization_code" && grantType !== "refresh_token") return undefined;
+  const scopes: unknown[] = form!.getAll("scope");
+  const [scope] = scopes;
+  const unchanged = scopes.length === 0 || (
+    scopes.length === 1
+    && typeof scope === "string"
+    && (scope === "" || isExactFullScope(scope.split(" ").filter(Boolean)))
+  );
+  return unchanged ? undefined : fullScopeRejectedResponse("Request scope \"read write\" or omit it. No token was issued.");
 }
 
 /**
@@ -241,8 +297,8 @@ app.get("/userinfo", async (c) => {
 
 app.get("/authorize", async (c) => {
   const accessProfile = resolveWorkerAccessProfile(c.env);
-  if (accessProfile === "full") return fullOAuthUnavailableResponse();
-  const boundaryProfile = boundOAuthProfile(accessProfile);
+  if (accessProfile === "full" && isFullOAuthHeld(c)) return fullOAuthUnavailableResponse();
+  const boundaryProfile = accessProfile === "full" ? undefined : boundOAuthProfile(accessProfile);
   if (boundaryProfile) {
     const queryError = validateReviewedAuthorizeQuery(c.req.raw);
     if (queryError) {
@@ -296,6 +352,9 @@ app.get("/authorize", async (c) => {
       );
     }
   }
+  if (accessProfile === "full" && !isExactFullScope(oauthReq.scope)) {
+    return fullScopeRejectedResponse();
+  }
 
   log({
     level: "info",
@@ -345,7 +404,22 @@ app.get("/authorize", async (c) => {
 // ---------------------------------------------------------------------------
 
 app.post("/callback", async (c) => {
-  if (resolveWorkerAccessProfile(c.env) === "full") return fullOAuthUnavailableResponse();
+  if (resolveWorkerAccessProfile(c.env) === "full") {
+    if (isFullOAuthHeld(c)) return fullOAuthUnavailableResponse();
+    // A missing, short or shared FRIHET_FULL_OAUTH_API_KEY is answered as the
+    // authority's own OAUTH_SERVICE_UNAVAILABLE (retry), before a login attempt
+    // is leased or a token verified. Never with another profile's credential.
+    try {
+      resolveOAuthServiceSecret(c.env, "full");
+    } catch {
+      log({
+        level: "error",
+        message: "OAuth callback: Full API-key lifecycle credential is unavailable",
+        operation: "oauth_callback",
+      });
+      return authorityActionResponse(OAUTH_AUTHORITY_CODES.OAUTH_SERVICE_UNAVAILABLE.action)!;
+    }
+  }
   let body: {
     stateKey: string;
     idToken: string;
@@ -454,6 +528,9 @@ app.post("/callback", async (c) => {
         };
       }
     }
+    if (accessProfile === "full" && !isExactFullScope(oauthReq.scope)) {
+      return { settlement: "clean", response: fullScopeRejectedResponse() };
+    }
     // Verify Firebase ID token using firebase-auth-cloudflare-workers
     const { Auth, WorkersKVStoreSingle } = await import(
       "firebase-auth-cloudflare-workers"
@@ -519,9 +596,7 @@ app.post("/callback", async (c) => {
 
     let oauthServiceSecret: string | undefined;
     try {
-      oauthServiceSecret = accessProfile === "full"
-        ? c.env.FRIHET_OAUTH_API_KEY
-        : resolveOAuthServiceSecret(c.env, accessProfile);
+      oauthServiceSecret = resolveOAuthServiceSecret(c.env, accessProfile);
     } catch {
       return { settlement: "clean", response: c.json({ error: "OAuth credential lifecycle is unavailable" }, 503) };
     }
@@ -540,7 +615,7 @@ app.post("/callback", async (c) => {
       };
     }
 
-    const provisioningUrl = resolveOAuthApiKeyUrl(c.env.FRIHET_API_BASE, accessProfile === "claude" ? "claude" : "openai");
+    const provisioningUrl = resolveOAuthApiKeyUrl(c.env.FRIHET_API_BASE, accessProfile);
     const provisioningBinding: OAuthProvisioningBinding = accessProfile === "claude"
       ? { uid: decoded.uid, accessProfile, oauthResource: CLAUDE_ORIGIN }
       : accessProfile === "openai"
@@ -622,7 +697,7 @@ app.post("/callback", async (c) => {
       };
     }
 
-    // Provision an API key through the exact dedicated OpenAI lifecycle function.
+    // Provision an API key through the profile's exact dedicated lifecycle function.
     // resolveOAuthApiKeyUrl validates FRIHET_API_BASE but never derives the
     // credential-bearing destination from it, so neither the publicApi function
     // nor the api.frihet.io proxy can become a fallback authority. Each attempt
@@ -699,15 +774,14 @@ app.post("/callback", async (c) => {
       // R3: a known code may change only the client-facing answer, never the
       // settlement below, which stays driven by the status. No code (and
       // requireCode false) is `legacy`: the answers below are untouched.
-      const candidateProfile = accessProfile === "claude" ? "claude" : "openai";
       // honorCodes=false (claude) skips this entirely: no body read, main's logic.
-      const verdict = OAUTH_HONOR_CODES[candidateProfile]
+      const verdict = OAUTH_HONOR_CODES[accessProfile]
         ? classifyOAuthAuthorityFailure(
-          candidateProfile,
+          accessProfile,
           "provision",
           upstreamStatus,
           await readOAuthAuthorityErrorBody(apiKeyResponse),
-          OAUTH_REQUIRE_CODE[candidateProfile],
+          OAUTH_REQUIRE_CODE[accessProfile],
         )
         : undefined;
       const coded = verdict?.kind === "decided" ? authorityActionResponse(verdict.action) : undefined;
@@ -935,4 +1009,20 @@ app.post("/callback", async (c) => {
   return attempt.response;
 });
 
-export const authHandler = app;
+/**
+ * `release` is full-oauth-release-contract.json. Only a contract that
+ * isFullOAuthReleaseReady opens the full-profile /authorize and /callback;
+ * the reviewed profiles never consult it.
+ */
+export function createAuthHandler(release: unknown): Hono<AuthApp> {
+  const fullOAuthReady = isFullOAuthReleaseReady(release);
+  const handler = new Hono<AuthApp>();
+  handler.use("*", async (c, next) => {
+    c.set("fullOAuthReady", fullOAuthReady);
+    await next();
+  });
+  handler.route("/", app);
+  return handler;
+}
+
+export const authHandler = createAuthHandler(fullOAuthReleaseContract);

@@ -15,7 +15,9 @@ export async function resolve(specifier, context, nextResolve) {
 }
 
 export async function load(url, context, nextLoad) {
-  if (url.endsWith("/package.json") && context.importAttributes.type === undefined) {
+  // Wrangler bundles attribute-less JSON imports (package.json,
+  // full-oauth-release-contract.json); Node needs the json type.
+  if (url.endsWith(".json") && context.importAttributes.type === undefined) {
     return nextLoad(url, {
       ...context,
       importAttributes: { ...context.importAttributes, type: "json" },
