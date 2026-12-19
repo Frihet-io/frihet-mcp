@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -304,6 +305,45 @@ describe("check-mcp-sdk-protocol-canary", () => {
     assert.equal(report.ok, false);
     assert.ok(report.errors.some((e) => e.includes("PRODUCTION_MANIFEST_MIXED_PROTOCOL")));
     assert.ok(report.errors.some((e) => e.includes("A2A_DORMANT_VIOLATION")));
+  });
+});
+
+// canary-mcp.mjs reads its baseline from <script dir>/../artifacts and the
+// harness from <script dir>/../dist, so a staged copy of the script next to a
+// symlinked dist/ and a rewritten baseline exercises the real CLI without
+// touching the committed artifacts/mcp-v2-baseline.json.
+function runStagedCanaryCheck(mutateBaseline) {
+  const dir = makeTempDir("frihet-canary-mcp-");
+  mkdirSync(join(dir, "scripts"), { recursive: true });
+  mkdirSync(join(dir, "artifacts"), { recursive: true });
+  cpSync(join(REPO_ROOT, "scripts/canary-mcp.mjs"), join(dir, "scripts/canary-mcp.mjs"));
+  symlinkSync(join(REPO_ROOT, "dist"), join(dir, "dist"), "dir");
+  const baseline = JSON.parse(readFileSync(join(REPO_ROOT, "artifacts/mcp-v2-baseline.json"), "utf8"));
+  mutateBaseline(baseline);
+  writeFileSync(join(dir, "artifacts/mcp-v2-baseline.json"), `${JSON.stringify(baseline, null, 2)}\n`);
+  return spawnSync(process.execPath, [join(dir, "scripts/canary-mcp.mjs"), "--check"], {
+    cwd: dir,
+    encoding: "utf8",
+    timeout: 120_000,
+  });
+}
+
+describe("canary-mcp --check server version", () => {
+  const packageVersion = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")).version;
+
+  test("the staged copy passes against the unchanged committed baseline", () => {
+    const cli = runStagedCanaryCheck(() => {});
+    assert.equal(cli.status, 0, `${cli.stdout}\n${cli.stderr}`);
+  });
+
+  test("a baseline recorded for another server version exits 1 and names both versions", () => {
+    const cli = runStagedCanaryCheck((baseline) => {
+      baseline.serverInfo.version = "0.0.0-other";
+    });
+    assert.equal(cli.status, 1, `expected exit 1 on a server version mismatch; stdout tail: ${cli.stdout.slice(-300)}`);
+    assert.match(cli.stderr, /0\.0\.0-other/u);
+    assert.ok(cli.stderr.includes(packageVersion), cli.stderr);
+    assert.match(cli.stderr, /--snapshot/u);
   });
 });
 

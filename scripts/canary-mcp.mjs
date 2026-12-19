@@ -4,7 +4,7 @@
  *
  * Usage:
  *   node scripts/canary-mcp.mjs              # Run canary checks & print table
- *   node scripts/canary-mcp.mjs --check      # Compare against committed baseline (exit 1 on drift in tool set, inputSchema, annotations, resource/prompt names, counters, status; NOT descriptions, titles, capabilityMeta)
+ *   node scripts/canary-mcp.mjs --check      # Compare against committed baseline (exit 1 on drift in server version, tool set, inputSchema, annotations, resource/prompt names, counters, status; NOT descriptions, titles, capabilityMeta)
  *   node scripts/canary-mcp.mjs --snapshot   # Regenerate golden baseline snapshot file
  */
 
@@ -92,6 +92,17 @@ async function main() {
 
     const baselineRaw = fs.readFileSync(SNAPSHOT_PATH, "utf8");
     const baseline = JSON.parse(baselineRaw);
+
+    // The baseline records the server version it was taken from. A baseline
+    // for another version is not evidence about this build, even when every
+    // tool still matches, so a version mismatch is a drift of its own.
+    const baselineVersion = baseline?.serverInfo?.version;
+    const serverVersion = report.serverInfo.version;
+    if (baselineVersion !== serverVersion) {
+      console.error(`[canary:mcp:check] FAIL — server version mismatch: baseline serverInfo.version=${JSON.stringify(baselineVersion)}, built server reports ${JSON.stringify(serverVersion)}`);
+      console.error(`Run 'node scripts/canary-mcp.mjs --snapshot' (npm run canary:mcp:snapshot) to record the baseline for ${serverVersion}.`);
+      process.exit(1);
+    }
 
     try {
       assertMcpBaseline(report, baseline);
