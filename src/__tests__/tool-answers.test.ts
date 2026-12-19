@@ -159,6 +159,7 @@ for (const [profile, composition] of PROFILES) {
             ["demo_inv_009", { discountRate: 10 }, { subtotal: 1800, taxAmount: 340.2, irpfAmount: 243, total: 1717.2 }],
             ["demo_inv_009", { taxRate: 10 }, { taxAmount: 180, total: 1710 }],
             ["demo_inv_001", { items, prepayment: 10 }, { taxAmount: 21, total: 111 }],
+            ["demo_inv_009", { prepayment: 100 }, { subtotal: 1800, total: 1808 }],
             ["demo_inv_001", { clientId: "demo_cli_002", clientName: "Otro nombre" }, { clientName: "Otro nombre" }],
             ["demo_inv_001", { clientId: "demo_cli_002" }, { clientName: fixtures.demoClients.find((row) => row.id === "demo_cli_002")!.name }],
           ];
