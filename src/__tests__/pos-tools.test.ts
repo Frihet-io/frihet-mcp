@@ -321,12 +321,12 @@ describe("refund_sale — Trust Area confirmation gate", () => {
     const [en, es] = description.split(" / ");
     for (const [text, sentences] of [
       [en!, [
-        "a person must open the sale in the Frihet app first and follow what it says",
+        "a person must open the sale in the Frihet app first and follow its instructions",
         "the app records only full refunds, and only while the sale's shift is open",
         "Do not refund on the terminal before checking.",
-        "For a cash sale this only records the refund: a person hands over the cash.",
+        "For a cash sale this only records the refund: a person gives the cash to the customer.",
         "Other sales can be refused too",
-        "If the call fails, do not tell the customer it was refunded; read the sale first.",
+        "If the call fails, do not tell the customer it was refunded; read the sale first, do not retry, and if the sale does not show the refund, a person must check it in the Frihet app.",
       ]],
       [es!, [
         "salvo la cobrada en un datáfono externo (paymentMethod 'card_external')",
@@ -335,7 +335,7 @@ describe("refund_sale — Trust Area confirmation gate", () => {
         "No reembolses en el datáfono antes de comprobarlo.",
         "En una venta en efectivo esto solo registra el reembolso: una persona entrega el dinero.",
         "Otras ventas también se pueden rechazar",
-        "Si la llamada falla, no digas al cliente que se le ha reembolsado; consulta antes la venta.",
+        "Si la llamada no se completa, no digas al cliente que se le ha reembolsado: consulta antes la venta, no lo reintentes y, si la venta no muestra el reembolso, una persona debe revisarla en la app de Frihet.",
       ]],
     ] as const) {
       for (const sentence of sentences) assert.ok(text.includes(sentence), sentence);
