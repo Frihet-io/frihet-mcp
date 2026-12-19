@@ -298,8 +298,8 @@ const NOT_FOUND_TEXT = {
     "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a FACe. Revisa el id.",
   ],
   face_status: [
-    "the API did not find a FACe submission for this invoice. Usually none is stored, or the id is wrong. This does not prove that nothing was sent.",
-    "La API no ha encontrado un envío a FACe de esta factura. Lo habitual es que no haya ninguno guardado o que el id sea incorrecto. Esto no prueba que no se envió nada.",
+    "the API did not find a FACe submission that it can read for this invoice. Usually none is stored, or the id is wrong. This does not prove that nothing was sent.",
+    "La API no ha encontrado un envío a FACe de esta factura que pueda leer. Lo habitual es que no haya ninguno guardado o que el id sea incorrecto. Esto no prueba que no se envió nada.",
   ],
   ticketbai_submit: [
     "the API did not find this invoice, so this call sent nothing to TicketBAI. Check the id.",
@@ -315,7 +315,7 @@ const notFound = (tool: keyof typeof NOT_FOUND_TEXT) =>
 
 // ── Client stubs ─────────────────────────────────────────────────────────────
 
-/** Simulates CF endpoint not yet deployed (returns 404). */
+/** Simulates the API answering 404: it did not find the record. */
 function make404Client(): import("../client-interface.js").IFrihetClient {
   const notFound = () => {
     const err = Object.assign(new Error("Not Found"), { statusCode: 404, errorCode: "not_found" });
@@ -895,6 +895,8 @@ describe("Compliance smoke — real CF failure (500) never masked as success", (
         true,
         `${name} did not surface 500 as an error`,
       );
+      // ...must not say what only a 404 proves, because the submission can have been sent...
+      assert.doesNotMatch(JSON.stringify(result.content), /sent nothing|exported nothing|did not find|is stored/);
       // ...and must NOT be dressed up as a successful stub.
       const sc = (result.structuredContent ?? {}) as Record<string, unknown>;
       assert.notEqual(sc["_stub"], true, `${name} masked a 500 failure as a success stub`);

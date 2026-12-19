@@ -7,8 +7,8 @@
  * einvoice/export, face/submit, face/status, ticketbai/submit, ticketbai/status.
  * On a successful fetch the tools return the real CF response unchanged.
  *
- * A 404 of those five means that the API did not find the invoice or its submission, and
- * the tool says so. The four tools whose routes the API does not have (send, status,
+ * A 404 of those five means that the API did not find something it needs, usually the
+ * invoice or its submission, and the tool says so. The four tools whose routes the API does not have (send, status,
  * validate, export-datev) answer "unavailable" to a 404. Any other failure (4xx, 5xx,
  * network) is re-thrown and surfaced as a tool error: a real signature or submission
  * failure MUST NEVER look like a success.
@@ -769,8 +769,8 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
             return notFoundResult(
-              "the API did not find a FACe submission for this invoice. Usually none is stored, or the id is wrong. This does not prove that nothing was sent.",
-              "La API no ha encontrado un envío a FACe de esta factura. Lo habitual es que no haya ninguno guardado o que el id sea incorrecto. Esto no prueba que no se envió nada.",
+              "the API did not find a FACe submission that it can read for this invoice. Usually none is stored, or the id is wrong. This does not prove that nothing was sent.",
+              "La API no ha encontrado un envío a FACe de esta factura que pueda leer. Lo habitual es que no haya ninguno guardado o que el id sea incorrecto. Esto no prueba que no se envió nada.",
             );
           }
           throw err;
