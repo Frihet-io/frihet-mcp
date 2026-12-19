@@ -763,10 +763,13 @@ describe("409/422 conflict, precondition, and static error-code remediation", ()
 
     // The API also answers these to an invoice that is already issued, and to an entry of an earlier day that is still open.
     assert.match(STATIC_ERROR_CODE_REMEDIATION.UNKNOWN_SERIES_ID!, /read it before doing anything else: it can be already issued.*puede estar ya emitido/);
-    for (const code of ["ALREADY_CLOCKED_OUT", "NO_ACTIVE_SHIFT"]) {
-      assert.match(STATIC_ERROR_CODE_REMEDIATION[code]!, /Do not retry.*earlier day can still be open.*No lo reintentes.*día anterior puede seguir abierto/);
+    for (const [code, what] of [["ALREADY_CLOCKED_OUT", /^Nothing changed: this entry, or the shift of today, is already closed\. /], ["NO_ACTIVE_SHIFT", /^Nothing changed: the API found no open shift for today\. /]] as const) {
+      assert.match(STATIC_ERROR_CODE_REMEDIATION[code]!, what);
+      assert.match(STATIC_ERROR_CODE_REMEDIATION[code]!, /Do not retry\..*earlier day can still be open, and this server cannot read it: ask a person.*No lo reintentes\..*día anterior puede seguir abierto, y este servidor no puede leerlo: pide a una persona/);
     }
     for (const code of ["INVOICE_CANCELLED", "ALREADY_CLOCKED_IN"]) assert.match(STATIC_ERROR_CODE_REMEDIATION[code]!, /do not retry.*no lo reintentes/i);
+    assert.match(STATIC_ERROR_CODE_REMEDIATION.INVOICE_STATE_CHANGED!, /Read it with get_invoice before issuing it again\. .*antes de volver a emitirla/);
+    assert.match(STATIC_ERROR_CODE_REMEDIATION.MISSING_FISCAL_INFO!, /A person must add .*; after that, ask for the PDF again\. .*Una persona debe añadir/);
 
     // Prototype property names and uncertain 409 outcomes never trigger static hints or conflict flags.
     for (const protoCode of ["toString", "constructor", "__proto__"]) {
