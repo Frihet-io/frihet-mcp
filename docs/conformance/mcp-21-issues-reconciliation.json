@@ -84,7 +84,7 @@
       "evidenceInMain": "workers/remote-mcp/public/openapi.json on 05029ad already holds 94 synced OpenAPI paths, while live mcp.frihet.io still serves 2.0.2-hotfix.1 (87 paths) because full-worker deploy is held by #336 and app.frihet.io/openapi.json awaits a Frihet-ERP frontend deploy.",
       "waveTarget": "post_336_full_worker_deploy",
       "ownerGateRequired": true,
-      "recommendedAction": "Keep open until mcp.frihet.io is unblocked (#336) and redeployed with the 94-path spec alongside Frihet-ERP app.frihet.io/openapi.json."
+      "recommendedAction": "Keep open until mcp.frihet.io is unblocked (#336) and redeployed with the 91-path spec (ERP f89a5c973, #387) alongside Frihet-ERP app.frihet.io/openapi.json."
     },
     {
       "number": 273,

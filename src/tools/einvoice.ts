@@ -7,12 +7,11 @@
  * einvoice/export, face/submit, face/status, ticketbai/submit, ticketbai/status.
  * On a successful fetch the tools return the real CF response unchanged.
  *
- * COMPLIANCE-CRITICAL 404-fallback contract: the stub is dispatched ONLY when the
- * CF returns a genuine 404 (jurisdiction without a deployed CF / endpoint not yet
- * shipped). Any other failure — 4xx auth/validation, 5xx signature/submission
- * error, network error — is RE-THROWN by isNotFoundError()=false and surfaced as a
- * tool error. A real FACe/TicketBAI signature or submission failure MUST NEVER be
- * masked as a successful (queued/accepted) stub.
+ * A 404 of those five means that the API did not find something it needs, usually the
+ * invoice or its submission, and the tool says so. The four tools whose routes the API does not have (send, status,
+ * validate, export-datev) answer "unavailable" to a 404. Any other failure (4xx, 5xx,
+ * network) is re-thrown and surfaced as a tool error: a real signature or submission
+ * failure MUST NEVER look like a success.
  *
  * All 10 tools use the shared withToolLogging wrapper (Langfuse tracing applied
  * globally via patchServerWithTracing in register-all.ts).
@@ -39,6 +38,9 @@ import {
   CREATE_ANNOTATIONS,
   UPDATE_ANNOTATIONS,
 } from "./shared.js";
+
+const demoLine = (result: object): string =>
+  (result as { _demo?: unknown })._demo === true ? "Simulated answer of the demo mode: no submission was made.\n" : "";
 
 /* ------------------------------------------------------------------ */
 /*  Honest "backend endpoint not yet available" result                  */
@@ -87,6 +89,11 @@ function unavailableResult(opts: {
     },
     isError: true,
   };
+}
+
+/** A 404 of a route that exists: the API did not find the record. No data: the output schemas have no place for this. */
+function notFoundResult(en: string, es: string): { content: Array<{ type: "text"; text: string }>; isError: true } {
+  return { content: [{ type: "text", text: `Error: ${en} / ${es}` }], isError: true };
 }
 
 /* ------------------------------------------------------------------ */
@@ -572,9 +579,8 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       purchaseOrderReference,
     }) =>
       withToolLogging("einvoice_export", async () => {
-        const plannedEndpoint = `/v1/invoices/${invoiceId}/einvoice/export`;
         try {
-          const result = await (_client as IFrihetClientWithDay4EInvoice).exportEInvoice({
+          const result = await _client.exportEInvoice({
             invoiceId,
             format,
             signed,
@@ -599,13 +605,10 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            // HONEST unavailable — the export CF is genuinely absent. Do NOT
-            // fabricate a download URL pointing at a non-existent stub file.
-            return unavailableResult({
-              tool: "einvoice_export",
-              plannedEndpoint,
-              what: "E-invoice XML export",
-            });
+            return notFoundResult(
+              "the API did not find this invoice, so this call exported nothing. Check the id.",
+              "La API no ha encontrado esta factura, así que esta llamada no ha exportado nada. Revisa el id.",
+            );
           }
           throw err;
         }
@@ -660,7 +663,6 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
             isError: true,
           };
         }
-        const plannedEndpoint = `/v1/invoices/${invoiceId}/face/submit`;
         const resolvedMode = mode ?? "production";
         try {
           const response = await _client.faceSubmit({ invoiceId, mode: resolvedMode });
@@ -697,15 +699,10 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            // HONEST unavailable — the FACe submit CF is genuinely absent. Do
-            // NOT fabricate a registro: a fake "submitted" B2G reference would
-            // make an agent report a filing that never happened.
-            return unavailableResult({
-              tool: "face_submit",
-              plannedEndpoint,
-              what: "FACe (Spain B2G) submission",
-              workaround: "No registro was created — do not treat this as an accepted submission.",
-            });
+            return notFoundResult(
+              "the API did not find this invoice, so this call sent nothing to FACe. Check the id.",
+              "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a FACe. Revisa el id.",
+            );
           }
           throw err;
         }
@@ -738,7 +735,6 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     },
     async ({ invoiceId }) =>
       withToolLogging("face_status", async () => {
-        const plannedEndpoint = `/v1/invoices/${invoiceId}/face/status`;
         try {
           const response = await _client.faceStatus({ invoiceId });
           const receipt = faceStatusOutput.safeParse(response);
@@ -772,13 +768,10 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            // HONEST unavailable — do NOT fabricate a "Registrada" (1200) state
-            // for a submission that was never made.
-            return unavailableResult({
-              tool: "face_status",
-              plannedEndpoint,
-              what: "FACe submission status",
-            });
+            return notFoundResult(
+              "the API did not find a FACe submission that it can read for this invoice. Usually none is stored, or the id is wrong. This does not prove that nothing was sent.",
+              "La API no ha encontrado un envío a FACe de esta factura que pueda leer. Lo habitual es que no haya ninguno guardado o que el id sea incorrecto. Esto no prueba que no se envió nada.",
+            );
           }
           throw err;
         }
@@ -797,21 +790,22 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         "Territory is auto-detected from the workspace address (Bizkaia → BATUZ/LROE, Gipuzkoa → Gipuzkoa TicketBAI, Araba → Araba TicketBAI). " +
         "Returns the submission TicketBAI ID (TBAI identifier) and QR code URL for printing on the invoice. " +
         "\n\n" +
-        "Use sandbox=true for test submissions against the hacienda test endpoints. " +
-        "Production submissions require a valid TicketBAI certificate configured in workspace settings. " +
+        "The environment (test or production) is the one set in the workspace, and this tool cannot change it: sandbox=true is refused. " +
+        "A submission needs a valid TicketBAI certificate configured in workspace settings. " +
         "\n\n" +
         "/ Envía una factura al sistema TicketBAI del País Vasco. " +
         "El territorio se detecta automáticamente (Bizkaia→BATUZ/LROE, Gipuzkoa, Álava). " +
+        "El entorno (pruebas o producción) es el configurado en el espacio de trabajo: sandbox=true se rechaza. " +
         "Devuelve el identificador TBAI y URL del código QR para imprimir en la factura.",
       annotations: CREATE_ANNOTATIONS,
       inputSchema: {
         invoiceId: z.string().describe("Frihet invoice ID to submit / ID de la factura a enviar"),
         sandbox: z.boolean().optional().describe(
-          "If true, submits to the hacienda test endpoint instead of production. Default: false. " +
-          "/ Si true, envía al entorno de pruebas de la hacienda. Por defecto: false.",
+          "Not supported: true is refused before any request, because the API uses the environment set in the workspace. Omit it. " +
+          "/ No disponible: true se rechaza sin enviar nada, porque la API usa el entorno configurado en el espacio de trabajo. Omítelo.",
         ),
         confirm: z.boolean().describe(
-          "Must be true to pass the local submission interlock in both sandbox and production. " +
+          "Must be true to pass the local submission interlock, whatever the environment of the workspace. " +
           "This is not actor/resource/payload/expiry-bound attestation. / Debe ser true para superar el interlock local.",
         ),
       },
@@ -831,34 +825,49 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
             isError: true,
           };
         }
-        const plannedEndpoint = `/v1/invoices/${invoiceId}/ticketbai/submit`;
-        const isSandbox = sandbox ?? false;
+        // The API ignores the flag: a "test" would go to the tax office of a workspace set to production.
+        if (sandbox === true) {
+          return {
+            content: [{
+              type: "text" as const,
+              text:
+                "Error: ticketbai_submit cannot choose the test environment. The API uses the one set in the workspace, " +
+                "so this submission could be a real one. No request was sent. Ask a person which environment that is, " +
+                "and repeat without 'sandbox' only if the invoice must be sent there. / " +
+                "Error: ticketbai_submit no puede elegir el entorno de pruebas. La API usa el configurado en el espacio de trabajo, " +
+                "así que este envío podría ser real. No se envió ninguna petición. Pregunta a una persona cuál es ese entorno " +
+                "y repite sin 'sandbox' solo si la factura debe enviarse ahí.",
+            }],
+            isError: true,
+          };
+        }
         try {
-          const result = await (_client as IFrihetClientWithDay4EInvoice).ticketbaiSubmit({ invoiceId, sandbox: isSandbox });
+          const result = await _client.ticketbaiSubmit({ invoiceId });
           return {
             content: [
               mutateContent(
-                `TicketBAI submitted:\n` +
+                demoLine(result) +
+                (result.idempotent === true
+                  ? `TicketBAI had already accepted this invoice. Nothing was sent again:\n`
+                  : `TicketBAI submission ${result.accepted === true ? "accepted" : "answered, not accepted"}:\n`) +
                 `  Invoice: ${invoiceId}\n` +
-                `  Territory: ${result.territory}\n` +
-                `  TBAI ID: ${result.tbaiId}\n` +
-                `  Sandbox: ${isSandbox}\n` +
-                `  QR URL: ${result.qrUrl ?? "N/A"}\n\n` +
-                `Use ticketbai_status with invoiceId to poll for hacienda acknowledgement.`,
+                `  TBAI ID: ${result.tbaiIdentifier || "N/A"}\n` +
+                `  CSV: ${result.csv || "N/A"}\n` +
+                `  QR URL: ${result.qrUrl || "N/A"}\n` +
+                (result.idempotent === true
+                  ? `  Environment: the one of that earlier submission, which this answer does not say\n\n`
+                  : `  Environment: the one set in the workspace, which this answer does not say\n\n`) +
+                `ticketbai_status reads the stored submission.`,
               ),
             ],
             structuredContent: result as unknown as Record<string, unknown>,
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            // HONEST unavailable — do NOT fabricate a TBAI identifier + QR URL.
-            // A fake TicketBAI id printed on an invoice is a fiscal forgery.
-            return unavailableResult({
-              tool: "ticketbai_submit",
-              plannedEndpoint,
-              what: "TicketBAI (Basque Country) submission",
-              workaround: "No TBAI identifier was issued — do not print a QR or treat this as filed.",
-            });
+            return notFoundResult(
+              "the API did not find this invoice, so this call sent nothing to TicketBAI. Check the id.",
+              "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a TicketBAI. Revisa el id.",
+            );
           }
           throw err;
         }
@@ -872,17 +881,10 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     {
       title: "Get TicketBAI Submission Status",
       description:
-        "Poll the hacienda acknowledgement status for a TicketBAI submission. " +
-        "Returns the TBAI identifier, territory, and hacienda's confirmation or rejection state. " +
-        "\n\n" +
-        "Common status values:\n" +
-        "  • submitted — sent, awaiting hacienda response (check again in 30-60s)\n" +
-        "  • accepted — hacienda confirmed the submission (AEAT/foral treasury received)\n" +
-        "  • rejected — hacienda rejected (check rejectionReason for correction guidance)\n" +
-        "  • error — internal processing error (see error field)\n" +
-        "\n" +
-        "/ Consulta el estado de acuse de recibo de la hacienda foral para un envío TicketBAI. " +
-        "Devuelve el identificador TBAI, territorio y estado de confirmación o rechazo.",
+        "Read Frihet's internal record of the TicketBAI submission of an invoice: estado (the status value), accepted, TBAI identifier, " +
+        "CSV, QR URL, submittedAt and errors (each error of the hacienda). Only accepted submissions are stored. " +
+        "/ Lee el envío TicketBAI guardado de una factura: estado, accepted, identificador TBAI, CSV, URL del QR, " +
+        "submittedAt y errors. Un envío rechazado no se guarda.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         invoiceId: z.string().describe("Frihet invoice ID (same as used in ticketbai_submit) / ID de la factura"),
@@ -891,32 +893,33 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     },
     async ({ invoiceId }) =>
       withToolLogging("ticketbai_status", async () => {
-        const plannedEndpoint = `/v1/invoices/${invoiceId}/ticketbai/status`;
         try {
-          const result = await (_client as IFrihetClientWithDay4EInvoice).ticketbaiStatus({ invoiceId });
+          const result = await _client.ticketbaiStatus({ invoiceId });
           return {
             content: [
               getContent(
+                demoLine(result) +
                 `TicketBAI status:\n` +
                 `  Invoice: ${invoiceId}\n` +
-                `  TBAI ID: ${result.tbaiId}\n` +
-                `  Territory: ${result.territory}\n` +
-                `  Status: ${result.status}\n` +
-                (result.rejectionReason ? `  Rejection reason: ${result.rejectionReason}\n` : "") +
-                (result.error ? `  Error: ${result.error}\n` : ""),
+                `  Status: ${result.estado || "N/A"}\n` +
+                `  Accepted: ${result.accepted === true ? "yes" : "no"}\n` +
+                `  TBAI ID: ${result.tbaiIdentifier || "N/A"}\n` +
+                `  CSV: ${result.csv || "N/A"}\n` +
+                `  QR URL: ${result.qrUrl || "N/A"}\n` +
+                `  Submitted at: ${result.submittedAt || "N/A"}\n` +
+                (result.errors?.length ? `  Errors: ${result.errors.join("; ")}\n` : ""),
               ),
             ],
             structuredContent: result as unknown as Record<string, unknown>,
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            // HONEST unavailable — do NOT fabricate an "accepted" hacienda
-            // acknowledgement for a TicketBAI that was never submitted.
-            return unavailableResult({
-              tool: "ticketbai_status",
-              plannedEndpoint,
-              what: "TicketBAI submission status",
-            });
+            return notFoundResult(
+              "no accepted TicketBAI submission is stored for this invoice, or the id is wrong. " +
+                "A rejected or interrupted submission is not stored, so this does not prove that nothing was sent.",
+              "No hay ningún envío TicketBAI aceptado guardado para esta factura, o el id es incorrecto. " +
+                "Uno rechazado o interrumpido no se guarda, así que esto no prueba que no se envió nada.",
+            );
           }
           throw err;
         }
@@ -963,7 +966,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         // Returns isError:true + _unavailable so an AI agent treats this as a
         // failure, NOT as a (successful) tool result it can act on. When the endpoint
         // goes live (api.frihet.io/v1/invoices/:id/ksef/submit), replace this
-        // block with: await (_client as IFrihetClientWithDay4EInvoice).kSeFSubmit({ invoiceId, mode })
+        // block with: await _client.kSeFSubmit({ invoiceId, mode })
         const resolvedMode = mode ?? "production";
         const result = unavailableResult({
           tool: "ksef_submit",
@@ -988,16 +991,12 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
 /* ------------------------------------------------------------------ */
 
 /**
- * Returns true ONLY for a genuine 404 Not Found, indicating the CF endpoint is
- * not deployed for this jurisdiction / not yet shipped. This is the single gate
- * that authorises the stub fallback.
+ * Returns true ONLY for a 404. Each tool says what its 404 means: the API has no such
+ * route, or it did not find the record.
  *
- * COMPLIANCE INVARIANT: it MUST stay strict on 404. Any other status — 401/403
- * (auth), 422 (validation), 5xx (signature/submission failure on the live FACe or
- * TicketBAI CF), or a network/timeout error — returns false, so the caller
- * re-throws and the failure surfaces as a tool error. Widening this predicate
- * would let a real e-invoice signature/submission failure be masked as a
- * successful stub (e.g. status="submitted"/"accepted"), which is non-compliant.
+ * COMPLIANCE INVARIANT: it MUST stay strict on 404. Any other status (401/403, 422, 5xx)
+ * or a network error returns false, so the caller re-throws and the failure surfaces as
+ * a tool error.
  *
  * Detects both FrihetApiError shape (statusCode) and generic HTTP errors (status).
  */
@@ -1054,32 +1053,3 @@ interface IFrihetClientWithEInvoice extends IFrihetClient {
   }>;
 }
 
-/**
- * Extended client interface for Day 4 e-invoice tools.
- * Wraps /v1/invoices/:id/einvoice/export, /face/*, /ticketbai/*, /ksef/*.
- * Falls back to 404-stub if CF endpoints not yet deployed.
- */
-interface IFrihetClientWithDay4EInvoice extends IFrihetClient {
-  ticketbaiSubmit(params: {
-    invoiceId: string;
-    sandbox: boolean;
-  }): Promise<{
-    tbaiId: string;
-    territory: "bizkaia" | "gipuzkoa" | "araba";
-    status: "submitted" | "accepted" | "rejected" | "error";
-    sandbox: boolean;
-    qrUrl?: string;
-  }>;
-
-  ticketbaiStatus(params: {
-    invoiceId: string;
-  }): Promise<{
-    tbaiId: string;
-    territory: "bizkaia" | "gipuzkoa" | "araba";
-    status: "submitted" | "accepted" | "rejected" | "error";
-    rejectionReason?: string;
-    error?: string;
-  }>;
-
-  // kSeFSubmit intentionally omitted — always-stub (public KSeF endpoint not yet exposed).
-}

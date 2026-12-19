@@ -6,7 +6,7 @@
  *
  * Coverage:
  *   1. Tool registration — all 6 Day 4 tools registered (127→133)
- *   2. 404-fallback path — CF endpoint not yet deployed → stub fires
+ *   2. 404 — the tool says what the API did not find
  *   3. Success path — live client data passed through correctly
  *   4. Error paths — 403/422/500 are rethrown (not swallowed)
  *   5. ksef_submit stub — always returns _notImplemented=true
@@ -287,9 +287,35 @@ class StubMcpServer {
   }
 }
 
+/** The whole text of each 404: what the API did not find, and what that says about a submission. */
+const NOT_FOUND_TEXT = {
+  einvoice_export: [
+    "the API did not find this invoice, so this call exported nothing. Check the id.",
+    "La API no ha encontrado esta factura, así que esta llamada no ha exportado nada. Revisa el id.",
+  ],
+  face_submit: [
+    "the API did not find this invoice, so this call sent nothing to FACe. Check the id.",
+    "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a FACe. Revisa el id.",
+  ],
+  face_status: [
+    "the API did not find a FACe submission that it can read for this invoice. Usually none is stored, or the id is wrong. This does not prove that nothing was sent.",
+    "La API no ha encontrado un envío a FACe de esta factura que pueda leer. Lo habitual es que no haya ninguno guardado o que el id sea incorrecto. Esto no prueba que no se envió nada.",
+  ],
+  ticketbai_submit: [
+    "the API did not find this invoice, so this call sent nothing to TicketBAI. Check the id.",
+    "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a TicketBAI. Revisa el id.",
+  ],
+  ticketbai_status: [
+    "no accepted TicketBAI submission is stored for this invoice, or the id is wrong. A rejected or interrupted submission is not stored, so this does not prove that nothing was sent.",
+    "No hay ningún envío TicketBAI aceptado guardado para esta factura, o el id es incorrecto. Uno rechazado o interrumpido no se guarda, así que esto no prueba que no se envió nada.",
+  ],
+} as const;
+const notFound = (tool: keyof typeof NOT_FOUND_TEXT) =>
+  ({ content: [{ type: "text", text: `Error: ${NOT_FOUND_TEXT[tool].join(" / ")}` }], isError: true });
+
 // ── Client stubs ─────────────────────────────────────────────────────────────
 
-/** Simulates CF endpoint not yet deployed (returns 404). */
+/** Simulates the API answering 404: it did not find the record. */
 function make404Client(): import("../client-interface.js").IFrihetClient {
   const notFound = () => {
     const err = Object.assign(new Error("Not Found"), { statusCode: 404, errorCode: "not_found" });
@@ -366,18 +392,19 @@ function makeLiveClient(): import("../client-interface.js").IFrihetClient {
       motivo: null,
     }),
     ticketbaiSubmit: async () => ({
-      tbaiId: "TBAI-00001-20260513-LIVE",
-      territory: "bizkaia" as const,
-      status: "accepted" as const,
-      sandbox: false,
+      accepted: true,
+      csv: "CSV-LIVE",
+      tbaiIdentifier: "TBAI-00001-20260513-LIVE",
       qrUrl: "https://batuz.eus/QRTBAI/?id=TBAI-00001-20260513-LIVE",
     }),
     ticketbaiStatus: async () => ({
-      tbaiId: "TBAI-00001-20260513-LIVE",
-      territory: "bizkaia" as const,
-      status: "accepted" as const,
-      rejectionReason: undefined,
-      error: undefined,
+      accepted: true,
+      csv: "CSV-LIVE",
+      tbaiIdentifier: "TBAI-00001-20260513-LIVE",
+      estado: "accepted",
+      qrUrl: "https://batuz.eus/QRTBAI/?id=TBAI-00001-20260513-LIVE",
+      submittedAt: "2026-05-13T10:00:00.000Z",
+      errors: null,
     }),
   } as unknown as import("../client-interface.js").IFrihetClient;
 }
@@ -489,17 +516,12 @@ describe("Day 4 E-Invoice Tools — Registration", () => {
 
 // ── einvoice_export tests ─────────────────────────────────────────────────────
 
-describe("einvoice_export — 404 returns honest unavailable (no fabrication)", () => {
-  test("404 → isError + _unavailable, NO _stub, NO fabricated xmlUrl", async () => {
+describe("einvoice_export — 404 says what was not found (no fabrication)", () => {
+  test("404 → isError, the whole text and no data", async () => {
     const server = await makeServer(make404Client());
     const tool = server.tools.get("einvoice_export")!;
     const result = await tool.handler({ invoiceId: "inv_001", format: "facturae", signed: true });
-    assert.equal((result as Record<string, unknown>)["isError"], true);
-    const sc = result.structuredContent!;
-    assert.equal(sc["_unavailable"], true);
-    assert.equal(sc["_stub"], undefined);
-    assert.equal(sc["xmlUrl"], undefined, "must not fabricate a download URL");
-    assert.equal(sc["tool"], "einvoice_export");
+    assert.deepEqual(result, notFound("einvoice_export"));
   });
 
   test("403 error returns isError response (not stub)", async () => {
@@ -613,17 +635,12 @@ describe("einvoice_export — real HTTP boundary", () => {
 
 // ── face_submit tests ─────────────────────────────────────────────────────────
 
-describe("face_submit — 404 returns honest unavailable (no fabrication)", () => {
-  test("404 → isError + _unavailable, NO _stub, NO fabricated registroFACe", async () => {
+describe("face_submit — 404 says what was not found (no fabrication)", () => {
+  test("404 → isError, the whole text and no data", async () => {
     const server = await makeServer(make404Client());
     const tool = server.tools.get("face_submit")!;
     const result = await tool.handler({ invoiceId: "inv_face_001", mode: "production", confirm: true });
-    assert.equal((result as Record<string, unknown>)["isError"], true);
-    const sc = result.structuredContent!;
-    assert.equal(sc["_unavailable"], true);
-    assert.equal(sc["_stub"], undefined);
-    assert.equal(sc["registroFACe"], undefined, "must not fabricate a FACe registro");
-    assert.equal(sc["status"], undefined);
+    assert.deepEqual(result, notFound("face_submit"));
   });
 
   test("403 error returns isError response (not stub)", async () => {
@@ -690,10 +707,9 @@ describe("fiscal submit interlocks", () => {
       ticketbaiSubmit: async (params: Record<string, unknown>) => {
         received.push(params);
         return {
-          tbaiId: "TBAI_1",
-          territory: "bizkaia",
-          status: "accepted",
-          sandbox: true,
+          accepted: true,
+          csv: "CSV_1",
+          tbaiIdentifier: "TBAI_1",
           qrUrl: "https://example.test/qr",
         };
       },
@@ -706,28 +722,24 @@ describe("fiscal submit interlocks", () => {
     });
     await server.tools.get("ticketbai_submit")!.handler({
       invoiceId: "inv_tbai",
-      sandbox: true,
+      sandbox: false,
       confirm: true,
     });
     assert.deepEqual(received, [
       { invoiceId: "inv_face", mode: "sandbox" },
-      { invoiceId: "inv_tbai", sandbox: true },
+      { invoiceId: "inv_tbai" },
     ]);
   });
 });
 
 // ── face_status tests ─────────────────────────────────────────────────────────
 
-describe("face_status — 404 returns honest unavailable (no fabrication)", () => {
-  test("404 → isError + _unavailable, NO fabricated 1200/Registrada", async () => {
+describe("face_status — 404 says what was not found (no fabrication)", () => {
+  test("404 → isError, the whole text and no data", async () => {
     const server = await makeServer(make404Client());
     const tool = server.tools.get("face_status")!;
     const result = await tool.handler({ invoiceId: "inv_face_001" });
-    assert.equal((result as Record<string, unknown>)["isError"], true);
-    const sc = result.structuredContent!;
-    assert.equal(sc["_unavailable"], true);
-    assert.equal(sc["statusCode"], undefined, "must not fabricate a FACe status code");
-    assert.equal(sc["registroFACe"], undefined);
+    assert.deepEqual(result, notFound("face_status"));
   });
 
   test("403 error returns isError response (not stub)", async () => {
@@ -752,17 +764,12 @@ describe("face_status — live client", () => {
 
 // ── ticketbai_submit tests ────────────────────────────────────────────────────
 
-describe("ticketbai_submit — 404 returns honest unavailable (no fabrication)", () => {
-  test("404 → isError + _unavailable, NO fabricated tbaiId / qrUrl", async () => {
+describe("ticketbai_submit — 404 says what was not found (no fabrication)", () => {
+  test("404 → isError, the whole text and no data", async () => {
     const server = await makeServer(make404Client());
     const tool = server.tools.get("ticketbai_submit")!;
     const result = await tool.handler({ invoiceId: "inv_tbai_001", confirm: true });
-    assert.equal((result as Record<string, unknown>)["isError"], true);
-    const sc = result.structuredContent!;
-    assert.equal(sc["_unavailable"], true);
-    assert.equal(sc["tbaiId"], undefined, "must not fabricate a TBAI identifier");
-    assert.equal(sc["qrUrl"], undefined, "must not fabricate a QR url");
-    assert.equal(sc["status"], undefined);
+    assert.deepEqual(result, notFound("ticketbai_submit"));
   });
 
   test("403 error returns isError response (not stub)", async () => {
@@ -774,13 +781,13 @@ describe("ticketbai_submit — 404 returns honest unavailable (no fabrication)",
 });
 
 describe("ticketbai_submit — live client", () => {
-  test("live → real tbaiId, status=accepted, qrUrl present", async () => {
+  test("live → real identifier, accepted, qrUrl present", async () => {
     const server = await makeServer(makeLiveClient());
     const tool = server.tools.get("ticketbai_submit")!;
     const result = await tool.handler({ invoiceId: "inv_tbai_live", confirm: true });
     const sc = result.structuredContent!;
-    assert.equal(sc["tbaiId"], "TBAI-00001-20260513-LIVE");
-    assert.equal(sc["status"], "accepted");
+    assert.equal(sc["tbaiIdentifier"], "TBAI-00001-20260513-LIVE");
+    assert.equal(sc["accepted"], true);
     assert.ok((sc["qrUrl"] as string).includes("TBAI"));
     assert.equal(sc["_stub"], undefined);
   });
@@ -788,16 +795,12 @@ describe("ticketbai_submit — live client", () => {
 
 // ── ticketbai_status tests ────────────────────────────────────────────────────
 
-describe("ticketbai_status — 404 returns honest unavailable (no fabrication)", () => {
-  test("404 → isError + _unavailable, NO fabricated accepted status", async () => {
+describe("ticketbai_status — 404 says that no submission is stored (no fabrication)", () => {
+  test("404 → isError, the whole text and no data", async () => {
     const server = await makeServer(make404Client());
     const tool = server.tools.get("ticketbai_status")!;
     const result = await tool.handler({ invoiceId: "inv_tbai_001" });
-    assert.equal((result as Record<string, unknown>)["isError"], true);
-    const sc = result.structuredContent!;
-    assert.equal(sc["_unavailable"], true);
-    assert.equal(sc["status"], undefined, "must not fabricate an accepted status");
-    assert.equal(sc["tbaiId"], undefined);
+    assert.deepEqual(result, notFound("ticketbai_status"));
   });
 
   test("403 error returns isError response (not stub)", async () => {
@@ -809,13 +812,13 @@ describe("ticketbai_status — 404 returns honest unavailable (no fabrication)",
 });
 
 describe("ticketbai_status — live client", () => {
-  test("live → real tbaiId and accepted status", async () => {
+  test("live → real identifier and accepted status", async () => {
     const server = await makeServer(makeLiveClient());
     const tool = server.tools.get("ticketbai_status")!;
     const result = await tool.handler({ invoiceId: "inv_tbai_live" });
     const sc = result.structuredContent!;
-    assert.equal(sc["tbaiId"], "TBAI-00001-20260513-LIVE");
-    assert.equal(sc["status"], "accepted");
+    assert.equal(sc["tbaiIdentifier"], "TBAI-00001-20260513-LIVE");
+    assert.equal(sc["estado"], "accepted");
     assert.equal(sc["_stub"], undefined);
   });
 });
@@ -853,12 +856,12 @@ const LIVE_TOOLS: Array<{
   {
     name: "ticketbai_submit",
     args: { invoiceId: "inv_smoke", confirm: true },
-    liveAssert: (sc) => assert.equal(sc["tbaiId"], "TBAI-00001-20260513-LIVE"),
+    liveAssert: (sc) => assert.equal(sc["tbaiIdentifier"], "TBAI-00001-20260513-LIVE"),
   },
   {
     name: "ticketbai_status",
     args: { invoiceId: "inv_smoke" },
-    liveAssert: (sc) => assert.equal(sc["tbaiId"], "TBAI-00001-20260513-LIVE"),
+    liveAssert: (sc) => assert.equal(sc["tbaiIdentifier"], "TBAI-00001-20260513-LIVE"),
   },
 ];
 
@@ -892,6 +895,8 @@ describe("Compliance smoke — real CF failure (500) never masked as success", (
         true,
         `${name} did not surface 500 as an error`,
       );
+      // ...must not say what only a 404 proves, because the submission can have been sent...
+      assert.doesNotMatch(JSON.stringify(result.content), /sent nothing|exported nothing|did not find|is stored/);
       // ...and must NOT be dressed up as a successful stub.
       const sc = (result.structuredContent ?? {}) as Record<string, unknown>;
       assert.notEqual(sc["_stub"], true, `${name} masked a 500 failure as a success stub`);

@@ -111,7 +111,7 @@ describe("prepare-release-train-matrix", () => {
     assert.equal(byId.npm_and_mcp_registry.promotionPath.inputs.release_target, "npm-only");
     assert.match(byId.npm_and_mcp_registry.rollback.steps[0], /npm dist-tag add @frihet\/mcp-server@3\.0\.1 latest/);
 
-    assert.equal(byId.remote_full_worker.states.MAIN.openApiPaths, 94);
+    assert.equal(byId.remote_full_worker.states.MAIN.openApiPaths, 91); // #387: synced to the ERP spec at f89a5c973
     assert.equal(byId.remote_full_worker.states.LIVE.openApiPaths, 87);
     assert.equal(byId.remote_full_worker.states.LIVE.version, "2.0.2");
     assert.equal(byId.remote_full_worker.repoCheck.fullOauthHoldEnforced, true);

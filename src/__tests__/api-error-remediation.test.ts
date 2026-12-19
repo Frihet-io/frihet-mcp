@@ -684,6 +684,53 @@ describe("409/422 conflict, precondition, and static error-code remediation", ()
         expectedMeta: { "io.frihet/accessDenied": true },
       },
       {
+        status: 409,
+        code: "INVOICE_CANCELLED",
+        expectedBase: BASE_409,
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.INVOICE_CANCELLED,
+        expectedMeta: { "io.frihet/conflict": true },
+      },
+      {
+        status: 409,
+        code: "INVOICE_STATE_CHANGED",
+        expectedBase: BASE_409,
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.INVOICE_STATE_CHANGED,
+        expectedMeta: { "io.frihet/conflict": true },
+      },
+      {
+        status: 422,
+        code: "UNKNOWN_SERIES_ID",
+        expectedBase: BASE_422,
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.UNKNOWN_SERIES_ID,
+      },
+      {
+        status: 422,
+        code: "MISSING_FISCAL_INFO",
+        expectedBase: BASE_422,
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.MISSING_FISCAL_INFO,
+      },
+      {
+        status: 409,
+        code: "ALREADY_CLOCKED_IN",
+        expectedBase: BASE_409,
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.ALREADY_CLOCKED_IN,
+        expectedMeta: { "io.frihet/conflict": true },
+      },
+      {
+        status: 409,
+        code: "ALREADY_CLOCKED_OUT",
+        expectedBase: BASE_409,
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.ALREADY_CLOCKED_OUT,
+        expectedMeta: { "io.frihet/conflict": true },
+      },
+      {
+        status: 400,
+        code: "NO_ACTIVE_SHIFT",
+        expectedBase: "Bad request. Check your input parameters. / Solicitud incorrecta. Revisa los parametros.",
+        expectedHint: STATIC_ERROR_CODE_REMEDIATION.NO_ACTIVE_SHIFT,
+        expectedMeta: { "io.frihet/requestRejected": true },
+      },
+      {
         status: 422,
         code: "VALIDATION_ERROR",
         expectedBase: BASE_422,
@@ -697,6 +744,7 @@ describe("409/422 conflict, precondition, and static error-code remediation", ()
     ];
 
     for (const c of cases) {
+      if ("expectedHint" in c) assert.ok(c.expectedHint, `${c.code} has a hint`);
       for (const rawCode of [c.code, c.code.toLowerCase()]) {
         const result = handleToolError(new FrihetApiError(c.status, rawCode, privateMessage, privateDetail));
         assert.equal(result.isError, true);
@@ -712,6 +760,16 @@ describe("409/422 conflict, precondition, and static error-code remediation", ()
         assert.doesNotMatch(JSON.stringify(result), /PRIVATE_|fri_/u, `${c.status} ${rawCode}`);
       }
     }
+
+    // The API also answers these to an invoice that is already issued, and to an entry of an earlier day that is still open.
+    assert.match(STATIC_ERROR_CODE_REMEDIATION.UNKNOWN_SERIES_ID!, /read it before doing anything else: it can be already issued.*puede estar ya emitido/);
+    for (const [code, what] of [["ALREADY_CLOCKED_OUT", /^Nothing changed: this entry, or the shift of today, is already closed\. /], ["NO_ACTIVE_SHIFT", /^Nothing changed: the API found no open shift for today\. /]] as const) {
+      assert.match(STATIC_ERROR_CODE_REMEDIATION[code]!, what);
+      assert.match(STATIC_ERROR_CODE_REMEDIATION[code]!, /Do not retry\..*earlier day can still be open, and this server cannot read it: ask a person.*No lo reintentes\..*día anterior puede seguir abierto, y este servidor no puede leerlo: pide a una persona/);
+    }
+    for (const code of ["INVOICE_CANCELLED", "ALREADY_CLOCKED_IN"]) assert.match(STATIC_ERROR_CODE_REMEDIATION[code]!, /do not retry.*no lo reintentes/i);
+    assert.match(STATIC_ERROR_CODE_REMEDIATION.INVOICE_STATE_CHANGED!, /Read it with get_invoice before issuing it again\. .*antes de volver a emitirla/);
+    assert.match(STATIC_ERROR_CODE_REMEDIATION.MISSING_FISCAL_INFO!, /A person must add .*; after that, ask for the PDF again\. .*Una persona debe añadir/);
 
     // Prototype property names and uncertain 409 outcomes never trigger static hints or conflict flags.
     for (const protoCode of ["toString", "constructor", "__proto__"]) {

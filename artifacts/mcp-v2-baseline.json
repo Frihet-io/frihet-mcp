@@ -6705,7 +6705,7 @@
     {
       "name": "refund_sale",
       "title": "Refund POS Sale",
-      "description": "Refund a POS sale in full or partially. This action is irreversible — the customer will receive a refund to their original payment method. You MUST pass confirm=true to proceed. Optionally specify amountCents for a partial refund (defaults to full refund). / Reembolsa una venta POS total o parcialmente. Accion irreversible. Debes pasar confirm=true. Pasa amountCents para reembolso parcial.",
+      "description": "Refund a POS sale in full or partially, except one paid on an external card terminal (paymentMethod 'card_external'). For that one, a person must open the sale in the Frihet app first and follow its instructions: the app records only full refunds, and only while the sale's shift is open. Do not refund on the terminal before checking. For a cash sale this only records the refund: a person gives the cash to the customer. Other sales can be refused too, for example one paid by transfer or a cash sale whose shift is closed. If the call fails, do not tell the customer it was refunded; read the sale first, do not retry, and if the sale does not show the refund, a person must check it in the Frihet app. This action is irreversible. You MUST pass confirm=true to proceed. Optionally specify amountCents for a partial refund (defaults to full refund). / Reembolsa una venta POS total o parcialmente, salvo la cobrada en un datáfono externo (paymentMethod 'card_external'). Para esa, una persona debe abrir antes la venta en la app de Frihet y seguir lo que indique: la app solo registra reembolsos totales, y solo mientras el turno de la venta siga abierto. No reembolses en el datáfono antes de comprobarlo. En una venta en efectivo esto solo registra el reembolso: una persona entrega el dinero. Otras ventas también se pueden rechazar, por ejemplo una pagada por transferencia o una en efectivo con el turno cerrado. Si la llamada no se completa, no confirmes el reembolso al cliente: consulta antes la venta, no lo reintentes y, si la venta no muestra el reembolso, una persona debe revisarla en la app de Frihet. Acción irreversible. Debes pasar confirm=true. Pasa amountCents para reembolso parcial (si lo omites, es total).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7180,7 +7180,7 @@
     {
       "name": "ticketbai_status",
       "title": "Get TicketBAI Submission Status",
-      "description": "Poll the hacienda acknowledgement status for a TicketBAI submission. Returns the TBAI identifier, territory, and hacienda's confirmation or rejection state. \n\nCommon status values:\n  • submitted — sent, awaiting hacienda response (check again in 30-60s)\n  • accepted — hacienda confirmed the submission (AEAT/foral treasury received)\n  • rejected — hacienda rejected (check rejectionReason for correction guidance)\n  • error — internal processing error (see error field)\n\n/ Consulta el estado de acuse de recibo de la hacienda foral para un envío TicketBAI. Devuelve el identificador TBAI, territorio y estado de confirmación o rechazo.",
+      "description": "Read Frihet's internal record of the TicketBAI submission of an invoice: estado (the status value), accepted, TBAI identifier, CSV, QR URL, submittedAt and errors (each error of the hacienda). Only accepted submissions are stored. / Lee el envío TicketBAI guardado de una factura: estado, accepted, identificador TBAI, CSV, URL del QR, submittedAt y errors. Un envío rechazado no se guarda.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7212,7 +7212,7 @@
     {
       "name": "ticketbai_submit",
       "title": "Submit TicketBAI (Basque Country)",
-      "description": "Requires confirm=true as a local client/agent interlock before submitting an invoice to TicketBAI. This flag is not server-verifiable human attestation and is never forwarded to the API. Territory is auto-detected from the workspace address (Bizkaia → BATUZ/LROE, Gipuzkoa → Gipuzkoa TicketBAI, Araba → Araba TicketBAI). Returns the submission TicketBAI ID (TBAI identifier) and QR code URL for printing on the invoice. \n\nUse sandbox=true for test submissions against the hacienda test endpoints. Production submissions require a valid TicketBAI certificate configured in workspace settings. \n\n/ Envía una factura al sistema TicketBAI del País Vasco. El territorio se detecta automáticamente (Bizkaia→BATUZ/LROE, Gipuzkoa, Álava). Devuelve el identificador TBAI y URL del código QR para imprimir en la factura.",
+      "description": "Requires confirm=true as a local client/agent interlock before submitting an invoice to TicketBAI. This flag is not server-verifiable human attestation and is never forwarded to the API. Territory is auto-detected from the workspace address (Bizkaia → BATUZ/LROE, Gipuzkoa → Gipuzkoa TicketBAI, Araba → Araba TicketBAI). Returns the submission TicketBAI ID (TBAI identifier) and QR code URL for printing on the invoice. \n\nThe environment (test or production) is the one set in the workspace, and this tool cannot change it: sandbox=true is refused. A submission needs a valid TicketBAI certificate configured in workspace settings. \n\n/ Envía una factura al sistema TicketBAI del País Vasco. El territorio se detecta automáticamente (Bizkaia→BATUZ/LROE, Gipuzkoa, Álava). El entorno (pruebas o producción) es el configurado en el espacio de trabajo: sandbox=true se rechaza. Devuelve el identificador TBAI y URL del código QR para imprimir en la factura.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7221,12 +7221,12 @@
             "description": "Frihet invoice ID to submit / ID de la factura a enviar"
           },
           "sandbox": {
-            "description": "If true, submits to the hacienda test endpoint instead of production. Default: false. / Si true, envía al entorno de pruebas de la hacienda. Por defecto: false.",
+            "description": "Not supported: true is refused before any request, because the API uses the environment set in the workspace. Omit it. / No disponible: true se rechaza sin enviar nada, porque la API usa el entorno configurado en el espacio de trabajo. Omítelo.",
             "type": "boolean"
           },
           "confirm": {
             "type": "boolean",
-            "description": "Must be true to pass the local submission interlock in both sandbox and production. This is not actor/resource/payload/expiry-bound attestation. / Debe ser true para superar el interlock local."
+            "description": "Must be true to pass the local submission interlock, whatever the environment of the workspace. This is not actor/resource/payload/expiry-bound attestation. / Debe ser true para superar el interlock local."
           }
         },
         "required": [

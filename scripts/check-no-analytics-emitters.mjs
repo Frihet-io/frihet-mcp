@@ -44,7 +44,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "3b05f817b4a4ec85ef3e6f7f0fc167decd31f5359e7b99467b7c2d093e3c21f3", // merge of main (#397 sync): union of test files. Earlier: merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
+  "package.json": "9a0928db39ba7e2895d5751192f1a1330699a39c2ba5c865d8fb5abba494820b", // tool-answers.test added. Earlier: merge of main (#412 sync): stored-records.test added. Earlier: merge of main (#387 sync): union of test files. Earlier: merge of main (#397 sync): union of test files. Earlier: merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -283,7 +283,7 @@ export const APPROVED_STATIC_BINDINGS = Object.freeze({
  * reproduced after shadowing `fetch`, so partial function hashes are not enough.
  */
 export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
-  "src/client.ts": "7e51fb8a4b2d4218e2d129cf405a67bf7a5da958d9a4655cfa2db9777981f269", // optional maxRetries (integer 0-3, default 3) only caps how many times the existing transport re-sends after a 429 (FRI-275 Care diagnostic needs 0: one request per read); no new sink, destination, header or payload field; createInvoice forwards an optional caller Idempotency-Key through the existing request transport (no new sink, destination or payload field); caller keys are validated locally before sending; API error envelopes read the machine `code` only for the keyed remediation codes when `error` carries prose, via the new src/error-code-remediation.ts import (parsing only, nothing sent); Peppol export routing fields; authority unchanged; the only retry change is the maxRetries cap on 429 re-sends described first (same wait, budget and request; default 3 as before)
+  "src/client.ts": "00fd930c2588ddaf584efe543385399eee0168930cfba1b36aa388831554e922", // a comment about 404s is corrected; ticketbaiStatus opens the { data, meta } envelope and ticketbaiSubmit sends an empty body instead of a flag that the API ignores; transport, sinks, credentials and destinations unchanged
   "workers/remote-mcp/src/claude-public-surface.ts": "ed303aa306f9a06e37e0c8a1ebaf8b861cc3c548e360dcd05210294009f61ed8", // consent copy separates invoice usage from optional analytics; no new sink
   "workers/remote-mcp/src/oauth-profile.ts": "b17bfd16cebf96431ba439719bb45ffdb10a2b98319fe802adc85835356cd1c8", // #345: structured warn diagnostics {stage, policy} on 503 admission denials (zero PII); #246: strict versioned admission policy and verified identity boundary, no new sink
   "src/observability.ts": "18ab9f86c3605e28d6af2bd85ee2633ddf12a11a329f80c25703dfc6eb90a8aa",
@@ -356,7 +356,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/postinstall.js": "02947d11d324048f69bc92d253d7c41f947aa338d1d6315b1579492689d462e3",
   "scripts/published-artifact-drift.mjs": "11271e8378b4797ec6acc3ab55beb453fc1f481bc58eefbddb8e9d52e10fb890", // adds a read-only GET of https://mcp.frihet.io/health (first-party origin) and --json-out; no telemetry
   "scripts/published-drift-issue.mjs": "8222431a25091ec20ee693adcf627bbef569efca878d4523ee8ecd97b5afaf07", // CI-only reporter: GitHub REST issues API with the workflow token; not shipped, no telemetry
-  "scripts/sync-openapi.mjs": "311927e49e3ab5c514c418f29cc298bdec79f6b8705c47bdc7de34c6cee4943d",
+  "scripts/sync-openapi.mjs": "040c8d835f8a4ae35c6a638db8f3d475af3a908c6e6df3ed750b5ee705ff5bd2", // #399: two comments corrected, no code change
   "scripts/test-openai-full-compose.mjs": "24b6c922553fedcb6fe9836b768d88b1e10a93d6a6877ebbf2a67551be6b2b79", // directory-readiness: also compares the path-inserted metadata to the snapshot
   "scripts/validate-openai-submission-schema.mjs": "a3fa908a5ea83d6468f2d77345e464f1832845f45677df2627d2eebb423c548a",
   "tsconfig.json": "fee86899bb77179611ed16b73572159d567e76a4717522e567900dbb17ac0804",

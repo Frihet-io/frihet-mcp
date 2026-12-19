@@ -592,7 +592,7 @@ function registerMetaTools(
   }>,
   describeToolExample = "create_invoice",
   demoMode = false,
-  statesLanguageLimit = false,
+  generalProfile = false,
 ): void {
   const { catalog, groups } = handle;
   const demoStamp = demoMode ? READ_STAMP : {};
@@ -767,7 +767,7 @@ function registerMetaTools(
       ...metaConfig("search_tools"),
       description:
         "Find Frihet ERP tools by free-text query (matches tool name, title, summary and group). " +
-        (statesLanguageLimit ? "Queries work best in English or Spanish. " : "") +
+        (generalProfile ? "Queries work best in English or Spanish. " : "") +
         "Returns matching tools with their group, one-line summary, read-only flag and input field names — " +
         "progressive disclosure so you load only what you need. Optionally filter by group. " +
         "Then call describe_tool(name) for a tool's full description and call it by its real name. " +
@@ -815,7 +815,7 @@ function registerMetaTools(
         });
       }
 
-      const outcome = searchIndex(entries, parsed, groupFilter);
+      const outcome = searchIndex(entries, parsed, groupFilter, generalProfile ? "general" : "lower");
       const page = outcome.hits.slice(0, limit).map(({ item, score }) => {
         const e = item.tool;
         return {

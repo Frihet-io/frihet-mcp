@@ -362,7 +362,7 @@ export function formatMoneyTriState(triState: TriStateAmount, locale: McpAppLoca
     return trLocale(locale, {
       es: "No disponible",
       en: "Unavailable",
-      sv: "Ej tillgänglig",
+      sv: "Ej tillgängligt",
       "pt-BR": "Indisponível",
       fr: "Indisponible",
       de: "Nicht verfügbar",

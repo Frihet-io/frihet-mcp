@@ -963,7 +963,9 @@ export function validateMatrix(matrix) {
   if (remote?.repoCheck?.fullOauthHoldEnforced !== true) {
     errors.push("FULL_OAUTH_HOLD_NOT_ENFORCED");
   }
-  if (remote?.repoCheck?.mainOpenApiPathCount !== 94) {
+  // #261 / #387: the committed Worker copy is synced to the deployed ERP spec at f89a5c973
+  // (91 paths; the POS family router retired 16 operations). Was 94 before that sync.
+  if (remote?.repoCheck?.mainOpenApiPathCount !== 91) {
     errors.push(`UNEXPECTED_OPENAPI_PATH_COUNT:${remote?.repoCheck?.mainOpenApiPathCount}`);
   }
 
