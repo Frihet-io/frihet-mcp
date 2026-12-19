@@ -78,6 +78,14 @@ for (const claude of [false, true]) {
         assert.ok(requests.length > 0 && requests.every((r) => r === `GET ${id}`), requests.join()); // the client repeats a 429
         const text = JSON.stringify(result.content);
         assert.match(text, expected, id);
+        if (id !== "missing" && id !== "denied") {
+          // The whole unread answer, both languages on the general profile, with the advice
+          const answer = (result.content as Array<{ text: string }>).map((block) => block.text).join("\n");
+          assert.ok(answer.includes(claude
+            ? "INVOICE_UNREAD: Frihet could not read this invoice or did not recognise its status, so it was not marked as paid. No action was performed. Try again later, or check the invoice in Frihet."
+            : "Error: this invoice could not be read or its status was not recognised, so it was not marked as paid. No action was performed. Try again later, or check the invoice in Frihet. / " +
+              "Error: no se pudo leer esta factura o no se reconoció su estado, así que no se marcó como pagada. No se realizó ninguna acción. Inténtalo más tarde o revisa la factura en Frihet."), id);
+        }
         assert.doesNotMatch(text, /could not (?:complete or )?confirm/, id);
         assert.equal(result._meta?.["io.frihet/operationOutcomeUnknown"], undefined, id);
       }
