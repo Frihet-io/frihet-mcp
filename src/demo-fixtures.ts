@@ -185,6 +185,18 @@ export function demoMoney(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+/** The amounts of an example invoice or quote, from its lines, rates and prepayment. `irpfAmount` only when the record has an `irpfRate`. */
+export function demoTotals(row: Record<string, unknown>): { subtotal: number; taxAmount: number; irpfAmount?: number; total: number } {
+  const subtotal = demoMoney(((row.items ?? []) as DemoLine[]).reduce((s, i) => s + (i.quantity || 0) * (i.unitPrice || 0), 0));
+  const base = demoMoney(subtotal - subtotal * (Number(row.discountRate ?? 0) / 100));
+  const part = (rate: unknown) => demoMoney(base * (Number(rate ?? 0) / 100));
+  const taxAmount = part(row.taxRate), irpfAmount = part(row.irpfRate);
+  return {
+    subtotal, taxAmount, ...(row.irpfRate === undefined ? {} : { irpfAmount }),
+    total: demoMoney(base + taxAmount + part(row.equivalenceSurchargeRate) - irpfAmount - Number(row.prepayment ?? 0)),
+  };
+}
+
 function invoice(opts: {
   id: string;
   clientId: string;
@@ -198,10 +210,7 @@ function invoice(opts: {
   irpfRate?: number;
   clientLocation?: string;
 }): Record<string, unknown> {
-  const subtotal = demoMoney(opts.items.reduce((s, i) => s + i.quantity * i.unitPrice, 0));
-  const taxAmount = demoMoney(subtotal * (opts.taxRate / 100));
-  const irpfAmount = opts.irpfRate ? demoMoney(subtotal * (opts.irpfRate / 100)) : 0;
-  const total = demoMoney(subtotal + taxAmount - irpfAmount);
+  const { subtotal, taxAmount, irpfAmount = 0, total } = demoTotals(opts);
   return {
     id: opts.id,
     documentNumber: `F-${opts.issueDate.slice(0, 4)}-${opts.id.split("_").at(-1)}`,
@@ -386,16 +395,6 @@ export const demoTransactions: Record<string, unknown>[] = [
 /* ------------------------------------------------------------------ */
 /*  Lookups + write simulation helpers                                */
 /* ------------------------------------------------------------------ */
-
-/** Find a fixture by id, or synthesize a minimal stamped object with that id. */
-export function findOrStub(
-  collection: Record<string, unknown>[],
-  id: string,
-): Record<string, unknown> & DemoStamp {
-  const found = collection.find((item) => item.id === id);
-  if (found) return { ...found, ...READ_STAMP };
-  return { id, ...READ_STAMP };
-}
 
 let demoIdCounter = 0;
 

@@ -26,7 +26,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
-  mkdtempSync,
   mkdirSync,
   writeFileSync,
   readFileSync,
@@ -37,6 +36,7 @@ import { join, dirname } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
+import { mkdtempSync } from "./helpers/temp-dir.mjs";
 
 const SCRIPT = "scripts/cross-surface-authority.mjs";
 
@@ -191,7 +191,8 @@ function requiredForProjection(projection) {
 
 function runInTree(tree, mode = "--check") {
   const scriptPath = join(tree, "scripts/cross-surface-authority.mjs");
-  return spawnSync(process.execPath, [scriptPath, mode], { encoding: "utf8" });
+  // A gate that hangs is red too: the timeout gives status null.
+  return spawnSync(process.execPath, [scriptPath, mode], { encoding: "utf8", timeout: 10_000 });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -649,4 +650,354 @@ function fingerprintOf(doc) {
   return createHash("sha256")
     .update(JSON.stringify(sorted(doc)))
     .digest("hex");
+}
+
+/* ── The committed contract against mutations of the committed projection (#399) ── */
+
+const REAL_PROJECTION = readFileSync("workers/remote-mcp/public/openapi.json", "utf8");
+const REAL_REQUIRED = readFileSync("scripts/cross-surface-authority.required.json", "utf8");
+
+function checkMutated(mutate) {
+  const projection = JSON.parse(REAL_PROJECTION);
+  const byId = new Map();
+  for (const item of Object.values(projection.paths)) {
+    for (const op of Object.values(item)) if (op?.operationId) byId.set(op.operationId, op);
+  }
+  mutate(projection, (id) => {
+    assert.ok(byId.has(id), `the projection has no ${id}`);
+    return byId.get(id);
+  });
+  return runInTree(buildTree({ projection: JSON.stringify(projection), requiredJson: REAL_REQUIRED }));
+}
+const jsonBody = (op) => op.requestBody.content["application/json"];
+const oauth = (d) => { d.components.securitySchemes.OAuth2 = { type: "oauth2", flows: {} }; return d; };
+/** Moves a path item to components and leaves a `$ref` in its place. */
+function behindRef(d, path, extra = {}) {
+  d.components.pathItems = { Moved: { ...d.paths[path], ...extra } };
+  d.paths[path] = { $ref: "#/components/pathItems/Moved" };
+}
+/** The closed body (`additionalProperties: false`) of an operation, behind its `$ref`. */
+function closedTarget(d, op) {
+  const t = target(d, op);
+  assert.equal(t.additionalProperties, false);
+  return t;
+}
+/** The schema a body points to, and the list of alternatives ("clientId or clientName") inside it. */
+const target = (d, op) => d.components.schemas[jsonBody(op).schema.$ref.split("/").pop()];
+function alternatives(node) {
+  if (!node || typeof node !== "object") return undefined;
+  const list = node.anyOf ?? node.oneOf;
+  if (Array.isArray(list) && JSON.stringify(list).includes('"clientId"')) return list;
+  for (const child of Object.values(node)) { const hit = alternatives(child); if (hit) return hit; }
+  return undefined;
+}
+
+test("committed contract: every operation pins its request names, its mandatory inputs and its security schemes", () => {
+  for (const entry of JSON.parse(REAL_REQUIRED).required) {
+    assert.equal(typeof entry.request?.bodyRequired, "boolean", `${entry.operationId} does not say if a body is mandatory`);
+    assert.ok(entry.request.sufficientBodies === null || entry.request.sufficientBodies.length > 0, `${entry.operationId} pins no sufficient body`);
+    for (const key of ["requiredQueryParams", "requiredPathParams", "requiredHeaders", "requiredBodyFields", "mandatoryParams", "otherConstraints"]) {
+      assert.ok(Array.isArray(entry.request[key]), `${entry.operationId} pins no ${key}`);
+    }
+    assert.ok(entry.acceptedCredentials?.length > 0, `${entry.operationId} pins no credentials`);
+  }
+});
+
+const BREAKING = [
+  ["an inline body field is removed", "SCHEMA", (_d, op) => { delete jsonBody(op("refundPosSale")).schema.properties.amountCents; }],
+  ["a body becomes empty", "SCHEMA", (_d, op) => { jsonBody(op("createClient")).schema = { type: "object" }; }],
+  ["a body disappears", "SCHEMA", (_d, op) => { delete op("createClient").requestBody; }],
+  ["a body asks for one more field", "SCHEMA", (_d, op) => { const b = jsonBody(op("refundPosSale")).schema; b.required = [...(b.required ?? []), "brandNewField"]; b.properties.brandNewField = { type: "string" }; }],
+  ["a field behind $ref and allOf is removed", "SCHEMA", (d) => { dropEverywhere(d.components.schemas, "notes"); }],
+  ["an optional query parameter becomes mandatory", "SCHEMA", (d) => { d.components.parameters.Limit.required = true; }],
+  ["a shared $ref parameter is renamed", "SCHEMA", (d) => { d.components.parameters.Cursor.name = "pageToken"; }],
+  ["the root switches from ApiKey to OAuth", "SECURITY", (d) => { oauth(d).security = [{ OAuth2: [] }]; }],
+  ["one operation switches from ApiKey to OAuth", "SECURITY", (d, op) => { oauth(d); op("listInvoices").security = [{ OAuth2: [] }]; }],
+  ["OAuth is demanded on top of ApiKey", "SECURITY", (d, op) => { oauth(d); op("listInvoices").security = [{ ApiKeyAuth: [], OAuth2: [] }]; }],
+  ["a key needs a new scope", "SECURITY", (_d, op) => { op("listInvoices").security = [{ ApiKeyAuth: ["invoices:read"] }]; }],
+  ["the key moves to another header", "SECURITY", (d) => { d.components.securitySchemes.ApiKeyAuth.name = "X-New-Key"; }],
+  ["the key moves to the query", "SECURITY", (d) => { d.components.securitySchemes.ApiKeyAuth.in = "query"; }],
+  ["the key scheme becomes OAuth under the same name", "SECURITY", (d) => { d.components.securitySchemes.ApiKeyAuth = { type: "oauth2", flows: {} }; }],
+  ["the security schemes are deleted", "UNREADABLE", (d) => { delete d.components.securitySchemes; }],
+  ["the path item demands a query parameter", "SCHEMA", (d) => { d.paths["/v1/invoices"].parameters = [{ name: "workspaceId", in: "query", required: true }]; }],
+  ["a field is demanded next to the $ref", "SCHEMA", (_d, op) => { jsonBody(op("createClient")).schema.required = ["taxId"]; }],
+  ["an allOf next to the $ref demands a field", "SCHEMA", (_d, op) => { jsonBody(op("createClient")).schema.allOf = [{ required: ["taxId"] }]; }],
+  ["one of two alternatives is withdrawn", "SCHEMA", (d, op) => { alternatives(target(d, op("createInvoice"))).pop(); }],
+  ["an optional body becomes mandatory", "SCHEMA", (_d, op) => { op("listInvoices").requestBody = { required: true, content: { "application/json": { schema: { type: "object" } } } }; }],
+  ["a body without named fields stops being JSON", "SCHEMA", (_d, op) => { const c = op("batchCreate").requestBody.content; c["multipart/form-data"] = c["application/json"]; delete c["application/json"]; }],
+  ["an operation moves to another path", "METHOD/PATH", (d) => { d.paths["/v9/invoices"] = d.paths["/v1/invoices"]; delete d.paths["/v1/invoices"]; }],
+  ["a new parameter points nowhere", "UNREADABLE", (_d, op) => { op("listInvoices").parameters.push({ $ref: "#/components/parameters/Nowhere" }); }],
+  ["a new parameter has no name", "UNREADABLE", (_d, op) => { op("listInvoices").parameters.push({ in: "query", required: true }); }],
+  ["a new allOf part points outside the document", "UNREADABLE", (d, op) => { const t = target(d, op("createClient")); t.allOf = [...(t.allOf ?? []), { $ref: "other.json#/X" }]; }],
+  ["a schema contains itself", "UNREADABLE", (d, op) => { const ref = { $ref: jsonBody(op("createClient")).schema.$ref }; target(d, op("createClient")).allOf = [ref, ref, ref]; }],
+  ["an unnamed body points nowhere", "UNREADABLE", (_d, op) => { jsonBody(op("batchCreate")).schema = { $ref: "#/components/schemas/Nowhere" }; }],
+  ["the parameters are not a list", "UNREADABLE", (_d, op) => { op("listInvoices").parameters = {}; }],
+  ["the security is not a list", "UNREADABLE", (_d, op) => { op("listInvoices").security = {}; }],
+  ["a path item behind a $ref demands a query parameter", "SCHEMA", (d) => { behindRef(d, "/v1/invoices", { parameters: [{ name: "workspaceId", in: "query", required: true }] }); }],
+  ["an operation also accepts calls without a key", "SECURITY", (_d, op) => { op("listInvoices").security = [{}, { ApiKeyAuth: [] }]; }],
+  ["a composed body is closed", "SCHEMA", (d, op) => { target(d, op("createInvoice")).additionalProperties = false; }],
+  ["a body is closed next to its $ref", "SCHEMA", (_d, op) => { jsonBody(op("createClient")).schema.additionalProperties = false; }],
+  ["a closed body is closed again next to its $ref", "SCHEMA", (d, op) => { closedTarget(d, op("updateRecurringInvoice")); jsonBody(op("updateRecurringInvoice")).schema.additionalProperties = false; }],
+  ["the closing keyword moves from the target to the $ref", "SCHEMA", (d, op) => { delete closedTarget(d, op("updateRecurringInvoice")).additionalProperties; jsonBody(op("updateRecurringInvoice")).schema.additionalProperties = false; }],
+  ["the fields of a closed body move to a shared part", "SCHEMA", (d, op) => {
+    const t = closedTarget(d, op("updateRecurringInvoice"));
+    d.components.schemas.Shared = { type: "object", properties: t.properties };
+    delete t.properties;
+    t.allOf = [{ $ref: "#/components/schemas/Shared" }];
+  }],
+  ["one field of a closed body moves to another part", "SCHEMA", (d, op) => {
+    const t = closedTarget(d, op("inviteTeamMember"));
+    t.allOf = [{ type: "object", properties: { email: t.properties.email } }];
+    delete t.properties.email;
+  }],
+  ["a closed body demands a field it no longer declares", "SCHEMA", (d, op) => {
+    const t = closedTarget(d, op("updateTeamMemberRole"));
+    assert.ok(t.required.includes("role") && t.properties.role);
+    delete t.properties.role;
+  }],
+  ["a reviewed keyword is written twice", "SCHEMA", (d, op) => {
+    assert.equal(target(d, op("updateRecurringInvoice")).minProperties, 1);
+    jsonBody(op("updateRecurringInvoice")).schema.minProperties = 1;
+  }],
+  ["one alternative gets a keyword the gate does not interpret", "SCHEMA", (d, op) => { alternatives(target(d, op("createInvoice")))[0].minProperties = 9; }],
+  ["a list body becomes an object", "SCHEMA", (_d, op) => {
+    const schema = jsonBody(op("batchCreate")).schema;
+    assert.equal(schema.type, "array");
+    jsonBody(op("batchCreate")).schema = { ...schema, type: "object" };
+  }],
+  ["a body gets a discriminator", "SCHEMA", (d, op) => { target(d, op("createClient")).discriminator = { propertyName: "kind" }; }],
+  ["a list of alternatives is empty", "UNREADABLE", (d, op) => { target(d, op("createClient")).oneOf = []; }],
+  ["a field is forbidden next to the part that declares it", "SCHEMA", (d, op) => { target(d, op("createInvoice")).properties = { notes: false }; }],
+  ["a mandatory field is forbidden", "SCHEMA", (d, op) => { target(d, op("createClient")).properties.name = false; }],
+  ["an empty body is no longer enough", "SCHEMA", (d, op) => { jsonBody(op("patchInvoice")).schema = { allOf: [jsonBody(op("patchInvoice")).schema], minProperties: 1 }; }],
+  ["a field demands another one", "SCHEMA", (d, op) => { target(d, op("createClient")).dependentSchemas = { name: { required: ["taxId"] } }; }],
+  ["a keyword the gate has never seen", "SCHEMA", (d, op) => { target(d, op("createClient")).futureKeyword = 1; }],
+  ["a body stops being an object", "SCHEMA", (d, op) => { target(d, op("createClient")).type = "array"; }],
+  ["the mandatory names are null", "UNREADABLE", (d, op) => { target(d, op("createClient")).required = null; }],
+  ["a property is null", "UNREADABLE", (d, op) => { target(d, op("createClient")).properties.taxId = null; }],
+  ["a new body is not an object", "UNREADABLE", (_d, op) => { op("listInvoices").requestBody = "x"; }],
+  ["a flag is a string", "UNREADABLE", (_d, op) => { op("listInvoices").requestBody = { required: "true", content: {} }; }],
+  ["one alternative of the security is a number", "UNREADABLE", (_d, op) => { op("listInvoices").security = [{ ApiKeyAuth: [] }, 5]; }],
+  ["the security of an open operation is a number", "UNREADABLE", (_d, op) => { op("resendInbound").security = [5]; }],
+];
+for (const [name, category, mutate] of BREAKING) {
+  test(`committed contract: ${name} → exit 1`, () => {
+    const r = checkMutated(mutate);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, new RegExp(`\\[${category}\\]`));
+  });
+}
+
+const BENIGN = [
+  ["nothing", () => {}],
+  ["a new optional body field", (_d, op) => { jsonBody(op("refundPosSale")).schema.properties.brandNewField = { type: "string" }; }],
+  ["a new optional query parameter", (_d, op) => { op("listInvoices").parameters.push({ name: "brandNew", in: "query", schema: { type: "string" } }); }],
+  ["a mandatory field becomes optional", (d) => { for (const schema of Object.values(d.components.schemas)) delete schema.required; }],
+  ["OAuth is accepted as an alternative to ApiKey", (d, op) => { oauth(d); op("listInvoices").security = [{ ApiKeyAuth: [] }, { OAuth2: [] }]; }],
+  ["an inherited security is written out", (d, op) => { op("createClient").security = d.security; }],
+  ["a $ref body is written inline", (d, op) => { const b = jsonBody(op("createClient")); b.schema = d.components.schemas[b.schema.$ref.split("/").pop()]; }],
+  ["one more alternative is accepted", (d, op) => { alternatives(target(d, op("createInvoice"))).push({ required: ["clientEmail"] }); }],
+  ["a mandatory field becomes one of two", (d, op) => {
+    const t = target(d, op("createClient"));
+    assert.ok(t.required.includes("name"));
+    t.required = t.required.filter((n) => n !== "name");
+    t.anyOf = [{ required: ["name"] }, { required: ["taxId"] }];
+  }],
+  ["a new optional body has a mandatory field of its own", (_d, op) => { op("listInvoices").requestBody = { content: { "application/json": { schema: { type: "object", required: ["x"], properties: { x: {} } } } } }; }],
+  ["a parameter moves from the operation to its path", (d, op) => { d.paths["/v1/invoices"].parameters = op("listInvoices").parameters.splice(0, 1); }],
+  ["an operation stops asking for a scope", (_d, op) => { op("refundPosSale").security = [{ ApiKeyAuth: [] }]; }],
+  ["the scheme is renamed inside the document", (d) => {
+    d.components.securitySchemes.ApiKey = d.components.securitySchemes.ApiKeyAuth;
+    d.security = [{ ApiKey: [] }, ...d.security];
+  }],
+  ["a path item moves behind a $ref", (d) => { behindRef(d, "/v1/invoices"); }],
+  ["an open operation also accepts a key", (_d, op) => { op("resendInbound").security = [{}, { ApiKeyAuth: [] }]; }],
+  ["a closed body is opened", (_d, op) => {
+    const schema = jsonBody(op("convertQuote")).schema;
+    assert.equal(schema.additionalProperties, false);
+    delete schema.additionalProperties;
+  }],
+  ["a closed body accepts one more field", (d, op) => { closedTarget(d, op("inviteTeamMember")).properties.brandNewField = { type: "string" }; }],
+  ["an operation without a body gets an optional closed one", (_d, op) => {
+    assert.equal(op("pauseRecurringInvoice").requestBody, undefined);
+    op("pauseRecurringInvoice").requestBody = { content: { "application/json": { schema: { type: "object", additionalProperties: false, properties: { reason: {} } } } } };
+  }],
+  ["annotations are added", (d, op) => { Object.assign(target(d, op("createClient")), { description: "new", title: "new", "x-note": 1, examples: [{}], additionalProperties: true }); }],
+  ["a new operation", (d) => { d.paths["/v1/brand-new"] = { get: { operationId: "brandNew", responses: { 200: { description: "ok" } } } }; }],
+];
+for (const [name, mutate] of BENIGN) {
+  test(`committed contract: ${name} → exit 0`, () => {
+    const r = checkMutated(mutate);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+  });
+}
+
+for (const [name, mutate, says] of [
+  ["points nowhere", (d) => { d.paths["/v1/invoices"] = { $ref: "#/components/pathItems/Nowhere" }; }, /\/v1\/invoices.*Nowhere/],
+  ["mixes a $ref with its own operations", (d) => { d.components.pathItems = { Empty: {} }; d.paths["/v1/invoices"].$ref = "#/components/pathItems/Empty"; }, /\/v1\/invoices.*mixes/],
+  ["points to another $ref", (d) => {
+    behindRef(d, "/v1/invoices");
+    d.components.pathItems.First = { $ref: "#/components/pathItems/Moved", parameters: [{ name: "workspaceId", in: "query", required: true }] };
+    d.paths["/v1/invoices"].$ref = "#/components/pathItems/First";
+  }, /\/v1\/invoices.*another/],
+]) {
+  test(`a path item that ${name} fails closed (exit 2)`, () => {
+    const r = checkMutated(mutate);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, says);
+  });
+}
+
+test("committed contract: an operation without operationId is reported", () => {
+  const r = checkMutated((d) => { d.paths["/v1/brand-new"] = { get: { responses: {} } }; });
+  assert.match(r.stdout, /no operationId.*GET \/v1\/brand-new/);
+});
+
+test("--update refuses two operations with the same operationId (exit 2)", () => {
+  const projection = JSON.parse(REAL_PROJECTION);
+  projection.paths["/v1/twin"] = { get: projection.paths["/v1/invoices"].get };
+  const tree = buildTree({ projection: JSON.stringify(projection), requiredJson: REAL_REQUIRED });
+  assert.equal(runInTree(tree, "--update").status, 2);
+  assert.equal(readFileSync(join(tree, "scripts/cross-surface-authority.required.json"), "utf8"), REAL_REQUIRED);
+});
+
+test("committed contract: a new operation is named in the output", () => {
+  const r = checkMutated((d) => { d.paths["/v1/brand-new"] = { get: { operationId: "brandNew", responses: {} } }; });
+  assert.match(r.stdout, /not pinned.*brandNew/);
+});
+
+test("two operations with the same operationId fail closed (exit 2)", () => {
+  const r = checkMutated((d, op) => { d.paths["/v1/twin"] = { get: op("listInvoices") }; });
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /listInvoices/);
+});
+
+test("--update refuses to pin what it cannot read (exit 2)", () => {
+  const projection = JSON.parse(REAL_PROJECTION);
+  projection.paths["/v1/invoices"].get.parameters.push({ $ref: "#/components/parameters/Nowhere" });
+  const tree = buildTree({ projection: JSON.stringify(projection), requiredJson: REAL_REQUIRED });
+  const r = runInTree(tree, "--update");
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /listInvoices.*Nowhere/);
+  assert.equal(readFileSync(join(tree, "scripts/cross-surface-authority.required.json"), "utf8"), REAL_REQUIRED);
+});
+
+/* A body that uses a keyword the gate cannot compare alone is pinned as a whole. None in the committed spec does today. */
+const text = { type: "string" };
+const nowhere = { $ref: "nowhere" };
+const DATA_REFS = { type: "object", additionalProperties: text, properties: { a: { default: nowhere, example: nowhere, examples: [nowhere], const: nowhere, enum: [nowhere] }, properties: { example: nowhere } } };
+const CONTEXT = [
+  ["a field moves out of reach of an additionalProperties schema", 1,
+    { type: "object", additionalProperties: text, properties: { qty: { type: "number" } } },
+    { type: "object", additionalProperties: text, allOf: [{ properties: { qty: { type: "number" } } }] }],
+  ["a closed body loses its patternProperties", 1,
+    { type: "object", additionalProperties: false, properties: { a: text }, patternProperties: { "^x_": text } },
+    { type: "object", additionalProperties: false, properties: { a: text } }],
+  ["with unevaluatedProperties, a field moves to one of two alternatives", 1,
+    { type: "object", unevaluatedProperties: false, properties: { a: text, b: text }, anyOf: [{ required: ["a"] }, { required: ["b"] }] },
+    { type: "object", unevaluatedProperties: false, properties: { a: text }, anyOf: [{ required: ["a"] }, { required: ["b"], properties: { b: text } }] }],
+  ["with unevaluatedProperties, a field moves to one alternative behind a $ref", 1,
+    { type: "object", unevaluatedProperties: false, properties: { a: text, b: text }, anyOf: [{ required: ["a"] }, { $ref: "#/components/schemas/Branch" }] },
+    { type: "object", unevaluatedProperties: false, properties: { a: text }, anyOf: [{ required: ["a"] }, { $ref: "#/components/schemas/Branch" }] },
+    { required: ["b"] }, { required: ["b"], properties: { b: text } }],
+  ["a field leaves only the alternative behind a $ref, and stays in the other", 1,
+    { type: "object", unevaluatedProperties: false, properties: { a: text, c: text }, anyOf: [{ required: ["a"], properties: { b: text } }, { $ref: "#/components/schemas/Branch" }] },
+    { type: "object", unevaluatedProperties: false, properties: { a: text, c: text }, anyOf: [{ required: ["a"], properties: { b: text } }, { $ref: "#/components/schemas/Branch" }] },
+    { required: ["c"], properties: { b: text } }, { required: ["c"] }],
+  ["a schema two $refs away changes", 1,
+    { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch/properties/first" } },
+    { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch/properties/first" } },
+    { properties: { first: { $ref: "#/components/schemas/Branch/properties/second" }, second: {} } },
+    { properties: { first: { $ref: "#/components/schemas/Branch/properties/second" }, second: text } }],
+  ["a body that is just true becomes an object", 1, true, { type: "object" }],
+  ["a $ref inside data is text", 0, DATA_REFS, DATA_REFS],
+  ...["properties", "patternProperties", "dependentSchemas", "dependencies", "$defs", "definitions"].map((map) => {
+    const schema = { type: "object", additionalProperties: text, [map]: { example: { $ref: "#/components/schemas/Branch" } } };
+    return [`in ${map}, example is a name and its $ref is followed`, 1, schema, schema, text, { type: "number" }];
+  }),
+  ["a $ref in the place of a map of names is followed", 1,
+    { type: "object", additionalProperties: { properties: { $ref: "#/components/schemas/Branch" } } },
+    { type: "object", additionalProperties: { properties: { $ref: "#/components/schemas/Branch" } } }, { a: text }, { a: { type: "number" } }],
+  ["a body of any type becomes an object", 1, { properties: { a: text } }, { type: "object", properties: { a: text } }],
+  ["a body that may be a list becomes an object", 1, { type: ["object", "array"], properties: { a: text } }, { type: "object", properties: { a: text } }],
+  ["a body of any type gets its type from a part", 1, { properties: { a: text } }, { properties: { a: text }, allOf: [{ type: "object" }] }],
+  ["two alternatives stop accepting lists", 1, { anyOf: [{ type: "object" }, { type: ["array", "object"] }] }, { anyOf: [{ type: "object" }, { type: "object" }] }],
+  ["a list also has to be an object", 1, { type: "array", allOf: [{ minItems: 1 }] }, { type: "array", allOf: [{ minItems: 1, type: "object" }] }],
+  ["a part that allowed objects allows other types", 1, { type: "object", allOf: [{ type: ["object", "array"] }] }, { type: "object", allOf: [{ type: ["array", "null"] }] }],
+  ["the alternative of any type becomes an object", 1, { anyOf: [{ type: "object" }, { properties: { a: text } }] }, { anyOf: [{ type: "object" }, { type: "object", properties: { a: text } }] }],
+  ["the type moves to every alternative", 0, { type: "object", anyOf: [{ required: ["a"] }, { required: ["b"] }] }, { anyOf: [{ type: "object", required: ["a"] }, { type: "object", required: ["b"] }] }],
+  ["the wider of two additionalProperties alternatives is withdrawn", 1,
+    { type: "object", anyOf: [{ properties: { a: text }, additionalProperties: text }, { properties: { a: text }, additionalProperties: { type: "number" } }] },
+    { type: "object", anyOf: [{ properties: { a: text }, additionalProperties: text }] }],
+  ["the wider of two maxProperties alternatives is withdrawn", 1,
+    { type: "object", properties: { a: text }, anyOf: [{ required: ["a"], maxProperties: 1 }, { required: ["a"], maxProperties: 5 }] },
+    { type: "object", properties: { a: text }, anyOf: [{ required: ["a"], maxProperties: 1 }] }],
+  ["one of two not alternatives is withdrawn", 1,
+    { type: "object", properties: { a: text, b: text }, anyOf: [{ not: { required: ["a"] } }, { not: { required: ["b"] } }] },
+    { type: "object", properties: { a: text, b: text }, anyOf: [{ not: { required: ["a"] } }] }],
+  ["a list loses minContains: 0", 1,
+    { type: "array", contains: { required: ["a"] }, minContains: 0 },
+    { type: "array", contains: { required: ["a"] } }],
+  ["a list loses prefixItems next to items: false", 1,
+    { type: "array", prefixItems: [{}], items: false },
+    { type: "array", items: false }],
+  ["a list stops accepting any element", 1, { type: "array", items: {} }, { type: "array", items: false }],
+  ["a field that only patternProperties accepted leaves another part", 1,
+    { type: "object", allOf: [{ additionalProperties: false, patternProperties: { "^x_": text } }, { additionalProperties: false, properties: { x_c: text } }] },
+    { type: "object", allOf: [{ additionalProperties: false, patternProperties: { "^x_": text } }, { additionalProperties: false, properties: {} }] }],
+  ["a field leaves one of two closed alternatives", 1,
+    { type: "object", anyOf: [{ required: ["name"], properties: { name: text, notes: text }, additionalProperties: false }, { required: ["company"], properties: { company: text, notes: text }, additionalProperties: false }] },
+    { type: "object", anyOf: [{ required: ["name"], properties: { name: text }, additionalProperties: false }, { required: ["company"], properties: { company: text, notes: text }, additionalProperties: false }] }],
+  ["a schema behind a $ref inside then loses a name", 1,
+    { type: "object", unevaluatedProperties: false, properties: { a: text }, if: { required: ["a"] }, then: { $ref: "#/components/schemas/Branch" } },
+    { type: "object", unevaluatedProperties: false, properties: { a: text }, if: { required: ["a"] }, then: { $ref: "#/components/schemas/Branch" } },
+    { properties: { b: text } }, {}],
+  ["a forbidden field called type is allowed again", 0,
+    { type: "object", properties: { a: text, type: false } },
+    { type: "object", properties: { a: text, type: text } }],
+  ["key order changes in a body pinned as a whole", 0,
+    { type: "object", additionalProperties: text, properties: { title: text, b: text } },
+    { properties: { b: text, title: text }, additionalProperties: text, type: "object" }],
+  ["a limit that can be compared alone is dropped", 0,
+    { type: "object", minProperties: 1, maxProperties: 3, properties: { a: text } },
+    { type: "object", properties: { a: text } }],
+  // Harmless, but the gate does not compare inside a body pinned as a whole: the reviewer decides.
+  ["only annotations change in a body pinned as a whole", 1,
+    { type: "object", additionalProperties: text, patternProperties: { "^x_": text }, unevaluatedProperties: false, properties: { title: text, b: text } },
+    { type: "object", description: "new", "x-note": 1, additionalProperties: text, patternProperties: { "^x_": text }, unevaluatedProperties: false, properties: { b: { ...text, description: "new" }, title: text } }],
+  ["an additionalProperties schema that points to itself is readable", 0,
+    { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch" } },
+    { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch" } },
+    { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch" } }, { type: "object", additionalProperties: { $ref: "#/components/schemas/Branch" } }],
+  ["an additionalProperties schema is dropped", 1,
+    { type: "object", additionalProperties: text, properties: { a: text } },
+    { type: "object", properties: { a: text } }],
+];
+for (const [name, status, before, after, branchBefore = {}, branchAfter = {}] of CONTEXT) {
+  test(`body pinned as a whole, or not: ${name} → exit ${status}`, () => {
+    const projection = (schema, Branch) => JSON.stringify({
+      openapi: "3.1.0", info: { title: "t", version: "1" }, components: { schemas: { Branch } },
+      paths: { "/v1/things": { post: { operationId: "createThing", requestBody: { content: { "application/json": { schema } } }, responses: { 200: { description: "ok" } } } } },
+    });
+    const tree = buildTree({ projection: projection(before, branchBefore) });
+    assert.equal(runInTree(tree, "--update").status, 0);
+    assert.equal(runInTree(tree).status, 0);
+    writeFileSync(join(tree, "workers/remote-mcp/public/openapi.json"), projection(after, branchAfter));
+    const r = runInTree(tree);
+    assert.equal(r.status, status, r.stdout + r.stderr);
+  });
+}
+
+test("a body that also accepts null is red, and the message says that it can be harmless", () => {
+  const r = checkMutated((d, op) => { jsonBody(op("createInvoice")).schema = { allOf: [jsonBody(op("createInvoice")).schema], type: ["object", "null"] }; });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout + r.stderr, /createInvoice.*It can be harmless: review it/);
+});
+
+/** Removes a property name from every schema, at any depth. */
+function dropEverywhere(node, name) {
+  if (!node || typeof node !== "object") return;
+  if (node.properties) delete node.properties[name];
+  if (Array.isArray(node.required)) node.required = node.required.filter((n) => n !== name);
+  for (const child of Object.values(node)) dropEverywhere(child, name);
 }

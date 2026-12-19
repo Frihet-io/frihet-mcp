@@ -307,7 +307,8 @@ describe("API error envelopes: only keyed codes are read from `code` (#4299 F2)"
     const client = await mcpSurface(t, backend);
     const result = await client.callTool({ name: "permissions_me", arguments: {} });
     assert.equal(result.isError, true);
-    assert.equal((result.structuredContent as Record<string, unknown>).error, "lookup_unavailable");
+    assert.match(JSON.stringify(result.content), /could not resolve the requested resource or endpoint/);
+    assert.equal(result.structuredContent, undefined, "the official client refuses the data of this error");
   });
 
   test("a 404 with a non-client code gets no client hint (the 404 allowance is CLIENT_NOT_FOUND only)", async (t) => {

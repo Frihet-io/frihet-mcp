@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /** Read-only public preflight. It never authenticates or certifies submission readiness. */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { FRIHET_CONNECTOR_SCOPE } from "../src/openai-review-oauth.ts";
 
@@ -159,6 +158,6 @@ async function main() {
   process.exitCode = report.publicSurfaceStatus === "pass" ? 0 : report.publicSurfaceStatus === "fail" ? 1 : 2;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   main().catch(() => { console.error("Public preflight could not complete; no readiness claim is made."); process.exitCode = 2; });
 }

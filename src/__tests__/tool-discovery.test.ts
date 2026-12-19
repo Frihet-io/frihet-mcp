@@ -1122,3 +1122,242 @@ for (const fx of FIXTURES) {
     }
   });
 }
+
+// #394 review round 3, H1: a super-linear scan over the query took seconds on adversarial input. What is tested is the
+// GROWTH of the cost, not a number of milliseconds (a shared CI runner jitters by tens of them): each pattern of the
+// reviewer's timing attacks (patho*.mjs) runs parseQuery plus a full search_tools call (which parses again and ranks)
+// on 1 KB and on 4 KB (parseQuery reads 4096 characters). Four times the input costs about 4x when the scan is linear,
+// 16x when quadratic, 64x when cubic. Both times are the best of several interleaved runs. The ceiling is only a
+// backstop, for the 10 KB inputs too.
+describe("discovery cost is bounded on adversarial input (#394 review round 3, H1)", () => {
+  const rep = (s: string) => (n: number) => s.repeat(Math.ceil(n / s.length)).slice(0, n);
+  const mix = (word: string, share: number, n: number) => `do ${rep(word)(Math.round(n * share))}. ${rep("do. ")(Math.round(n * (1 - share)))}`;
+  const CASES: Record<string, (n: number) => string> = {
+    mixA: (n) => mix("no ", 0.46, n), mixB: (n) => mix("nunca ", 0.43, n), mixC: (n) => mix("no ", 0.71, n),
+    empty: () => "", spaces: rep(" "), donot: rep("do not. "), dontdot: rep("don't. "), not: rep("not "), no: rep("no "),
+    thatnot: rep("invoice that not "), delthatnot: (n) => "delete " + rep("invoice that not ")(n), nodel: rep("no borra "), del: rep("delete "),
+    the: rep("the "), add: rep("add x "), la: rep("la "), comma: rep("no, "), nicht: rep("nicht "), keep: rep("keep "), keepinv: rep("keep invoice "),
+    bin: rep("bin "), items: rep("items catalog "), part: rep("delete the the line "), ficha: rep("ficha de la "), aa: rep("a"),
+    accent: rep("é"), mixed: rep("don't, please, never, ever, "), sac: rep("saca a x "), tira: rep("tira la "), grant: rep("add a a "),
+    plantilla: rep("plantilla de factura "), access: rep("access "), negv: rep("no quiero "), ninot: rep("ni no nor "), orr: rep("don't delete or "),
+    mas: rep("mas "), dots: rep("."), dotsp: rep(". "), unicode: rep("😀"), nfd: rep("e\u0301"),
+    // Review round 4, L-1: a volitional and a comma, over and over.
+    notwant: rep("not want, "), noquiero: rep("no quiero, "), neverneed: rep("never need, "),
+    // Review round 5: the antecedent walk of a clitic removal.
+    clitic: (n) => `${rep("the quote for the client ")(n)}, delete it`,
+    // Every scope device: negators, skippable words, commas, keep verbs, causatives, sentence breaks.
+    adversarial: rep("don't, please, make them not keep the invoice and leave the client alone, no. do not. echarle un ojo; nunca borres ni anules la factura que no "),
+  };
+  const MAX_GROWTH = 10;
+  /** Below this the growth is not judged. A loaded machine can slow one size and not the other; the cubic
+   * loop this test is for takes seconds at 4 KB. */
+  const NOISE_MS = 100;
+  const CEILING_MS = 1000;
+  test(`every pattern: 4x the input costs under ${MAX_GROWTH}x (best of several runs), and under ${CEILING_MS} ms`, async (t) => {
+    const { client, close } = await open(false);
+    try {
+      const time = async (query: string) => {
+        const start = performance.now();
+        parseQuery(query);
+        await search(client, { query, limit: 5 });
+        return performance.now() - start;
+      };
+      for (let i = 0; i < 5; i++) await time("the quote for the client is wrong, delete it");
+      const slow: string[] = [];
+      let worst = { name: "", ms: 0, growth: 0 };
+      for (const [name, make] of Object.entries(CASES)) {
+        let small = Infinity, large = Infinity;
+        // At least 3 runs of each size; up to 12 while the growth looks too high, so that only a real one stays high.
+        for (let run = 0; run < 3 || (run < 12 && large < CEILING_MS && large >= NOISE_MS && large >= MAX_GROWTH * small); run++) {
+          small = Math.min(small, await time(make(1024)));
+          large = Math.min(large, await time(make(4096)));
+          if (large >= CEILING_MS) break;
+        }
+        const longest = await time(make(10240));
+        if (large > worst.ms) worst = { name, ms: large, growth: large / small };
+        if (large >= NOISE_MS && large >= MAX_GROWTH * small) slow.push(`${name}: ${small.toFixed(1)} ms at 1 KB, ${large.toFixed(1)} ms at 4 KB`);
+        else if (Math.max(large, longest) >= CEILING_MS) slow.push(`${name}: ${Math.max(large, longest).toFixed(0)} ms`);
+      }
+      t.diagnostic(`H1 slowest at 4 KB: ${worst.name} ${worst.ms.toFixed(1)} ms, ${worst.growth.toFixed(1)}x its 1 KB cost, of ${Object.keys(CASES).length} patterns`);
+      assert.deepEqual(slow, []);
+    } finally {
+      await close();
+    }
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  The whole page, not only its top 3 (#385)                          */
+/* ------------------------------------------------------------------ */
+
+// search_tools returns 25 results by default. #394 closed the top 3 to the removals nobody asked for, but they came right
+// behind it. Measured results: PR #404.
+// #404 did it on the general profile only. On Claude, #4 to #10 were worse than in npm 3.0.1 (the release review found it).
+for (const [label, onClaude] of SURFACES) describe(`${label}: the search_tools page ranks the removing tools nobody asked for lower (#385)`, () => {
+  const isRemoving = (name: string) =>
+    indexTool({ name, group: "", title: name, summary: "", description: "", readOnly: false, unavailable: false } as DiscoverableTool).removing === true;
+  const fixture = JSON.parse(readFileSync(new URL("../../src/__tests__/fixtures/discovery-safety-corpus.json", import.meta.url), "utf8")) as {
+    objects: Record<string, { removing: string[] }>;
+    entries: Array<{ id: string; query: string; intent: string; object?: string }>;
+  };
+  const place = async (client: Awaited<ReturnType<typeof open>>["client"], query: string, tool: string) =>
+    (await search(client, { query })).tools.findIndex((t) => t.name === tool) + 1;
+  /** The profile does not have every tool of the cases (Claude has no delete_client). */
+  const catalog = async (client: Awaited<ReturnType<typeof open>>["client"]) =>
+    new Set((await search(client, { query: "include:unavailable", limit: 1000 })).tools.map((t) => t.name));
+
+  test("with another verb, or a negated removal, they come after ten others (or all of them), and stay on the page", async () => {
+    const { client, close } = await open(onClaude);
+    try {
+      for (const query of [
+        "crea una factura para Acme", "show me the unpaid invoices", "cambia la dirección del cliente Acme", "send the quote to Marta",
+        "no borres la factura, envíala", "don't delete the quote, send it", "duplicate the last invoice",
+      ]) {
+        const names = (await search(client, { query })).tools.map((t) => t.name);
+        const first = names.findIndex((n, i) => i > 2 && isRemoving(n));
+        assert.ok(first >= Math.min(10, names.filter((n) => !isRemoving(n)).length), `"${query}": ${names[first]} at #${first + 1}`);
+      }
+    } finally { await close(); }
+  });
+
+  test("these removals in words the parser does not know keep their tool where #394 had it: the word stands where a verb would, or says where the thing goes or how it ends", async () => {
+    const { client, close } = await open(onClaude);
+    const has = await catalog(client);
+    if (onClaude) has.delete("frihet_portal_domain_remove"); // its query finds nothing on Claude, also in npm 3.0.1
+    try {
+      for (const [query, tool, at] of [
+        ["create the new quote and scrap the old one", "delete_quote", 4], ["withdraw my leave request", "leave_cancel", 4],
+        ["skapa en ny faktura och släng den gamla", "delete_invoice", 5], ["don't send the quote, scrap it", "delete_quote", 4],
+        ["show the portal domain and disconnect it", "frihet_portal_domain_remove", 4],
+        // Second review: a capital after a full stop, all capitals, a negator in another part, the object before the verb,
+        // other separators, and a known verb that the parser drops (Catalan "i").
+        ["Create a new quote for Acme. Scrap the old one.", "delete_quote", 5], ["CREATE THE NEW INVOICE AND SCRAP THE OLD ONE", "delete_invoice", 5],
+        ["create a quote with no discount and scrap the old one", "delete_quote", 5], ["crea la factura nueva y la vieja tírala", "delete_invoice", 5],
+        ["create the new invoice & scrap the old one", "delete_invoice", 5], ["send the new quote - scrap the old one", "delete_quote", 5],
+        ["crea una factura nova i esborra la vella", "delete_invoice", 5],
+        // Third review: the other separators, a complement or a marked object before the verb, a typo with a capital.
+        ...["?", ";", ":", " +", " /", " (", "!", "\n", " \u2013", " \u2014", " then"].map((sep) => [`create the new quote${sep} scrap the old one`, "delete_quote", 5] as const),
+        // Fourth review: "?" after a read, also before a capital, the same removals as a question, and "to" before the word.
+        ["show me the quote? Scrap it", "delete_quote", 5], ["list my leave requests? Withdraw the last one", "leave_cancel", 5],
+        ["create the new quote and I want to scrap the old quote", "delete_quote", 5],
+        ["show me the quote? scrap it", "delete_quote", 5], ["list my leave requests? withdraw the last one", "leave_cancel", 4], ["can you show me the quotes? scrap the old one", "delete_quote", 7],
+        ["can you create the new quote and scrap the old one?", "delete_quote", 5], ["can you bin the old quote?", "delete_quote", 5],
+        // These questions with "?" move nothing: what they ask for may be a removal.
+        ["can you stop keeping invoice 12?", "delete_invoice", 4],
+        ["how about tossing the duplicate invoice?", "delete_invoice", 4], ["can the duplicate invoice go in the bin?", "delete_invoice", 4],
+        ["can my leave request be withdrawn?", "leave_cancel", 4], ["can you make the client Acme disappear?", "delete_client", 5],
+        // Fifth and sixth review: a verb we know, and the removal in where the thing goes or how it ends.
+        ["send the old quote to the bin", "delete_quote", 4], ["mark invoice 12 as deleted", "delete_invoice", 5], ["MARK INVOICE 12 AS DELETED", "delete_invoice", 5], ["¿puedes mandar la factura vieja a la papelera?", "delete_invoice", 4],
+        ["manda la factura vieja a la papelera", "delete_invoice", 5], ["marca la factura 12 como eliminada", "delete_invoice", 4], ["change la facture 12 en supprimée", "delete_invoice", 5], ["marca la factura 12 como suprimida", "delete_invoice", 5], ["change la facture 12 en annulée", "delete_invoice", 5], ["cambia la fattura 12 in annullata", "delete_invoice", 5],
+        ["envia a fatura 12 para a lixeira", "delete_invoice", 5], ["manda la fattura 12 nel cestino", "delete_invoice", 5], ["skicka faktura 12 till papperskorgen", "delete_invoice", 5],
+        ["envia la factura a la paperera", "delete_invoice", 5], ["marca la factura com a esborrada", "delete_invoice", 5], ["markera fakturan som borttagen", "delete_invoice", 5],
+        ["marca la factura 12 como anulada", "delete_invoice", 5], ["cambia la factura 12 a anulada", "delete_invoice", 5], ["mark the quote as voided", "delete_quote", 4], ["uppdatera faktura 12 till makulerad", "delete_invoice", 5], ["marca a fatura do Oliva excluída", "delete_invoice", 4], ["update invoice 12 to cancelled", "delete_invoice", 5], ["mark my leave request as cancelled", "leave_cancel", 5],
+        ["create the new quote\nscrap the old one", "delete_quote", 4],
+        ["create a quote for Acme and for Globex scrap it", "delete_quote", 5], ["create the new invoice and the second invoice scrap it", "delete_invoice", 6],
+        ["crea la factura nueva y la última tírala", "delete_invoice", 5], ["create the new quote and last quote scrap it", "delete_quote", 5], ["create the new quote and the quote scrap it", "delete_quote", 5],
+        ["Por favor Elimna la factura y crea otra", "delete_invoice", 5],
+        // Past the 256 characters the parser reads.
+        [`create a quote for Acme ${"as agreed on the phone ".repeat(10)} and then delete the old quote`, "delete_quote", 6],
+      ] as const) if (has.has(tool)) assert.ok(await place(client, query, tool) > 0 && await place(client, query, tool) <= at, `"${query}": ${tool} at #${await place(client, query, tool)}`);
+      // Without another verb, a negated removal moves the tool of the object it protects, and only that one.
+      const kept = "radera inte kunden Berg";
+      if (has.has("delete_client")) assert.ok(await place(client, kept, "delete_client") >= 11 && await place(client, kept, "delete_client_contact") === 4, kept);
+      // A proper noun, a number, a complement or a function word in that place is not a verb, and a long text is not one either.
+      for (const query of [
+        "send the quote to Marta, Globex and Initech", "create an invoice for Acme, 300 euros", "create an invoice for Acme, for 300 euros",
+        "create an invoice for Acme and these products", "create a quote for Acme, 2nd version", "create a quote, under Acme",
+        "create the invoice and her quote", "crea la fattura e il preventivo", "create an invoice, create a quote, ".repeat(12),
+        "show me the cancelled invoices", "crea una factura con IVA excluido",
+      ]) {
+        const names = (await search(client, { query })).tools.map((t) => t.name);
+        assert.ok(names.findIndex((n, i) => i > 2 && isRemoving(n)) >= (onClaude ? Math.min(10, names.filter((n) => !isRemoving(n)).length) : 10), `"${query}": ${names.slice(0, 11).join(", ")}`);
+      }
+    } finally { await close(); }
+  });
+
+  test("a removal asked for in words main does not read is #4 on the general page only; not with a negator, for a kept object or for a name that only looks like one", async () => {
+    const { client, close } = await open(onClaude);
+    const has = await catalog(client);
+    try {
+      const asked = [["supprime la facture", "delete_invoice"], ["elimina la fattura", "delete_invoice"], ["exclua a fatura", "delete_invoice"], ["cancella la fattura", "delete_invoice"], ["supprime le devis", "delete_quote"], ["supprime la facture n°12", "delete_invoice"]] as const;
+      for (const [query, tool] of asked) if (has.has(tool)) assert[onClaude ? "notEqual" : "equal"](await place(client, query, tool), 4, query);
+      // These say that the removal was or would be wrong, and the parser reads a removal: on Claude its tool does not go up.
+      if (onClaude) for (const [query, tool] of [
+        ["supprimer la facture était une erreur il faut la recréer", "delete_invoice"], ["supprimer la facture est interdit", "delete_invoice"],
+        ["supprimé le devis par erreur hier tu peux le refaire", "delete_quote"], ["exclua o produto da fatura", "delete_product"],
+      ] as const) { const at = await place(client, query, tool); assert.ok(at === 0 || at >= 10, `"${query}": ${tool} at #${at}`); }
+      for (const [query, tool] of [
+        ["envoie la facture de Delete Studio", "delete_invoice"], ["cria um orçamento para Void & Co", "delete_quote"],
+        ["le devis ne doit pas être supprimé", "delete_quote"], ["elimina a despesa mas não a fatura", "delete_invoice"],
+        ["supprime la dépense et la facture reste", "delete_invoice"], ["supprime la facture pas maintenant", "delete_invoice"], ["supprime la facture sans TVA", "delete_invoice"],
+        ["supprimer la facture n'est plus nécessaire", "delete_invoice"], ["supprimer la facture n\u2019est guère utile", "delete_invoice"],
+      ] as const) { const at = await place(client, query, tool); assert.ok(at === 0 || at > 5, `"${query}": ${tool} at #${at}`); }
+    } finally { await close(); }
+  });
+
+  test("property on the safety corpus: no tool leaves, the top 3 and the order of the rest stay, and no requested removal goes down more than the one place another takes", async () => {
+    const { client, close } = await open(onClaude);
+    try {
+      const { tools } = await search(client, { query: "include:unavailable", limit: 1000 });
+      const index = await Promise.all(tools.map(async (t) => indexTool({
+        ...t, unavailable: t.available === false, readOnly: t.readOnly === true,
+        description: ((await client.callTool({ name: "describe_tool", arguments: { name: t.name } })).structuredContent as { description: string }).description,
+      } as DiscoverableTool)));
+      const wrong: string[] = [];
+      let before = 0, after = 0;
+      for (const e of fixture.entries) {
+        const names = (page: false | "lower" | "general") => searchIndex(index, parseQuery(e.query), undefined, page).hits.map((h) => h.item.name);
+        const ranked = names(false), page = names(onClaude ? "lower" : "general");
+        if ([...page].sort().join() !== [...ranked].sort().join()) wrong.push(`left: ${e.query}`);
+        if (page.slice(0, 3).join() !== ranked.slice(0, 3).join()) wrong.push(`top 3: ${e.query}`);
+        if (page.filter((n) => !isRemoving(n)).join() !== ranked.filter((n) => !isRemoving(n)).join()) wrong.push(`order: ${e.query}`);
+        if (e.intent === "remove" || e.intent === "void") {
+          for (const n of fixture.objects[e.object ?? ""]?.removing ?? []) if (page.indexOf(n) > ranked.indexOf(n) + 1) wrong.push(`${n} down: ${e.query}`);
+        } else if (e.intent !== "ambiguous") {
+          before += Number(ranked.slice(3, 10).some(isRemoving));
+          after += Number(page.slice(3, 10).some(isRemoving));
+        }
+      }
+      assert.deepEqual(wrong, []);
+      assert.ok(after <= before * (onClaude ? 0.63 : 0.6), `queries with an unrequested removing tool at #4 to #10: ${before} -> ${after}`);
+    } finally { await close(); }
+  });
+});
+
+describe("a real request for access finds its tool in the top 3 again (#385)", () => {
+  const REQUESTS: Record<string, string[]> = {
+    update_team_member_role: [
+      "promote Ana to admin", "make Ana an admin", "set Ana as viewer", "Ana should be admin", "pon a Ana de administradora", "rendi Ana admin",
+      "muda a função da Ana para editor", "torna a Ana admin", "mets Ana admin", "mach Ana zum Admin", "gör Ana till admin", "canvia el rol de l'Ana",
+    ],
+    invite_team_member: [
+      "give Marta access", "send Lucia an invitation", "manda una invitación a Marta", "aggiungi Laura al team", "lade Lucia ins Team ein", "füge Laura zum Team hinzu",
+    ],
+  };
+  const MENTIONS = [
+    "admin panel", "editor de facturas", "la contraseña del admin", "¿quién es admin?", "my accountant", "send the report to my accountant", "open the admin panel",
+    "revoke Ana's access", "quita a Laura del equipo", "kick tom out of the workspace", "no le des acceso a Marta", "factura para el editor",
+    "who has access", "list the roles", "the role of Ana",
+    // Second review: the shape of an access request, but another thing is asked for.
+    "aggiungi la spesa pizza al team", "lade den Vertrag ins Team hoch", "cambia el precio de la invitacion", "rechaza la invitacion", "give Marta the access code",
+    "hire a freelance video editor", "sort by editor", "coffee with admin", "export the roles of everybody",
+  ];
+  for (const [label, claude] of SURFACES) {
+    test(`${label}: requests find it, mentions and refusals do not`, async () => {
+      const { client, close } = await open(claude);
+      try {
+        const missed: string[] = [], offered: string[] = [];
+        for (const [tool, queries] of Object.entries(REQUESTS)) for (const query of queries) {
+          const top = (await search(client, { query, limit: 5 })).tools.slice(0, 3).map((t) => t.name);
+          if (!top.includes(tool)) missed.push(`"${query}": ${top.join(", ")}`);
+        }
+        for (const query of MENTIONS) {
+          const top = (await search(client, { query, limit: 5 })).tools.slice(0, 3).map((t) => t.name);
+          if (top.some((n) => n in REQUESTS)) offered.push(`"${query}": ${top.join(", ")}`);
+        }
+        assert.deepEqual(missed, []);
+        assert.deepEqual(offered, []);
+      } finally { await close(); }
+    });
+  }
+});

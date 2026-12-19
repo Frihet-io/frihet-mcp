@@ -1423,7 +1423,8 @@ export function registerOpenAI103CandidateTools(
           const hasMore = Boolean(nextCursorFromRes) || (rows.length >= pageSize && moreByTotal);
 
           if (!hasMore || rows.length === 0) {
-            reachedEndOfDirectory = !nextCursorFromRes && cumulativePosition >= total;
+            // With a cursor the API answers offset 0, so the position is unknown: a page without a new cursor is the last one.
+            reachedEndOfDirectory = !nextCursorFromRes && (reqParams.after !== undefined || cumulativePosition >= total);
             lastNextCursor = nextCursorFromRes ?? (reachedEndOfDirectory ? null : `offset:${cumulativePosition}`);
             break;
           }
@@ -1731,7 +1732,8 @@ export function registerOpenAI103CandidateTools(
           const hasMore = Boolean(nextCursorFromRes) || (rows.length >= pageSize && moreByTotal);
 
           if (!hasMore || rows.length === 0) {
-            reachedEndOfDirectory = !nextCursorFromRes && cumulativePosition >= total;
+            // With a cursor the API answers offset 0, so the position is unknown: a page without a new cursor is the last one.
+            reachedEndOfDirectory = !nextCursorFromRes && (reqParams.after !== undefined || cumulativePosition >= total);
             lastNextCursor = nextCursorFromRes ?? (reachedEndOfDirectory ? null : `offset:${cumulativePosition}`);
             break;
           }

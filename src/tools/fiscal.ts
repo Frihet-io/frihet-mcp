@@ -33,6 +33,7 @@ import {
 } from "./shared.js";
 import { withBackendGuard, isBackendNotFound, notDeployedError } from "./backend-availability.js";
 import { FISCAL_PERIOD_RULES } from "../fiscal-period.js";
+import { verifactuForTool } from "../stored-records.js";
 
 function fiscalPeriodError(
   toolName: string,
@@ -296,7 +297,7 @@ export function registerFiscalTools(server: McpServer, client: IFrihetClient): v
         // (genuinely undeployed endpoint).
         let result: Record<string, unknown>;
         try {
-          result = await client.getVerifactuStatus(invoiceId);
+          result = verifactuForTool(await client.getVerifactuStatus(invoiceId));
         } catch (error) {
           if (isBackendNotFound(error) && error instanceof Error) {
             if (/No VeriFactu submission found/i.test(error.message)) {
@@ -376,9 +377,9 @@ export function registerFiscalTools(server: McpServer, client: IFrihetClient): v
         );
       }
       return withBackendGuard("verifactu_resubmit", "/v1/fiscal/verifactu/resubmit", async () => {
-        const result = await client.resubmitVerifactu(invoiceId);
+        const result = verifactuForTool(await client.resubmitVerifactu(invoiceId));
         return {
-          content: [mutateContent(formatRecord("VeriFactu Resubmitted", result))],
+          content: [mutateContent(formatRecord(result.skipped === true ? "VeriFactu: nothing was sent" : "VeriFactu Resubmitted", result))],
           structuredContent: result as unknown as Record<string, unknown>,
         };
       });

@@ -411,6 +411,17 @@ describe("MCP Apps 11/10 Polish — Size, Motion, Ergonomics, State, Keyboard & 
     return { dom, model, check, sent, deliver, chip, detailOf };
   }
 
+  test("the selection count reads right with 1 and 2 records in Spanish and Swedish (#405)", async () => {
+    for (const [locale, one, two] of [["es", "1 en la selección", "2 en la selección"], ["sv", "1 i urvalet", "2 i urvalet"], ["fr", "1 selected", "2 selected"]] as const) {
+      const { deliver, check, chip } = await readyInvoiceDom();
+      deliver(await buildInvoiceReview(new DemoFrihetClient(), { locale }));
+      check(0);
+      assert.equal(chip().textContent, one);
+      check(1);
+      assert.equal(chip().textContent, two);
+    }
+  });
+
   test("#351 stale = absent after a refresh of the same list: pruned then, and never sent", async () => {
     const { dom, model, check, sent, chip } = await readyInvoiceDom();
     check(0);

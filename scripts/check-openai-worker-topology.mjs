@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -887,4 +887,4 @@ function runCli() {
   console.log(`OpenAI Cloudflare topology gate: PASS (${contract.status})`);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) runCli();
+if (process.argv[1] && existsSync(process.argv[1]) && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) runCli();

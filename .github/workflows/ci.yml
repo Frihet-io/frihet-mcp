@@ -124,6 +124,16 @@ jobs:
       - name: Generated public capability truth
         run: npm run gate:public-capability-truth
 
+      # MCP SDK golden baseline (artifacts/mcp-v2-baseline.json). In-process
+      # client/server over an in-memory transport with the demo client: no
+      # network, no secrets. Any tool inputSchema/annotation change must be
+      # re-snapshotted in the same PR (`npm run canary:mcp:snapshot`); a red
+      # run lists every drifting tool's inputSchema/annotations property, but
+      # only the first failure for counters, contractVersion, overallStatus and
+      # checkMatrix. Not compared: descriptions, titles, capabilityMeta.
+      - name: MCP golden baseline (tool schema drift)
+        run: npm run canary:mcp:check
+
       # Agent-onboarding truth gate. docs/agent-onboarding.json is a projection
       # of the live MCP surface (confirm guards, external side effects, counts),
       # not a parallel claim about it: hand-editing the file, or adding a confirm

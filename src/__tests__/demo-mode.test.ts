@@ -150,8 +150,7 @@ describe("DemoFrihetClient — writes are simulated", () => {
     for (const created of [first, second]) {
       assert.equal(created._demo, true);
       assert.equal(created._demoNotice, fixtures.WRITE_STAMP._demoNotice);
-      const fetched = await client.getClient(String(created.id));
-      assert.equal(fetched.name, undefined, "simulated creation is not persisted");
+      await assert.rejects(client.getClient(String(created.id)), { statusCode: 404 }, "simulated creation is not persisted");
     }
     assert.equal(JSON.stringify(await client.listClients()), before);
   });
@@ -203,7 +202,7 @@ describe("DemoFrihetClient — fiscal actions are simulated only", () => {
     const face = await client.faceSubmit({ invoiceId: "demo_inv_001", mode: "sandbox" });
     assert.equal(face.status, "submitted");
     assert.equal((face as unknown as { _demo: boolean })._demo, true);
-    const tbai = await client.ticketbaiSubmit({ invoiceId: "demo_inv_001", sandbox: true });
+    const tbai = await client.ticketbaiSubmit({ invoiceId: "demo_inv_001" });
     assert.equal((tbai as unknown as { _demo: boolean })._demo, true);
     assert.match((tbai as unknown as { _demoNotice: string })._demoNotice, /no submission was made to any tax authority/);
   });
@@ -663,7 +662,7 @@ describe("Demo financial list filters", () => {
         }
       }
       const filtered = await client.callTool({ name: "list_transactions", arguments: {
-        from: "2026-07-01", to: "2026-07-01", accountId: "demo_bank_001", status: "posted", category: "software",
+        from: "2026-07-01", to: "2026-07-01", accountId: "demo_bank_001", category: "software",
       } });
       assert.equal(filtered.isError, undefined);
       const page = filtered.structuredContent as { data: Record<string, unknown>[]; total: number };

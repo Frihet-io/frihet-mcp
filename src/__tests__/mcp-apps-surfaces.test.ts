@@ -49,7 +49,8 @@ import {
   TODAY_SUMMARY_RESOURCE_URI,
   type TodaySummaryViewModel,
 } from "../mcp-apps/today-summary.js";
-import { classifyMcpAppClientError } from "../mcp-apps/view-model.js";
+import { generateDailyOperationalBrief } from "../workflows/daily-operational-brief.js";
+import { classifyMcpAppClientError, formatMoneyTriState, type TriStateAmount } from "../mcp-apps/view-model.js";
 import { auditMcpAppWidgetOriginReadiness } from "../mcp-apps/widget-origin.js";
 import { localMcpSurfaceComposition, registerMcpSurface } from "../server-composition.js";
 
@@ -200,7 +201,7 @@ describe("MCP Apps all 5 surfaces registration & isolation (#351)", () => {
 
 describe("reconciliation-review safety (#351): missing is not zero, no auto-selection", () => {
   type Sug = Record<string, unknown>;
-  const detailFor = async (suggestions: Sug[], mode: "detail" | "list" = "detail") => {
+  const detailFor = async (suggestions: Sug[], mode: "detail" | "list" = "detail", status?: string) => {
     const writes: string[] = [];
     const api = makeReadOnlyGuardClient(
       {
@@ -216,12 +217,62 @@ describe("reconciliation-review safety (#351): missing is not zero, no auto-sele
       },
       writes,
     );
-    const model = await buildReconciliationReview(api, { ...(mode === "detail" ? { transactionId: "tx_1" } : {}), locale: "en" });
+    const model = await buildReconciliationReview(api, { ...(mode === "detail" ? { transactionId: "tx_1" } : {}), status, locale: "en" });
     assert.deepEqual(writes, []);
     return model;
   };
   const sug = (id: string, extra: Sug): Sug => ({
     documentId: id, documentType: "invoice", suggested: false, amountDiff: 0, dateDiff: 0, reasons: ["r"], breakdown: [], ...extra,
+  });
+
+  test("rows as the app stores them: a reconciled one is not pending, and no candidates are asked for it", async () => {
+    const asked: string[] = [];
+    const stored = [
+      { id: "t1", connectionId: "acc_1", date: "2026-11-05", description: "Cobro", amount: 121, currency: "EUR", status: "matched", reconciled: true, reconciledWith: "invoice", reconciledId: "inv_9" },
+      { id: "t2", connectionId: "acc_1", date: "2026-11-04", description: "Cuota", amount: -90, currency: "EUR", status: "categorized" },
+      { id: "t3", connectionId: "acc_1", date: "2026-11-03", description: "Compra", amount: -15, currency: "EUR", status: "recognized", reconciled: false },
+      { id: "t4", connectionId: "acc_1", date: "2026-11-02", description: "Sync", amount: -7, currency: "EUR", reconciled: false },
+      { id: "t5", connectionId: "acc_1", date: "2026-11-01", description: "Traspaso", amount: 50, currency: "EUR", status: "excluded", reconciled: false },
+      { id: "t6", connectionId: "acc_2", date: "2026-10-31", description: "Antiguo", amount: 5, currency: "EUR", reconciled: true },
+    ];
+    const api = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { name: "Acme Iberia SL", currency: "EUR" } }),
+      listTransactions: async (p?: { status?: string }) => {
+        const data = stored.filter((r) => !p?.status || r.status === p.status);
+        return { data, total: data.length, limit: 10, offset: 0 };
+      },
+      listInvoices: async () => ({ data: [], total: 0, limit: 50, offset: 0 }),
+      listExpenses: async () => ({ data: [], total: 0, limit: 50, offset: 0 }),
+      getBankingTransactionSuggestions: async (transactionId: string) => { asked.push(transactionId); return { transactionId, limit: 5, suggestions: [] }; },
+    } as unknown as Parameters<typeof makeReadOnlyGuardClient>[0], []);
+    const list = await buildReconciliationReview(api, { locale: "en" });
+    assert.deepEqual(list.data.rows.map((r) => r.cells.candidates), ["Matched (inv_9)", "Matched", "0", "0", "Excluded", "Matched"]);
+    assert.deepEqual(asked, ["t3", "t4"]);
+    assert.equal(list.data.cards.find((c) => c.label === "Unmatched")?.value, "2");
+    const detail = await buildReconciliationReview(api, { transactionId: "t1", locale: "en" });
+    const field = (label: string) => detail.data.detail?.fields.find((f) => f.label === label)?.value;
+    assert.deepEqual([field("Account ID"), field("Linked document")], ["acc_1", "inv_9"]);
+    assert.deepEqual(asked, ["t3", "t4"], "nor in the detail of a reconciled row");
+
+    // A word that the app never stores finds nothing: that is not the same as "there are none".
+    const wrong = await buildReconciliationReview(api, { status: "posted", locale: "en" });
+    assert.equal(wrong.state, "empty");
+    assert.match(formatReconciliationReviewText(wrong), /raw, recognized, matched, categorized or excluded/);
+    assert.match(wrong.data.note, /raw, recognized, matched, categorized or excluded/);
+    const emptyApi = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: {} }),
+      listTransactions: async () => ({ data: [], total: 0, limit: 10, offset: 0 }),
+    } as unknown as Parameters<typeof makeReadOnlyGuardClient>[0], []);
+    for (const status of ["raw", "recognized", "matched", "categorized", "excluded"]) {
+      const none = await buildReconciliationReview(emptyApi, { status, locale: "en" });
+      assert.equal(none.state, "empty");
+      assert.doesNotMatch(formatReconciliationReviewText(none) + none.data.note, /raw, recognized/, status);
+    }
+    const found = await detailFor([], "list", "new_word");
+    assert.deepEqual([found.state, /raw, recognized/.test(found.data.note)], ["ready", false], "a word that does find rows is not unknown");
+    const demo = await buildReconciliationReview(new DemoFrihetClient(), { status: "zzz", locale: "en" });
+    assert.equal(demo.state, "empty");
+    assert.doesNotMatch(formatReconciliationReviewText(demo) + demo.data.note, /raw, recognized/);
   });
 
   test("empty suggestions: nothing is selected and the text says so", async () => {
@@ -580,6 +631,105 @@ describe("expense-review & today-summary surfaces (#351 Slice 3)", () => {
     assert.equal(direct.error?.code, "not_found");
     assert.deepEqual(writes, []);
   });
+
+  test("today-summary says every priority, reason, next step and known unknown in the requested language", async () => {
+    const page = (data: Array<Record<string, unknown>>, total = data.length) => async () => ({ data, total, limit: 20, offset: 0 });
+    const api = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { name: "Acme Ltd", currency: "EUR" }, plan: { name: "free", invoices: { used: 12, limit: 999 }, expenses: { used: 4, limit: 5 }, aiMessages: { used: 3, limit: 30 } } }),
+      listInvoices: page([
+        { id: "i1", documentNumber: "F-1", clientName: "Acme", status: "overdue", dueDate: "2026-11-01", total: 100 },
+        { id: "i2", documentNumber: "F-2", status: "sent", dueDate: "2026-11-02", total: 50 },
+        { id: "i3", documentNumber: "F-3", clientName: "Beta", status: "draft", total: 10 },
+      ], 40),
+      listQuotes: page([{ id: "q1", documentNumber: "Q-1", clientName: "Acme", status: "draft", total: 5 }]),
+      listExpenses: page([{ id: "e1", description: "Taxi", amount: 12, date: "2026-11-03" }, { id: "e2", description: "Bus", vendor: "", amount: 3, date: "2026-11-04" }]),
+      listClients: page([{ id: "c1", name: "Acme (sin proveedor)" }]),
+      listClientActivities: page([{ id: "a1", type: "call", title: "Renewal" }]),
+    });
+    const nowIso = "2026-11-15T09:00:00Z";
+    const brief = await generateDailyOperationalBrief(api, { asOfDate: "2026-11-15", pageLimit: 20 });
+    const categories = ["overdue_invoice", "draft_invoice", "expense_review", "client_followup", "plan_quota"];
+    assert.deepEqual(brief.priorities.map((p) => p.category), categories);
+
+    const spanish = /factura|borrador|gasto|vencid|(?<!Acme \(sin )proveedor|categor[ií]a|deducib|cuota|seguimiento|última|cobertura|importe|cliente|fact\.|pres\.|revisar|inspeccionar|comprobar|evitar|(?<!\p{L})(?:de|el|los|(?<!avstämt )saldos?)(?!\p{L})/iu;
+    const all = async (locale: "es" | "en" | "sv" | "fr" | "ja") => {
+      const list = await buildTodaySummary(api, { locale, nowIso });
+      const details = await Promise.all(list.data.rows.map((r) => buildTodaySummary(api, { locale, nowIso, itemId: r.id })));
+      return { list, details, text: [list, ...details].map((m) => JSON.stringify(m.data) + formatTodaySummaryText(m)).join("\n") };
+    };
+    const en = await all("en");
+    for (const locale of ["en", "sv", "fr", "ja"] as const) {
+      const { list, details, text } = await all(locale);
+      assert.deepEqual(list.data.rows.map((r) => r.category), categories);
+      assert.equal(details.length, categories.length);
+      assert.equal(list.data.knownUnknowns.length, brief.knownUnknowns.length, `${locale}: an unknown is missing`);
+      // Swedish writes "kategori" and "leverantör"; the pattern only has the Spanish forms. "Saldo" is also Swedish.
+      assert.equal(spanish.exec(text)?.[0], undefined, `${locale}: Spanish text left: ${text.slice(Math.max(0, (spanish.exec(text)?.index ?? 0) - 40), (spanish.exec(text)?.index ?? 0) + 60)}`);
+      for (const fact of ["F-1", "F-2", "F-3", "Taxi", "Renewal", "4/5", "3/40"]) assert.ok(text.includes(fact), `${locale}: lost ${fact}`);
+      if (locale === "sv") assert.notEqual(list.data.rows[0]!.title, en.list.data.rows[0]!.title);
+      else assert.equal(list.data.rows[0]!.title, en.list.data.rows[0]!.title);
+    }
+    const starts = { en: ["2 issued invoices", "1 draft invoice ", "2 expenses", "Activity logged with Acme (sin proveedor)", "Monthly quota at 80% · expense scans: 4/5"], sv: ["2 förfallna", "1 fakturautkast", "2 utgifter", "Registrerad aktivitet med Acme (sin proveedor)", "Månadskvoten förbrukad till 80 % · utgiftsskanningar: 4/5"] };
+    const priority = { en: ["high", "medium", "low"], sv: ["hög", "medel", "låg"], es: ["alta", "media", "baja"] };
+    for (const locale of ["en", "sv", "es"] as const) {
+      const { list, details } = await all(locale);
+      details.forEach((m, i) => {
+        assert.equal(m.data.detail!.fields[0]!.value, list.data.rows[i]!.cells.priority, `${locale}: the detail and the table name the priority differently`);
+        assert.ok(priority[locale].includes(m.data.detail!.fields[0]!.value), `${locale}: ${m.data.detail!.fields[0]!.value}`);
+      });
+    }
+    const quotas = {
+      en: ["invoices: 9/10", "expense scans: 4/5", "AI messages: 30/30", "Leave what is not urgent until the monthly quota renews."],
+      sv: ["fakturor: 9/10", "utgiftsskanningar: 4/5", "AI-meddelanden: 30/30", "Vänta med det som inte är brådskande tills månadskvoten förnyas."],
+    };
+    const allQuotas = makeReadOnlyGuardClient({ getBusinessContext: async () => ({ plan: { name: "free", invoices: { used: 9, limit: 10 }, expenses: { used: 4, limit: 5 }, aiMessages: { used: 30, limit: 30 } } }) });
+    for (const locale of ["en", "sv"] as const) {
+      const rows = (await buildTodaySummary(allQuotas, { locale, nowIso })).data.rows.filter((r) => r.category === "plan_quota");
+      const detail = JSON.stringify((await buildTodaySummary(allQuotas, { locale, nowIso, itemId: rows[1]!.id })).data.detail);
+      const [advice] = quotas[locale].slice(-1);
+      rows.forEach((r, i) => assert.ok(r.title.endsWith(quotas[locale][i]!), `${locale}: ${r.title}`));
+      assert.equal(rows.length, 3);
+      assert.ok(detail.includes(advice!), `${locale}: ${detail}`);
+    }
+    const ask = { en: "Ask for confirmation before you", sv: "Be om bekräftelse innan du" };
+    for (const locale of ["en", "sv"] as const) {
+      const { list, details, text } = await all(locale);
+      list.data.rows.forEach((r, i) => assert.ok(r.title.startsWith(starts[locale][i]!), `${locale}: ${r.title}`));
+      // log_client_activity and update_expense do not ask by themselves in MCP Apps mode: the text tells the caller to ask.
+      for (const i of [0, 2, 3]) assert.ok(details[i]!.data.detail!.fields.some((f) => f.value.includes(ask[locale])), `${locale}: ${categories[i]} does not say to ask for confirmation`);
+      assert.ok(!text.includes("()"), `${locale}: empty placeholder`);
+    }
+    // Spanish keeps the brief's own words, which get_daily_operational_brief also returns.
+    const es = await all("es");
+    es.details.forEach((m, i) => {
+      assert.equal(m.data.detail!.heading, brief.priorities[i]!.title);
+      assert.ok(m.data.detail!.fields.some((f) => f.value.slice(0, 60) === brief.priorities[i]!.why.slice(0, 60)));
+      assert.ok(m.data.detail!.fields.some((f) => f.value.slice(0, 60) === brief.priorities[i]!.suggestedNextAction.description.slice(0, 60)));
+    });
+    assert.equal(es.list.data.knownUnknowns[0]!.slice(0, 60), brief.knownUnknowns[0]!.slice(0, 60));
+  });
+
+  test("today-summary agrees with one record in Swedish, and names the gaps with a noun", async () => {
+    const page = (data: Array<Record<string, unknown>>) => async () => ({ data, total: data.length, limit: 20, offset: 0 });
+    const api = makeReadOnlyGuardClient({
+      getBusinessContext: async () => ({ business: { name: "Acme AB", currency: "SEK" } }),
+      listInvoices: page([
+        { id: "i1", documentNumber: "F-1", clientName: "Acme", status: "overdue", dueDate: "2026-11-01", total: 100 },
+        { id: "i2", documentNumber: "F-2", clientName: "Beta", status: "draft", total: 10 },
+      ]),
+      listQuotes: page([]),
+      listExpenses: page([{ id: "e1", description: "Taxi", amount: 12, date: "2026-11-03" }]),
+      listClients: page([]),
+    });
+    const nowIso = "2026-11-15T09:00:00Z";
+    const list = await buildTodaySummary(api, { locale: "sv", nowIso });
+    const details = await Promise.all(list.data.rows.map((r) => buildTodaySummary(api, { locale: "sv", nowIso, itemId: r.id })));
+    const text = [list, ...details].map((m) => JSON.stringify(m.data) + formatTodaySummaryText(m)).join("\n");
+    for (const right of ["1 förfallen · ", "1 utgift att granska", "1 postreferens · ", "kända luckor", "Förfallodag före 2026-11-15", "varken utfärdats eller skickats"]) assert.ok(text.includes(right), `missing: ${right}`);
+    // Plural forms next to a 1, "unknown" without its noun, and a limitation called a border.
+    const wrong = /(?<![\d.,])1 (?:förfallna|utgifter|postreferenser)|\((?:a|er|ar)\)|postref\.|okända(?! \p{L})|okända ·|gräns(?:er)?(?!\p{L})|utgångna|varken utfärdade/iu;
+    assert.equal(wrong.exec(text)?.[0], undefined, text.slice(Math.max(0, (wrong.exec(text)?.index ?? 0) - 60), (wrong.exec(text)?.index ?? 0) + 60));
+  });
 });
 
 describe("PR #362 hardening fixes (shell security, error fallback, query persistence)", () => {
@@ -937,5 +1087,62 @@ describe("monthly-billing-review surface (MCP Apps 2.0)", () => {
     const notFoundModel = await buildMonthlyBillingReview(api, { targetMonth: "2026-12", itemId: "missing_item", locale: "en" });
     assert.equal(notFoundModel.state, "error");
     assert.equal(notFoundModel.error?.code, "not_found");
+  });
+});
+
+describe("the review screens agree with 0, 1 and 2 records in Swedish (#405)", () => {
+  const page = (data: Array<Record<string, unknown>>) => async () => ({ data, total: data.length, limit: 20, offset: 0 });
+  const business = async () => ({ business: { name: "Acme AB", currency: "SEK" } });
+  const has = (model: unknown, texts: string[]) => {
+    const json = JSON.stringify(model);
+    for (const t of texts) assert.ok(json.includes(t), `"${t}" is missing`);
+    assert.doesNotMatch(json, /\((?:er|ar)\)|möjliga dub\.|Ej tillgänglig(?!t|a)|saknas\/ej tillgänglig(?!t)/u);
+  };
+  const times = <T>(n: number, make: (i: number) => T) => Array.from({ length: n }, (_, i) => make(i));
+
+  test("expenses: deductible records and possible duplicates", async () => {
+    // Duplicates are marked in pairs, so there is never one.
+    const texts = [["0 poster", "0 möjliga dubbletter"], ["1 post\"", "2 möjliga dubbletter"], ["2 poster", "4 möjliga dubbletter"]];
+    for (const n of [0, 1, 2]) {
+      const twin = (i: number, taxDeductible: boolean) => ({ id: `e${i}${taxDeductible}`, date: `2026-11-0${i + 1}`, vendor: `Shop ${i}`, description: "Taxi", category: "travel", amount: 10 + i, currency: "SEK", taxDeductible });
+      const api = makeReadOnlyGuardClient({ getBusinessContext: business, listExpenses: page([{ id: "other", date: "2026-11-09", vendor: "Solo", description: "Bus", category: "travel", amount: 3, currency: "SEK", taxDeductible: false }, ...times(n, (i) => [twin(i, true), twin(i, false)]).flat()]) });
+      has(await buildExpenseReview(api, { locale: "sv", nowIso: "2026-11-15T09:00:00Z" }), [...texts[n]!, "saknas/ej tillgängligt", "Markerat som avdragsgillt"]);
+    }
+    const one = { id: "e1", date: "2026-11-01", vendor: "Shop", description: "Taxi", category: "travel", amount: 10, currency: "SEK" };
+    const api = makeReadOnlyGuardClient({ getBusinessContext: business, getExpense: async () => one, listExpenses: page([one]) });
+    has(await buildExpenseReview(api, { expenseId: "e1", locale: "sv" }), ["À-pris"]);
+  });
+
+  test("reconciliation: suggestion lookups that fail", async () => {
+    const client = (n: number) => makeReadOnlyGuardClient({
+      getBusinessContext: business,
+      listTransactions: page(times(n, (i) => ({ id: `tx_${i}`, date: "2026-11-10", description: "Överföring", amount: 100 + i, currency: "SEK", status: "unmatched" }))),
+      getBankingTransactionSuggestions: async () => { throw new Error("not deployed"); },
+    });
+    const texts = ["", "1 förslagsuppslagning ej tillgänglig\"", "2 förslagsuppslagningar ej tillgängliga"];
+    for (const n of [1, 2]) {
+      const json = JSON.stringify(await buildReconciliationReview(client(n), { locale: "sv" }));
+      for (const t of [texts[n]!, '"Avstängt"']) assert.ok(json.includes(t), `"${t}" is missing`);
+      assert.doesNotMatch(json, /\((?:er|ar)\)/u);
+    }
+    // The note of a row is about its "förslag", which are plural.
+    const detail = (await buildReconciliationReview(client(1), { transactionId: "tx_0", locale: "sv" })).data;
+    has(detail.rows, ["Ej tillgängliga"]);
+    has(detail.detail, ["Inaktiverat (endast"]);
+  });
+
+  test("monthly billing: invoices in the lookback and clients already billed", async () => {
+    const invoice = (client: number, month: string) => ({ id: `i${client}${month}`, documentNumber: `F-${client}-${month}`, clientId: `c${client}`, clientName: `Kund ${client}`, status: "sent", issueDate: `2026-${month}-05`, total: 100, currency: "SEK" });
+    const build = (data: Array<Record<string, unknown>>, itemId?: string) =>
+      buildMonthlyBillingReview(makeReadOnlyGuardClient({ getBusinessContext: business, listInvoices: page(data), getInvoice: async (id: string) => data.find((d) => d.id === id)! }), { targetMonth: "2026-12", locale: "sv", ...(itemId ? { itemId } : {}) });
+    const billed = ["0 redan fakturerade ·", "1 redan fakturerad ·", "2 redan fakturerade ·"];
+    for (const n of [0, 1, 2]) has(await build([...times(3, (i) => invoice(i, "11")), ...times(n, (i) => invoice(i, "12"))]), [billed[n]!]);
+    const id = (await build([invoice(0, "11")])).data.rows[0]!.id;
+    has(await build([invoice(0, "11")], id), ["1 faktura i historik"]);
+    has(await build([invoice(0, "11"), invoice(0, "10")], id), ["2 fakturor i historik"]);
+  });
+
+  test("an unknown amount is neuter", () => {
+    assert.equal(formatMoneyTriState({ kind: "unavailable" } as unknown as TriStateAmount, "sv"), "Ej tillgängligt");
   });
 });

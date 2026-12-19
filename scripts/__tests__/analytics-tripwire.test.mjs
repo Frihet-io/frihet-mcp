@@ -181,8 +181,8 @@ describe("anti-defang contract", () => {
     });
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES[".github/workflows/ci.yml"],
-      // adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); no analytics sink, no new action
-      "5905d48130cb6633ea8a8f80f56eec12dd267fc7f12610e05910407bbbeb3881",
+      // adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
+      "885617a5ff4e67abdb973ac69af45abcd28662623c50c5283be08b3eb5a35f36",
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],
