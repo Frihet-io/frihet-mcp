@@ -7,7 +7,7 @@ import { z } from "zod/v4";
 import type { IFrihetClient } from "../client-interface.js";
 import { InvoicePaymentLinkOutputSchema, paymentLinkInvoiceId, projectInvoicePaymentLinkOutput } from "../invoice-payment-link.js";
 import { invoiceIssueResultOutput, invoiceSeriesListOutput, cursorUnsupportedResult } from "./shared.js";
-import { withToolLogging, confirmationRequiredError, invoiceNotMarkedPaidResult, formatPaginatedResponse, formatRecord, listContent, getContent, mutateContent, enrichResponse, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, documentDeleteResultOutput, invoiceItemOutput, actionResultOutput, creditNoteResultOutput, pdfResultOutput, einvoiceResultOutput } from "./shared.js";
+import { withToolLogging, confirmationRequiredError, invoiceNotMarkedPaidResult, formatPaginatedResponse, partialScanText, formatRecord, listContent, getContent, mutateContent, enrichResponse, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, documentDeleteResultOutput, invoiceItemOutput, actionResultOutput, creditNoteResultOutput, pdfResultOutput, einvoiceResultOutput } from "./shared.js";
 
 const invoiceItemSchema = z.object({
   description: z.string().trim().min(1).max(500).describe("Description of the line item / Descripcion del concepto"),
@@ -543,7 +543,7 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
       const label = query ? `invoices matching "${query}"` : "invoices";
       const hints = enrichResponse("invoices", "list", result.data);
       return {
-        content: [listContent(formatPaginatedResponse(label, result) + hints)],
+        content: [listContent(partialScanText(result) + formatPaginatedResponse(label, result) + hints)],
         structuredContent: { ...result } as unknown as Record<string, unknown>,
       };
     }),

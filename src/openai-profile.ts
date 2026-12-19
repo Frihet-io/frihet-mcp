@@ -31,6 +31,7 @@ import {
 import { z } from "zod/v4";
 import { correctToolAnnotations } from "./capability-truth.js";
 import { MCP_RESOURCE_COUNT } from "./resources/register-all.js";
+import { partialScanNotice } from "./partial-scan.js";
 import { SENSITIVE_FIELD_NAMES, deepRedact, redactText } from "./redaction.js";
 import {
   computeAuthoritativeDocumentBreakdown,
@@ -1947,6 +1948,8 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
       // schema. This allowlist drops every undeclared backend field (including
       // future fields) rather than trying to maintain an exhaustive blacklist.
       let preRedactFiscalNote = "";
+      // Before the projection, which drops the flag that the notice comes from.
+      const partial = partialScanNotice(result.structuredContent);
       if (result.structuredContent) {
         if (isRecord(result.structuredContent)) {
           if (
@@ -2065,7 +2068,7 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
       const preserveMcpAppText = isV8 && OPENAI_V8_MCP_APP_TOOLS.has(name);
       if (Array.isArray(result.content)) {
         const safeStructuredText = result.structuredContent && !preserveMcpAppText
-          ? reviewedStructuredContentSummary(name, result.structuredContent, preRedactFiscalNote)
+          ? `${partial ? `${partial.en} ` : ""}${reviewedStructuredContentSummary(name, result.structuredContent, preRedactFiscalNote)}`
           : undefined;
         for (const block of result.content) {
           if (block.type === "text" && typeof block.text === "string") {
