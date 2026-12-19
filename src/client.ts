@@ -1810,7 +1810,7 @@ export class FrihetClient {
   // ---------------------------------------------------------------- E-Invoice Day 4 (PR #414 + FACe PR #411 + TicketBAI PR #356)
   // ----------------------------------------------------------------
   // New per-invoice endpoints: /v1/invoices/:id/einvoice/export, /face/*, /ticketbai/*
-  // 404 responses propagate to tool handlers which fall back to stub responses.
+  // A 404 propagates to the tool, which says what was not found.
 
   async exportEInvoice(params: {
     invoiceId: string;
