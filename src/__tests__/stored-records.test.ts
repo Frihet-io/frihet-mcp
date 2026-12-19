@@ -1,5 +1,6 @@
 /**
- * The tools of sales, reservations, properties, bank transactions and anomalies against rows as the app stores them.
+ * The tools of sales, reservations, properties, bank transactions, anomalies and tax submissions against rows as the app
+ * stores them.
  *
  * Their own tests used rows written with the words of the output schemas ("succeeded", "confirmed", "posted"), so nothing
  * showed that the SDK rejects an answer with a word that only the app uses. Here a real FrihetClient talks to a local
@@ -68,6 +69,24 @@ const STORED: Record<string, Row[]> = {
   ],
 };
 
+/** The answers of the API to the status of a tax submission and to a new one. The id of the invoice is the stored word. */
+const verifactu = (status: string): Row => ({
+  invoiceId: status, status, accepted: status === "accepted", csv: status === "accepted" ? "CSV-1" : null, submittedAt: at(5), retryCount: 0,
+  lastError: status === "accepted" ? null : "1117", sandbox: null, aeatWarnings: [],
+});
+const resubmitted = (status: string): Row => status === "skipped"
+  ? { invoiceId: status, skipped: true, reason: "not_applicable", message: "VeriFactu does not apply to this invoice" }
+  : { invoiceId: status, success: status === "accepted", status, accepted: status === "accepted", csv: null, error: status === "accepted" ? null : "1117", aeatWarnings: [] };
+const TBAI = { accepted: true, csv: "CSV-9", tbaiIdentifier: "TBAI-9", qrUrl: "https://example.test/qr" };
+const taxAnswer = (method: string, path: string): Row | undefined => {
+  const [, word, action] = /^\/fiscal\/verifactu\/([^/]+)\/(status|resubmit)$/.exec(path) ?? [];
+  if (word) return action === "status" ? verifactu(word) : resubmitted(word);
+  const [, id, step] = /^\/invoices\/([^/]+)\/ticketbai\/(submit|status)$/.exec(path) ?? [];
+  if (id && step === "submit" && method === "POST") return { ...TBAI, ...(id === "again" ? { idempotent: true } : {}) };
+  if (id && step === "status") return { ...TBAI, accepted: id !== "rejected", estado: id, submittedAt: at(5), errors: id === "rejected" ? ["B4_2000003"] : null };
+  return undefined;
+};
+
 let server: Server, baseUrl: string;
 let requests: URL[] = [];
 before(async () => {
@@ -75,6 +94,8 @@ before(async () => {
     const url = new URL(req.url ?? "/", "http://localhost");
     requests.push(url);
     res.setHeader("Content-Type", "application/json");
+    const tax = taxAnswer(req.method ?? "", url.pathname);
+    if (tax) return void res.end(JSON.stringify({ data: tax, meta: {} }));
     const [, path, id] = /^(\/(?:pos\/sales|stay\/reservations|stay\/properties|banking\/accounts|banking\/transactions|anomalies))(?:\/([^/]+))?/.exec(url.pathname) ?? [];
     const stored = STORED[path ?? ""] ?? [];
     if (req.method === "POST" && !id) return void res.end(JSON.stringify({ data: stored[0], meta: {} }));
@@ -201,6 +222,38 @@ for (const claude of [false, true]) {
     test("anomalies of both severities", async () => {
       const { page } = await call("anomaly_list");
       assert.deepEqual(words(page, "severity", "storedSeverity"), [["medium", "warning"], ["critical", undefined]]);
+    });
+
+    test("every state of a VeriFactu submission reaches the agent, after a read and after a resubmission", async () => {
+      const said: Row = { pending: "pending", submitted: "pending", accepted: "accepted", rejected: "failed", error: "failed", halted: undefined };
+      for (const [stored, status] of Object.entries(said)) {
+        for (const [name, args] of [["verifactu_status", {}], ["verifactu_resubmit", { confirm: true }]] as const) {
+          const { page } = await call(name, { invoiceId: stored, ...args });
+          assert.deepEqual([page.status, page.storedStatus, page.accepted], [status, status === stored ? undefined : stored, stored === "accepted"], `${name} ${stored}`);
+        }
+      }
+      const { page, text } = await call("verifactu_resubmit", { invoiceId: "skipped", confirm: true });
+      assert.equal(page.skipped, true);
+      if (!claude) assert.match(text, /nothing was sent/); // the Claude profile shows the data without a title
+      assert.doesNotMatch(text, /Resubmitted/);
+    });
+
+    // The Claude profile does not have these two tools.
+    if (!claude) test("TicketBAI: the stored answer is read, and a test submission is refused before any request", async () => {
+      const refused = await client.callTool({ name: "ticketbai_submit", arguments: { invoiceId: "inv_1", sandbox: true, confirm: true } });
+      assert.equal(refused.isError, true);
+      assert.equal(requests.length, 0);
+      assert.match(JSON.stringify(refused.content), /No request was sent/);
+      for (const sandbox of [undefined, false]) {
+        const { page, text } = await call("ticketbai_submit", { invoiceId: "inv_1", sandbox, confirm: true });
+        assert.deepEqual([page.accepted, page.tbaiIdentifier, page.csv], [true, "TBAI-9", "CSV-9"]);
+        assert.match(text, /submission accepted.*TBAI-9.*CSV-9.*example\.test\/qr.*does not say which/);
+      }
+      assert.match((await call("ticketbai_submit", { invoiceId: "again", confirm: true })).text, /Nothing was sent again/);
+      const { page, text } = await call("ticketbai_status", { invoiceId: "rejected" });
+      assert.deepEqual([page.accepted, page.estado, page.tbaiIdentifier], [false, "rejected", "TBAI-9"]);
+      assert.match(text, /Status: rejected.*Accepted: no.*TBAI-9.*Errors: B4_2000003/);
+      assert.doesNotMatch(text, /undefined/);
     });
   });
 }

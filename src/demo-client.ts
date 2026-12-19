@@ -661,11 +661,11 @@ export class DemoFrihetClient implements IFrihetClient {
   async faceStatus(_params: { invoiceId: string }): ReturnType<IFrihetClient["faceStatus"]> {
     return { numeroRegistro: "DEMO-FACE-0001", estadoTramitacion: "1200", codigo: "1200", descripcion: "Registrada (demo)", motivo: null, ...FISCAL_STAMP };
   }
-  async ticketbaiSubmit(params: { invoiceId: string; sandbox: boolean }): Promise<{ tbaiId: string; territory: "bizkaia" | "gipuzkoa" | "araba"; status: "submitted" | "accepted" | "rejected" | "error"; sandbox: boolean; qrUrl?: string }> {
-    return { tbaiId: "DEMO-TBAI-0001", territory: "bizkaia" as const, status: "submitted" as const, sandbox: params.sandbox, qrUrl: "https://app.frihet.io/demo/tbai-qr.png", ...FISCAL_STAMP };
+  async ticketbaiSubmit(_params: { invoiceId: string }): ReturnType<IFrihetClient["ticketbaiSubmit"]> {
+    return { accepted: true, csv: "DEMO-CSV-0001", tbaiIdentifier: "DEMO-TBAI-0001", qrUrl: "https://app.frihet.io/demo/tbai-qr.png", ...FISCAL_STAMP };
   }
-  async ticketbaiStatus(_params: { invoiceId: string }): Promise<{ tbaiId: string; territory: "bizkaia" | "gipuzkoa" | "araba"; status: "submitted" | "accepted" | "rejected" | "error"; rejectionReason?: string; error?: string }> {
-    return { tbaiId: "DEMO-TBAI-0001", territory: "bizkaia" as const, status: "accepted" as const, ...FISCAL_STAMP };
+  async ticketbaiStatus(_params: { invoiceId: string }): ReturnType<IFrihetClient["ticketbaiStatus"]> {
+    return { accepted: true, csv: "DEMO-CSV-0001", tbaiIdentifier: "DEMO-TBAI-0001", estado: "accepted", qrUrl: "https://app.frihet.io/demo/tbai-qr.png", submittedAt: DEMO_NOW, errors: null, ...FISCAL_STAMP };
   }
 
   // ---------------------------------------------------------------- Stay

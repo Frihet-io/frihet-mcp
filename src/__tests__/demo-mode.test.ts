@@ -203,7 +203,7 @@ describe("DemoFrihetClient — fiscal actions are simulated only", () => {
     const face = await client.faceSubmit({ invoiceId: "demo_inv_001", mode: "sandbox" });
     assert.equal(face.status, "submitted");
     assert.equal((face as unknown as { _demo: boolean })._demo, true);
-    const tbai = await client.ticketbaiSubmit({ invoiceId: "demo_inv_001", sandbox: true });
+    const tbai = await client.ticketbaiSubmit({ invoiceId: "demo_inv_001" });
     assert.equal((tbai as unknown as { _demo: boolean })._demo, true);
     assert.match((tbai as unknown as { _demoNotice: string })._demoNotice, /no submission was made to any tax authority/);
   });
