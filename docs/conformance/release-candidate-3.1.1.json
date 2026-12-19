@@ -1,7 +1,7 @@
 {
   "schemaVersion": "2027-release-candidate-v2",
   "packageName": "@frihet/mcp-server",
-  "checkedInVersionFrozenAt": "3.1.0",
+  "checkedInVersionFrozenAt": "3.1.1",
   "publishedBaseline": {
     "npmLatest": "3.1.0",
     "npmGitHead": "db45ac8",
@@ -13,13 +13,13 @@
   "candidate": {
     "targetSemver": "3.1.1",
     "bumpKind": "patch",
-    "reason": "Next patch after 3.1.0; changes, if any, are listed under [Unreleased] in CHANGELOG.md.",
+    "reason": "Patch after 3.1.0; its changes are listed under [3.1.1] in CHANGELOG.md.",
     "openaiV8PluginCandidateVersion": "1.0.5",
     "status": "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
     "liveDriftSnapshotAtGeneration": {
       "source": "git_history_verified",
-      "commitsSincePublishedNpm": 14,
-      "filesChangedSincePublishedNpm": 47
+      "commitsSincePublishedNpm": 7,
+      "filesChangedSincePublishedNpm": 61
     },
     "realTarballPack": {
       "targetVersion": "3.1.1",

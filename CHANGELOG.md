@@ -4,6 +4,10 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
+## [3.1.1] — 2026-12-19
+
+Patch release over 3.1.0: no tool is added or removed, and no input or output schema changes.
+
 ### Fixed
 
 - **`describe_tool` answers for the fiscal aliases that `tools/list` shows (#395).** On the grouped surfaces, `describe_tool("frihet_modelo_303_summary")` (and 130, 390, 347 and 180, each where `tools/list` lists it) now returns the canonical tool's description, under its canonical name, instead of an error. An alias that a surface does not list stays unknown there. On `claude_grouped_local` and `claude_grouped_remote` the four `describe_tool` answers for the listed aliases change accordingly; `tools/list` does not change.
@@ -14,6 +18,7 @@ All notable changes to `@frihet/mcp-server` are documented here.
 - **`mark_invoice_paid` writes only for an issued status.** It goes on only when the stored status is exactly `sent`, `partial`, `overdue` or `paid`. An empty, unknown, wrongly cased or non-text status now gets the "could not be read or its status was not recognised" answer, with no write, like a missing status already did.
 - **`review_invoices`: an outstanding amount above the total.** For a sent, overdue or partial invoice, a stored outstanding amount larger than the invoice total now makes the unpaid balance unavailable instead of being skipped.
 - **MCP Apps: the "Open in Frihet" button is hidden when it cannot be used.** On screens whose rows give no app link it no longer shows as a disabled button.
+- **Release projections now agree on 3.1.1.** The catalogue has 163 canonical operations. `localFull` exposes 168 tool names, 11 resources, and 10 prompts; `remoteGrouped` exposes 171 tool names, 7 resources, and 10 prompts; `openaiFull` remains 33 tool names, 0 resources, and 0 prompts by default. The package, lockfile, MCP Registry source descriptor, Glama descriptor, Anthropic connector manifest, skills, Colab notebooks, and default Worker release metadata carry 3.1.1.
 
 ### Changed
 

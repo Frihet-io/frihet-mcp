@@ -68,7 +68,7 @@ test("a stale or missing server pin fails, so a release bump must update the not
   expectFail(checkNotebookText(nbText(LIVE_NOTEBOOK), LIVE_NOTEBOOK, { ...ctx, version: "4.0.0" }), /must be @frihet\/mcp-server@4\.0\.0/u);
   expectFail(mutated(DEMO_NOTEBOOK, (nb) => { appendCode(nb, "# npx -y @frihet/mcp-server@latest"); }), /@frihet\/mcp-server@latest/u);
   expectFail(mutated(DEMO_NOTEBOOK, (nb) => { appendCode(nb, "# npx -y @frihet/mcp-server"); }), /launches @frihet\/mcp-server;/u);
-  expectFail(mutated(DEMO_NOTEBOOK, (nb) => { for (const c of nb.cells) c.source = c.source.map((l) => l.replaceAll("@frihet/mcp-server@3.1.0", "")); }), /no `@frihet\/mcp-server@<version>` launch/u);
+  expectFail(mutated(DEMO_NOTEBOOK, (nb) => { for (const c of nb.cells) c.source = c.source.map((l) => l.replaceAll("@frihet/mcp-server@3.1.1", "")); }), /no `@frihet\/mcp-server@<version>` launch/u);
   expectFail(mutated(DEMO_NOTEBOOK, (nb) => { nb.cells[0].source.push(`\nUses @frihet/mcp-server@2.0.2.`); }), /markdown mentions/u);
 });
 
@@ -107,7 +107,7 @@ test("every secret pattern has a positive control and reports its name, not the 
 test("placeholders, the demo IBAN and example addresses are not secrets", () => {
   const clean = [
     "FRIHET_API_KEY=fri_your_key_here", "FRIHET_API_KEY=<key>", 'env={"FRIHET_API_KEY": API_KEY}', 'userdata.get("FRIHET_API_KEY")',
-    "ES9121000418450200051332", "hola@example.com", "npx -y @frihet/mcp-server@3.1.0", "API_KEY = userdata.get('x')",
+    "ES9121000418450200051332", "hola@example.com", "npx -y @frihet/mcp-server@3.1.1", "API_KEY = userdata.get('x')",
   ];
   for (const text of clean) assert.deepEqual(findSecrets(text), [], text);
 });
