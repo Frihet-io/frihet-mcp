@@ -283,6 +283,23 @@ export function handleToolError(error: unknown, toolName?: string): {
 }
 
 /**
+ * Refuse `after` on a list whose ERP route reads only `limit` and `offset`:
+ * sending it would return the first page again as if it were the next one.
+ */
+export function cursorUnsupportedResult() {
+  return {
+    content: [{
+      type: "text" as const,
+      text:
+        "Error: this list has no cursor pagination. No action was performed. Repeat the call without 'after' and use 'offset' (records already read) with 'limit'. / " +
+        "Error: esta lista no admite paginación por cursor. No se realizó ninguna acción. Repite la llamada sin 'after' y usa 'offset' (registros ya leídos) con 'limit'.",
+    }],
+    isError: true,
+    _meta: { "io.frihet/cursorUnsupported": true },
+  };
+}
+
+/**
  * Formats a paginated API response into readable text.
  */
 export function formatPaginatedResponse(

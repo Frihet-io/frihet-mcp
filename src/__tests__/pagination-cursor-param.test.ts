@@ -16,7 +16,7 @@
  *
  * This spins up a local node:http server (acting as the ERP backend), points
  * a REAL FrihetClient at it, and asserts — for EVERY paginated public method
- * that accepts `after` (the 16 call sites in src/client.ts where the wire
+ * that accepts `after` (the 8 call sites in src/client.ts where the wire
  * query builder has `cursor: params?.after`) — that the captured query
  * string contains `cursor=<token>` and NOT `after=<token>` when a pagination
  * token is passed.
@@ -37,6 +37,8 @@ import { applyClaudeCandidateProfile } from "../claude-profile.js";
 import { applyOpenAIProfile } from "../openai-profile.js";
 import { registerClientTools } from "../tools/clients.js";
 import { registerVendorTools } from "../tools/vendors.js";
+import { localMcpSurfaceComposition, registerMcpSurface } from "../server-composition.js";
+import { initLangfuse } from "../observability.js";
 import { clientItemOutput, vendorItemOutput, paginatedOutput } from "../tools/shared.js";
 import type { IFrihetClient } from "../client-interface.js";
 
@@ -87,8 +89,7 @@ const CURSOR_TOKEN = "eyJpZCI6Imludl8xMjMifQ"; // opaque base64url-ish token, ma
  * Every public FrihetClient method whose wire-query builder in src/client.ts
  * sends `cursor: params?.after` — i.e. every method that accepts a
  * caller-facing `after` pagination token. Verified via
- * `grep -n "cursor: params?.after" src/client.ts` (16 call sites as of the
- * `cursor` rename in PR #71). Each entry drives the real method with
+ * `grep -n "cursor: params?.after" src/client.ts` (8 call sites). Each entry drives the real method with
  * `{ after: CURSOR_TOKEN }` the same way a real caller (or tools/*.ts) would.
  * Add new paginated methods here as they ship so coverage stays exhaustive.
  */
@@ -104,14 +105,6 @@ const PAGINATED_ENDPOINTS: Array<{
   { method: "listQuotes", invoke: (c) => c.listQuotes({ after: CURSOR_TOKEN }) },
   { method: "listVendors", invoke: (c) => c.listVendors({ after: CURSOR_TOKEN }) },
   { method: "listDeposits", invoke: (c) => c.listDeposits({ after: CURSOR_TOKEN }) },
-  { method: "listReservations", invoke: (c) => c.listReservations({ after: CURSOR_TOKEN }) },
-  { method: "listProperties", invoke: (c) => c.listProperties({ after: CURSOR_TOKEN }) },
-  { method: "listSales", invoke: (c) => c.listSales({ after: CURSOR_TOKEN }) },
-  { method: "listKitchenTickets", invoke: (c) => c.listKitchenTickets({ after: CURSOR_TOKEN }) },
-  { method: "listMenuItems", invoke: (c) => c.listMenuItems({ after: CURSOR_TOKEN }) },
-  { method: "listTransactions", invoke: (c) => c.listTransactions({ after: CURSOR_TOKEN }) },
-  { method: "listTimeEntries", invoke: (c) => c.listTimeEntries({ after: CURSOR_TOKEN }) },
-  { method: "listLeaves", invoke: (c) => c.listLeaves({ after: CURSOR_TOKEN }) },
 ];
 
 describe("Pagination cursor wire param — every list/search method must send `cursor`, not `after`", () => {
@@ -134,6 +127,72 @@ describe("Pagination cursor wire param — every list/search method must send `c
     });
   }
 });
+
+// The ERP routes of these lists read `limit` and `offset` and no cursor, so a
+// call with `after` used to get the first page again (#399).
+const OFFSET_ONLY_LISTS = [
+  "leave_list", "list_kitchen_tickets", "list_menu_items", "list_properties",
+  "list_reservations", "list_sales", "list_time_entries", "list_transactions",
+];
+
+for (const claude of [false, true]) {
+  describe(`Lists that take \`after\`, ${claude ? "Claude" : "general"} profile (#399)`, () => {
+    let client: Client;
+    let mcp: McpServer;
+    before(async () => {
+      initLangfuse({});
+      mcp = new McpServer({ name: "offset-lists", version: "1.0.0" });
+      registerMcpSurface(mcp, makeClient(), localMcpSurfaceComposition(false, true, claude));
+      client = new Client({ name: "offset-lists-test", version: "1.0.0" });
+      const [ct, st] = InMemoryTransport.createLinkedPair();
+      await Promise.all([client.connect(ct), mcp.connect(st)]);
+    });
+    after(async () => {
+      await Promise.allSettled([client.close(), mcp.close()]);
+    });
+
+    test("every one either sends the cursor or refuses before any request", async () => {
+      const refused: string[] = [];
+      for (const tool of (await client.listTools()).tools) {
+        if (!tool.inputSchema.properties?.after) continue;
+        const requests = captured.length;
+        const needsQuery = tool.inputSchema.required?.includes("query");
+        const result = await client.callTool({
+          name: tool.name, arguments: { after: CURSOR_TOKEN, ...(needsQuery ? { query: "acme" } : {}) },
+        });
+        if (captured.length === requests) refused.push(tool.name);
+        else assert.equal(lastRequest().query.get("cursor"), CURSOR_TOKEN, tool.name);
+        assert.equal(result.isError === true, captured.length === requests, tool.name);
+      }
+      assert.deepEqual(refused.sort(), OFFSET_ONLY_LISTS);
+    });
+
+    for (const name of OFFSET_ONLY_LISTS) {
+      test(`${name} refuses a cursor and says to page by offset`, async () => {
+        const result = await client.callTool({ name, arguments: { after: CURSOR_TOKEN, limit: 20 } });
+        assert.equal(result.isError, true);
+        assert.equal(result.structuredContent, undefined);
+        assert.equal(result._meta?.["io.frihet/cursorUnsupported"], true);
+        const text = (result.content as Array<{ text: string }>)[0]!.text;
+        assert.match(text, /'offset'/);
+        assert.match(text, /No action was performed/);
+        assert.ok(!text.includes(CURSOR_TOKEN), "the refusal must not echo the input");
+      });
+
+      test(`${name} pages by offset, also when a client fills after with blanks`, async () => {
+        for (const extra of [{}, { after: "" }, { after: "  " }]) {
+          const requests = captured.length;
+          const result = await client.callTool({ name, arguments: { limit: 20, offset: 20, ...extra } });
+          assert.notEqual(result.isError, true);
+          assert.equal(captured.length, requests + 1);
+          assert.equal(lastRequest().query.get("offset"), "20");
+          assert.equal(lastRequest().query.has("cursor"), false);
+          assert.equal(lastRequest().query.has("after"), false);
+        }
+      });
+    }
+  });
+}
 
 describe("Product active filter wire contract", () => {
   for (const value of [true, false] as const) {

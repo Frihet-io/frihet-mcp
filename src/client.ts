@@ -3,13 +3,14 @@
  *
  * Handles authentication, pagination, rate-limit retries, and error mapping.
  *
- * Pagination convention: every `list*`/`search*` method below keeps `after`
- * as its caller-facing param name (tools/*.ts and other callers pass
+ * Pagination convention: every `list*`/`search*` method below that can page by
+ * cursor keeps `after` as its caller-facing param name (tools/*.ts and other callers pass
  * `{ after }` unchanged — it's a naming alias only), but the wire query
  * built for `requestPaginated` always sends it under the `cursor` key
  * (`cursor: params?.after`) — the query param the backend actually reads
  * (`req.query.cursor`, functions/src/publicApi.ts in Frihet-ERP). `after`
- * is never sent on the wire. See src/__tests__/pagination-cursor-param.test.ts.
+ * is never sent on the wire. The lists without `after` page by `offset` only:
+ * their routes read no cursor. See src/__tests__/pagination-cursor-param.test.ts.
  */
 
 import { rejectRedirectResponse } from "./fetch-no-redirect.js";
@@ -1855,7 +1856,7 @@ export class FrihetClient {
   // propagate as FrihetApiError(404) to tool handlers.
 
   async listReservations(
-    params?: { propertyId?: string; status?: string; checkInFrom?: string; checkInTo?: string; fields?: string; limit?: number; offset?: number; after?: string },
+    params?: { propertyId?: string; status?: string; checkInFrom?: string; checkInTo?: string; fields?: string; limit?: number; offset?: number },
   ): Promise<PaginatedResponse<Record<string, unknown>>> {
     return this.requestPaginated("GET", "/stay/reservations", undefined, {
       propertyId: params?.propertyId,
@@ -1865,7 +1866,6 @@ export class FrihetClient {
       fields: params?.fields,
       limit: params?.limit,
       offset: params?.offset,
-      cursor: params?.after,
     });
   }
 
@@ -1878,7 +1878,7 @@ export class FrihetClient {
   }
 
   async listProperties(
-    params?: { q?: string; isActive?: boolean; fields?: string; limit?: number; offset?: number; after?: string },
+    params?: { q?: string; isActive?: boolean; fields?: string; limit?: number; offset?: number },
   ): Promise<PaginatedResponse<Record<string, unknown>>> {
     return this.requestPaginated("GET", "/stay/properties", undefined, {
       q: params?.q,
@@ -1886,7 +1886,6 @@ export class FrihetClient {
       fields: params?.fields,
       limit: params?.limit,
       offset: params?.offset,
-      cursor: params?.after,
     });
   }
 
@@ -1913,7 +1912,7 @@ export class FrihetClient {
   }
 
   async listSales(
-    params?: { terminalId?: string; status?: string; from?: string; to?: string; limit?: number; offset?: number; after?: string },
+    params?: { terminalId?: string; status?: string; from?: string; to?: string; limit?: number; offset?: number },
   ): Promise<PaginatedResponse<Record<string, unknown>>> {
     return this.requestPaginated("GET", "/pos/sales", undefined, {
       terminalId: params?.terminalId,
@@ -1922,7 +1921,6 @@ export class FrihetClient {
       to: params?.to,
       limit: params?.limit,
       offset: params?.offset,
-      cursor: params?.after,
     });
   }
 
@@ -1935,14 +1933,13 @@ export class FrihetClient {
   // NOTE: ERP backend endpoints /v1/kitchen/* target the live kitchen display system.
 
   async listKitchenTickets(
-    params?: { status?: string; stationId?: string; limit?: number; offset?: number; after?: string },
+    params?: { status?: string; stationId?: string; limit?: number; offset?: number },
   ): Promise<PaginatedResponse<Record<string, unknown>>> {
     return this.requestPaginated("GET", "/kitchen/tickets", undefined, {
       status: params?.status,
       stationId: params?.stationId,
       limit: params?.limit,
       offset: params?.offset,
-      cursor: params?.after,
     });
   }
 
@@ -1967,14 +1964,13 @@ export class FrihetClient {
   }
 
   async listMenuItems(
-    params?: { q?: string; isActive?: boolean; limit?: number; offset?: number; after?: string },
+    params?: { q?: string; isActive?: boolean; limit?: number; offset?: number },
   ): Promise<PaginatedResponse<Record<string, unknown>>> {
     return this.requestPaginated("GET", "/kitchen/menuItems", undefined, {
       q: params?.q,
       isActive: params?.isActive !== undefined ? (params.isActive ? 1 : 0) : undefined,
       limit: params?.limit,
       offset: params?.offset,
-      cursor: params?.after,
     });
   }
 
@@ -2016,7 +2012,7 @@ export class FrihetClient {
   }
 
   async listTransactions(
-    params?: { accountId?: string; from?: string; to?: string; status?: string; category?: string; limit?: number; offset?: number; after?: string },
+    params?: { accountId?: string; from?: string; to?: string; status?: string; category?: string; limit?: number; offset?: number },
   ): Promise<PaginatedResponse<Record<string, unknown>>> {
     return this.requestPaginated("GET", "/banking/transactions", undefined, {
       accountId: params?.accountId,
@@ -2026,7 +2022,6 @@ export class FrihetClient {
       category: params?.category,
       limit: params?.limit,
       offset: params?.offset,
-      cursor: params?.after,
     });
   }
 
@@ -2091,7 +2086,7 @@ export class FrihetClient {
   // Backend: /v1/time/* endpoints live as of Wave 4-A (Frihet-ERP functions/src/publicApi.ts).
 
   async listTimeEntries(
-    params?: { userId?: string; projectId?: string; from?: string; to?: string; billable?: boolean; limit?: number; offset?: number; after?: string },
+    params?: { userId?: string; projectId?: string; from?: string; to?: string; billable?: boolean; limit?: number; offset?: number },
   ): Promise<PaginatedResponse<Record<string, unknown>>> {
     return this.requestPaginated("GET", "/time/entries", undefined, {
       userId: params?.userId,
@@ -2101,7 +2096,6 @@ export class FrihetClient {
       billable: params?.billable !== undefined ? (params.billable ? 1 : 0) : undefined,
       limit: params?.limit,
       offset: params?.offset,
-      cursor: params?.after,
     });
   }
 
@@ -2357,7 +2351,7 @@ export class FrihetClient {
   // `{ data, meta }` response envelope and must be unwrapped exactly once.
 
   async listLeaves(
-    params?: { employeeId?: string; status?: string; from?: string; to?: string; limit?: number; offset?: number; after?: string },
+    params?: { employeeId?: string; status?: string; from?: string; to?: string; limit?: number; offset?: number },
   ): Promise<PaginatedResponse<Record<string, unknown>>> {
     return this.requestPaginated("GET", "/leaves", undefined, {
       employeeId: params?.employeeId,
@@ -2366,7 +2360,6 @@ export class FrihetClient {
       to: params?.to,
       limit: params?.limit,
       offset: params?.offset,
-      cursor: params?.after,
     });
   }
 

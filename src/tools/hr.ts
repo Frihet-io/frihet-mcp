@@ -36,6 +36,7 @@ import {
   attendanceEntryItemOutput,
   overtimeReportOutput,
   anomalyItemOutput,
+  cursorUnsupportedResult,
 } from "./shared.js";
 import { withBackendGuard } from "./backend-availability.js";
 
@@ -186,7 +187,8 @@ export function registerHrTools(server: McpServer, client: IFrihetClient): void 
     async ({ employeeId, status, from, to, limit, offset, after }) =>
       withToolLogging("leave_list", () =>
         withBackendGuard("leave_list", "/v1/leaves", async () => {
-          const result = await client.listLeaves({ employeeId, status, from, to, limit, offset, after });
+          if (after?.trim()) return cursorUnsupportedResult();
+          const result = await client.listLeaves({ employeeId, status, from, to, limit, offset });
           return {
             content: [listContent(formatPaginatedResponse("leaves", result))],
             structuredContent: result as unknown as Record<string, unknown>,
