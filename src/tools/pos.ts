@@ -25,6 +25,7 @@ import {
   paginatedOutput,
   posTerminalItemOutput,
   posSaleItemOutput,
+  cursorUnsupportedResult,
 } from "./shared.js";
 
 export function registerPosTools(server: McpServer, client: IFrihetClient): void {
@@ -125,6 +126,7 @@ export function registerPosTools(server: McpServer, client: IFrihetClient): void
     },
     async (args) =>
       withToolLogging("list_sales", async () => {
+        if (args.after?.trim()) return cursorUnsupportedResult();
         const result = await client.listSales(args);
         return {
           content: [listContent(formatPaginatedResponse("sales", result))],
