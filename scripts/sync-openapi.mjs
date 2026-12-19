@@ -292,7 +292,7 @@ async function fetchSpec(url) {
  * A 200 with parseable JSON is NOT a spec. `JSON.parse` rejects HTML and
  * truncation and nothing else, so an error envelope (`{"error":"Not found"}`,
  * which this API serves with 200 from some handlers) would sail through: in
- * generate mode it gets written verbatim over both published artifacts, and in
+ * generate mode it gets written verbatim over the published artifact, and in
  * `--live` mode `creditNoteContract` returns null and the host is reported as
  * "ok". Both are false greens on the exact surface this script exists to
  * protect, so assert the floor before anything downstream trusts the payload.
@@ -403,7 +403,7 @@ if (cn) {
 // this script would faithfully propagate it to every surface.
 //
 // It has to stop HERE, not at the exit below: `fail.push` is not a stop, and
-// the generate branch 20 lines down writes both published artifacts before
+// the generate branch 20 lines down writes the published artifact before
 // `process.exit(1)` is ever reached. The guard then "fails" with the poisoned
 // spec already on disk, one `wrangler deploy` away from mcp.frihet.io.
 if (cn?.saysSent) {
