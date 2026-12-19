@@ -758,7 +758,7 @@ describe("A search that the API did not finish says that it is partial, in its t
       const after = text.slice(EN.length);
       if (after.startsWith(" / ")) {
         bilingual++;
-        assert.ok(after.startsWith(` / ${ES}\n`), profile);
+        assert.ok(after.startsWith(` / ${ES}\n\nFound `), profile);
       } else {
         assert.match(after, /^(\n| Frihet returned)/, profile);
       }
@@ -853,7 +853,7 @@ describe("A search that the API did not finish says that it is partial, in its t
       // Both languages pinned whole
       const EN = "PARTIAL RESULT: only the first 500 invoices were searched for the recent invoices of these clients, so recentInvoices can be incomplete or empty. Do not conclude that a client has no invoices. The field coverage is about the clients, not about their invoices.";
       const ES = "RESULTADO PARCIAL: las facturas recientes de estos clientes solo se buscaron en las primeras 500 facturas, así que recentInvoices puede estar incompleto o vacío. No concluyas que un cliente no tiene facturas. El campo coverage se refiere a los clientes, no a sus facturas.";
-      assert.ok(textOf(await tools.get("search_clients")!({ query: "Acme" })).startsWith(`${EN} / ${ES}\n`));
+      assert.ok(textOf(await tools.get("search_clients")!({ query: "Acme" })).startsWith(`${EN} / ${ES}\n\nClient Search:`));
       truncated = false;
       const whole = await read();
       assert.ok(partial.startsWith(EN));
