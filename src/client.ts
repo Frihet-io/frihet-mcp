@@ -205,7 +205,8 @@ function apiCursor(after: string | undefined): string | undefined {
   const cursor = after?.trim();
   if (!cursor) return undefined;
   try {
-    const decoded: unknown = JSON.parse(Buffer.from(cursor, "base64url").toString());
+    // `atob` and not `Buffer`: this file also runs in the Worker.
+    const decoded: unknown = JSON.parse(atob(cursor.replace(/-/g, "+").replace(/_/g, "/")));
     if (typeof decoded === "object" && decoded !== null) return cursor;
   } catch {
     // Not a cursor of the API.
