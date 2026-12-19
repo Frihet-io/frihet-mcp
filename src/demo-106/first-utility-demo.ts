@@ -14,7 +14,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { DemoFrihetClient } from "../demo-client.js";
+import { DemoFrihetClient, demoEdit, demoRecord } from "../demo-client.js";
 import {
   DEMO_NOW,
   READ_STAMP,
@@ -23,7 +23,6 @@ import {
   demoPage,
   demoQuotes,
   demoTransactions,
-  findOrStub,
 } from "../demo-fixtures.js";
 import type { IFrihetClient } from "../client-interface.js";
 import type { UpstreamInvoicePaymentLinkResponse } from "../invoice-payment-link.js";
@@ -391,7 +390,11 @@ export class Sandbox106DemoFrihetClient extends DemoFrihetClient {
   }
 
   override async getRecurringInvoice(id: string): Promise<Rec> {
-    return findOrStub([...sandbox106RecurringInvoices], id);
+    return demoRecord(sandbox106RecurringInvoices, id);
+  }
+
+  override async updateRecurringInvoice(id: string, data: Rec): Promise<Rec> {
+    return demoEdit(sandbox106RecurringInvoices, id, data);
   }
 
   override async listTimeEntries(
@@ -409,7 +412,11 @@ export class Sandbox106DemoFrihetClient extends DemoFrihetClient {
   }
 
   override async getTimeEntry(id: string): Promise<Rec> {
-    return findOrStub([...sandbox106TimeEntries], id);
+    return demoRecord(sandbox106TimeEntries, id);
+  }
+
+  override async updateTimeEntry(id: string, data: Rec): Promise<Rec> {
+    return demoEdit(sandbox106TimeEntries, id, data);
   }
 
   override async getTimeSummary(

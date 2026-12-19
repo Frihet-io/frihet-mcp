@@ -142,7 +142,7 @@ export function registerGestoriaTools(server: McpServer, client: IFrihetClient):
       outputSchema: z.object({
         messages: z.array(gestoriaMessageItemOutput),
         hasMore: z.boolean(),
-      }),
+      }).passthrough(),
     },
     async ({ workspaceId, parentType, parentId, limit, before }) =>
       withToolLogging("gestoria_messages_list", () =>
