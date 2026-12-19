@@ -43,6 +43,7 @@ const ROWS = [
   { script: "check-claude-bootstrap-secrets.mjs", mode: "fail" }, // INVALID_FD_ARGUMENTS
   { script: "check-claude-hosted-release.mjs", mode: "fail" }, // FRIHET_ERP_ROOT unset, local fixtures only
   { script: "assert-publish-anchor.mjs", mode: "fail", env: () => ({ GIT_DIR: join(scratch, "no-such-git-dir") }) },
+  { script: "release-version-guard.mjs", mode: "fail", args: ["v0.0.0"] }, // refused before any npm call
   { script: "check-openai-worker-topology.mjs", mode: "fail", args: ["--config", "no-such-config.toml"] },
   { script: "check-openai-public-surface.mjs", mode: "fail", args: ["--no-arguments-accepted"] },
   { script: "sync-claude-plugin.mjs", mode: "fail", args: ["--stage-evals", "no-such-locale"] },
