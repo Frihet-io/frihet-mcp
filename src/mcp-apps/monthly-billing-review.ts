@@ -588,7 +588,7 @@ export async function buildMonthlyBillingReview(
         ? trLocale(locale, {
             es: `Referencia ${refInvNum} · ${docs.length} factura(s) en rango`,
             en: `Ref ${refInvNum} · ${docs.length} invoice(s) in lookback`,
-            sv: `Ref ${refInvNum} · ${docs.length} fakturor i historik`,
+            sv: `Ref ${refInvNum} · ${docs.length} ${docs.length === 1 ? "faktura" : "fakturor"} i historik`,
           })
         : clientName,
       extraFields: [
@@ -1030,7 +1030,7 @@ export async function buildMonthlyBillingReview(
       note: trLocale(locale, {
         es: `${billedCount} ya facturado(s) · ${missingRateCount} sin tarifa`,
         en: `${billedCount} already billed · ${missingRateCount} missing rate`,
-        sv: `${billedCount} redan fakturerade · ${missingRateCount} saknar timpris`,
+        sv: `${billedCount} redan ${billedCount === 1 ? "fakturerad" : "fakturerade"} · ${missingRateCount} saknar timpris`,
       }),
     },
     {
