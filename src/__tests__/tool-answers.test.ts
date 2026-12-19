@@ -119,7 +119,7 @@ for (const [profile, composition] of PROFILES) {
           const args = exampleArguments(tool.name, tool.inputSchema as JsonSchema);
           const result = await client.callTool({ name: tool.name, arguments: args });
           const text = JSON.stringify(result.content);
-          assert.doesNotMatch(text, /-32602/, `${tool.name} ${JSON.stringify(args)}`);
+          assert.doesNotMatch(text, /-32602|reviewed output contract/, `${tool.name} ${JSON.stringify(args)}`);
           if (result.isError && /not.found/i.test(text)) missing.push(tool.name);
         }
         // The demo has no deposits, reservations, sales, channels, time entries, kitchen tickets or recurring invoices.
@@ -145,12 +145,27 @@ for (const [profile, composition] of PROFILES) {
             ["demo_inv_009", { irpfRate: 7 }, { irpfAmount: 126, total: 2052 }],
             ["demo_inv_001", { items, discountRate: 10 }, { subtotal: 100, taxAmount: 18.9, total: 108.9 }],
             ["demo_inv_001", { items, equivalenceSurchargeRate: 5.2 }, { taxAmount: 21, total: 126.2 }],
+            ["demo_inv_001", { items, discountRate: 5, taxRate: 4 }, { taxAmount: 3.8, total: 98.8 }],
+            ["demo_inv_001", { items: [{ description: "Hora", quantity: 1, unitPrice: 11.03 }], discountRate: 10 }, { taxAmount: 2.09, total: 12.02 }], // the base is rounded before the tax
+            ["demo_inv_009", { discountRate: 10 }, { subtotal: 1800, taxAmount: 340.2, irpfAmount: 243, total: 1717.2 }],
+            ["demo_inv_009", { taxRate: 10 }, { taxAmount: 180, total: 1710 }],
+            ["demo_inv_001", { clientId: "demo_cli_002", clientName: "Otro nombre" }, { clientName: "Otro nombre" }],
             ["demo_inv_001", { clientId: "demo_cli_002" }, { clientName: fixtures.demoClients.find((row) => row.id === "demo_cli_002")!.name }],
           ];
           for (const [id, change, expected] of edits) {
             const { structuredContent } = await client.callTool({ name: "update_invoice", arguments: { id, ...change } });
             assert.deepEqual(Object.fromEntries(Object.keys(expected).map((key) => [key, (structuredContent as Row)[key]])), expected, JSON.stringify(change));
           }
+        }
+        if (names.includes("update_quote")) {
+          const { structuredContent } = await client.callTool({ name: "update_quote", arguments: { id: "demo_quo_001", taxRate: 10 } });
+          assert.equal((structuredContent as Row).total, 5280);
+        }
+        if (names.includes("create_invoice")) {
+          const { structuredContent } = await client.callTool({ name: "create_invoice", arguments: { clientName: "Ana", items: [{ description: "Hora", quantity: 2, unitPrice: 50 }], ...(openai ? { confirm: true } : {}) } });
+          assert.equal((structuredContent as Row).total ?? 121, 121); // the OpenAI v6 output has no total
+          const { documentNumber, invoiceNumber } = structuredContent as Row;
+          assert.deepEqual([documentNumber, invoiceNumber], openai ? [undefined, "DEMO-F-0001"] : [undefined, undefined]); // only OpenAI numbers a draft
         }
         if (names.includes("verifactu_resubmit")) {
           const { structuredContent } = await client.callTool({ name: "verifactu_resubmit", arguments: { invoiceId: "demo_inv_001", confirm: true } });

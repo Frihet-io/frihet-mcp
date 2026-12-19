@@ -13,7 +13,6 @@
  * agent evaluating the demo sees exactly the response shape it would get live.
  */
 
-import { FrihetApiError } from "./client.js";
 import type { PaginatedResponse } from "./types.js";
 
 /* ------------------------------------------------------------------ */
@@ -186,15 +185,15 @@ export function demoMoney(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
-/** The amounts of an example invoice or quote, from its lines and rates. An amount whose rate is absent is absent too. */
+/** The amounts of an example invoice or quote, from its lines and rates. `irpfAmount` only when the record has an `irpfRate`. */
 export function demoTotals(row: Record<string, unknown>): { subtotal: number; taxAmount: number; irpfAmount?: number; total: number } {
   const subtotal = demoMoney(((row.items ?? []) as DemoLine[]).reduce((s, i) => s + (i.quantity || 0) * (i.unitPrice || 0), 0));
-  const base = subtotal * (1 - Number(row.discountRate ?? 0) / 100);
+  const base = demoMoney(subtotal - subtotal * (Number(row.discountRate ?? 0) / 100));
   const part = (rate: unknown) => demoMoney(base * (Number(rate ?? 0) / 100));
   const taxAmount = part(row.taxRate), irpfAmount = part(row.irpfRate);
   return {
     subtotal, taxAmount, ...(row.irpfRate === undefined ? {} : { irpfAmount }),
-    total: demoMoney(demoMoney(base) + taxAmount + part(row.equivalenceSurchargeRate) - irpfAmount),
+    total: demoMoney(base + taxAmount + part(row.equivalenceSurchargeRate) - irpfAmount),
   };
 }
 
@@ -397,16 +396,6 @@ export const demoTransactions: Record<string, unknown>[] = [
 /*  Lookups + write simulation helpers                                */
 /* ------------------------------------------------------------------ */
 
-/** The example record with that id. Any other id gets the 404 of the API: the demo saves nothing, so it has no more. */
-export function demoRecord(
-  collection: readonly Record<string, unknown>[],
-  id: string,
-): Record<string, unknown> & DemoStamp {
-  const found = collection.find((item) => item.id === id);
-  if (!found) throw new FrihetApiError(404, "NOT_FOUND", "This record is not in the demo data");
-  return { ...found, ...READ_STAMP };
-}
-
 let demoIdCounter = 0;
 
 /** Simulated ids cannot alias read-only fixtures (no network or clock dependency). */
@@ -440,13 +429,4 @@ export function simulateAction(
   fields: Record<string, unknown> = {},
 ): Record<string, unknown> & DemoStamp {
   return { id, success: true, ...fields, updatedAt: DEMO_NOW, ...WRITE_STAMP };
-}
-
-/** Simulate an edit: the whole example record with the new values. The 404 of demoRecord for any other id. */
-export function demoEdit(
-  collection: readonly Record<string, unknown>[],
-  id: string,
-  fields: Record<string, unknown>,
-): Record<string, unknown> & DemoStamp {
-  return simulateAction(id, { ...demoRecord(collection, id), ...fields });
 }

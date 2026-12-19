@@ -10,7 +10,8 @@
  * Response contract (see SPEC-mcp-demo-mode.md option B/C):
  *   - reads/lists → MCP fixture data stamped `_demo:true` (READ notice).
  *   - lists without fixtures → EMPTY PaginatedResponse, still stamped.
- *   - reading or editing a record that the demo does not have → the 404 of the API.
+ *   - reading or editing a record that the demo does not have → the 404 of the API (demoRecord, demoEdit).
+ *     The webhook, document and action methods have no example records: they answer for any id.
  *   - writes → plausible fixture-shaped object with a `demo_`-prefixed id
  *     (WRITE notice "…Simulated — not persisted.").
  *   - fiscal / e-invoice / email / payroll → SIMULATED labeled response, NEVER
@@ -29,6 +30,7 @@ import type {
   Webhook,
 } from "./types.js";
 import {
+  FrihetApiError,
   toApiEInvoiceExportFormat,
   type BinaryDocument,
   type EInvoiceDocument,
@@ -40,10 +42,9 @@ import {
   READ_STAMP,
   FISCAL_STAMP,
   DEMO_NOW,
+  type DemoStamp,
   demoPage,
   demoEmptyPage,
-  demoRecord,
-  demoEdit,
   demoTotals,
   demoId,
   simulateWrite,
@@ -120,12 +121,43 @@ const DEMO_OWNER_CAPABILITIES = Object.entries(DEMO_PERMISSION_MATRIX.owner!)
   .flatMap(([resource, actions]) => actions.map((action) => `${resource}:${action}`))
   .sort();
 
+/** The example record with that id. Any other id gets the 404 of the API: the demo saves nothing, so it has no more. */
+export function demoRecord(
+  collection: readonly Rec[],
+  id: string,
+): Rec & DemoStamp {
+  const found = collection.find((item) => item.id === id);
+  if (!found) throw new FrihetApiError(404, "NOT_FOUND", "This record is not in the demo data");
+  return { ...found, ...READ_STAMP };
+}
+
+/** Simulate an edit: the whole example record with the new values. The 404 of demoRecord for any other id. */
+export function demoEdit(
+  collection: readonly Rec[],
+  id: string,
+  fields: Rec,
+): Rec & DemoStamp {
+  return simulateAction(id, { ...demoRecord(collection, id), ...fields });
+}
+
 const RATES = ["items", "taxRate", "irpfRate", "discountRate", "equivalenceSurchargeRate"];
 /** The edit of an example invoice or quote, with the name of its new client and the amounts of its new lines or rates. */
 function withTotals(collection: Rec[], id: string, data: Rec): Rec {
   const row: Rec = { ...demoRecord(collection, id), ...data };
   const name = "clientName" in data ? undefined : demoClients.find((client) => client.id === data.clientId)?.name;
   return { ...data, ...(name ? { clientName: name } : {}), ...(RATES.some((key) => key in data) ? demoTotals(row) : {}) };
+}
+/** A simulated invoice or quote, with the client, the dates, the amounts and the number that the API gives to a new one. */
+function newDocument(kind: "inv" | "quo", input: Rec): Rec {
+  const { provisionalDraft, ...data } = input; // request-only flag, never part of the record: a draft without a number yet
+  const client = demoClients.find((row) => data.clientId ? row.id === data.clientId : row.name === data.clientName);
+  const issueDate = data.issueDate ?? DEMO_NOW.slice(0, 10), taxRate = data.taxRate ?? 21;
+  return simulateWrite(`demo_${kind}`, data, {
+    clientId: data.clientId ?? client?.id ?? demoId("demo_cli"), clientName: data.clientName ?? client?.name ?? "Demo client",
+    issueDate, ...(kind === "inv" ? { dueDate: data.dueDate ?? issueDate } : {}),
+    ...(provisionalDraft ? {} : { documentNumber: data.documentNumber ?? `DEMO-${kind === "inv" ? "F" : "P"}-0001` }),
+    status: data.status ?? "draft", currency: "EUR", taxRate, ...demoTotals({ ...data, taxRate }),
+  });
 }
 
 export class DemoFrihetClient implements IFrihetClient {
@@ -150,8 +182,7 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoRecord(demoInvoices, id);
   }
   async createInvoice(input: Rec): Promise<Rec> {
-    const { provisionalDraft: _requestFlag, ...data } = input; // request-only flag, never part of the record
-    return simulateWrite("demo_inv", data, { status: data.status ?? "draft", ...demoTotals({ ...data, taxRate: data.taxRate ?? 21 }), currency: "EUR" });
+    return newDocument("inv", input);
   }
   async updateInvoice(id: string, data: Rec): Promise<Rec> {
     return demoEdit(demoInvoices, id, withTotals(demoInvoices, id, data));
@@ -241,7 +272,7 @@ export class DemoFrihetClient implements IFrihetClient {
     return demoRecord(demoQuotes, id);
   }
   async createQuote(data: Rec): Promise<Rec> {
-    return simulateWrite("demo_quo", data, { status: data.status ?? "draft" });
+    return newDocument("quo", data);
   }
   async updateQuote(id: string, data: Rec): Promise<Rec> {
     return demoEdit(demoQuotes, id, withTotals(demoQuotes, id, data));

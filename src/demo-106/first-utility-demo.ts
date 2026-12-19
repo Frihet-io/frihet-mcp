@@ -14,7 +14,7 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { DemoFrihetClient } from "../demo-client.js";
+import { DemoFrihetClient, demoEdit, demoRecord } from "../demo-client.js";
 import {
   DEMO_NOW,
   READ_STAMP,
@@ -23,8 +23,6 @@ import {
   demoPage,
   demoQuotes,
   demoTransactions,
-  demoRecord,
-  demoEdit,
 } from "../demo-fixtures.js";
 import type { IFrihetClient } from "../client-interface.js";
 import type { UpstreamInvoicePaymentLinkResponse } from "../invoice-payment-link.js";
