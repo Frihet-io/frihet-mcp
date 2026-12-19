@@ -65,7 +65,7 @@ function exampleArguments(tool: string, schema: JsonSchema): Row {
   return { ...object(schema), ...Object.fromEntries(optional.map((key) => [key, value(key, schema.properties![key]!)])), ...(tool === "update_deposit" ? { amount: 5 } : {}) };
 }
 
-const NOT_FOUND_TEXT = /404|not.?found|could not be found|not deployed|submission is stored/i;
+const NOT_FOUND_TEXT = /404|not.?found|could not be found|did not find|not deployed|submission is stored/i;
 
 let api: Server, baseUrl: string, requests = 0;
 before(async () => {
