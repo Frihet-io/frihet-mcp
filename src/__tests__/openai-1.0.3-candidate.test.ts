@@ -199,7 +199,7 @@ function paginateSyntheticCollection(
     data: slice,
     total: filtered.length,
     limit,
-    offset: startIndex,
+    offset: typeof params.after === "string" ? 0 : startIndex, // the API does not say where a cursor stands
     ...(nextCursor ? { nextCursor } : {}),
   };
 }
@@ -762,6 +762,25 @@ describe("ChatGPT 1.0.2 baseline vs 1.0.3 product candidate", () => {
       assert.equal(completeCov.uninspectedCount, 0);
       assert.equal(completeCov.complete, true);
       assert.equal(completeCov.nextCursor, null);
+    });
+  });
+
+  test("search_clients and search_vendors end after reading every record once, however many pages each call reads (#410)", async () => {
+    await withOpenAICandidateClient({ candidateVersion: "1.0.3" }, async (mcpClient) => {
+      for (const name of ["search_clients", "search_vendors"]) {
+        for (const maxPages of [1, 2, 3]) {
+          let after: string | undefined, inspected = 0, total = 0, calls = 0;
+          do {
+            const result = await mcpClient.callTool({ name, arguments: { query: "Nobody By This Name", maxPages, ...(after ? { after } : {}) } });
+            const coverage = (result.structuredContent as Record<string, Record<string, unknown>>).coverage!;
+            inspected += Number(coverage.inspected);
+            total = Number(coverage.total);
+            after = typeof coverage.nextCursor === "string" ? coverage.nextCursor : undefined;
+          } while (after && ++calls < 10);
+          assert.equal(after, undefined, `${name} with maxPages=${maxPages} never ends`);
+          assert.equal(inspected, total, `${name} with maxPages=${maxPages}`);
+        }
+      }
     });
   });
 
