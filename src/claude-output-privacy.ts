@@ -1,5 +1,6 @@
 /** Output-only privacy boundary for Claude. No transport, input or retry policy. */
 import { z } from "zod/v4";
+import { partialScanNotice } from "./partial-scan.js";
 import { REDACTED, SENSITIVE_FIELD_NAMES, redactText } from "./redaction.js";
 
 const normalizeField = (field: string) => field.replace(/[^a-z0-9]/giu, "").toLowerCase();
@@ -151,7 +152,7 @@ const SAFE_META_FLAGS = [
   "io.frihet/resourceNotFound", "io.frihet/accessDenied",
   "io.frihet/confirmationRequired", "io.frihet/localValidationRejected", "io.frihet/requestRejected",
   "io.frihet/conflict",
-  "io.frihet/searchScanTruncated", "io.frihet/cursorWithQueryUnsupported",
+  "io.frihet/cursorWithQueryUnsupported",
   "io.frihet/cursorUnsupported", "io.frihet/statusUnsupported", "io.frihet/invoiceNotIssued", "io.frihet/invoiceUnread",
 ] as const;
 
@@ -189,9 +190,6 @@ function claudeErrorText(meta: Record<string, unknown>): string {
   if (meta["io.frihet/statusUnsupported"] === true) {
     return "STATUS_UNSUPPORTED: The API cannot filter by this 'status'. No request was sent. Repeat the call without 'status' and read the state of each row.";
   }
-  if (meta["io.frihet/searchScanTruncated"] === true) {
-    return "SEARCH_SCAN_TRUNCATED: The text search hit the ERP 500-document scan cap (truncated=true) and was withheld so an incomplete scan is never mistaken for an exhaustive list. Narrow 'q' with a more specific term or paginate without 'q' using 'after'.";
-  }
   if (meta["io.frihet/localValidationRejected"] === true) {
     return "VALIDATION_FAILED: The ID or input parameters were rejected before sending the request. No action was performed. Correct the ID and parameters before retrying.";
   }
@@ -221,18 +219,22 @@ export function claudeToolResult(result: Record<string, unknown>, toolName?: str
     || safeMeta["io.frihet/cursorWithQueryUnsupported"] === true
     || safeMeta["io.frihet/cursorUnsupported"] === true
     || safeMeta["io.frihet/statusUnsupported"] === true
-    || safeMeta["io.frihet/searchScanTruncated"] === true
     || safeMeta["io.frihet/operationOutcomeUnknown"] === true
     || safeMeta["io.frihet/transportOutcomeUnknown"] === true
     || safeMeta["io.frihet/operationMayHaveCompleted"] === true
   );
-  const structured = fixedRemediation || result.structuredContent === undefined ? undefined
+  const sanitized = fixedRemediation || result.structuredContent === undefined ? undefined
     : sanitizeClaudeOutput(result.structuredContent, error ? undefined : toolName);
+  // In global_search the flag is in the schema, and it also means that a type has more hits than the page shows.
+  const partial = toolName === "global_search" ? undefined : partialScanNotice(sanitized);
+  const { truncated: _truncated, ...page } = (partial ? sanitized : {}) as Record<string, unknown>;
+  const structured = partial ? page : sanitized;
   const text = structured !== undefined ? JSON.stringify(structured, null, 2)
     : error ? claudeErrorText(safeMeta)
       : "Frihet returned an unstructured response. Its content was withheld by the Claude privacy boundary.";
   return {
-    content: [{ type: "text", text }],
+    // The notice has its own block, so the other one is still only the JSON of the data.
+    content: [...(partial ? [{ type: "text", text: partial.en }] : []), { type: "text", text }],
     ...(structured === undefined ? {} : { structuredContent: structured }),
     ...(typeof result.isError === "boolean" ? { isError: result.isError } : {}),
     ...(Object.keys(safeMeta).length ? { _meta: safeMeta } : {}),

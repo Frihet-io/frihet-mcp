@@ -5,7 +5,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
 import type { IFrihetClient } from "../client-interface.js";
-import { withToolLogging, formatPaginatedResponse, formatRecord, listContent, getContent, mutateContent, enrichResponse, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, deleteResultOutput, clientItemOutput } from "./shared.js";
+import { withToolLogging, formatPaginatedResponse, partialScanText, formatRecord, listContent, getContent, mutateContent, enrichResponse, READ_ONLY_ANNOTATIONS, CREATE_ANNOTATIONS, UPDATE_ANNOTATIONS, DELETE_ANNOTATIONS, paginatedOutput, deleteResultOutput, clientItemOutput } from "./shared.js";
 
 const addressSchema = z
   .object({
@@ -262,15 +262,13 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
       // retry with split tokens ("Canarias Blue") using the same offset/limit/fields/stage.
       // Guardrails matching publicApi.ts `listResources`:
       //  1. Never fallback when `after` cursor is supplied with `q`.
-      //  2. Never fallback when the first scan hit the 500-document cap (`truncated === true`),
-      //     since total===0 only reflects the first 500 scanned records.
-      //  3. On page 2+ (`offset > 0`), only fallback when `result.total === 0` explicitly (not
+      //  2. On page 2+ (`offset > 0`), only fallback when `result.total === 0` explicitly (not
       //     when `total === undefined`, which indicates an exhausted offset).
       let usedFallback = false;
       const splitQ = trimmedQ ? splitCompoundQuery(trimmedQ) : undefined;
       const isSubsequentPage = (offset !== undefined && offset > 0) || Boolean(after);
-      const initialTruncated = (result as unknown as Record<string, unknown>)?.truncated === true;
-      const canFallback = splitQ !== undefined && splitQ !== trimmedQ && !after && !initialTruncated;
+      const initialTruncated = result?.truncated === true;
+      const canFallback = splitQ !== undefined && splitQ !== trimmedQ && !after;
       const hasZeroTotalMatches =
         Array.isArray(result?.data) &&
         result.data.length === 0 &&
@@ -279,9 +277,8 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
       if (canFallback && hasZeroTotalMatches) {
         try {
           const fallbackResult = await client.listClients({ limit, offset, after, fields, q: splitQ, stage });
-          const fallbackTruncated = (fallbackResult as unknown as Record<string, unknown>)?.truncated === true;
           if (
-            fallbackTruncated ||
+            fallbackResult?.truncated === true ||
             (fallbackResult?.data && (fallbackResult.data.length > 0 || (fallbackResult.total !== undefined && fallbackResult.total > 0)))
           ) {
             result = fallbackResult;
@@ -292,30 +289,11 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
         }
       }
 
-      const rawEnvelope = (result ?? {}) as unknown as Record<string, unknown>;
-      const isTruncated = rawEnvelope.truncated === true;
+      // Partial if either search was: the retry does not complete the first one.
+      const isTruncated = initialTruncated || result?.truncated === true;
       const normalizedData = Array.isArray(result?.data)
         ? result.data.map((c) => (c && typeof c === "object" ? normalizeClientRecord(c as Record<string, unknown>) : c))
         : [];
-
-      // Conservative refusal when the ERP 500-document scan cap was saturated (`truncated: true`).
-      // Because `paginatedOutput` is a frozen schema contract and both Claude (`claudeToolResult`)
-      // and OpenAI (`applyOpenAIProfile`) overwrite `content` whenever `structuredContent` is
-      // present, returning `structuredContent` here would hide the truncation warning and present
-      // an incomplete 500-doc scan as exhaustive.
-      if (isTruncated) {
-        const partialCount = typeof result?.total === "number" ? result.total : normalizedData.length;
-        return {
-          content: [{
-            type: "text" as const,
-            text:
-              `Error: client search hit the ERP 500-document scan cap (truncated=true; ${partialCount} match(es) within the first 500 scanned records) and cannot be returned as an exhaustive result across protected profiles. Narrow 'q' (or filter by 'stage') or paginate without 'q' using 'after'. / ` +
-              `Error: la busqueda de clientes alcanzo el limite de escaneo de 500 documentos del ERP (truncated=true; ${partialCount} coincidencia(s) en los primeros 500 registros) y no puede devolverse como resultado exhaustivo. Acota 'q' (o filtra por 'stage') o pagina sin 'q' usando 'after'.`,
-          }],
-          isError: true,
-          _meta: { "io.frihet/searchScanTruncated": true },
-        };
-      }
 
       const cleanEnvelope: typeof result = {
         data: normalizedData,
@@ -323,6 +301,7 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
         limit: typeof result?.limit === "number" ? result.limit : (limit ?? 20),
         offset: typeof result?.offset === "number" ? result.offset : (offset ?? 0),
         ...(typeof result?.nextCursor === "string" ? { nextCursor: result.nextCursor } : {}),
+        ...(isTruncated ? { truncated: true } : {}),
       };
 
       const notes: string[] = [];
@@ -331,7 +310,7 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
       }
 
       return {
-        content: [listContent(formatPaginatedResponse("clients", cleanEnvelope) + notes.join(""))],
+        content: [listContent(partialScanText(cleanEnvelope) + formatPaginatedResponse("clients", cleanEnvelope) + notes.join(""))],
         structuredContent: cleanEnvelope as unknown as Record<string, unknown>,
       };
     }),

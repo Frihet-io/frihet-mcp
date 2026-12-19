@@ -10,6 +10,8 @@ export interface PaginatedResponse<T> {
   limit: number;
   offset: number;
   nextCursor?: string;
+  /** Present, and `true`, only when the API stopped at its limit of 500 records. Internal to the pages of the search tools: their answers to a host do not carry it (`global_search` has its own type, which declares it). */
+  truncated?: boolean;
 }
 
 export interface ApiError {
