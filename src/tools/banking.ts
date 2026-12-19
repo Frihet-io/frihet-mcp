@@ -133,8 +133,8 @@ export function registerBankingTools(server: McpServer, client: IFrihetClient): 
     async ({ accountId, from, to, status, category, limit, offset, after }) =>
       withToolLogging("list_transactions", async () => {
         if (after?.trim()) return cursorUnsupportedResult();
-        // The app stores "raw", "recognized", "matched" or "categorized", and an imported row often has no status: the filter
-        // of the API would answer with an empty or partial list.
+        // The API compares with the stored word ("raw", "recognized", "matched", "categorized"), and an imported row often has
+        // none: no filter finds every pending row, and these two words would find no row at all.
         if (status === "pending" || status === "posted") return statusUnsupportedResult();
         const result = pageForTool(await client.listTransactions({ accountId, from, to, status, category, limit, offset }), transactionForTool);
         return {

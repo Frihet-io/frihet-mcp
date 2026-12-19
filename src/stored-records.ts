@@ -24,6 +24,9 @@ const storedStates = (states: Row, status: string): string[] => {
 export const saleStates = (status: string) => storedStates(SALE_STATES, status);
 export const reservationStates = (status: string) => storedStates(RESERVATION_STATES, status);
 
+/** How the demo mode says that nothing was saved. */
+const DEMO_MARKS = ["_demo", "_demoNotice"];
+
 /** An optional field of the schemas is absent, never null. */
 export const withoutEmpty = (row: Row): Row =>
   Object.fromEntries(Object.entries(row).filter(([, value]) => value !== null && value !== undefined));
@@ -38,7 +41,7 @@ export function statusUnsupportedResult() {
         "Error: la API no puede filtrar por este estado. No se envió ninguna petición. Repite la llamada sin 'status' y lee el estado de cada fila.",
     }],
     isError: true as const,
-    _meta: { "io.frihet/localValidationRejected": true },
+    _meta: { "io.frihet/statusUnsupported": true },
   };
 }
 
@@ -62,7 +65,7 @@ export const transactionForTool = (row: Row): Row =>
 export const anomalyForTool = (row: Row): Row =>
   translate(row, "severity", ANOMALY_SEVERITIES, ["low", "medium", "high", "critical"]);
 
-/** Only these fields: the stored row also has the identity document and the birth date of the guest. */
+/** Only these fields: the stored row has private data of the guest (`guestId` can be a document number). */
 export function reservationForTool(row: Row): Row {
   const r = translate(row, "status", RESERVATION_STATES, ["confirmed", "pending", "cancelled", "completed", "no_show"]);
   const guest = (r.guest ?? {}) as Row;
@@ -70,16 +73,17 @@ export function reservationForTool(row: Row): Row {
   return pick({
     ...r,
     guestName,
+    propertyName: r.propertyName ?? (r.propertySnapshot as Row | undefined)?.name,
     guestCount: r.guestCount ?? r.guests,
     totalAmount: r.totalAmount ?? (typeof r.amountCents === "number" ? r.amountCents / 100 : undefined),
     nights: typeof r.nights === "number" && r.nights >= 1 ? r.nights : undefined,
   }, [
-    "id", "propertyId", "guestId", "guestName", "status", "storedStatus", "checkIn", "checkOut", "nights", "guestCount", "channel",
-    "channelId", "totalAmount", "currency", "finance", "confirmationCode", "notes", "createdAt", "updatedAt",
+    "id", "propertyId", "propertyName", "guestName", "status", "storedStatus", "checkIn", "checkOut", "nights", "guestCount", "channel",
+    "channelId", "totalAmount", "currency", "finance", "confirmationCode", "notes", "createdAt", "updatedAt", ...DEMO_MARKS,
   ]);
 }
 
-/** Only these fields: the stored row can also have the credentials of the police and tourism registries. */
+/** Only these fields: the stored row has private data of the owner and of the property. */
 export function propertyForTool(row: Row): Row {
   return pick({
     ...row,
@@ -87,7 +91,7 @@ export function propertyForTool(row: Row): Row {
     capacity: row.capacity ?? row.maxGuests,
     isActive: row.isActive ?? (typeof row.status === "string" ? row.status === "Active" : undefined),
   }, [
-    "id", "name", "type", "address", "capacity", "bedrooms", "bathrooms", "ownerName", "licenseNumber", "isActive", "status", "createdAt", "updatedAt",
+    "id", "name", "type", "address", "capacity", "bedrooms", "bathrooms", "ownerName", "licenseNumber", "isActive", "status", "createdAt", "updatedAt", ...DEMO_MARKS,
   ]);
 }
 
