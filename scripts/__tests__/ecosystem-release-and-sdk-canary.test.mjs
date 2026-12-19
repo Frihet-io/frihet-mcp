@@ -345,6 +345,22 @@ describe("canary-mcp --check server version", () => {
     assert.ok(cli.stderr.includes(packageVersion), cli.stderr);
     assert.match(cli.stderr, /--snapshot/u);
   });
+
+  test("a version mismatch together with tool drift still lists the drifting tool and names both versions", () => {
+    let driftingTool = "";
+    const cli = runStagedCanaryCheck((baseline) => {
+      baseline.serverInfo.version = "0.0.0-other";
+      const tool = baseline.tools[0];
+      driftingTool = tool.name;
+      tool.inputSchema.properties = { ...tool.inputSchema.properties, canaryInjected: { type: "string" } };
+    });
+    assert.ok(driftingTool, "the staged baseline must have a first tool to drift");
+    assert.equal(cli.status, 1, `${cli.stdout.slice(-300)}\n${cli.stderr}`);
+    assert.ok(cli.stderr.includes(`DRIFT ${driftingTool}.inputSchema`), cli.stderr);
+    assert.match(cli.stderr, /canaryInjected/u);
+    assert.match(cli.stderr, /0\.0\.0-other/u);
+    assert.ok(cli.stderr.includes(packageVersion), cli.stderr);
+  });
 });
 
 describe("ecosystem-2027-architecture-and-handoff doc & no-public-leak", () => {
