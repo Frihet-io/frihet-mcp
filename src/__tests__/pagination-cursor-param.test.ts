@@ -629,7 +629,7 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
 
 
 /**
- * The API reads at most 500 records for a text search and then filters them. At that limit it answers `truncated: true` (#409).
+ * A text search in the API stops at a limit of 500 records (read, or for clients matched); then it answers `truncated: true` (#409).
  * Real FrihetClient, real HTTP, and the official client, which checks each answer against the published output schema.
  * The schemas are approved and closed, so only the text says it.
  */
@@ -658,7 +658,7 @@ describe("A search that the API did not finish says that it is partial, in its t
     ["muse", localMcpSurfaceComposition(false, false, false, false, true), ALL.slice(0, 3), "c581ba7404005ed97b731ddb76cbb89c238d3a1035aa5203bcb19c7bf26545c9"],
   ] as const;
   // The whole advice is pinned: only a call without the text search reaches every record on every affected tool.
-  const NOTICE = /^PARTIAL RESULT: the API stopped this search at its limit of 500 records, so results can be missing and the total can be too low\. Do not conclude that a record does not exist\. To find the rest, repeat the call without the text search and read every page\./;
+  const NOTICE = /^PARTIAL RESULT: the API stopped this search at its limit of 500 records, so results can be missing and the total can be too low\. Do not conclude that a record does not exist\. To find the rest, repeat the call without the text search and read every page\.(?= \/ RESULTADO PARCIAL| Frihet returned|\n)/;
   const textOf = (result: Row) => (result.content as Array<{ text: string }>).map((block) => block.text).join("\n");
 
   for (const [profile, composition, names, pin] of PROFILES) {
@@ -737,7 +737,7 @@ describe("A search that the API did not finish says that it is partial, in its t
     const client = await mcpSurface(t, backend);
     const text = textOf(await client.callTool({ name: "list_products", arguments: { q: "x" } }) as Row);
     assert.match(text, /\[Response truncated\./);
-    assert.match(text, /^PARTIAL RESULT.*RESULTADO PARCIAL.*límite de 500 registros.*repite la llamada sin la búsqueda de texto y lee todas las páginas\.\n\nFound 100/);
+    assert.match(text, /^PARTIAL RESULT: the API stopped this search at its limit of 500 records, so results can be missing and the total can be too low\. Do not conclude that a record does not exist\. To find the rest, repeat the call without the text search and read every page\. \/ RESULTADO PARCIAL: la API detuvo esta búsqueda en su límite de 500 registros, así que pueden faltar resultados y el total puede ser demasiado bajo\. No concluyas que un registro no existe\. Para encontrar el resto, repite la llamada sin la búsqueda de texto y lee todas las páginas\.\n\nFound 100/);
   });
 
   // This list reads 500 records, keeps the active ones, and gives a cursor to go on. Its total is right.
