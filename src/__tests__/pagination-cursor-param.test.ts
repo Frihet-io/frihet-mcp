@@ -26,6 +26,7 @@
 
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createServer, type Server, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -34,9 +35,11 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { FrihetClient } from "../client.js";
 import { applyClaudeCandidateProfile } from "../claude-profile.js";
+import { claudeToolResult } from "../claude-output-privacy.js";
+import { registerOpenAI103CandidateTools } from "../openai-103/openai-expansion-103.js";
 import { registerClientTools } from "../tools/clients.js";
 import { registerVendorTools } from "../tools/vendors.js";
-import { localMcpSurfaceComposition, registerMcpSurface } from "../server-composition.js";
+import { localMcpSurfaceComposition, registerMcpSurface, remoteMcpSurfaceComposition } from "../server-composition.js";
 import { initLangfuse } from "../observability.js";
 import { clientItemOutput, vendorItemOutput, paginatedOutput } from "../tools/shared.js";
 import type { IFrihetClient } from "../client-interface.js";
@@ -594,8 +597,7 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
     // The retry with split words was partial: the answer says so, although the first search was complete.
     const truncFallback = await tools.get("list_vendors")!({ q: "Truncated_Vendor" });
     assert.equal(truncFallback.isError, undefined);
-    assert.equal(truncFallback.structuredContent.truncated, true);
-    assert.match(truncFallback.content[0].text, /PARTIAL RESULT.*500 records/);
+    assert.match(truncFallback.content[0].text, /^PARTIAL RESULT.*500 records/);
 
     const fetched = await tools.get("get_vendor")!({ id: "ven_1" });
     const parsedFetched = vendorItemOutput.safeParse(fetched.structuredContent);
@@ -629,8 +631,9 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
 /**
  * The API reads at most 500 records for a text search and then filters them. At that limit it answers `truncated: true` (#409).
  * Real FrihetClient, real HTTP, and the official client, which checks each answer against the published output schema.
+ * The schemas are approved and closed, so only the text says it.
  */
-describe("A search that the API did not finish says that it is partial (#409)", () => {
+describe("A search that the API did not finish says that it is partial, in its text only (#409)", () => {
   type Row = Record<string, unknown>;
   const ROWS: Record<string, Row> = {
     "/v1/invoices": { id: "inv_1", clientName: "Acme", documentNumber: "F-1", status: "paid", issueDate: "2026-07-01", total: 121, items: [] },
@@ -639,24 +642,26 @@ describe("A search that the API did not finish says that it is partial (#409)", 
     "/v1/vendors": { id: "ven_1", name: "Acme" },
   };
   const ALL = ["search_invoices", "list_products", "list_clients", "list_vendors"];
+  // The last column is the sha256 of the answers without the flag, taken from the code before #409. A change of the text or
+  // data of these four tools that has nothing to do with #409 moves it: then take the new value from the test output.
   const PROFILES = [
-    ["general", localMcpSurfaceComposition(false, false), ALL],
-    ["grouped", localMcpSurfaceComposition(false, true), ALL],
-    ["apps", localMcpSurfaceComposition(false, false, false, false, false, { mcpAppsMode: true }), ALL],
-    ["claude", localMcpSurfaceComposition(false, false, true), ALL],
-    ["claude grouped", localMcpSurfaceComposition(false, true, true), ALL],
-    ["claude next", localMcpSurfaceComposition(false, false, true, false, false, { claudeCandidateNext: true }), ALL],
-    ["openai", localMcpSurfaceComposition(true, false), ALL],
-    ["openai v7", localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV7: true }), ALL],
-    ["openai v8", localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV8: true }), ALL],
-    ["google", localMcpSurfaceComposition(false, false, false, true), ALL.slice(0, 3)],
-    ["muse", localMcpSurfaceComposition(false, false, false, false, true), ALL.slice(0, 3)],
+    ["general", localMcpSurfaceComposition(false, false), ALL, "c01f0febbc51712e615eb28c778bc09740930528aa7ae1c1cccc33a386beb059"],
+    ["grouped", localMcpSurfaceComposition(false, true), ALL, "c01f0febbc51712e615eb28c778bc09740930528aa7ae1c1cccc33a386beb059"],
+    ["apps", localMcpSurfaceComposition(false, false, false, false, false, { mcpAppsMode: true }), ALL, "c01f0febbc51712e615eb28c778bc09740930528aa7ae1c1cccc33a386beb059"],
+    ["claude", localMcpSurfaceComposition(false, false, true), ALL, "e1ae88c15dd3dc79a26491ef09d8907fac002bbeaf657e694ed4e2f1fad930b9"],
+    ["claude grouped", localMcpSurfaceComposition(false, true, true), ALL, "e1ae88c15dd3dc79a26491ef09d8907fac002bbeaf657e694ed4e2f1fad930b9"],
+    ["claude next", localMcpSurfaceComposition(false, false, true, false, false, { claudeCandidateNext: true }), ALL, "e1ae88c15dd3dc79a26491ef09d8907fac002bbeaf657e694ed4e2f1fad930b9"],
+    ["openai", localMcpSurfaceComposition(true, false), ALL, "fa6bf8aad7f8cd72d419f68bfa3232828c52967c0f53257c255fabbd5a1c005c"],
+    ["openai v7", localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV7: true }), ALL, "19c1f6c8eb3fa747995732e911e7719fc546ce2c6c97b3cff098c1ea45046e7c"],
+    ["openai v8", localMcpSurfaceComposition(true, false, false, false, false, { openaiCandidateV8: true }), ALL, "19c1f6c8eb3fa747995732e911e7719fc546ce2c6c97b3cff098c1ea45046e7c"],
+    ["google", localMcpSurfaceComposition(false, false, false, true), ALL.slice(0, 3), "c581ba7404005ed97b731ddb76cbb89c238d3a1035aa5203bcb19c7bf26545c9"],
+    ["muse", localMcpSurfaceComposition(false, false, false, false, true), ALL.slice(0, 3), "c581ba7404005ed97b731ddb76cbb89c238d3a1035aa5203bcb19c7bf26545c9"],
   ] as const;
-  const NOTICE = /PARTIAL RESULT.*first 500 records/;
+  const NOTICE = /^PARTIAL RESULT: only the first 500 records were searched/;
   const textOf = (result: Row) => (result.content as Array<{ text: string }>).map((block) => block.text).join("\n");
 
-  for (const [profile, composition, names] of PROFILES) {
-    test(`${profile}: the results stay, with the flag and the notice`, async (t) => {
+  for (const [profile, composition, names, pin] of PROFILES) {
+    test(`${profile}: the results stay, with the notice before them and no new field`, async (t) => {
       let extra: Row = {};
       let empty = false;
       const { backend, requests } = await erpServer(t, ({ url }, res) => {
@@ -668,6 +673,7 @@ describe("A search that the API did not finish says that it is partial (#409)", 
       assert.deepEqual(names.filter((name) => !tools.some((tool) => tool.name === name)), []);
       assert.deepEqual(ALL.filter((name) => tools.some((tool) => tool.name === name)), [...names], "a tool of this profile is not covered");
 
+      const unflagged: Row[] = [];
       for (const name of names) {
         const tool = tools.find((item) => item.name === name)!;
         // The OpenAI profiles have no text search in the two directories.
@@ -680,33 +686,49 @@ describe("A search that the API did not finish says that it is partial (#409)", 
           assert.equal(result.isError, undefined, name);
           return result;
         };
-        const schema = tool.outputSchema as { properties: Row; required: string[] };
-        assert.deepEqual(schema.properties.truncated, { type: "boolean" }, name);
-        assert.ok(!schema.required.includes("truncated"), name);
 
-        [extra, empty] = [{ truncated: true }, false];
-        const partial = await call();
-        const page = partial.structuredContent as { data: Row[]; total: number; truncated?: boolean };
-        assert.equal(page.truncated, true, name);
-        assert.equal(page.total, 1, name);
-        assert.match(String(page.data[0]!.id), /_1$/, name);
-        assert.match(textOf(partial), NOTICE, name);
-
-        empty = true;
-        const none = await call();
-        assert.deepEqual(none.structuredContent, { data: [], total: 0, limit: 5, offset: 0, truncated: true }, name);
-        assert.match(textOf(none), NOTICE, name);
-
-        // Without the flag, or with any value that is not `true`, nothing says "partial".
-        for (extra of [{}, { truncated: false }, { truncated: "true" }]) {
-          empty = false;
+        for (empty of [false, true]) {
+          extra = {};
           const whole = await call();
-          assert.deepEqual(whole.structuredContent, { data: page.data, total: 1, limit: 5, offset: 0 }, name);
-          assert.doesNotMatch(textOf(whole), /partial|truncated|500/i, name);
+          unflagged.push(whole);
+          const page = whole.structuredContent as { data: Row[]; total: number };
+          assert.deepEqual([page.data.length, page.total], empty ? [0, 0] : [1, 1], name);
+
+          extra = { truncated: true };
+          const partial = await call();
+          assert.deepEqual(partial.structuredContent, page, name);
+          assert.match(textOf(partial), NOTICE, name);
+          // The notice, and then exactly the answer without the flag.
+          assert.ok(textOf(partial).endsWith(textOf(whole)), name);
+          assert.doesNotMatch(textOf(partial).slice(0, -textOf(whole).length), /_1|Found|returned/, name);
+          assert.doesNotMatch(JSON.stringify(partial), /truncated/, name);
+          assert.deepEqual(Object.keys(partial), Object.keys(whole), name);
+
+          // Any value that is not `true` says nothing.
+          for (extra of [{ truncated: false }, { truncated: "true" }]) assert.deepEqual(await call(), whole, name);
         }
       }
+      assert.equal(createHash("sha256").update(JSON.stringify(unflagged)).digest("hex"), pin, "an answer without the flag changed");
     });
   }
+
+  test("no descriptor of these tools says `truncated`: the approved profiles did not approve that field", async (t) => {
+    const { backend } = await erpServer(t, (_req, res) => res.end("{}"));
+    const approved = [
+      ...PROFILES.map(([profile, composition]) => [profile, composition] as const),
+      ["openai remote", remoteMcpSurfaceComposition(true, false)],
+      ["claude grouped remote", remoteMcpSurfaceComposition(false, true, true)],
+      ["google grouped", localMcpSurfaceComposition(false, true, false, true)],
+      ["muse grouped", localMcpSurfaceComposition(false, true, false, false, true)],
+    ] as const;
+    for (const [profile, composition] of approved) {
+      const client = await mcpSurface(t, backend, composition);
+      const tools = (await client.listTools()).tools.filter(({ name }) => ALL.includes(name) || name === "search_clients");
+      const expected = /google|muse/.test(profile) ? 3 : /v7|v8/.test(profile) ? 5 : 4;
+      assert.equal(tools.length, expected, profile);
+      for (const tool of tools) assert.doesNotMatch(JSON.stringify(tool), /truncated/i, `${profile}: ${tool.name}`);
+    }
+  });
 
   test("the general text has the notice in Spanish too, and before the rows, where a long answer is not cut", async (t) => {
     const rows = Array.from({ length: 100 }, (_, i) => ({ id: `prd_${i}`, name: "x".repeat(1_000) }));
@@ -714,8 +736,7 @@ describe("A search that the API did not finish says that it is partial (#409)", 
     const client = await mcpSurface(t, backend);
     const text = textOf(await client.callTool({ name: "list_products", arguments: { q: "x" } }) as Row);
     assert.match(text, /\[Response truncated\./);
-    assert.match(text, /^PARTIAL RESULT/);
-    assert.match(text, /RESULTADO PARCIAL.*primeros 500 registros/);
+    assert.match(text, /^PARTIAL RESULT.*RESULTADO PARCIAL.*primeros 500 registros.*\n\nFound 100/);
   });
 
   // This list reads 500 records, keeps the active ones, and gives a cursor to go on. Its total is right.
@@ -726,32 +747,55 @@ describe("A search that the API did not finish says that it is partial (#409)", 
       const client = await mcpSurface(t, backend, composition);
       await client.listTools();
       const result = await client.callTool({ name: "list_products", arguments: { isActive: true, limit: 5 } }) as Row;
-      assert.deepEqual(result.structuredContent, { data: [], total: 3, limit: 5, offset: 0, nextCursor, truncated: true }, profile);
-      assert.match(textOf(result), /PARTIAL RESULT.*500 records.*nextCursor/, profile);
+      assert.deepEqual(result.structuredContent, { data: [], total: 3, limit: 5, offset: 0, nextCursor }, profile);
+      assert.match(textOf(result), /^PARTIAL RESULT.*500 records.*nextCursor/, profile);
       assert.doesNotMatch(textOf(result), /total can be/, profile);
     }
   });
 
   // "CanariasBlue" finds nothing, so the two directories look for "Canarias Blue" too. A partial first search does not stop that.
-  test("list_clients and list_vendors still retry with split words, and the answer stays partial", async (t) => {
+  test("list_clients and list_vendors still retry with split words, and say it if either search was partial", async (t) => {
+    let partialQuery = "";
+    let found = true;
     const { backend, requests } = await erpServer(t, ({ url }, res) => {
-      const found = url.searchParams.get("q") === "Canarias Blue";
-      res.end(JSON.stringify({ data: found ? [ROWS[url.pathname]] : [], total: found ? 1 : 0, limit: 20, offset: 0, ...(found ? {} : { truncated: true }) }));
+      const q = url.searchParams.get("q");
+      const data = found && q === "Canarias Blue" ? [ROWS[url.pathname]] : [];
+      res.end(JSON.stringify({ data, total: data.length, limit: 20, offset: 0, ...(q === partialQuery ? { truncated: true } : {}) }));
     });
     const client = await mcpSurface(t, backend);
     await client.listTools();
     for (const name of ["list_clients", "list_vendors"]) {
-      requests.length = 0;
-      const result = await client.callTool({ name, arguments: { q: "CanariasBlue" } }) as Row;
-      assert.deepEqual(requests.map(({ url }) => url.searchParams.get("q")), ["CanariasBlue", "Canarias Blue"], name);
-      const page = result.structuredContent as { data: Row[]; truncated?: boolean };
-      assert.equal(page.data.length, 1, name);
-      assert.equal(page.truncated, true, name);
-      assert.match(textOf(result), NOTICE, name);
+      for (partialQuery of ["CanariasBlue", "Canarias Blue", ""]) {
+        for (found of [true, false]) {
+          const label = `${name}, partial: "${partialQuery}", found: ${found}`;
+          requests.length = 0;
+          const result = await client.callTool({ name, arguments: { q: "CanariasBlue" } }) as Row;
+          assert.deepEqual(requests.map(({ url }) => url.searchParams.get("q")), ["CanariasBlue", "Canarias Blue"], label);
+          const page = result.structuredContent as { data: Row[] };
+          assert.equal(page.data.length, found ? 1 : 0, label);
+          assert.ok(!("truncated" in page), label);
+          if (partialQuery) assert.match(textOf(result), NOTICE, label);
+          else assert.doesNotMatch(textOf(result), /PARTIAL/, label);
+        }
+      }
     }
   });
 
-  // There the flag also means that a type has more hits than the page, so the notice would be false.
+  // The client keeps the flag in every page. A list with no notice of its own must not fail because of it.
+  test("a list that has no text search still answers if the API sends the flag", async (t) => {
+    const { backend } = await erpServer(t, (_req, res) =>
+      res.end(JSON.stringify({ data: [ROWS["/v1/invoices"]], total: 1, limit: 5, offset: 0, truncated: true })));
+    for (const [profile, composition] of PROFILES) {
+      const client = await mcpSurface(t, backend, composition);
+      await client.listTools();
+      const result = await client.callTool({ name: "list_invoices", arguments: { limit: 5 } }) as Row;
+      assert.equal(result.isError, undefined, profile);
+      assert.equal((result.structuredContent as { data: Row[] }).data.length, 1, profile);
+      assert.doesNotMatch(JSON.stringify(result), /truncated/, profile);
+    }
+  });
+
+  // There the flag is in the schema, and it also means that a type has more hits than the page: the notice would be false.
   test("global_search keeps its flag and gets no notice about 500 records", async (t) => {
     const page = { data: [{ type: "clients", id: "cli_1" }], total: 1, limit: 25, offset: 0, hasMore: false, query: "acme", types: ["clients"], truncated: true };
     const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify(page)));
@@ -762,10 +806,14 @@ describe("A search that the API did not finish says that it is partial (#409)", 
       assert.deepEqual(result.structuredContent, page);
       assert.doesNotMatch(textOf(result), /PARTIAL RESULT/);
     }
+    // Neither does an answer of another shape, where the flag would mean something else.
+    const other = claudeToolResult({ content: [], structuredContent: { entries: [], truncated: true } }, "audit_gl_entries") as Row;
+    assert.deepEqual(other.structuredContent, { entries: [], truncated: true });
+    assert.doesNotMatch(textOf(other), /PARTIAL RESULT/);
   });
 
   for (const [profile, composition] of PROFILES.filter(([name]) => name === "openai v7" || name === "openai v8")) {
-    test(`${profile}: search_clients says that the invoices of a client can be missing`, async (t) => {
+    test(`${profile}: search_clients says in its text that the invoices of a client can be missing`, async (t) => {
       let truncated = true;
       const { backend } = await erpServer(t, ({ url }, res) => {
         const data = url.pathname === "/v1/clients" ? [ROWS["/v1/clients"]] : [];
@@ -776,17 +824,24 @@ describe("A search that the API did not finish says that it is partial (#409)", 
       const read = async () => {
         const result = await client.callTool({ name: "search_clients", arguments: { query: "Acme" } }) as Row;
         assert.equal(result.isError, undefined);
-        return result.structuredContent as { disambiguationNote: string; matchStatus: string; matches: Array<{ context: Row }> };
+        assert.doesNotMatch(JSON.stringify(result), /truncated/);
+        const data = result.structuredContent as { disambiguationNote: string; matchStatus: string; matches: Array<{ context: Row }> };
+        // The directory itself was read in full.
+        assert.equal(data.matchStatus, "exact");
+        assert.deepEqual(data.matches[0]!.context, { recentInvoices: [], recentActivities: [] });
+        assert.doesNotMatch(data.disambiguationNote, /500/);
+        return textOf(result);
       };
       const partial = await read();
-      // The directory itself was read in full.
-      assert.equal(partial.matchStatus, "exact");
-      assert.deepEqual(partial.matches[0]!.context, { recentInvoices: [], recentActivities: [], truncated: true });
-      assert.match(partial.disambiguationNote, /only the first 500 invoices were searched/);
+      // The text of the tool itself, which the profile replaces, says it too.
+      const tools = new Map<string, (args: Row) => Promise<Row>>();
+      registerOpenAI103CandidateTools({ registerTool: (name: string, _config: unknown, handler: (args: Row) => Promise<Row>) => tools.set(name, handler) } as unknown as McpServer, backend);
+      assert.match(textOf(await tools.get("search_clients")!({ query: "Acme" })), /^PARTIAL RESULT.*RESULTADO PARCIAL/);
       truncated = false;
       const whole = await read();
-      assert.deepEqual(whole.matches[0]!.context, { recentInvoices: [], recentActivities: [] });
-      assert.doesNotMatch(whole.disambiguationNote, /500/);
+      assert.match(partial, /^PARTIAL RESULT: only the first 500 invoices were searched/);
+      assert.ok(partial.endsWith(whole));
+      assert.doesNotMatch(whole, /PARTIAL|500/);
     });
   }
 });

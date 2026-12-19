@@ -348,7 +348,7 @@ export function formatPaginatedResponse(
 }
 
 /** The notice of a partial search, to put before its results: the end of a long text is cut. */
-export function partialScanText(page: PaginatedResponse<Record<string, unknown>>): string {
+export function partialScanText(page: unknown): string {
   const notice = partialScanNotice(page);
   return notice ? `${notice.en} / ${notice.es}\n\n` : "";
 }
@@ -557,8 +557,6 @@ export function paginatedOutput<T extends z.ZodObject>(
   // is a byte contract on this shape, so adding a field here would drift
   // the snapshot — the right place for agent-facing hints is the `content`
   // text block, not `structuredContent` (see enrichResponse).
-  // The tools whose search the API can cut at 500 records extend it with an
-  // optional `truncated` (#409): the flag is data, not a hint.
   return z.object({
     data: z.array(rowSchema),
     total: z.number(),

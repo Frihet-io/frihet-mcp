@@ -214,7 +214,7 @@ export function registerVendorTools(server: McpServer, client: IFrihetClient): v
         after: z.string().optional().describe("Cursor for pagination / Cursor de paginacion"),
         fields: z.string().optional().describe("Comma-separated fields to return / Campos a devolver separados por coma"),
       },
-      outputSchema: paginatedOutput(vendorItemOutput, { projectable: true }).extend({ truncated: z.boolean().optional() }),
+      outputSchema: paginatedOutput(vendorItemOutput, { projectable: true }),
     },
     async ({ q, limit, offset, after, fields }) => withToolLogging("list_vendors", async () => {
       const trimmedQ = q?.trim();
@@ -224,7 +224,7 @@ export function registerVendorTools(server: McpServer, client: IFrihetClient): v
       // When `search` (`q`) is provided, the backend slices results by `offset`/`limit`
       // and returns before evaluating `cursorParam` (`after`). Protected profiles
       // (Claude `claudeToolResult` and OpenAI `applyOpenAIProfile`) rebuild `content`
-      // from `structuredContent`, so fail closed
+      // from `structuredContent` while `paginatedOutput` is frozen, so fail closed
       // (`isError: true` without `structuredContent`).
       if (trimmedQ && trimmedAfter) {
         return {

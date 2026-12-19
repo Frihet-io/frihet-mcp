@@ -35,6 +35,7 @@ import {
   withToolLogging,
   getContent,
   formatRecord,
+  partialScanText,
   READ_ONLY_ANNOTATIONS,
 } from "../tools/shared.js";
 import {
@@ -520,7 +521,6 @@ const matchedClientItemSchema = z.object({
   context: z.object({
     recentInvoices: z.array(matchedClientInvoicePreviewSchema).max(5),
     recentActivities: z.array(matchedClientActivityPreviewSchema).max(5),
-    truncated: z.boolean().optional(),
   }).optional(),
 });
 
@@ -1494,10 +1494,11 @@ export function registerOpenAI103CandidateTools(
 
           if (shouldFetchContext && id) {
             const [invRes, actRes] = await Promise.all([
-              client.searchInvoices(name, { limit: 5 }).catch(() => ({ data: [], truncated: false })),
+              client.searchInvoices(name, { limit: 5 }).catch(() => ({ data: [], truncated: undefined })),
               client.listClientActivities(id, { limit: 5 }).catch(() => ({ data: [] })),
             ]);
             contextRequestsMade += 2;
+            invoiceSearchTruncated ||= invRes?.truncated === true;
             approximatePayloadBytes += approxJsonBytes(invRes) + approxJsonBytes(actRes);
 
             const rawInvRows = Array.isArray(invRes?.data) ? invRes.data : [];
@@ -1535,10 +1536,7 @@ export function registerOpenAI103CandidateTools(
                 title: typeof act.title === "string" ? act.title : "",
                 timestamp: typeof act.timestamp === "string" ? act.timestamp : null,
               })),
-              // The search of invoices, not the one of clients: `coverage` has that.
-              ...(invRes?.truncated === true ? { truncated: true } : {}),
             };
-            invoiceSearchTruncated ||= invRes?.truncated === true;
           }
 
           matches.push(entry);
@@ -1559,9 +1557,7 @@ export function registerOpenAI103CandidateTools(
           query: cleanQuery,
           searchedFields: ["name"],
           matchStatus,
-          disambiguationNote: invoiceSearchTruncated
-            ? `${disambiguationNote} Recent invoices can be missing where context.truncated is true: only the first 500 invoices were searched.`
-            : disambiguationNote,
+          disambiguationNote,
           coverage: {
             inspected,
             total,
@@ -1580,9 +1576,11 @@ export function registerOpenAI103CandidateTools(
           matches,
         };
 
+        // The flag is not in the schema: the OpenAI profile writes its own text with the notice, and then drops the flag.
+        const answer: Record<string, unknown> = { ...output, ...(invoiceSearchTruncated ? { truncated: true } : {}) };
         return {
-          content: [getContent(formatRecord("Client Search", output as unknown as Record<string, unknown>))],
-          structuredContent: output as unknown as Record<string, unknown>,
+          content: [getContent(partialScanText(answer) + formatRecord("Client Search", output as unknown as Record<string, unknown>))],
+          structuredContent: answer,
         };
       }),
   );

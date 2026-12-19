@@ -794,8 +794,7 @@ describe("#1580 — paginated outputSchema strict contract", () => {
       // so the schema is the same on every surface.
       assert.deepEqual(
         [...declared].sort(),
-        // A list that the API can cut at 500 records declares `truncated` too (#409).
-        ["data", "limit", "nextCursor", "offset", "total", ...(name === "list_clients" ? ["truncated"] : [])],
+        ["data", "limit", "nextCursor", "offset", "total"],
         `${name} on the OpenAI surface drifted from the canonical envelope. ` +
           `Declared: ${[...declared].sort().join(", ")}.`,
       );

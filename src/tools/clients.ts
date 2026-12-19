@@ -230,7 +230,7 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
           .optional()
           .describe("Cursor for cursor-based pagination (document ID) / Cursor para paginacion basada en cursor"),
       },
-      outputSchema: paginatedOutput(clientItemOutput, { projectable: true }).extend({ truncated: z.boolean().optional() }),
+      outputSchema: paginatedOutput(clientItemOutput, { projectable: true }),
     },
     async ({ limit, offset, q, stage, fields, after }) => withToolLogging("list_clients", async () => {
       const trimmedQ = q?.trim();
@@ -240,7 +240,7 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
       // When `search` (`q`) is provided, the backend slices results by `offset`/`limit`
       // and returns before evaluating `cursorParam` (`after`). Moreover, protected
       // profiles (Claude `claudeToolResult` and OpenAI `applyOpenAIProfile`) rebuild
-      // `content` from `structuredContent`, so a
+      // `content` from `structuredContent` while `paginatedOutput` is frozen, so a
       // text-only note would be silently discarded. Fail closed (`isError: true`
       // without `structuredContent`) so no profile mistakes page 1 for a cursor page.
       if (trimmedQ && trimmedAfter) {

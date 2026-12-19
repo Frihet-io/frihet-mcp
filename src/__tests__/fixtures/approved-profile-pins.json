@@ -11,8 +11,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 82247,
-        "sha256": "32d840aa5bfb9c85ab1e932a0aa7048ce042492441725a6682ad0248ad81db4e"
+        "bytes": 82123,
+        "sha256": "076a9e8e74f29654230ffd9ecc1eff4014097a17145086bac98620db48b697a6"
       }
     },
     "openai_v7": {
@@ -24,8 +24,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 180202,
-        "sha256": "187ce97e125bec67bef8c08439b07f6b94da3d0926851b450fc3a06947703bc8"
+        "bytes": 180047,
+        "sha256": "61aed2de565a54806bf1511f95243889e47120675e08a7a599aba8f8b590dfe9"
       }
     },
     "openai_v8": {
@@ -40,8 +40,8 @@
       },
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 268050,
-        "sha256": "00bb1c85b1dd674883f5161e5b051d0d6fb0f721402fd75b820078ba837e65c9"
+        "bytes": 267895,
+        "sha256": "58481639fa2aa89973a123d4425d1d1e9aa558566766cc64eac0f62d6ac9bce6"
       }
     },
     "openai_remote": {
@@ -53,8 +53,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 82247,
-        "sha256": "32d840aa5bfb9c85ab1e932a0aa7048ce042492441725a6682ad0248ad81db4e"
+        "bytes": 82123,
+        "sha256": "076a9e8e74f29654230ffd9ecc1eff4014097a17145086bac98620db48b697a6"
       }
     },
     "claude_full": {
@@ -72,8 +72,8 @@
         "sha256": "85f4e8355251c95cced4b8e668b4b68a677867041eaa3109bd12e4e278695fdf"
       },
       "toolsList": {
-        "bytes": 310049,
-        "sha256": "8413730bd4a6c82d2c8c2f8497ad0dc6dfd9878c3a751e786755efd4149370d6"
+        "bytes": 309925,
+        "sha256": "80a083260636d5b115b896af1858f876fcde7eb793e25432fb30e4f3598faf4e"
       }
     },
     "claude_grouped_local": {
@@ -91,8 +91,8 @@
         "sha256": "85f4e8355251c95cced4b8e668b4b68a677867041eaa3109bd12e4e278695fdf"
       },
       "toolsList": {
-        "bytes": 292593,
-        "sha256": "728ae043b3b9d5ed99166ceeff79808da2b55550c898f93bc17d7911ac5376f1"
+        "bytes": 292469,
+        "sha256": "3a4956ced04d501d75f698c1aa34f485bff4d81d9f78b67e0e07e2e5575b5bd3"
       },
       "meta": {
         "list_tool_groups": {
@@ -317,8 +317,8 @@
         "sha256": "85f4e8355251c95cced4b8e668b4b68a677867041eaa3109bd12e4e278695fdf"
       },
       "toolsList": {
-        "bytes": 292593,
-        "sha256": "728ae043b3b9d5ed99166ceeff79808da2b55550c898f93bc17d7911ac5376f1"
+        "bytes": 292469,
+        "sha256": "3a4956ced04d501d75f698c1aa34f485bff4d81d9f78b67e0e07e2e5575b5bd3"
       },
       "meta": {
         "list_tool_groups": {
@@ -537,8 +537,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 46285,
-        "sha256": "a17fdca4ab8a098a5b92ecf25b170d88fa347c072eb4980da103ea8f86abaa4b"
+        "bytes": 46192,
+        "sha256": "fc05531ff5b02368c30c9aaae3ac0f977fb3af55b61662a123daf52ac360899c"
       }
     },
     "google_grouped": {
@@ -550,8 +550,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 45160,
-        "sha256": "7f884e1a1aecdf342cf2318ff5b915363f8cbcaffa0d73e22dbd159e710de4ce"
+        "bytes": 45067,
+        "sha256": "ed4ca86c7585399f224b8b5fdff0566dcef4be9e4aa97d26c16b253ede0dba8a"
       },
       "meta": {
         "list_tool_groups": {
@@ -659,8 +659,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 46261,
-        "sha256": "4b33c02b35dbf21537d6396bd7c3cf7fa3b282f5d99506872bf185a6cd684132"
+        "bytes": 46168,
+        "sha256": "0e4435e331bc1e711251c6362e400b3046d76b1b24c801c07d95400355d5f00a"
       }
     },
     "muse_grouped": {
@@ -672,8 +672,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 45160,
-        "sha256": "7f884e1a1aecdf342cf2318ff5b915363f8cbcaffa0d73e22dbd159e710de4ce"
+        "bytes": 45067,
+        "sha256": "ed4ca86c7585399f224b8b5fdff0566dcef4be9e4aa97d26c16b253ede0dba8a"
       },
       "meta": {
         "list_tool_groups": {

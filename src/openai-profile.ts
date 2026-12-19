@@ -1275,8 +1275,7 @@ function reviewedStructuredContentSummary(
     ? ` Open in Frihet: ${value.appUrl}`
     : "";
   if (isRecord(value) && Array.isArray(value.data)) {
-    const partial = partialScanNotice(value);
-    return `${partial ? `${partial.en} ` : ""}Frihet returned ${value.data.length} reviewed summary record(s) for ${name}. The declared fields are available in structuredContent.${preRedactFiscalNote}${appUrlSuffix}`;
+    return `Frihet returned ${value.data.length} reviewed summary record(s) for ${name}. The declared fields are available in structuredContent.${preRedactFiscalNote}${appUrlSuffix}`;
   }
   if (OPENAI_REVIEW_CONFIRM_REQUIRED_TOOLS.has(name) || OPENAI_V8_CONFIRM_REQUIRED_TOOLS.has(name)) {
     return `Frihet completed ${name}. The reviewed result and any disclosed external effects are available in structuredContent.${preRedactFiscalNote}${appUrlSuffix}`;
@@ -1949,6 +1948,8 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
       // schema. This allowlist drops every undeclared backend field (including
       // future fields) rather than trying to maintain an exhaustive blacklist.
       let preRedactFiscalNote = "";
+      // Before the projection, which drops the flag that the notice comes from.
+      const partial = partialScanNotice(result.structuredContent);
       if (result.structuredContent) {
         if (isRecord(result.structuredContent)) {
           if (
@@ -2067,7 +2068,7 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
       const preserveMcpAppText = isV8 && OPENAI_V8_MCP_APP_TOOLS.has(name);
       if (Array.isArray(result.content)) {
         const safeStructuredText = result.structuredContent && !preserveMcpAppText
-          ? reviewedStructuredContentSummary(name, result.structuredContent, preRedactFiscalNote)
+          ? `${partial ? `${partial.en} ` : ""}${reviewedStructuredContentSummary(name, result.structuredContent, preRedactFiscalNote)}`
           : undefined;
         for (const block of result.content) {
           if (block.type === "text" && typeof block.text === "string") {

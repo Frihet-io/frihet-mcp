@@ -533,7 +533,7 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
           .optional()
           .describe("Cursor for cursor-based pagination (document ID) / Cursor para paginacion"),
       },
-      outputSchema: paginatedOutput(invoiceItemOutput, { projectable: true }).extend({ truncated: z.boolean().optional() }),
+      outputSchema: paginatedOutput(invoiceItemOutput, { projectable: true }),
     },
     async ({ query, status, from, to, limit, offset, fields, after }) => withToolLogging("search_invoices", async () => {
       if (query?.trim() && after?.trim()) return cursorUnsupportedResult();

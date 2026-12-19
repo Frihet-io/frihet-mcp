@@ -2773,9 +2773,6 @@
           },
           "total": {
             "type": "number"
-          },
-          "truncated": {
-            "type": "boolean"
           }
         },
         "required": [
@@ -3185,9 +3182,6 @@
           },
           "total": {
             "type": "number"
-          },
-          "truncated": {
-            "type": "boolean"
           }
         },
         "required": [
@@ -3443,9 +3437,6 @@
           },
           "total": {
             "type": "number"
-          },
-          "truncated": {
-            "type": "boolean"
           }
         },
         "required": [
@@ -3701,9 +3692,6 @@
           },
           "total": {
             "type": "number"
-          },
-          "truncated": {
-            "type": "boolean"
           }
         },
         "required": [

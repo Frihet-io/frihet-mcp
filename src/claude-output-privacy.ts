@@ -223,16 +223,18 @@ export function claudeToolResult(result: Record<string, unknown>, toolName?: str
     || safeMeta["io.frihet/transportOutcomeUnknown"] === true
     || safeMeta["io.frihet/operationMayHaveCompleted"] === true
   );
-  const structured = fixedRemediation || result.structuredContent === undefined ? undefined
+  const sanitized = fixedRemediation || result.structuredContent === undefined ? undefined
     : sanitizeClaudeOutput(result.structuredContent, error ? undefined : toolName);
+  // In global_search the flag is in the schema, and it also means that a type has more hits than the page shows.
+  const partial = toolName === "global_search" ? undefined : partialScanNotice(sanitized);
+  const { truncated: _truncated, ...page } = (partial ? sanitized : {}) as Record<string, unknown>;
+  const structured = partial ? page : sanitized;
   const text = structured !== undefined ? JSON.stringify(structured, null, 2)
     : error ? claudeErrorText(safeMeta)
       : "Frihet returned an unstructured response. Its content was withheld by the Claude privacy boundary.";
-  // The text is the JSON of the data, so the notice of a partial search is a second block. In global_search the flag also
-  // means that a type has more hits than the page shows.
-  const partial = toolName === "global_search" ? undefined : partialScanNotice(structured ?? {});
   return {
-    content: [{ type: "text", text }, ...(partial ? [{ type: "text", text: partial.en }] : [])],
+    // The notice has its own block, so the other one is still only the JSON of the data.
+    content: [...(partial ? [{ type: "text", text: partial.en }] : []), { type: "text", text }],
     ...(structured === undefined ? {} : { structuredContent: structured }),
     ...(typeof result.isError === "boolean" ? { isError: result.isError } : {}),
     ...(Object.keys(safeMeta).length ? { _meta: safeMeta } : {}),
