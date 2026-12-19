@@ -282,7 +282,7 @@ export const APPROVED_STATIC_BINDINGS = Object.freeze({
  * reproduced after shadowing `fetch`, so partial function hashes are not enough.
  */
 export const APPROVED_SOURCE_FILE_HASHES = Object.freeze({
-  "src/client.ts": "8e3e3fb281b00e1f993c07e6cbbfb3799b320495af08b9992b316c65ad728dbc", // #399: an `after` the API would ignore is refused before any request, and eight lists no longer send `cursor`; transport, sinks, credentials and retries unchanged
+  "src/client.ts": "8e3e3fb281b00e1f993c07e6cbbfb3799b320495af08b9992b316c65ad728dbc", // #399: an `after` that is not a base64url JSON object is refused before any request, and eight lists no longer send `cursor`; transport, sinks, credentials and retries unchanged
   "workers/remote-mcp/src/claude-public-surface.ts": "ed303aa306f9a06e37e0c8a1ebaf8b861cc3c548e360dcd05210294009f61ed8", // consent copy separates invoice usage from optional analytics; no new sink
   "workers/remote-mcp/src/oauth-profile.ts": "b17bfd16cebf96431ba439719bb45ffdb10a2b98319fe802adc85835356cd1c8", // #345: structured warn diagnostics {stage, policy} on 503 admission denials (zero PII); #246: strict versioned admission policy and verified identity boundary, no new sink
   "src/observability.ts": "18ab9f86c3605e28d6af2bd85ee2633ddf12a11a329f80c25703dfc6eb90a8aa",
