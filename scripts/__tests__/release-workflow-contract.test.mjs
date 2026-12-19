@@ -2317,7 +2317,7 @@ test("OpenAI topology contract — exact DO migration and dedicated KV drift fai
       directory: "./public-openai",
       runWorkerFirst: ["/openapi.json"],
     },
-    vars: { FRIHET_OPENAI_MODE: "true", FRIHET_TOOL_MODE: "full" },
+    vars: { FRIHET_OPENAI_MODE: "true", FRIHET_TOOL_MODE: "full", OAUTH_SLIDING_RENEWAL: "false" },
     configShapeIssues: [],
   });
 
@@ -2384,6 +2384,7 @@ test("OpenAI topology contract — real Cloudflare named handlers require matchi
         { type: "assets", name: "ASSETS" },
         { type: "plain_text", name: "FRIHET_OPENAI_MODE", text: "true" },
         { type: "plain_text", name: "FRIHET_TOOL_MODE", text: "full" },
+        { type: "plain_text", name: "OAUTH_SLIDING_RENEWAL", text: "false" },
         { type: "plain_text", name: "RELEASE_SOURCE_SHA", text: sourceSha },
         { type: "plain_text", name: "RELEASE_VERSION", text: "1.18.0" },
         ...contract.targetTopology.secretNames.map((name) => ({ type: "secret_text", name })),
@@ -2480,6 +2481,7 @@ test("OpenAI topology contract — immutable anchor and JIT recovery authority f
         { type: "assets", name: "ASSETS" },
         { type: "plain_text", name: "FRIHET_OPENAI_MODE", text: "true" },
         { type: "plain_text", name: "FRIHET_TOOL_MODE", text: "full" },
+        { type: "plain_text", name: "OAUTH_SLIDING_RENEWAL", text: "false" },
         { type: "plain_text", name: "RELEASE_SOURCE_SHA", text: sourceSha },
         { type: "plain_text", name: "RELEASE_VERSION", text: sourceVersion },
         { type: "secret_text", name: "COOKIE_ENCRYPTION_KEY" },

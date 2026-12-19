@@ -463,7 +463,7 @@ test("reviewed provider cannot resolve direct API keys or cross host/scope/auth 
   assert.match(workerSource, /!boundaryProfile\.acceptedResources\.includes\(reviewedProps\.oauthAudience\)/u);
   assert.match(workerSource, /reviewedProps\.authMethod !== "oauth"/u);
   assert.match(workerSource, /reviewedProps\.apiKeyExpiresAt/u);
-  assert.match(workerSource, /refreshTokenTTL: credentialTtlSeconds/u);
+  assert.match(workerSource, /refreshTokenTTL: slidingRenewal \? OAUTH_GRANT_ABSOLUTE_CAP_SECONDS : credentialTtlSeconds/u);
   assert.match(workerSource, /function createGuardedOpenAIProvider/u);
   assert.match(workerSource, /await exchange\.reserve\(options, apiKeyBinding\)/u);
   assert.match(workerSource, /selectedProvider\.fetch\(providerRequest, env, ctx\)/u);
@@ -619,7 +619,7 @@ test("every runtime line that reads a resource or audience field is inventoried"
   assert.match(tokenFamilySource, /!this\.acceptedResources\.includes\(this\.grantResource\)/u);
   assert.match(
     workerSource,
-    /OAuthTokenFamilyExchange\.fromForm\(\s*reviewedTokenForm,\s*env\.OAUTH_STATE,\s*env\.OAUTH_KV,\s*boundaryProfile!\.acceptedResources,\s*\)/u,
+    /OAuthTokenFamilyExchange\.fromForm\(\s*reviewedTokenForm,\s*env\.OAUTH_STATE,\s*env\.OAUTH_KV,\s*boundaryProfile!\.acceptedResources,\s*isOAuthSlidingRenewalEnabled\(env\),\s*\)/u,
   );
 });
 

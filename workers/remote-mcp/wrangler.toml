@@ -88,6 +88,11 @@ FRIHET_OPENAI_MODE = "true"
 # The default full host retains its independently configured grouped surface.
 # Any semantic descriptor change requires a new OpenAI draft, scan, and review.
 FRIHET_TOOL_MODE = "full"
+# Sliding OAuth key renewal (src/oauth-sliding-renewal.ts): "false" = OFF,
+# main's lifetimes and copy. Declared here so a deploy can never silently drop
+# a dashboard value. Rollback from "true" is "drain", never "false" while
+# grants made ON can be alive (docs/oauth-sliding-renewal.md).
+OAUTH_SLIDING_RENEWAL = "false"
 
 # DO and KV are NOT inherited — must be redeclared
 [env.openai.durable_objects]

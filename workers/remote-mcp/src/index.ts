@@ -92,6 +92,14 @@ import {
   type OAuthTokenFamilySettlement,
 } from "./oauth-token-family.js";
 import { isUuidV4, type OAuthApiKeyBinding } from "./oauth-state-store.js";
+import { OAUTH_GRANT_ABSOLUTE_CAP_SECONDS, slideOAuthApiKey } from "./oauth-provisioning.js";
+import {
+  isOAuthSlidingRenewalEnabled,
+  logOAuthSlidingRenewalModeOnce,
+  mayHoldSlidingGrants,
+  SLIDING_RENEWAL_COPY,
+  withSlidingRenewalCopy,
+} from "./oauth-sliding-renewal.js";
 import {
   BoundedRequestBodyError,
   readBoundedTextRequest,
@@ -109,6 +117,8 @@ export type AuthProps = {
   /** Server-generated provisioning identity retained by new Claude grants only. */
   correlationId?: string;
   apiKeyExpiresAt?: string;
+  /** Flag OAUTH_SLIDING_RENEWAL only: epoch ms before which no renewal PATCH is attempted. */
+  renewalBackoffUntil?: number;
   locale: string;
   userId?: string;
   email?: string;
@@ -772,6 +782,9 @@ ${OPENAI_PRIVACY_RECIPIENTS_HTML}
 <p><a href="${OPENAI_SUPPORT_URL}">Connector support and scope</a> · <a href="${LEGAL_TERMS_URL}">Terms</a></p>
 </main></body></html>`;
 
+// Flag OAUTH_SLIDING_RENEWAL ON or drain; built at load so a drifted anchor fails fast.
+const OPENAI_PRIVACY_HTML_SLIDING = withSlidingRenewalCopy(OPENAI_PRIVACY_HTML, SLIDING_RENEWAL_COPY.openaiPrivacy);
+
 const LLMS_TXT_OPENAI = `# Frihet — AI-Native ERP for Businesses of Any Size (reviewed connector)
 
 > Website: https://www.frihet.io
@@ -1103,9 +1116,13 @@ function validateReviewedTokenExchange({
   const expiresAtMs = Date.parse(reviewedProps.apiKeyExpiresAt);
   const credentialTtlSeconds = Math.floor((expiresAtMs - Date.now()) / 1000)
     - OAUTH_KEY_EXPIRY_SAFETY_SECONDS;
+  if (Number.isFinite(expiresAtMs) && credentialTtlSeconds < 1) {
+    // Same message as below; the class only lets the guarded callback clean
+    // up a connection whose key is already dead.
+    throw new ReviewedCredentialExpiredError("Reviewed OAuth credential lifetime is invalid");
+  }
   if (
     !Number.isFinite(expiresAtMs)
-    || credentialTtlSeconds < 1
     || credentialTtlSeconds > 31 * 24 * 60 * 60
   ) {
     throw new Error("Reviewed OAuth credential lifetime is invalid");
@@ -1127,18 +1144,30 @@ function validateReviewedTokenExchange({
   };
 }
 
+/** A reviewed grant whose bound key has (almost) expired; see validateReviewedTokenExchange. */
+class ReviewedCredentialExpiredError extends Error {}
+
+/** The ERP answered the renewal PATCH with 409 (R3 action `reconnect`). */
+class ReviewedCredentialReconnectError extends Error {}
+
 function buildReviewedTokenExchangeResult(
   options: TokenExchangeCallbackOptions,
   reviewedProps: AuthProps,
   credentialTtlSeconds: number,
+  slidingRenewal: boolean,
 ) {
   return {
     accessTokenProps: reviewedProps,
     newProps: reviewedProps,
     accessTokenScope: [...OPENAI_REVIEW_OAUTH_SCOPES],
     accessTokenTTL: Math.min(3600, credentialTtlSeconds),
+    // Library 0.3.0 answers invalid_request when a REFRESH callback returns
+    // refreshTokenTTL (oauth-provider.js: "cannot be changed during refresh"),
+    // so only the code exchange sets it. Flag OFF or drain: the grant ends with
+    // its key (pre-renewal behaviour). Flag ON: the absolute connection cap;
+    // the key is the sliding idle clock, renewed on refresh.
     ...(options.grantType === GrantType.AUTHORIZATION_CODE
-      ? { refreshTokenTTL: credentialTtlSeconds }
+      ? { refreshTokenTTL: slidingRenewal ? OAUTH_GRANT_ABSOLUTE_CAP_SECONDS : credentialTtlSeconds }
       : {}),
   };
 }
@@ -1149,7 +1178,8 @@ const openAIProviderOptions: OAuthProviderOptions<Env> = {
   defaultHandler: authHandler,
   tokenExchangeCallback: (options: TokenExchangeCallbackOptions) => {
     const { reviewedProps, credentialTtlSeconds } = validateReviewedTokenExchange(options);
-    return buildReviewedTokenExchangeResult(options, reviewedProps, credentialTtlSeconds);
+    // Unguarded provider: never renews, so it keeps the pre-renewal lifetime.
+    return buildReviewedTokenExchangeResult(options, reviewedProps, credentialTtlSeconds, false);
   },
 };
 
@@ -1169,20 +1199,41 @@ function createClaudeProviderOptions(env: Env): OAuthProviderOptions<Env> {
       if (!isClaudeIdentityAdmitted(env, {
         uid: reviewedProps.userId, email: reviewedProps.email, emailVerified: reviewedProps.emailVerified,
       })) throw new ClaudeAdmissionPolicyError();
-      return buildReviewedTokenExchangeResult(options, reviewedProps, credentialTtlSeconds);
+      // Unguarded provider: never renews, so it keeps the pre-renewal lifetime.
+      return buildReviewedTokenExchangeResult(options, reviewedProps, credentialTtlSeconds, false);
     },
   };
 }
 
 function createGuardedOpenAIProvider(exchange: OAuthTokenFamilyExchange, env: Env, profile: "openai" | "claude" = "openai"): OAuthProvider<Env> {
+  const slidingRenewal = isOAuthSlidingRenewalEnabled(env);
   return new OAuthProvider({
     ...(profile === "claude" ? createClaudeProviderOptions(env) : openAIProviderOptions),
     tokenExchangeCallback: async (options: TokenExchangeCallbackOptions) => {
-      const {
-        reviewedProps,
-        apiKeyBinding,
-        credentialTtlSeconds,
-      } = validateReviewedTokenExchange(options, profile);
+      let validated: ReturnType<typeof validateReviewedTokenExchange>;
+      try {
+        validated = validateReviewedTokenExchange(options, profile);
+      } catch (error) {
+        if (
+          options.grantType === GrantType.REFRESH_TOKEN
+          && error instanceof ReviewedCredentialExpiredError
+        ) {
+          // EVERY flag mode. A grant made while ON outlives its key (365-day
+          // cap), also after a rollback to drain or OFF, so a refresh that
+          // proves a valid refresh token (the provider checked it before this
+          // callback) for a dead key tombstones the family. Its outbox revokes
+          // the KV grant and the backend key. A grant made OFF or drain ends
+          // with its key (refreshTokenTTL = key TTL - 60 s), so the provider
+          // refuses it before this callback except in a window at its very
+          // end: under 1 s of rounding plus the duration of the code-exchange
+          // callback (the library reads its clock after the callback). The
+          // client gets the same 400 invalid_grant "reconnect Frihet" as
+          // before; no lease is held, and a revoke failure never changes that.
+          await exchange.revoke().catch(() => undefined);
+        }
+        throw error;
+      }
+      const { reviewedProps, apiKeyBinding, credentialTtlSeconds } = validated;
       if (profile === "claude" && !isClaudeIdentityAdmitted(env, {
         uid: reviewedProps.userId, email: reviewedProps.email, emailVerified: reviewedProps.emailVerified,
       })) {
@@ -1192,10 +1243,39 @@ function createGuardedOpenAIProvider(exchange: OAuthTokenFamilyExchange, env: En
         throw new ClaudeAdmissionPolicyError();
       }
       await exchange.reserve(options, apiKeyBinding);
+      if (slidingRenewal && options.grantType === GrantType.REFRESH_TOKEN) {
+        // Only after reserve (a replay never gets here). slideOAuthApiKey
+        // never throws: a throw now revokes the family. At most one PATCH,
+        // bounded by its 5 s timeout and by the renewalBackoffUntil it
+        // persists in the props. The one deliberate throw: a 409 from the
+        // ERP (`reconnect`, e.g. password reset or disabled account) revokes
+        // the family through settleThrown, so the session ends on this
+        // refresh instead of when the key expires.
+        const nextProps = await slideOAuthApiKey(
+          env,
+          apiKeyBinding,
+          reviewedProps as AuthProps & { apiKeyExpiresAt: string },
+          exchange.grantExpiryMs,
+        );
+        if (nextProps === "reconnect") {
+          throw new ReviewedCredentialReconnectError("Reviewed OAuth credential must reconnect");
+        }
+        const nextTtl = Math.floor((Date.parse(nextProps.apiKeyExpiresAt) - Date.now()) / 1000)
+          - OAUTH_KEY_EXPIRY_SAFETY_SECONDS;
+        // A renewed expiry never moves backwards, so never issue less than
+        // the TTL already validated for the current key (>= 1).
+        return buildReviewedTokenExchangeResult(
+          options,
+          nextProps,
+          Math.max(credentialTtlSeconds, nextTtl),
+          true,
+        );
+      }
       return buildReviewedTokenExchangeResult(
         options,
         reviewedProps,
         credentialTtlSeconds,
+        slidingRenewal,
       );
     },
   });
@@ -1258,6 +1338,7 @@ function withOAuthNoStore(response: Response, pathname: string): Response {
 // Wrap OAuthProvider to handle HEAD + favicon before OAuth routing
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    logOAuthSlidingRenewalModeOnce(env);
     const url = new URL(request.url);
     const startTime = Date.now();
     let accessProfile: WorkerAccessProfile;
@@ -1388,7 +1469,9 @@ export default {
       return new Response(
         request.method === "HEAD"
           ? null
-          : url.pathname === "/support" ? OPENAI_SUPPORT_HTML : OPENAI_PRIVACY_HTML,
+          : url.pathname === "/support"
+            ? OPENAI_SUPPORT_HTML
+            : mayHoldSlidingGrants(env) ? OPENAI_PRIVACY_HTML_SLIDING : OPENAI_PRIVACY_HTML,
         {
           headers: {
             "Content-Type": "text/html; charset=utf-8",
@@ -1903,6 +1986,7 @@ export default {
           env.OAUTH_STATE,
           env.OAUTH_KV,
           boundaryProfile!.acceptedResources,
+          isOAuthSlidingRenewalEnabled(env),
         )
       : undefined;
     const tokenFamilyRevocation = reviewed && reviewedTokenForm
