@@ -717,11 +717,11 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
     async ({ id, paidDate }) => withToolLogging("mark_invoice_paid", async () => {
       // The API can issue a draft to mark it as paid (definitive number, no way back), or bring back a cancelled invoice (#330).
       const invoice = await client.getInvoice(id).catch((error: { statusCode?: number }) => {
-        // A refusal (401, 403, 404, 429) says what to do; after any other fault the caller must know that nothing was written.
-        if ([400, 401, 403, 404, 429].includes(error?.statusCode ?? 0)) throw error;
+        // These refusals have their own answer. After any other fault the caller must know that nothing was written.
+        if ([400, 401, 403, 404].includes(error?.statusCode ?? 0)) throw error;
         return undefined;
       });
-      if (typeof invoice?.status !== "string") return invoiceNotMarkedPaidResult("unread");
+      if (!invoice) return invoiceNotMarkedPaidResult("unread");
       if (invoice.status === "draft" || invoice.status === "cancelled") return invoiceNotMarkedPaidResult("not_issued");
       const result = await client.markInvoicePaid(id, paidDate);
       return {

@@ -11,6 +11,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { FrihetClient } from "../client.js";
+import { DemoFrihetClient } from "../demo-client.js";
 import { initLangfuse } from "../observability.js";
 import { localMcpSurfaceComposition, registerMcpSurface } from "../server-composition.js";
 
@@ -22,6 +23,7 @@ before(async () => {
     requests.push(`${req.method} ${id}${action ?? ""}`);
     res.setHeader("Content-Type", "application/json");
     if (id === "missing") return void res.writeHead(404).end(JSON.stringify({ error: "Invoice not found" }));
+    if (id === "limited") return void res.writeHead(429, { "Retry-After": "0" }).end(JSON.stringify({ error: "rate_limit_exceeded" }));
     if (id === "broken") return void res.writeHead(500).end(JSON.stringify({ error: "Internal error" }));
     if (id === "empty") return void res.end("null");
     res.end(JSON.stringify(action ? { success: true, status: "paid", paidAt: "2026-12-01" }
@@ -67,11 +69,11 @@ for (const claude of [false, true]) {
     });
 
     test("an invoice that cannot be read is not marked as paid, and the answer does not say that it may have been", async () => {
-      for (const [id, expected] of [["missing", /not found|NOT_FOUND/i], ["broken", /could not (?:be )?read/], ["empty", /could not (?:be )?read/]] as const) {
+      for (const [id, expected] of [["missing", /not found|NOT_FOUND/i], ["limited", /could not (?:be )?read/], ["broken", /could not (?:be )?read/], ["empty", /could not (?:be )?read/]] as const) {
         requests = [];
         const result = await pay(id);
         assert.equal(result.isError, true, id);
-        assert.deepEqual(requests, [`GET ${id}`]);
+        assert.ok(requests.length > 0 && requests.every((r) => r === `GET ${id}`), requests.join()); // the client repeats a 429
         const text = JSON.stringify(result.content);
         assert.match(text, expected, id);
         assert.doesNotMatch(text, /could not (?:complete or )?confirm/, id);
@@ -80,3 +82,17 @@ for (const claude of [false, true]) {
     });
   });
 }
+
+test("demo mode: an invoice that was just created and issued can be marked as paid, and a sample draft cannot", async () => {
+  const mcp = new McpServer({ name: "mark-paid-demo", version: "1.0.0" }), client = new Client({ name: "mark-paid-demo-test", version: "1.0.0" });
+  const demo = new DemoFrihetClient();
+  registerMcpSurface(mcp, demo, localMcpSurfaceComposition(false, true, false));
+  const [ct, st] = InMemoryTransport.createLinkedPair();
+  await Promise.all([client.connect(ct), mcp.connect(st)]);
+  try {
+    const created = await demo.createInvoice({ clientName: "Acme", status: "sent", items: [] });
+    assert.notEqual((await client.callTool({ name: "mark_invoice_paid", arguments: { id: created.id as string } })).isError, true);
+    const draft = (await demo.listInvoices({ status: "draft" })).data[0]!;
+    assert.equal((await client.callTool({ name: "mark_invoice_paid", arguments: { id: draft.id as string } })).isError, true);
+  } finally { await Promise.allSettled([client.close(), mcp.close()]); }
+});
