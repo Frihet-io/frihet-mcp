@@ -123,9 +123,8 @@ Mirrors:
 `documentId` = one imported invoice.
 
 - `apps/erp/shared/historicalImportBatchContract.ts:45` `getHistoricalImportIssuanceIssue`
-  (`IMPORTED_INVOICE_PROVENANCE_UNRESOLVED`) and `:34` `HistoricalImportSourceSystem`
-  (`csv | holded | google_sheets`). A `sourceSystem` outside that type is reported; an absent
-  one is not (no ERP gate requires it).
+  (`IMPORTED_INVOICE_PROVENANCE_UNRESOLVED`). `sourceSystem` names the system the record came
+  from; the diagnostic does not read it, so neither an absent nor an unusual value is a finding.
 - `apps/erp/lib/accounting/receivableOpenAmount.ts:321` `invoiceReceivable`, rules R1–R14 in
   order, first match wins. Before any inconsistency is reported, the rules that make a record
   *not a receivable*, or *UNKNOWN* for lack of sound input, run first:
@@ -143,7 +142,7 @@ Mirrors:
     outstanding-cache check (R14) answer `import_balance_inconsistent`, with the 1-cent
     tolerance of `apps/erp/lib/accounting/legacyPaymentSettlement.ts:37`.
 
-Evaluation order: source identity → source system → status → balance.
+Evaluation order: source identity → status → balance.
 Safe retry: every verified import finding answers "leave the record as it is, do not import
 the file again" — a re-import would duplicate history.
 
@@ -164,10 +163,9 @@ Pinned in `src/__tests__/care-diagnostic.test.ts`: the case rows by `MATRIX`; th
 | 1 | invoice without status | unknown | `not_evaluable` | unknown | `keep_draft_contact_support` | `frihet_support` | 1 |
 | 1 | `/series` without a `data` array | unknown | `not_evaluable` | unknown | `keep_draft_contact_support` | `frihet_support` | 2 |
 | 2 | `importedAt` set, no `source`, number not final | verified | `import_source_identity_missing` | unknown | `keep_record_do_not_reimport` | `frihet_support` | 1 |
-| 2 | `source: historical_import`, `sourceSystem` present and unknown | verified | `import_source_system_unknown` | unknown | `keep_record_do_not_reimport` | `frihet_support` | 1 |
 | 2 | status outside Frihet statuses | verified | `import_status_invalid` | unknown | `keep_record_do_not_reimport` | `frihet_support` | 1 |
 | 2 | paid, amount unrecorded / overpaid / sent but fully paid / cache disagrees / negative paid basis | verified | `import_balance_inconsistent` | unknown | `keep_record_do_not_reimport` | `frihet_support` | 1 |
-| 2 | credit note (`type: credit_note`), credit lines only, POS or kitchen settled at the till, POS refund by provenance, negative total, substitution `S`, consistent partial, `sourceSystem` absent, not an imported record | unknown | `no_import_finding` | unknown | `general_help` | `frihet_support` | 1 |
+| 2 | credit note (`type: credit_note`), credit lines only, POS or kitchen settled at the till, POS refund by provenance, negative total, substitution `S`, consistent partial, `sourceSystem` absent or unusual, not an imported record | unknown | `no_import_finding` | unknown | `general_help` | `frihet_support` | 1 |
 | 2 | POS settlement unconfirmed, Payment Authority V1, deposits, `total` missing, currency invalid or absent, non-numeric money, `prepayment` ≠ 0, tax rate missing, zero-value lines with a cache | unknown | `not_evaluable` | unknown | `keep_record_do_not_reimport` | `frihet_support` | 1 |
 | any | 429 / 503 / network / non-API exception | unknown | `read_failed` | unknown | `general_help` (`retry_later` if retryable) | `frihet_support` | 1 |
 | any | record id ≠ consented id | unknown | `stopped` (`case_invalid`) | unknown | `general_help` | `frihet_support` | 1 |
