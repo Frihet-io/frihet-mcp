@@ -178,8 +178,10 @@ async function main() {
   mkdirSync(RAW_DIR, { recursive: true });
   mkdirSync(join(RAW_DIR, "conformance"), { recursive: true });
 
-  const git = await sh("git", ["rev-parse", "HEAD"], { cwd: REPO });
-  const serverSha = git.stdout.trim();
+  // The source tree, not the commit: a squash merge leaves the branch commits out of
+  // the history of main, and the tree id is what can still be matched there.
+  const git = await sh("git", ["rev-parse", "HEAD:src"], { cwd: REPO });
+  const serverSrcTree = git.stdout.trim();
   const pkg = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8"));
   const sdkVersion = JSON.parse(
     readFileSync(join(REPO, "node_modules", "@modelcontextprotocol", "sdk", "package.json"), "utf8"),
@@ -326,19 +328,19 @@ async function main() {
       results,
       segments,
       versions: {
-        serverSha,
+        serverSrcTree,
         conformanceVersion: CONFORMANCE_VERSION,
         inspectorVersion: INSPECTOR_VERSION,
       },
     });
 
     baseline = {
-      issue: "berthelius/Frihet-ERP#1578 Phase 0",
+      issue: "Phase 0 conformance baseline",
       generatedBy: "scripts/conformance/run-phase0.mjs",
       deterministic:
         "No timestamps, ports, session ids or durations are recorded — rerunning on the same SHA must produce a byte-identical file.",
       versions: {
-        serverSha,
+        serverSrcTree,
         serverPackageVersion: pkg.version,
         sdkVersion,
         sdkDeclaredRange: pkg.dependencies?.["@modelcontextprotocol/sdk"] ?? "unknown",
@@ -409,8 +411,8 @@ async function main() {
       process.exit(1);
     }
 
-    // Compare the RESULT, not the identity of the run. `versions.serverSha` is
-    // `git rev-parse HEAD`, so a byte comparison turns red on every commit —
+    // Compare the RESULT, not the identity of the run. `versions.serverSrcTree` is
+    // `git rev-parse HEAD:src`, so a byte comparison turns red on every source change —
     // including one that changes nothing the harness can observe. Everything
     // else, including the SDK/protocol/harness versions, the inventory counts
     // and the full scenario matrix, is still compared byte for byte.

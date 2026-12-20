@@ -45,7 +45,7 @@ const RULES = readJson("scripts/conformance/applicability.json").rules;
 function validBaseline() {
   return {
     versions: {
-      serverSha: "37b0e59947eff3f2ddf0c380d739ee9fc8fcbdb8",
+      serverSrcTree: "37b0e59947eff3f2ddf0c380d739ee9fc8fcbdb8",
       serverPackageVersion: "1.16.6",
       sdkVersion: "1.30.0",
       protocolVersion: "2025-11-25",
@@ -845,10 +845,10 @@ describe("attacks that used to pass the gate", () => {
     );
     assertViolation(
       mutate((b) => {
-        b.versions.serverSha = "not-a-sha";
+        b.versions.serverSrcTree = "not-a-sha";
       }),
       "R4-version-metadata-missing",
-      /not a 40-hex commit sha/,
+      /not a 40-hex git tree id/,
     );
   });
 
