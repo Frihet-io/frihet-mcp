@@ -675,11 +675,22 @@ test("Release workflow — verify-npm waits at least 10 minutes for the registry
   assert.match(verifyNpm.body, /s elapsed\)/, "each wait notice must carry the elapsed time");
   assert.doesNotMatch(verifyNpm.body, /ATTEMPT \* INTERVAL_SECONDS/, "elapsed time is measured, not computed from the attempt number");
   assert.equal((verifyNpm.body.match(/date \+%s/g) ?? []).length >= 4, true, "both waits measure real time");
+  // A real ceiling, not an estimate: a deadline in both loops, a bounded curl and npm view, and a job backstop.
+  assert.equal((verifyNpm.body.match(/WAIT_DEADLINE=\$\(\( WAIT_START \+ WAIT_BUDGET_SECONDS \)\)/g) ?? []).length, 2, "both waits have a deadline");
+  assert.deepEqual([...verifyNpm.body.matchAll(/WAIT_BUDGET_SECONDS=(\d+)/g)].map((m) => Number(m[1])), [600, 600]);
+  assert.equal((verifyNpm.body.match(/-ge "\$WAIT_DEADLINE" \]/g) ?? []).length, 2, "both loops stop at the deadline");
+  assert.equal((verifyNpm.body.match(/timeout 60 npm view/g) ?? []).length, 2, "every npm view has a timeout");
+  assert.match(verifyNpm.body, /CURL_MAX=120\n/, "the curl timeout starts at 120 s");
+  assert.match(verifyNpm.body, /\$LEFT" -lt "\$CURL_MAX"/, "the curl timeout shrinks to the time left");
+  assert.match(verifyNpm.body, /--max-time "\$CURL_MAX"/);
+  const wfText = readFileSync(WORKFLOW, "utf8");
+  const timeoutMinutes = /^    timeout-minutes: (\d+)$/m.exec(wfText.slice(wfText.indexOf("\n  verify-npm:"), wfText.indexOf("\n  deploy-worker:")));
+  assert.ok(timeoutMinutes && Number(timeoutMinutes[1]) >= 25 && Number(timeoutMinutes[1]) <= 60, "verify-npm job needs a timeout-minutes backstop above two 10-minute waits");
   assert.doesNotMatch(verifyNpm.body, /curl -fsSL --retry 3/, "the tarball download is inside the wait loop, not after it");
-  assert.match(verifyNpm.body, /\] && curl -fsSL --max-time \d+ -o registry\.tarball "\$REGISTRY_TARBALL_URL"; then/, "the download is part of the loop condition");
+  assert.match(verifyNpm.body, /if curl -fsSL --max-time "\$CURL_MAX" -o registry\.tarball "\$REGISTRY_TARBALL_URL"; then/, "the download is inside the wait loop");
   assert.match(
     verifyNpm.body,
-    /npm view returned no dist\.tarball for @frihet\/mcp-server@\$\{VERSION\} after \$\{MAX_ATTEMPTS\} attempts/,
+    /npm view returned no dist\.tarball for @frihet\/mcp-server@\$\{VERSION\} after \$\{TRIES\} attempts/,
     "the failure message when the wait runs out must stay",
   );
   assert.match(verifyNpm.body, /npm registry returned no gitHead for the published version/);
