@@ -868,8 +868,24 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     });
   }
 
-  for (const code of ["request_timeout", "network_error", "response_timeout", "invalid_response_after_success"]) {
-    test(`a 422 whose code the shared handler reads as outcome unknown keeps that answer: ${code}`, async () => {
+  /** What every outcome-unknown answer of ticketbai_submit must say: no "read the current record", no retry. */
+  const assertUnknownOutcome = (result: { content: Array<{ text: string }>; isError?: boolean; structuredContent?: unknown; _meta?: unknown }) => {
+    assert.equal(result.isError, true);
+    assert.equal(result.structuredContent, undefined);
+    assert.equal(result._meta, undefined, "no recovery claim that points to a record");
+    const text = result.content.map((c) => c.text).join("\n");
+    assert.doesNotMatch(text, /Read the current record|Consulta el estado actual|among other causes|Try again later/);
+    assert.match(text, /^Error: the outcome of this TicketBAI submission is unknown/);
+    assert.match(text, /the Hacienda Foral may have registered the invoice/);
+    assert.match(text, /ticketbai_status may show nothing even then/);
+    assert.match(text, /do not submit it again until a person has confirmed with the Hacienda Foral whether this invoice is registered/);
+    assert.match(text, /no la envíes de nuevo hasta que una persona haya confirmado con la Hacienda Foral si esta factura está registrada/);
+    return text;
+  };
+
+  const OUTCOME_UNKNOWN = ["request_timeout", "network_error", "response_timeout", "invalid_response_after_success"];
+  for (const code of OUTCOME_UNKNOWN) {
+    test(`a 422 whose code the shared handler reads as outcome unknown gets the TicketBAI outcome-unknown answer: ${code}`, async () => {
       const shared = handleToolError(new FrihetApiError(422, code, "x"), "ticketbai_submit");
       assert.equal(shared._meta?.["io.frihet/operationOutcomeUnknown"], true, "the shared handler no longer reads this code as outcome unknown");
       const { server } = makeServer({
@@ -880,10 +896,64 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
       const result = await server.tools
         .get("ticketbai_submit")!
         .handler({ invoiceId: "inv_1", confirm: true });
+      assert.doesNotMatch(assertUnknownOutcome(result), /PRIVATE_/);
+    });
+  }
+
+  // Outcome-unknown answers through the real client (no retries, so one request each).
+  const UNKNOWN_SHAPES: Array<[string, number | "throw", string]> = [
+    ["HTTP 500", 500, JSON.stringify({ error: "internal", message: "PRIVATE_server_message", detail: "PRIVATE_detail" })],
+    ["HTTP 502", 502, "<html>PRIVATE_gateway</html>"],
+    ["HTTP 503", 503, JSON.stringify({ error: "unavailable", message: "PRIVATE_unavailable" })],
+    ["a network failure", "throw", ""],
+    ["HTTP 409 with a request still in progress", 409, JSON.stringify({ error: "IDEMPOTENCY_REQUEST_IN_PROGRESS", message: "PRIVATE_in_progress" })],
+    ...OUTCOME_UNKNOWN.map((code): [string, number, string] => [
+      `HTTP 400 with code ${code}`, 400, JSON.stringify({ error: code, message: "PRIVATE_server_message", detail: "PRIVATE_detail" }),
+    ]),
+  ];
+  for (const [label, status, body] of UNKNOWN_SHAPES) {
+    test(`an outcome-unknown answer to ticketbai_submit asks to confirm with the Hacienda Foral, not to read a record: ${label}`, async () => {
+      if (typeof status === "number") {
+        const code = (JSON.parse(body.startsWith("{") ? body : "{}") as { error?: string }).error ?? "";
+        const shared = handleToolError(new FrihetApiError(status, code, "x"), "ticketbai_submit");
+        assert.equal(shared._meta?.["io.frihet/operationOutcomeUnknown"], true, "the shared handler no longer reads this shape as outcome unknown");
+      }
+      const originalFetch = globalThis.fetch;
+      let requests = 0;
+      globalThis.fetch = async () => {
+        requests++;
+        if (status === "throw") throw new TypeError("PRIVATE_transport_detail");
+        return new Response(body, { status, headers: { "content-type": body.startsWith("{") ? "application/json" : "text/html" } });
+      };
+      try {
+        const server = new StubMcpServer();
+        registerAllTools(asMcp(server), new FrihetClient("fri_synthetic_not_a_credential", "https://api.example.test/v1", { maxRetries: 0 }));
+        const before = getMetrics().tools.ticketbai_submit ?? { calls: 0, errors: 0 };
+        const result = await server.tools.get("ticketbai_submit")!.handler({ invoiceId: "inv_1", confirm: true });
+        const after = getMetrics().tools.ticketbai_submit;
+        assertUnknownOutcome(result);
+        assert.doesNotMatch(JSON.stringify(result), /PRIVATE_|IDEMPOTENCY|internal|unavailable/);
+        assert.equal(requests, 1);
+        assert.equal(after.errors, before.errors + 1, "an unknown outcome counts as a failed call");
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+  }
+
+  for (const [status, code] of [[400, "bad_request"], [403, "forbidden"], [409, "conflict"], [429, "rate_limited"]] as const) {
+    test(`a ${status} from ticketbai_submit stays on the shared answer`, async () => {
+      const { server } = makeServer({
+        ticketbaiSubmit: async () => {
+          throw new FrihetApiError(status, code, "x");
+        },
+      });
+      const result = await server.tools
+        .get("ticketbai_submit")!
+        .handler({ invoiceId: "inv_1", confirm: true });
       assert.equal(result.isError, true);
       const text = result.content.map((c) => c.text).join("\n");
-      assert.match(text, /could not confirm whether this request completed/);
-      assert.doesNotMatch(text, /among other causes/);
+      assert.doesNotMatch(text, /outcome of this TicketBAI submission is unknown|among other causes/);
     });
   }
 
@@ -921,9 +991,12 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     assert.match(text, /confirm with a person before calling it/);
   });
 
-  test("the e-invoice tools source names no private pull request", () => {
+  test("the e-invoice tools source names no private pull request, backend source path or milestone label", () => {
     const source = readRepoFile("src/tools/einvoice.ts");
     assert.doesNotMatch(source, /PR #\d+/);
+    // Built at run time so this file carries no literal path or label either.
+    assert.doesNotMatch(source, new RegExp(["functions", "src"].join("\\/") + "\\/"));
+    assert.doesNotMatch(source, new RegExp(["Day", "\\d+", "Wave"].join(" "), "i"));
   });
 });
 
