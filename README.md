@@ -334,8 +334,8 @@ The committed OpenAPI projection, `workers/remote-mcp/public/openapi.json` (91 p
 
 | Tool | What it does |
 |------|-------------|
-| `send_einvoice` | Dispatch an invoice in 11 formats (XRechnung, Factur-X, FatturaPA, PEPPOL, Facturae, UBL, CII) via email / Chorus Pro / SDI / PEPPOL / download |
-| `get_einvoice_status` | Poll an e-invoice dispatch until it succeeds or fails; returns ackId, XML URL and PDF/A-3 URL |
+| `send_einvoice` | Dispatch an invoice in 11 formats (XRechnung, Factur-X, FatturaPA, PEPPOL, Facturae, UBL, CII) via email / Chorus Pro / SDI / PEPPOL / download; returns `unavailable` when the dispatch backend is not deployed for the workspace |
+| `get_einvoice_status` | Poll an e-invoice dispatch until it succeeds or fails; returns ackId, XML URL and PDF/A-3 URL; returns `unavailable` when the status backend is not deployed for the workspace |
 | `validate_einvoice_xml` | Validate raw XML against format schema + schematron rules (KOSIT / Mustang / XSD / Schematron) |
 | `export_datev` | Export accounting data as DATEV EXTF (Buchungsstapel / Debitoren / Kreditoren) in CP1252 encoding |
 | `einvoice_export` | Export e-invoice data in machine-readable formats (JSON/XML) for archival or integration |
