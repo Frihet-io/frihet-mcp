@@ -694,6 +694,34 @@ describe("GAP-13 — period tools describe what the code does today", () => {
     assert.doesNotMatch(desc, /Reopening allows backdated edits to invoices\/expenses/i);
   });
 
+  test("period_close surfaces the 501 to the agent as a definite answer, through the real client", async () => {
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = async () => {
+      requests++;
+      return new Response(JSON.stringify({ error: "NOT_IMPLEMENTED", message: "PRIVATE_server_message" }), {
+        status: 501,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    try {
+      const server = new StubMcpServer();
+      registerAllTools(asMcp(server), new FrihetClient("fri_synthetic_not_a_credential", "https://api.example.test/v1", { maxRetries: 0 }));
+      const result = await server.tools.get("period_close")!.handler({ type: "quarterly", confirm: true });
+      assert.equal(requests, 1);
+      assert.equal(result.isError, true);
+      const text = result.content.map((c) => c.text).join("\n");
+      assert.match(text, /HTTP 501/, "the description promises that the call surfaces the 501");
+      assert.match(text, /so nothing was done/);
+      assert.match(text, /Retrying will not help/);
+      assert.doesNotMatch(text, /could not confirm|PRIVATE_/);
+      const meta = (result as { _meta?: Record<string, unknown> })._meta ?? {};
+      assert.equal(meta["io.frihet/operationOutcomeUnknown"], undefined);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   test("the confirm guards on both period tools survive the rewrite", async () => {
     const { server, calls } = makeServer();
     for (const name of ["period_close", "period_reopen"]) {
@@ -764,6 +792,47 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     const text = result.content.map((c) => c.text).join("\n");
     assert.doesNotMatch(text, /those endpoints are live/);
     assert.match(text, /ticketbai_submit sends nothing unless the workspace already has a TicketBAI integration/);
+  });
+
+  test("the Postman collection, Dify, Antigravity and remote-summary texts no longer call TicketBAI sandbox, preview or plain compliance", () => {
+    const CONDITION = /TicketBAI submission only through a TicketBAI integration the workspace already has/;
+    const postmanReadme = readRepoFile("marketplace/postman/README.md");
+    assert.doesNotMatch(postmanReadme, /TicketBAI sandbox|preview submit/i);
+    assert.match(postmanReadme, CONDITION);
+
+    const collection = JSON.parse(readRepoFile("marketplace/postman/frihet-erp.postman_collection.json")) as { item: Array<{ item?: Array<{ name: string; request: { url: { raw: string }; description?: string } }> }> };
+    const tbai = collection.item.flatMap((folder) => folder.item ?? []).filter((r) => r.request.url.raw.includes("/ticketbai/"));
+    assert.equal(tbai.length, 2);
+    for (const request of tbai) {
+      assert.doesNotMatch(request.name, /preview|Sandbox Status/i, request.name);
+      const description = request.request.description ?? "";
+      assert.match(description, /environment \(test or production\) stored in the workspace's TicketBAI integration/, request.name);
+      assert.match(description, /does not say which environment/, request.name);
+    }
+    const submit = tbai.find((r) => r.request.url.raw.endsWith("/submit"))!;
+    // The body keeps `sandbox: true`, so the name says it is an override whose effect is not guaranteed.
+    assert.equal(submit.name, "Submit to TicketBAI (sandbox override; environment not guaranteed)");
+    assert.match(submit.request.description ?? "", /Frihet's settings cannot create that integration, and without one nothing reaches the Hacienda Foral/);
+    assert.match(submit.request.description ?? "", /print the QR on an invoice only when a person has confirmed that the environment is production/);
+    assert.match(submit.request.description ?? "", /do not take this request for a test/);
+
+    const dify = readRepoFile("marketplace/dify/provider.yaml");
+    assert.doesNotMatch(dify, /TicketBAI/, "the short Dify description drops the TicketBAI claim");
+
+    for (const rel of ["marketplace/antigravity/plugin.json", ".antigravity-plugin/plugin.json"]) {
+      const description = (JSON.parse(readRepoFile(rel)) as { description: string }).description;
+      assert.doesNotMatch(description, /TicketBAI/, rel);
+    }
+    for (const rel of ["marketplace/antigravity/README.md", ".antigravity-plugin/README.md"]) {
+      const intro = readRepoFile(rel).split("\n")[2];
+      assert.doesNotMatch(intro, /\(VeriFactu, TicketBAI, Facturae\)/, rel);
+      assert.match(intro, CONDITION, rel);
+    }
+
+    const worker = readRepoFile("workers/remote-mcp/src/index.ts");
+    assert.doesNotMatch(worker, /E-invoicing \(VeriFactu, TicketBAI,/);
+    assert.match(worker, new RegExp(`E-invoicing \\(VeriFactu, Facturae, Factur-X, XRechnung, UBL, Peppol; ${CONDITION.source}\\)`));
+    assert.doesNotMatch(worker, /fiscal compliance: VeriFactu, TicketBAI/);
   });
 
   test("README, context7.json and the compliance guide no longer say Frihet does not submit through TicketBAI", () => {
@@ -941,6 +1010,24 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     });
   }
 
+  // A fiscal submission stays fail-closed: the shared handler reads a 501 as definite, but nothing in this
+  // repository proves that a 501 of this route came before anything reached the Hacienda Foral.
+  test("a 501 from ticketbai_submit keeps the TicketBAI outcome-unknown answer, not the shared definite one", async () => {
+    const { server } = makeServer({
+      ticketbaiSubmit: async () => {
+        throw new FrihetApiError(501, "NOT_IMPLEMENTED", "PRIVATE_server_message");
+      },
+    });
+    const before = getMetrics().tools.ticketbai_submit ?? { calls: 0, errors: 0 };
+    const result = await server.tools
+      .get("ticketbai_submit")!
+      .handler({ invoiceId: "inv_1", confirm: true });
+    const after = getMetrics().tools.ticketbai_submit;
+    const text = assertUnknownOutcome(result);
+    assert.doesNotMatch(text, /HTTP 501|nothing was done|PRIVATE_/);
+    assert.equal(after.errors, before.errors + 1);
+  });
+
   for (const [status, code] of [[400, "bad_request"], [403, "forbidden"], [409, "conflict"], [429, "rate_limited"]] as const) {
     test(`a ${status} from ticketbai_submit stays on the shared answer`, async () => {
       const { server } = makeServer({
@@ -954,6 +1041,35 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
       assert.equal(result.isError, true);
       const text = result.content.map((c) => c.text).join("\n");
       assert.doesNotMatch(text, /outcome of this TicketBAI submission is unknown|among other causes/);
+    });
+  }
+
+  // Refusals answered with a fixed text, before any request (confirm, sandbox) or after a 404: each is logged
+  // and counted as a failed call, and the agent gets exactly this text, nothing else.
+  const FIXED_REFUSALS: Array<[string, string, Record<string, unknown>, string]> = [
+    ["einvoice_export: the invoice is not found", "einvoice_export", {"invoiceId": "inv_1", "format": "ubl"}, "Error: the API did not find this invoice, so this call exported nothing. Check the id. / La API no ha encontrado esta factura, así que esta llamada no ha exportado nada. Revisa el id."],
+    ["face_submit: confirm is missing", "face_submit", {"invoiceId": "inv_1", "confirm": false}, "Error: face_submit requires confirm=true before any FACe submission or simulation. It is a local client/agent interlock, not server-verifiable human attestation. / Se requiere confirm=true antes de cualquier envío o simulación FACe."],
+    ["face_submit: the invoice is not found", "face_submit", {"invoiceId": "inv_1", "confirm": true}, "Error: the API did not find this invoice, so this call sent nothing to FACe. Check the id. / La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a FACe. Revisa el id."],
+    ["face_status: no submission is stored", "face_status", {"invoiceId": "inv_1"}, "Error: the API did not find a FACe submission that it can read for this invoice. Usually none is stored, or the id is wrong. This does not prove that nothing was sent. / La API no ha encontrado un envío a FACe de esta factura que pueda leer. Lo habitual es que no haya ninguno guardado o que el id sea incorrecto. Esto no prueba que no se envió nada."],
+    ["ticketbai_submit: confirm is missing", "ticketbai_submit", {"invoiceId": "inv_1", "confirm": false}, "Error: ticketbai_submit requires confirm=true before any TicketBAI submission. It is a local client/agent interlock, not server-verifiable human attestation. / Se requiere confirm=true antes de cualquier envío TicketBAI."],
+    ["ticketbai_submit: sandbox=true", "ticketbai_submit", {"invoiceId": "inv_1", "confirm": true, "sandbox": true}, "Error: ticketbai_submit cannot choose the test environment. The API uses the one set in the workspace, so this submission could be a real one. No request was sent. Ask a person which environment that is, and repeat without 'sandbox' only if the invoice must be sent there. / Error: ticketbai_submit no puede elegir el entorno de pruebas. La API usa el configurado en el espacio de trabajo, así que este envío podría ser real. No se envió ninguna petición. Pregunta a una persona cuál es ese entorno y repite sin 'sandbox' solo si la factura debe enviarse ahí."],
+    ["ticketbai_submit: the invoice is not found", "ticketbai_submit", {"invoiceId": "inv_1", "confirm": true}, "Error: the API did not find this invoice, so this call sent nothing to TicketBAI. Check the id. / La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a TicketBAI. Revisa el id."],
+    ["ticketbai_status: no submission is stored", "ticketbai_status", {"invoiceId": "inv_1"}, "Error: no accepted TicketBAI submission is stored for this invoice, or the id is wrong. A rejected or interrupted submission is not stored, so this does not prove that nothing was sent. / No hay ningún envío TicketBAI aceptado guardado para esta factura, o el id es incorrecto. Uno rechazado o interrumpido no se guarda, así que esto no prueba que no se envió nada."],
+  ];
+  for (const [label, name, input, text] of FIXED_REFUSALS) {
+    test(`an e-invoice refusal is counted as a failed call and keeps its exact text: ${label}`, async () => {
+      const { server, calls } = makeServer(Object.fromEntries(
+        ["exportEInvoice", "faceSubmit", "faceStatus", "ticketbaiSubmit", "ticketbaiStatus"].map((method) => [method, async () => {
+          throw new FrihetApiError(404, "not_found", "PRIVATE_server_message", "PRIVATE_server_detail");
+        }]),
+      ));
+      const before = getMetrics().tools[name] ?? { calls: 0, errors: 0 };
+      const result = await server.tools.get(name)!.handler(input);
+      const after = getMetrics().tools[name];
+      assert.deepEqual(result, { content: [{ type: "text", text }], isError: true });
+      assert.equal(after.calls, before.calls + 1);
+      assert.equal(after.errors, before.errors + 1, "the refusal must count as a failed call");
+      if (input.confirm === false || input.sandbox === true) assert.deepEqual(calls, [], "a local refusal sends no request");
     });
   }
 

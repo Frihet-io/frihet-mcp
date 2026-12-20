@@ -1885,7 +1885,7 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
         };
       }
 
-      // A transport/body failure, a 5xx, or an idempotency-in-progress response
+      // A transport/body failure, a 5xx other than 501, or an idempotency-in-progress response
       // after a write was sent is ambiguous: the backend may have committed it
       // even though the caller did not receive a usable success response.
       // Convert that internal marker into explicit, fail-closed model guidance.

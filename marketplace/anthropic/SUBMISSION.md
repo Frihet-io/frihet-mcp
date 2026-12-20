@@ -59,7 +59,8 @@ The retained aliases are `frihet_modelo_303_summary`,
 | Exact names | Reason |
 |---|---|
 | `ksef_submit`, `get_modelo_180_summary`, `frihet_modelo_415_summary`, `frihet_modelo_418_summary`, `frihet_modelo_425_summary`, `frihet_aiem_calculate`, `frihet_modelo_200_summary`, `frihet_modelo_202_summary` | Eight operations marked unavailable; no deployed backing ERP route in the reviewed contract. |
-| `period_close`, `period_reopen`, `gestoria_message_send`, `gestoria_messages_list`, `gestoria_template_bulk_send`, `gestoria_aging_consolidated`, `create_reservation`, `sync_channel` | Eight operations whose handlers explicitly defer execution. |
+| `period_close`, `period_reopen`, `gestoria_message_send`, `gestoria_messages_list`, `gestoria_template_bulk_send`, `create_reservation`, `sync_channel` | Seven operations whose handlers call the API, and the backing public API route answers HTTP 501 (not implemented), so nothing is done; capability truth marks them deferred. |
+| `gestoria_aging_consolidated` | Capability truth marks it deferred. Its handler calls `POST /v1/gestoria/aging`, which the public OpenAPI documents as live; public issue #440 tracks that label. |
 | `einvoice_export`, `face_status`, `face_submit`, `ticketbai_status`, `ticketbai_submit` | The Claude pilot credential carries no einvoice scope; the ERP returns 403 for these routes. |
 | `send_einvoice` | No deployed backing ERP route: `POST /einvoice/send` is unavailable in the ERP (404). |
 | `get_einvoice_status`, `validate_einvoice_xml`, `export_datev` | No deployed backing ERP route: `GET /einvoice/status/:id`, `POST /einvoice/validate` and `POST /einvoice/export-datev` are unavailable in the ERP (404). |

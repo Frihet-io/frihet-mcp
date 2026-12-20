@@ -514,6 +514,37 @@ describe("ambiguous transport failures", () => {
     assert.equal(refused._meta?.["io.frihet/operationOutcomeUnknown"], undefined);
   });
 
+  test("a 501 is a definite answer: not implemented, nothing done, no retry, outcome known", () => {
+    for (const code of ["NOT_IMPLEMENTED", "not_implemented", "deferred"]) {
+      const result = handleToolError(new FrihetApiError(501, code, "PRIVATE_server_message", "PRIVATE_detail"), "sync_channel");
+      const text = result.content.map((c) => c.text).join("\n");
+      assert.equal(result.isError, true);
+      assert.match(text, /^Error: Not implemented \(HTTP 501\): the server does not implement this operation, so nothing was done\. Retrying will not help\./);
+      assert.match(text, /No implementado \(HTTP 501\)/);
+      assert.doesNotMatch(text, /could not confirm|Read the current record|PRIVATE_/);
+      assert.equal(result._meta?.["io.frihet/operationOutcomeUnknown"], undefined, code);
+      assert.equal(result._meta?.["io.frihet/transportOutcomeUnknown"], undefined, code);
+      assert.deepEqual(result._meta?.["io.frihet/recovery"], {
+        outcomeStatus: "not_started",
+        retryable: false,
+        retryStrategy: "do_not_retry",
+        updateMode: "none",
+      }, code);
+    }
+  });
+
+  test("a 501 whose code means an unknown outcome stays unknown, and every other 5xx stays unknown", () => {
+    for (const code of ["request_timeout", "network_error", "response_timeout", "invalid_response_after_success"]) {
+      const result = handleToolError(new FrihetApiError(501, code, "x"), "sync_channel");
+      assert.equal(result._meta?.["io.frihet/operationOutcomeUnknown"], true, code);
+    }
+    for (const status of [500, 502, 503, 504, 599]) {
+      const result = handleToolError(new FrihetApiError(status, "server_error", "x"), "sync_channel");
+      assert.equal(result._meta?.["io.frihet/operationOutcomeUnknown"], true, String(status));
+      assert.doesNotMatch(result.content[0].text, /HTTP 501/);
+    }
+  });
+
   test("classifies malformed or empty 2xx bodies as post-success ambiguity", async () => {
     const originalFetch = globalThis.fetch;
     try {

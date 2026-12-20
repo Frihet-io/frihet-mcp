@@ -156,6 +156,7 @@ export function handleToolError(error: unknown, toolName?: string): {
       422: "Unprocessable entity. Semantic validation failed. / Entidad no procesable. Falló la validación semántica.",
       429: "Rate limit exceeded. Try again later. / Limite de peticiones excedido. Intenta mas tarde.",
       500: "Internal server error. Try again later. / Error interno del servidor.",
+      501: "Not implemented (HTTP 501): the server does not implement this operation, so nothing was done. Retrying will not help. / No implementado (HTTP 501): el servidor no implementa esta operación, así que no se hizo nada. Reintentar no servirá.",
       503: "Frihet could not confirm the request outcome because the network connection failed.",
     };
 
@@ -165,7 +166,8 @@ export function handleToolError(error: unknown, toolName?: string): {
       transportOutcomeUnknown
       || error.errorCode === "response_timeout"
       || error.errorCode === "invalid_response_after_success"
-      || (error.statusCode >= 500 && error.statusCode <= 599)
+      // A 501 is the server saying it does not implement the operation: a definite answer, not an unknown one.
+      || (error.statusCode >= 500 && error.statusCode <= 599 && error.statusCode !== 501)
       || (
         error.statusCode === 409
         && error.errorCode.toUpperCase() === "IDEMPOTENCY_REQUEST_IN_PROGRESS"

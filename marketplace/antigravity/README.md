@@ -1,6 +1,6 @@
 # Frihet ERP for Google Antigravity
 
-Connect Google Antigravity (App, CLI, and IDE) to your [Frihet ERP](https://frihet.io) workspace. Manage invoices, quotes, expenses, clients, receivables, banking, and Spanish/EU fiscal compliance (VeriFactu, TicketBAI, Facturae) directly from your agent sessions.
+Connect Google Antigravity (App, CLI, and IDE) to your [Frihet ERP](https://frihet.io) workspace. Manage invoices, quotes, expenses, clients, receivables, banking, and Spanish/EU fiscal compliance (VeriFactu, Facturae; TicketBAI submission only through a TicketBAI integration the workspace already has) directly from your agent sessions.
 
 ## Included Components
 

@@ -23,7 +23,8 @@ export type RecoveryRetryStrategy =
   | "read_state_before_retry"
   | "fix_input_and_retry"
   | "reconnect_credentials"
-  | "upgrade_workspace_plan";
+  | "upgrade_workspace_plan"
+  | "do_not_retry";
 
 export type RecoveryUpdateMode =
   | "none"
@@ -122,6 +123,17 @@ export function classifyToolRecovery(
       retryable: false,
       retryStrategy: "read_state_before_retry",
       updateMode: "parameter",
+    };
+  }
+
+  // 501: the server does not implement the operation. Nothing started, and the same
+  // request will get the same answer, so no retry and no input change can help.
+  if (statusCode === 501) {
+    return {
+      outcomeStatus: "not_started",
+      retryable: false,
+      retryStrategy: "do_not_retry",
+      updateMode: "none",
     };
   }
 

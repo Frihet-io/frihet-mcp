@@ -174,6 +174,21 @@ describe("Formal Recovery Ladder", () => {
     });
   });
 
+  test("classifyToolRecovery reads a 501 as not started and not worth retrying, unless the outcome is unknown", () => {
+    assert.deepEqual(classifyToolRecovery({ statusCode: 501, errorCode: "NOT_IMPLEMENTED" }), {
+      outcomeStatus: "not_started",
+      retryable: false,
+      retryStrategy: "do_not_retry",
+      updateMode: "none",
+    });
+    assert.deepEqual(classifyToolRecovery({ statusCode: 501, operationOutcomeUnknown: true }), {
+      outcomeStatus: "unknown_check_recent",
+      retryable: false,
+      retryStrategy: "read_state_before_retry",
+      updateMode: "none",
+    });
+  });
+
   test("handleToolError attaches io.frihet/recovery on FrihetApiError responses", () => {
     const cases: Array<[number, string | undefined, string, boolean]> = [
       [429, "RATE_LIMITED", "not_started", true],
