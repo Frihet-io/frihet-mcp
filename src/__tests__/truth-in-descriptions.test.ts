@@ -1006,6 +1006,35 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     });
   }
 
+  // Refusals answered with a fixed text, before any request (confirm, sandbox) or after a 404: each is logged
+  // and counted as a failed call, and the agent gets exactly this text, nothing else.
+  const FIXED_REFUSALS: Array<[string, string, Record<string, unknown>, string]> = [
+    ["einvoice_export: the invoice is not found", "einvoice_export", {"invoiceId": "inv_1", "format": "ubl"}, "Error: the API did not find this invoice, so this call exported nothing. Check the id. / La API no ha encontrado esta factura, así que esta llamada no ha exportado nada. Revisa el id."],
+    ["face_submit: confirm is missing", "face_submit", {"invoiceId": "inv_1", "confirm": false}, "Error: face_submit requires confirm=true before any FACe submission or simulation. It is a local client/agent interlock, not server-verifiable human attestation. / Se requiere confirm=true antes de cualquier envío o simulación FACe."],
+    ["face_submit: the invoice is not found", "face_submit", {"invoiceId": "inv_1", "confirm": true}, "Error: the API did not find this invoice, so this call sent nothing to FACe. Check the id. / La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a FACe. Revisa el id."],
+    ["face_status: no submission is stored", "face_status", {"invoiceId": "inv_1"}, "Error: the API did not find a FACe submission that it can read for this invoice. Usually none is stored, or the id is wrong. This does not prove that nothing was sent. / La API no ha encontrado un envío a FACe de esta factura que pueda leer. Lo habitual es que no haya ninguno guardado o que el id sea incorrecto. Esto no prueba que no se envió nada."],
+    ["ticketbai_submit: confirm is missing", "ticketbai_submit", {"invoiceId": "inv_1", "confirm": false}, "Error: ticketbai_submit requires confirm=true before any TicketBAI submission. It is a local client/agent interlock, not server-verifiable human attestation. / Se requiere confirm=true antes de cualquier envío TicketBAI."],
+    ["ticketbai_submit: sandbox=true", "ticketbai_submit", {"invoiceId": "inv_1", "confirm": true, "sandbox": true}, "Error: ticketbai_submit cannot choose the test environment. The API uses the one set in the workspace, so this submission could be a real one. No request was sent. Ask a person which environment that is, and repeat without 'sandbox' only if the invoice must be sent there. / Error: ticketbai_submit no puede elegir el entorno de pruebas. La API usa el configurado en el espacio de trabajo, así que este envío podría ser real. No se envió ninguna petición. Pregunta a una persona cuál es ese entorno y repite sin 'sandbox' solo si la factura debe enviarse ahí."],
+    ["ticketbai_submit: the invoice is not found", "ticketbai_submit", {"invoiceId": "inv_1", "confirm": true}, "Error: the API did not find this invoice, so this call sent nothing to TicketBAI. Check the id. / La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a TicketBAI. Revisa el id."],
+    ["ticketbai_status: no submission is stored", "ticketbai_status", {"invoiceId": "inv_1"}, "Error: no accepted TicketBAI submission is stored for this invoice, or the id is wrong. A rejected or interrupted submission is not stored, so this does not prove that nothing was sent. / No hay ningún envío TicketBAI aceptado guardado para esta factura, o el id es incorrecto. Uno rechazado o interrumpido no se guarda, así que esto no prueba que no se envió nada."],
+  ];
+  for (const [label, name, input, text] of FIXED_REFUSALS) {
+    test(`an e-invoice refusal is counted as a failed call and keeps its exact text: ${label}`, async () => {
+      const { server, calls } = makeServer(Object.fromEntries(
+        ["exportEInvoice", "faceSubmit", "faceStatus", "ticketbaiSubmit", "ticketbaiStatus"].map((method) => [method, async () => {
+          throw new FrihetApiError(404, "not_found", "PRIVATE_server_message", "PRIVATE_server_detail");
+        }]),
+      ));
+      const before = getMetrics().tools[name] ?? { calls: 0, errors: 0 };
+      const result = await server.tools.get(name)!.handler(input);
+      const after = getMetrics().tools[name];
+      assert.deepEqual(result, { content: [{ type: "text", text }], isError: true });
+      assert.equal(after.calls, before.calls + 1);
+      assert.equal(after.errors, before.errors + 1, "the refusal must count as a failed call");
+      if (input.confirm === false || input.sandbox === true) assert.deepEqual(calls, [], "a local refusal sends no request");
+    });
+  }
+
   test("the TicketBAI output schemas put the production condition on qrUrl and no unstorable estado example", () => {
     const submitQr = ticketbaiSubmitOutput.shape.qrUrl.description ?? "";
     const statusQr = ticketbaiStatusOutput.shape.qrUrl.description ?? "";

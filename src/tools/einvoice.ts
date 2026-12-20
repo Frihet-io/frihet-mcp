@@ -30,6 +30,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod/v4";
 import type { IFrihetClient } from "../client-interface.js";
+import { FrihetApiError } from "../client.js";
 import {
   withToolLogging,
   mutateContent,
@@ -609,8 +610,11 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       receiverParticipantId,
       buyerReference,
       purchaseOrderReference,
-    }) =>
-      withToolLogging("einvoice_export", async () => {
+    }) => {
+      // Set for a 404: the error is rethrown so the wrapper logs and counts the call as failed,
+      // and this fixed answer replaces the shared one.
+      let fixedAnswer: ReturnType<typeof notFoundResult> | undefined;
+      const answer = await withToolLogging("einvoice_export", async () => {
         try {
           const result = await _client.exportEInvoice({
             invoiceId,
@@ -637,14 +641,16 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            return notFoundResult(
+            fixedAnswer = notFoundResult(
               "the API did not find this invoice, so this call exported nothing. Check the id.",
               "La API no ha encontrado esta factura, así que esta llamada no ha exportado nada. Revisa el id.",
             );
           }
           throw err;
         }
-      }),
+      });
+      return fixedAnswer ?? answer;
+    },
   );
 
   // -- face_submit --
@@ -681,10 +687,13 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       },
       outputSchema: faceSubmitOutput,
     },
-    async ({ invoiceId, mode, confirm }) =>
-      withToolLogging("face_submit", async () => {
+    async ({ invoiceId, mode, confirm }) => {
+      // Set for a local refusal or a 404: an error is thrown so the wrapper logs and counts the call as
+      // failed, and this fixed answer replaces the shared one.
+      let fixedAnswer: ReturnType<typeof refusedResult> | undefined;
+      const answer = await withToolLogging("face_submit", async () => {
         if (!confirm) {
-          return {
+          fixedAnswer = {
             content: [{
               type: "text" as const,
               text:
@@ -694,6 +703,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
             }],
             isError: true,
           };
+          throw new FrihetApiError(400, "confirmation_required", "face_submit refused locally: confirm=true was not given; no request was sent.");
         }
         const resolvedMode = mode ?? "production";
         try {
@@ -731,14 +741,16 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            return notFoundResult(
+            fixedAnswer = notFoundResult(
               "the API did not find this invoice, so this call sent nothing to FACe. Check the id.",
               "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a FACe. Revisa el id.",
             );
           }
           throw err;
         }
-      }),
+      });
+      return fixedAnswer ?? answer;
+    },
   );
 
   // -- face_status --
@@ -765,8 +777,11 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       },
       outputSchema: faceStatusOutput,
     },
-    async ({ invoiceId }) =>
-      withToolLogging("face_status", async () => {
+    async ({ invoiceId }) => {
+      // Set for a 404: the error is rethrown so the wrapper logs and counts the call as failed,
+      // and this fixed answer replaces the shared one.
+      let fixedAnswer: ReturnType<typeof notFoundResult> | undefined;
+      const answer = await withToolLogging("face_status", async () => {
         try {
           const response = await _client.faceStatus({ invoiceId });
           const receipt = faceStatusOutput.safeParse(response);
@@ -800,14 +815,16 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            return notFoundResult(
+            fixedAnswer = notFoundResult(
               "the API did not find a FACe submission that it can read for this invoice. Usually none is stored, or the id is wrong. This does not prove that nothing was sent.",
               "La API no ha encontrado un envío a FACe de esta factura que pueda leer. Lo habitual es que no haya ninguno guardado o que el id sea incorrecto. Esto no prueba que no se envió nada.",
             );
           }
           throw err;
         }
-      }),
+      });
+      return fixedAnswer ?? answer;
+    },
   );
 
   // -- ticketbai_submit --
@@ -847,12 +864,12 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       outputSchema: ticketbaiSubmitOutput,
     },
     async ({ invoiceId, sandbox, confirm }) => {
-      // Set for an outcome-unknown answer or a 422: the error is rethrown so the wrapper logs and counts
-      // the call as failed, like any other API error, and this fixed answer replaces the shared one.
+      // Set for a local refusal, a 404, an outcome-unknown answer or a 422: an error is thrown so the wrapper
+      // logs and counts the call as failed, like any other API error, and this fixed answer replaces the shared one.
       let fixedAnswer: ReturnType<typeof refusedResult> | undefined;
       const answer = await withToolLogging("ticketbai_submit", async () => {
         if (!confirm) {
-          return {
+          fixedAnswer = {
             content: [{
               type: "text" as const,
               text:
@@ -862,11 +879,12 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
             }],
             isError: true,
           };
+          throw new FrihetApiError(400, "confirmation_required", "ticketbai_submit refused locally: confirm=true was not given; no request was sent.");
         }
         // The client never sends the flag, so the API uses the environment stored in the workspace's
         // TicketBAI integration: a "test" would go to the tax office of a workspace set to production.
         if (sandbox === true) {
-          return {
+          fixedAnswer = {
             content: [{
               type: "text" as const,
               text:
@@ -879,6 +897,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
             }],
             isError: true,
           };
+          throw new FrihetApiError(400, "sandbox_not_supported", "ticketbai_submit refused locally: sandbox=true cannot be honoured; no request was sent.");
         }
         try {
           const result = await _client.ticketbaiSubmit({ invoiceId });
@@ -903,10 +922,11 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            return notFoundResult(
+            fixedAnswer = notFoundResult(
               "the API did not find this invoice, so this call sent nothing to TicketBAI. Check the id.",
               "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a TicketBAI. Revisa el id.",
             );
+            throw err;
           }
           // Outcome unknown (5xx other than 501, network, timeouts, a request still in progress): the shared text says
           // "Read the current record before deciding whether to retry", but after a failed submission there
@@ -978,8 +998,11 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       },
       outputSchema: ticketbaiStatusOutput,
     },
-    async ({ invoiceId }) =>
-      withToolLogging("ticketbai_status", async () => {
+    async ({ invoiceId }) => {
+      // Set for a 404: the error is rethrown so the wrapper logs and counts the call as failed,
+      // and this fixed answer replaces the shared one.
+      let fixedAnswer: ReturnType<typeof notFoundResult> | undefined;
+      const answer = await withToolLogging("ticketbai_status", async () => {
         try {
           const result = await _client.ticketbaiStatus({ invoiceId });
           return {
@@ -1001,7 +1024,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           };
         } catch (err: unknown) {
           if (isNotFoundError(err)) {
-            return notFoundResult(
+            fixedAnswer = notFoundResult(
               "no accepted TicketBAI submission is stored for this invoice, or the id is wrong. " +
                 "A rejected or interrupted submission is not stored, so this does not prove that nothing was sent.",
               "No hay ningún envío TicketBAI aceptado guardado para esta factura, o el id es incorrecto. " +
@@ -1010,7 +1033,9 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           }
           throw err;
         }
-      }),
+      });
+      return fixedAnswer ?? answer;
+    },
   );
 
   // -- ksef_submit --
