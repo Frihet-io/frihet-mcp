@@ -8,7 +8,7 @@
  * `{ after }` unchanged — it's a naming alias only), but the wire query
  * built for `requestPaginated` always sends it under the `cursor` key
  * (`cursor: apiCursor(params?.after)`) — the query param the backend actually reads
- * (`req.query.cursor`, functions/src/publicApi.ts in the backend repository). `after`
+ * (`req.query.cursor`, in the Frihet API. `after`
  * is never sent on the wire. Eight more tools declare `after` although their
  * routes read no cursor: they refuse it (`cursorUnsupportedResult`), and their
  * methods here take none. See src/__tests__/pagination-cursor-param.test.ts.
@@ -457,7 +457,7 @@ function normalizeApiError(
   const record = typeof value === "object" && value !== null
     ? value as Record<string, unknown>
     : undefined;
-  // publicApi error envelopes carry `meta: { requestId }` (the backend repository
+  // API error envelopes carry `meta: { requestId }` (the backend repository
   // functions/src/publicApi.ts, e.g. the 401/404 branches).
   const meta = typeof record?.meta === "object" && record.meta !== null
     ? record.meta as Record<string, unknown>

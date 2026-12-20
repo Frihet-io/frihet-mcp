@@ -581,7 +581,7 @@ export const deleteResultOutput = z.object({
  * The backend refuses to destroy a non-draft invoice/quote (VeriFactu hash
  * chain) and soft-CANCELS it instead, distinguishing the outcomes on the wire:
  * 204 = row destroyed, 200 + body = document kept with status=cancelled
- * (the backend repository's publicApi.ts `deleteResource`). `outcome` is what lets an agent
+ * (the backend's `deleteResource`). `outcome` is what lets an agent
  * tell the user which one actually happened (GAP-12).
  *
  * Deliberately NOT folded into {@link deleteResultOutput}: that one is shared by
@@ -940,7 +940,7 @@ export const posTerminalItemOutput = z.object({
   label: z.string().optional(),
   deviceType: z.string().optional(),
   locationId: z.string().optional(),
-  // Raw stored value: the backend repository's apps/erp/modules/pos/schema/collections.ts
+  // Raw stored value: the backend's POS terminal schema
   // (posTerminals.status), returned verbatim by publicApi/families/pos.ts.
   status: z.enum(["active", "paused", "retired"]).optional(),
   stripeReaderId: z.string().optional(),
@@ -1300,7 +1300,7 @@ export const teamMemberItemOutput = z.object({
   id: z.string(),
   name: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
-  // The backend repository's functions/src/publicApi.ts team listing: invitation rows whose
+  // The Frihet API team listing: invitation rows whose
   // stored role is not assignable are rendered with `role: null` and
   // `status: 'invalid'`; past-expiry invitations surface as `expired`.
   role: z.enum(["owner", "admin", "editor", "accountant", "viewer"]).nullable().optional(),

@@ -249,7 +249,7 @@ function isWorkerCopy(path) {
 const ERP_SPEC_PATH = "functions/src/openapi.json";
 
 /**
- * Bytes of functions/src/openapi.json at an exact backend-repository commit.
+ * Bytes of the backend's OpenAPI spec at an exact backend-repository commit.
  * 1) read-only local `git show` (no fetch/checkout); 2) `gh api` raw fallback.
  * Both failures are reported together so the operator sees why each missed.
  */

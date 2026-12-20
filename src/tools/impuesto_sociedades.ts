@@ -5,7 +5,7 @@
  *   1. frihet_modelo_200_summary — Modelo 200 IS anual (annual corporate tax return)
  *   2. frihet_modelo_202_summary — Modelo 202 IS pagos fraccionados (3 installment payments)
  *
- * REST surface: the backend repository's functions/src/publicApi.ts has NO /v1/is/* route,
+ * REST surface: the Frihet API has NO /v1/is/* route,
  * so both tools return NOT_DEPLOYED without calling (capability truth:
  * `unavailable`, src/capability-truth.ts).
  *

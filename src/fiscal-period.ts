@@ -3,7 +3,7 @@
  *
  * Single source for BOTH the client (which query param to send) and the tools
  * (what to validate before calling, what to compare after). Mirrors the
- * deployed backend (functions/src/publicApi.ts):
+ * deployed backend:
  *   - 303/130 read `?quarter=YYYY-Q[1-4]`, default current quarter
  *   - 390     reads `?year=YYYY`, default current year
  *   - 347     reads `?year=YYYY`, default current year

@@ -380,7 +380,7 @@ async function readInvoice(client: CareReadClient, read: Read, invoiceId: string
 // ---------------------------------------------------------------- case 1: correction blocked
 
 /**
- * Mirror of the backend repository's `apps/erp/shared/rectificativaAuthorityContract.ts:127`
+ * Mirror of the backend's rectificativa authority contract
  * `hasCompleteInvoiceNatureProof`. The proof is written at issuance when the
  * "I declare this document is a complete invoice" checkbox was ticked.
  */
@@ -444,7 +444,7 @@ async function diagnoseCorrectionBlocked(client: CareReadClient, read: Read, inv
 
 // ---------------------------------------------------------------- case 2: imported history
 
-/** Mirror of the backend repository's `apps/erp/lib/accounting/receivableOpenAmount.ts:133` INVOICE_STATUSES. */
+/** Mirror of the backend's receivable-amount INVOICE_STATUSES. */
 const INVOICE_STATUSES: ReadonlySet<string> = new Set(["draft", "sent", "partial", "paid", "overdue", "cancelled"]);
 /** receivableOpenAmount.ts:144 POS_SETTLED_METHODS. */
 const POS_SETTLED_METHODS: ReadonlySet<string> = new Set(["cash", "card", "card_external", "stripe_terminal"]);

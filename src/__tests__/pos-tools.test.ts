@@ -53,7 +53,7 @@ const MOCK_TERMINAL = {
   label: "Front Desk",
   deviceType: "bbpos_wisepos_e",
   locationId: "loc_tenerife",
-  // Real stored enum: the backend repository's apps/erp/modules/pos/schema/collections.ts (posTerminals.status).
+  // Real stored enum: the backend's posTerminals.status.
   status: "active",
   stripeReaderId: "tmr_xxxx",
   createdAt: "2026-01-01T00:00:00Z",

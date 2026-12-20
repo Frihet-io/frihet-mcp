@@ -679,7 +679,7 @@ export interface SlidingRenewalComputation {
 }
 
 /**
- * Mirror the backend repository's `functions/src/oauthApiKey.ts` sliding expiry rule:
+ * Mirror the backend's OAuth API-key sliding expiry rule:
  * `max(old, min(now + 30d, createdAt + 365d))`.
  */
 export function computeSlidingRenewalExpiry(params: {

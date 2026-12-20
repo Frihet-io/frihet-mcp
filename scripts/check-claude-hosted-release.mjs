@@ -132,7 +132,7 @@ function stable(value) {
   return value;
 }
 
-/** The method + route templates listed in the backend repository's functions/src/publicApi/claudeWriteRoutes.ts. */
+/** The method + route templates listed in the backend's Claude write-route list. */
 export function erpCeilingRoutes(source) {
   const list = source.match(/export const CLAUDE_WRITE_ROUTES\b[^=]*=\s*Object\.freeze\(\[([\s\S]*?)\]\)/u);
   assert.ok(list, "claudeWriteRoutes.ts has no CLAUDE_WRITE_ROUTES list");

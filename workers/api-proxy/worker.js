@@ -581,7 +581,7 @@ export default {
     //
     // `/openapi.json` and `/openapi.yaml` live here on purpose. The publicApi
     // Cloud Function serves the spec that is BUNDLED WITH THE DEPLOYED CODE
-    // (functions/src/openapi.{json,yaml} in the backend repository), so this host cannot
+    // (the backend's OpenAPI spec), so this host cannot
     // describe an API other than the one it is fronting — the spec ships with
     // the handler or not at all. That makes `api.frihet.io/openapi.json` the
     // single source every other surface derives from.

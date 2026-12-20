@@ -1650,7 +1650,7 @@ export default {
       // OpenAI host returns 404 above and ships no OpenAPI asset at all.
       //
       // This comment used to say the file was "copied from
-      // the backend repository's functions/src/openapi.json at deploy time". No such copy step
+      // the backend's OpenAPI spec at deploy time". No such copy step
       // existed anywhere — no script, no workflow, no hook — and the file sat
       // six weeks stale, telling every client that POST /credit-note returns 200
       // and issues a fiscal document.

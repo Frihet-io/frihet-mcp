@@ -453,7 +453,7 @@ const TOOL_NOUN_RE = TOOL_NOUNS.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$
 // (`\b(\d{1,4})[\s_-]+(?:MCP[\s_-]+)?(NOUN)\b`). Each was found in files this
 // audit already watched, so the gate reported clean while the numbers rotted:
 //   - Only the literal "MCP" was accepted as a qualifier, so the four
-//     "157 source-verified tools" claims in the backend repository's apps/erp/public/llms.txt
+//     "157 source-verified tools" claims in the backend's llms.txt
 //     — a public AI-discovery surface — drifted unseen.
 //   - The trailing `\b` is ASCII-only without the `u` flag, so a noun ending in
 //     a non-ASCII letter could never match. `araç`, `εργαλεία` and `\u30c4\u30fc\u30eb` sat
