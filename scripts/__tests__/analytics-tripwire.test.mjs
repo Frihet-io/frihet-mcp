@@ -190,8 +190,8 @@ describe("anti-defang contract", () => {
     );
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],
-      // adds a "Try it in Google Colab" paragraph with a static badge link (prose only, no emitter)
-      "888505f121a85686d6ce4cf76dbf48cf8a20c8189aaccec6a0901840faa63116",
+      // marks the 501 tools as not implemented, completes the operations list and fixes two stale sentences (prose and table rows only, no emitter)
+      "09592394429b6d1f18b2f1faa711c36d1e0366505bde83e6eb3553873f682563",
     );
     assert.deepEqual(APPROVED_PLATFORM_TELEMETRY, {
       "workers/remote-mcp/wrangler.toml|cloudflare-observability": "enabled",
