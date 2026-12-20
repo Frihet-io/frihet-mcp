@@ -176,22 +176,22 @@ describe("anti-defang contract", () => {
       );
     }
     assert.deepEqual(APPROVED_LOCKFILE_HASHES, {
-      "package-lock.json": "d3162985bc70c51264cda032bf8dff370540744171dd004198e2ed341284280d",
+      "package-lock.json": "906f1e221ded325c3ea0f22bde8590f39b59e9386ecef6220921ed4e1c92d7f2",
       "workers/remote-mcp/package-lock.json": "13d47e01b431c8dff83e31486b7f9ba90dd05f7ab3c183484239f3f06bda855c",
     });
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES[".github/workflows/ci.yml"],
-      // adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
-      "68cd781180defb4c473ac489658460c4df4a689b68059493dc22b76135b6d9d5",
+      // comment lines only: the comment of the canary step says what --check compares with the baseline and what it does not, and that a server version change also needs a new snapshot. Earlier: adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
+      "43b8883825e59009650c0ef06c4c3c779713ec59cf133dc72200de27875454ca",
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],
-      "05c6e6264087ac45aeaee9b2693fc0e5c759039582945c7fb869432f074f7ed0", // opt-in 1.0.5+ workflows + review_monthly_billing + 3.0.0 wrappers; AST-only, no network sink
+      "b20dc93f8ed25e30b150a084a05c1465eef2c8c5dad5618f4188d53526fab5d3", // reads the two banner SVGs; opt-in 1.0.5+ workflows + review_monthly_billing + 3.0.0 wrappers; AST-only, no network sink
     );
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],
-      // adds a "Try it in Google Colab" paragraph with a static badge link (prose only, no emitter)
-      "888505f121a85686d6ce4cf76dbf48cf8a20c8189aaccec6a0901840faa63116",
+      // marks the 501 tools as not implemented, completes the operations list and fixes two stale sentences (prose and table rows only, no emitter)
+      "45aa4fd1f8afb86a8a7332b210e8c25fd32264c23b78823ce1eab01ba900fed3",
     );
     assert.deepEqual(APPROVED_PLATFORM_TELEMETRY, {
       "workers/remote-mcp/wrangler.toml|cloudflare-observability": "enabled",

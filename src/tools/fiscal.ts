@@ -221,8 +221,9 @@ export function registerFiscalTools(server: McpServer, client: IFrihetClient): v
     {
       title: "Get Modelo 180 Summary (IRPF Rentals Annual)",
       description:
-        "NOT DEPLOYED: Modelo 180 (annual informative return of IRPF withholdings on rental income, Spain) has no Frihet backend yet; " +
+        "NOT DEPLOYED: Modelo 180 has no Frihet backend yet; " +
         "calling this tool returns a NOT_DEPLOYED error and never data. " +
+        "Modelo 180 is the annual informative return of IRPF withholdings on rental income (Spain). " +
         "/ NO DESPLEGADO: el Modelo 180 (resumen anual de retenciones sobre alquileres) aun no tiene backend en Frihet; " +
         "esta herramienta devuelve un error NOT_DEPLOYED y nunca datos.",
       annotations: READ_ONLY_ANNOTATIONS,

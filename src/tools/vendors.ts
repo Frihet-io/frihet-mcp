@@ -20,8 +20,8 @@ const addressSchema = z
 
 /**
  * Splits a concatenated / camelCase / snake_case / kebab-case search query into
- * space-separated tokens (e.g. "CanariasBlue" -> "Canarias Blue",
- * "SLCanarias" -> "SL Canarias", "Canarias_Blue" -> "Canarias Blue").
+ * space-separated tokens (e.g. "AcmeIberia" -> "Acme Iberia",
+ * "SLCanarias" -> "SL Canarias", "Acme_Iberia" -> "Acme Iberia").
  */
 function splitCompoundQuery(q: string): string {
   return q

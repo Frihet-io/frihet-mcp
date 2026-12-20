@@ -20,8 +20,8 @@ const addressSchema = z
 
 /**
  * Splits a concatenated / camelCase / snake_case / kebab-case search query into
- * space-separated tokens (e.g. "CanariasBlue" -> "Canarias Blue",
- * "SLCanarias" -> "SL Canarias", "Canarias_Blue" -> "Canarias Blue").
+ * space-separated tokens (e.g. "AcmeIberia" -> "Acme Iberia",
+ * "SLCanarias" -> "SL Canarias", "Acme_Iberia" -> "Acme Iberia").
  */
 function splitCompoundQuery(q: string): string {
   return q
@@ -258,8 +258,8 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
 
       let result = await client.listClients({ limit, offset, after, fields, q, stage });
 
-      // When a concatenated / camelCase query (e.g. "CanariasBlue") yields zero total matches,
-      // retry with split tokens ("Canarias Blue") using the same offset/limit/fields/stage.
+      // When a concatenated / camelCase query (e.g. "AcmeIberia") yields zero total matches,
+      // retry with split tokens ("Acme Iberia") using the same offset/limit/fields/stage.
       // Guardrails matching publicApi.ts `listResources`:
       //  1. Never fallback when `after` cursor is supplied with `q`.
       //  2. On page 2+ (`offset > 0`), only fallback when `result.total === 0` explicitly (not

@@ -6,8 +6,8 @@
  *   1. Stages an isolated copy of `@frihet/mcp-server` at `targetVersion` (`3.1.1`) twice
  *      and packs real `.tgz` archives via `npm pack`.
  *   2. Extracts both `.tgz` archives, hashes EVERY file's bytes, asserts zero content drift
- *      across clean builds (`contentMerkleSha256`), and verifies every transitive import from
- *      unpacked `dist/index.js` exists inside the tarball.
+ *      between the two packs of the same `dist/` (`contentMerkleSha256`), and verifies every
+ *      transitive import from unpacked `dist/index.js` exists inside the tarball.
  *   3. Verifies QA/sandbox/Lumen non-runtime subtrees (`qa-sandbox-runtime`, `qa-harness`,
  *      `journeys`, `canary`) are cleanly excluded from the production npm artifact.
  *   4. Executes real out-of-process CLI/stdio smoke tests from the unpacked package directory:
@@ -234,7 +234,7 @@ export async function verifyRealTarballAndCleanInstall({
     assert.equal(
       packA.contentMerkleSha256,
       packB.contentMerkleSha256,
-      "Two clean builds of .tgz produced different extracted file content SHA-256 digests",
+      "Two `npm pack` runs of the same dist/ produced .tgz files with different extracted file content SHA-256 digests",
     );
     assert.equal(packA.fileManifest.length, packB.fileManifest.length);
 

@@ -44,7 +44,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "f7eebbb6d7fe5a3a82c8059637408dac96ebdd0de83e8aab2f7dc54b7c2dd89a", // merge of main (#400 sync): union of test files. Earlier: merge of main (#330 sync): union of test files. Earlier: tool-answers.test added. Earlier: merge of main (#412 sync): stored-records.test added. Earlier: merge of main (#387 sync): union of test files. Earlier: merge of main (#397 sync): union of test files. Earlier: merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
+  "package.json": "2415c074ff839b476e8f0a73628eaf70856fe3903012c6c0235d54ec54dd4f9c", // published-files-no-internal-refs.test added. Earlier: merge of main (#400 sync): union of test files. Earlier: merge of main (#330 sync): union of test files. Earlier: tool-answers.test added. Earlier: merge of main (#412 sync): stored-records.test added. Earlier: merge of main (#387 sync): union of test files. Earlier: merge of main (#397 sync): union of test files. Earlier: merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -308,11 +308,11 @@ export const APPROVED_CONFIG_FILE_HASHES = Object.freeze({
   "workers/remote-mcp/wrangler.toml": "84501df271444774a31d02887da921d69de4d1b0ddcffbdbfa413c8b61aa69c9", // automatic invocation URL logs disabled for full and inherited OpenAI profiles
 });
 export const APPROVED_PUBLISHED_FILE_HASHES = Object.freeze({
-  "assets/banner.svg": "2b32a68014580c334f8b180d8812d842c744a9a59bd2298a586bb95bd6179ebc",
-  "assets/banner-light.svg": "4e9a087513a09a507b37578d80ef967f533b924a21dd39b14f4ec674f9d7a5b6",
+  "assets/banner.svg": "e68bf537964db0c239959eb85c0e5cc09debf466bbdd4420bb996f4a7e713d46", // tool count 157 -> 163, now read by audit:mcp-refs
+  "assets/banner-light.svg": "121b4db55614c45b14f372e96c17ca384f5dcfb9271ab566de8376739cca6295", // tool count 157 -> 163, now read by audit:mcp-refs
   "assets/logo-400.png": "5d9da4692a5f34cef61c59a40521a10c9bbe5d70a39e67f34dd49ec05b2da2dd",
   "docs/agent-onboarding.json": "0206f43c7a27ed6d9afca119e48cf6a957522199e8cbce5bf94c7a4b7dd3c993", // #330: invoice status trigger is now rule "in" sent/cancelled (was except draft); trigger data only, no new emitter
-  "README.md": "888505f121a85686d6ce4cf76dbf48cf8a20c8189aaccec6a0901840faa63116", // adds a "Try it in Google Colab" paragraph and badge link to Quick start (prose and a badge image URL, no emitter; the badge is a static colab-badge.svg link, nothing runs on load). Earlier: adds one "Before you push: npm run verify:all" sentence to Development; prose only, no emitter. Earlier: truthful VeriFactu/IGIC/TicketBAI/payroll-prep boundaries (#4222); no runtime emitter
+  "README.md": "45aa4fd1f8afb86a8a7332b210e8c25fd32264c23b78823ce1eab01ba900fed3", // marks the seven tools the API answers with HTTP 501 as not implemented, completes the operations list (160 -> 163 names), replaces the stale OpenAPI paragraph and corrects the create_credit_note sentence (prose and table rows only, no emitter). Earlier: adds a "Try it in Google Colab" paragraph and badge link to Quick start (prose and a badge image URL, no emitter; the badge is a static colab-badge.svg link, nothing runs on load). Earlier: adds one "Before you push: npm run verify:all" sentence to Development; prose only, no emitter. Earlier: truthful VeriFactu/IGIC/TicketBAI/payroll-prep boundaries (#4222); no runtime emitter
   "LICENSE": "4114205a864bbaf10b8c6fe8659cb7504562447c47c500fe4d0032dcf3aa2c97",
 });
 export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
@@ -327,15 +327,15 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/check-openai-public-surface.mjs": "1c24ac70b9e6a1c80a179a574bd7ac3b6bf7e488ee667b093ba26e16c6616986", // #341: compare descriptor auth.scopes against requested FRIHET_CONNECTOR_SCOPE rather than authorizationServer.scopes_supported (no new network sink or probe)
   "scripts/__tests__/openai-public-surface.test.mjs": "62be72268be10c00da2b5b01efd1b1dc9a59e56444c1a5be0a0bab445b4c4d7c", // #341: fixture and regression for descriptor auth.scopes vs FRIHET_CONNECTOR_SCOPE
   ".github/workflows/ci.yml": "68cd781180defb4c473ac489658460c4df4a689b68059493dc22b76135b6d9d5", // 3.1.1 release: pre-install lockfile pin follows the 3.1.1 root version; no network sink, no new action. Earlier: 3.1.0 release: pre-install lockfile pin follows the 3.1.0 root version; no network sink, no new action. Earlier: #393: adds the offline canary:mcp:check step (3.0.1 release: pre-install lockfile pin for package-lock.json follows the 3.0.1 root version, adbacd06 -> a82162a3); no network sink, no new action. Earlier: adds one local step running scripts/check-colab-notebooks.mjs and scripts/run-colab-notebooks.mjs (static notebook gate; headless execution of the demo notebook against the local build in a throwaway venv, pip install from PyPI with exact pins); no analytics sink, no new GitHub action. Earlier: 3.0.0 release: pre-install lockfile pin for package-lock.json follows the 3.0.0 root version (d61731b7 -> adbacd06); the rest of the file is the check:test-counts step already approved; no network sink, no new action
-  "scripts/__tests__/conformance-phase0.test.mjs": "8d297ffab31b3420fbc00d2386f6f090088c958d08e4d7d7973342e1fb5b626b",
+  "scripts/__tests__/conformance-phase0.test.mjs": "9e4a3d51314a3ae8500b8edf8af3c780d47156003fc1559fca4b071366152365", // tests of the R4 version comparison (the baseline's serverPackageVersion against package.json#version); local files only
   "scripts/__tests__/conformance-provenance.test.mjs": "c12334f25dca21d4c8133a4e9c1bcbf569335b854dbfab4f73683e964cddd8ec",
   "scripts/__tests__/openai-worker-review-wire.test.mjs": "83e0ef30c411c938dfc4ca0ff08cbdc067f470cd93a1111763f3934d77f7ebd5",
   "scripts/__tests__/published-artifact-drift.test.mjs": "f33fe3ab8229af5d8c688881e20d0895238edc71ecc6b5e92c0fc7250a112630", // remote axis, issue-on-red planner, main() and workflow contract tests; stubbed fetch and stubbed GitHub API, no live calls
   "scripts/__tests__/sync-openapi-retry.test.mjs": "67828e32c4fb6ad007ab0b940625f5c40edfbde22149eddf7e0de5527f78b41a",
   "scripts/analytics-tripwire.sh": "ddc434ddb44b7e7c9cb55f935d3b64c2b7e4e299fe7da1398f107e020068defd",
   "scripts/assert-publish-anchor.mjs": "2c1627b3f0703c1c62e1c4890ea3654c6b77abd7d1c155f8cc1b157c63ae5571",
-  "scripts/audit-mcp-refs.mjs": "05c6e6264087ac45aeaee9b2693fc0e5c759039582945c7fb869432f074f7ed0", // accepts opt-in 1.0.5+ workflow registrations in openai-105/openai-expansion-105.js and review_monthly_billing in mcp-apps/register.js; AST-only, no network sink
-  "scripts/canary-mcp.mjs": "678396a72e7b453e374080cb134429904efd35b67884c2a76988db20740010fb", // #393: --check lists every drifting tool, not only the first
+  "scripts/audit-mcp-refs.mjs": "b20dc93f8ed25e30b150a084a05c1465eef2c8c5dad5618f4188d53526fab5d3", // audit also reads the two banner SVGs; accepts opt-in 1.0.5+ workflow registrations in openai-105/openai-expansion-105.js and review_monthly_billing in mcp-apps/register.js; AST-only, no network sink
+  "scripts/canary-mcp.mjs": "fb331a9e047be5ab65bf528b2e6afca58f7cd79737ffc3172582542489305499", // --check also fails when the baseline was recorded for another server version, reports that together with any tool drift, and fails on any value thrown by the baseline comparison; it reads the same files, no network. Earlier: #393: --check lists every drifting tool, not only the first
   "scripts/check-openai-worker-topology.mjs": "7cd82f608260b2450593735aee1f3b5fa250845825472ef63b5c2a92a03cf04a",
   "scripts/check-openai-review-descriptor.mjs": "494acb06357f8ce080cb755b96d40b4959811223271b6d1419448e4fa76065cd",
   "scripts/conformance/applicability.json": "a561dcb009c695cd3d5287aaa1aef6f0c43518b38a377c6ed5770b1f4d68eb25",
@@ -346,7 +346,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/conformance/pinned-versions.mjs": "676d1f9706c19b52ce483a31d5fe3ab4ce0eb984e429a8c71531d945a75cd4b5",
   "scripts/conformance/provenance.mjs": "1031655d961085d98ef09d831abfe366beec4e8adb9bb3171e31922fc15ada55",
   "scripts/conformance/run-phase0.mjs": "8298c4dc4c586622b79caa6a7f86d6376b3970d52c2b8a8af1dcb74585b112f7",
-  "scripts/conformance/validate-baseline.mjs": "e0e7542904f14dd7573900af0f5e29693adbcfca21105eb527fd82b51c623948",
+  "scripts/conformance/validate-baseline.mjs": "049a5f33995bee5bb865412e021e00bd0c92ccc55c39043eaf87829a77572ff6", // R4 also fails when the baseline's serverPackageVersion differs from package.json#version; reads package.json, no network
   "scripts/generate-agent-onboarding.mjs": "64c195c341c9c822f17026617db56326b34282a90f5c16a10ddf5bb195360e06",
   "scripts/generate-openai-submission.mjs": "ccea077c4b2b9fb975daf34a5936658dd99c989c14028fcfb8e03b5bdc3b02ec", // candidate submission copy only; no new emitter
   "scripts/generate-public-capability-contract.mjs": "7c6f08e3a28c9bc2cd50a9e791571eaf4987b2c618f4c614ae55c9ed811cf1f2",
@@ -358,7 +358,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/sync-openapi.mjs": "040c8d835f8a4ae35c6a638db8f3d475af3a908c6e6df3ed750b5ee705ff5bd2", // #399: two comments corrected, no code change
   "scripts/test-openai-full-compose.mjs": "24b6c922553fedcb6fe9836b768d88b1e10a93d6a6877ebbf2a67551be6b2b79", // directory-readiness: also compares the path-inserted metadata to the snapshot
   "scripts/validate-openai-submission-schema.mjs": "a3fa908a5ea83d6468f2d77345e464f1832845f45677df2627d2eebb423c548a",
-  "tsconfig.json": "fee86899bb77179611ed16b73572159d567e76a4717522e567900dbb17ac0804",
+  "tsconfig.json": "24ba778696c573483e106d9a8f621f3a7c08a6a040838ba0fb298415d9dd668e",
   "workers/remote-mcp/scripts/capture-openai-review.mjs": "155921985f9df2f9ed029691b7baf021c8737a7d9cb485dc366ab7ff9c890be2",
   "workers/remote-mcp/tsconfig.json": "b53cafb806b2071b822ce5e20b8461e960d17f2b848d278b176e104a33a8814e",
 });

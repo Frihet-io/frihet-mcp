@@ -703,6 +703,136 @@ describe("GAP-13 — period tools describe what the code does today", () => {
 });
 
 /* ------------------------------------------------------------------ */
+/*  Not-available tools say so in the FIRST sentence                    */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Byte-for-byte mirror of the private `firstSentence()` in src/tool-exposure.ts
+ * (not exported). The "mirror stays exact" test below proves on the whole
+ * registry that this copy produces the very summary the grouped catalogue
+ * builds, so a looser or stale copy cannot pass silently.
+ */
+function firstSentenceMirror(desc: string): string {
+  if (!desc) return "";
+  const englishHalf = desc.split(" / ")[0];
+  const match = englishHalf.match(/^(.*?[.!?])(\s|$)/);
+  const sentence = (match ? match[1] : englishHalf).trim();
+  return sentence.length > 160 ? sentence.slice(0, 158).trimEnd() + "…" : sentence;
+}
+
+/**
+ * Taken from the descriptions that were already honest (period_close:
+ * "NOT IMPLEMENTED SERVER-SIDE TODAY"; the modelo tools: "NOT DEPLOYED").
+ * Anchored and case-sensitive on purpose: the sentence must OPEN with the
+ * marker, so a passing "not deployed" about something else never counts.
+ * "NOT DEPLOYED" is reserved for unavailable tools (tool-discovery.test.ts
+ * classifies every NOT DEPLOYED summary as unavailable); deferred tools that
+ * answer HTTP 501 open with "NOT IMPLEMENTED".
+ */
+const NOT_AVAILABLE_MARKER = /^NOT (?:IMPLEMENTED|DEPLOYED)\b/;
+
+/**
+ * The single named exception. Its route, POST /v1/gestoria/aging, is
+ * documented as live in the public OpenAPI (workers/remote-mcp/public/
+ * openapi.json) and answers; only its `deferred` capability label is stale,
+ * tracked in public issue #440. The test below fails once the label is fixed,
+ * so this exception cannot outlive it.
+ */
+const NOT_AVAILABLE_MARKER_EXCEPTIONS = new Set(["gestoria_aging_consolidated"]);
+
+function makeLocalSurface(grouped: boolean): StubMcpServer {
+  const { client } = makeRecordingClient();
+  const server = new StubMcpServer();
+  registerMcpSurface(asMcp(server), client, localMcpSurfaceComposition(false, grouped));
+  return server;
+}
+
+function callabilityOf(t: RegisteredTool): unknown {
+  const meta = (t.config as { _meta?: Record<string, { callability?: unknown }> })._meta;
+  return meta?.["io.frihet/capability"]?.callability;
+}
+
+function notAvailableTools(server: StubMcpServer): RegisteredTool[] {
+  return [...server.tools.values()].filter((t) => {
+    const c = callabilityOf(t);
+    return c === "deferred" || c === "unavailable";
+  });
+}
+
+describe("not-available tools say so in their first sentence", () => {
+  test("the firstSentence mirror stays exact against the grouped catalogue", () => {
+    const general = makeLocalSurface(false);
+    const grouped = makeLocalSurface(true);
+    let compared = 0;
+    for (const [name, t] of general.tools) {
+      const collapsed = grouped.tools.get(name)?.config.description;
+      assert.ok(collapsed !== undefined, `${name} missing from the grouped surface`);
+      const match = collapsed.match(/^\[[a-z_]+\] /);
+      assert.ok(match, `${name}: collapsed line has no [group] prefix: ${collapsed}`);
+      assert.ok(
+        collapsed.startsWith(`${match[0]}${firstSentenceMirror(t.config.description)} `),
+        `${name}: mirror drifted from firstSentence(). collapsed=${JSON.stringify(collapsed)}`,
+      );
+      compared++;
+    }
+    assert.ok(compared > 100, `only ${compared} tools compared`);
+  });
+
+  test("the not-available set is derived from capability metadata and non-empty", () => {
+    const names = notAvailableTools(makeLocalSurface(false)).map((t) => t.name);
+    assert.ok(names.length >= 8, `suspiciously small not-available set: ${names.join(", ")}`);
+  });
+
+  test("general surface: every deferred/unavailable tool carries the marker in its first sentence", () => {
+    const offenders = notAvailableTools(makeLocalSurface(false))
+      .filter((t) => !NOT_AVAILABLE_MARKER_EXCEPTIONS.has(t.name))
+      .filter((t) => !NOT_AVAILABLE_MARKER.test(firstSentenceMirror(t.config.description)))
+      .map((t) => `${t.name}: ${firstSentenceMirror(t.config.description)}`);
+    assert.deepEqual(offenders, [], `first sentence hides that the action is not available:\n${offenders.join("\n")}`);
+  });
+
+  test("grouped surface (FRIHET_TOOL_MODE=grouped): the collapsed line carries the marker", () => {
+    const offenders = notAvailableTools(makeLocalSurface(true))
+      .filter((t) => !NOT_AVAILABLE_MARKER_EXCEPTIONS.has(t.name))
+      .filter((t) => {
+        // Only the summary counts: drop the "[group] " prefix and the trailing describe_tool pointer.
+        const summary = t.config.description
+          .replace(/^\[[a-z_]+\] /, "")
+          .split(" — full description and input fields via describe_tool(")[0];
+        return !NOT_AVAILABLE_MARKER.test(summary);
+      })
+      .map((t) => `${t.name}: ${t.config.description}`);
+    assert.deepEqual(offenders, [], `collapsed line hides that the action is not available:\n${offenders.join("\n")}`);
+  });
+
+  test("the first sentence of a deferred/unavailable tool is not cut by the 160-character cap, on either surface", () => {
+    // firstSentence() cuts past 160 characters and appends "…"; what is lost first is the
+    // end of the sentence, i.e. what the tool does instead. The marker alone is not enough.
+    const generalCut = notAvailableTools(makeLocalSurface(false))
+      .filter((t) => firstSentenceMirror(t.config.description).endsWith("…"))
+      .map((t) => `${t.name}: ${firstSentenceMirror(t.config.description)}`);
+    const groupedCut = notAvailableTools(makeLocalSurface(true))
+      .filter((t) => t.config.description
+        .replace(/^\[[a-z_]+\] /, "")
+        .split(" — full description and input fields via describe_tool(")[0]
+        .replace(/ Requires confirm=true\.$/, "")
+        .endsWith("…"))
+      .map((t) => `${t.name}: ${t.config.description}`);
+    assert.deepEqual([...generalCut, ...groupedCut], [], "first sentence truncated");
+  });
+
+  test("every named exception is still in the deferred/unavailable set (#440 not yet fixed)", () => {
+    const names = new Set(notAvailableTools(makeLocalSurface(false)).map((t) => t.name));
+    for (const name of NOT_AVAILABLE_MARKER_EXCEPTIONS) {
+      assert.ok(
+        names.has(name),
+        `${name} is no longer deferred/unavailable: remove it from NOT_AVAILABLE_MARKER_EXCEPTIONS`,
+      );
+    }
+  });
+});
+
+/* ------------------------------------------------------------------ */
 /*  GAP-12 — the same claim on every PUBLISHED surface, not just the    */
 /*           tool description                                           */
 /* ------------------------------------------------------------------ */
