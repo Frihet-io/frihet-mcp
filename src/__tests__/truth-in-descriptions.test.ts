@@ -28,6 +28,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod/v4";
 
 import type { IFrihetClient } from "../client-interface.js";
+import { FrihetApiError } from "../client.js";
 import { registerAllTools } from "../tools/register-all.js";
 import { applyToolExposureProfile, GROUPS } from "../tool-exposure.js";
 import { buildPublicCapabilityTruth } from "../capability-truth.js";
@@ -699,6 +700,106 @@ describe("GAP-13 — period tools describe what the code does today", () => {
       assert.equal(result.isError, true, `${name} lost its confirm guard`);
     }
     assert.deepEqual(calls, []);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  TicketBAI texts say what the code does, under which condition       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The API sends a TicketBAI invoice to the Hacienda Foral only when the
+ * workspace already has a TicketBAI integration, in the environment (test or
+ * production) stored in it; Frihet's settings cannot create that integration,
+ * and without one the API refuses the call. An accepted answer does not say
+ * which environment answered, and ticketbai_status reads Frihet's stored record.
+ * Earlier texts said both "Frihet does not submit" and "submits and returns a QR
+ * for printing on the invoice".
+ */
+describe("TicketBAI texts say what the code does, under which condition", () => {
+  test("ticketbai_submit names the stored integration, its environment and the refusal without one", () => {
+    const { server } = makeServer();
+    const desc = server.tools.get("ticketbai_submit")!.config.description;
+    assert.match(desc, /environment \(test or production\) stored in the workspace's TicketBAI integration/);
+    assert.match(desc, /Frihet's settings cannot create that integration/);
+    assert.match(desc, /without one, the API refuses the call and nothing is sent/);
+    assert.match(desc, /sandbox=true is refused/);
+    assert.doesNotMatch(desc, /certificate configured in workspace settings/i);
+    assert.match(desc, /entorno \(pruebas o producción\) guardado en su integración TicketBAI/);
+    assert.match(desc, /sin ella, la API rechaza la llamada y no se envía nada/);
+  });
+
+  test("ticketbai_submit never tells the reader to print the QR without the production caveat", () => {
+    const { server } = makeServer();
+    const desc = server.tools.get("ticketbai_submit")!.config.description;
+    assert.doesNotMatch(desc, /for printing on the invoice/i);
+    assert.doesNotMatch(desc, /código QR para imprimir en la factura/i);
+    assert.match(desc, /but not which environment answered/);
+    assert.match(desc, /never report it as a tax filing or print the QR on an invoice unless a person confirms the environment is production/);
+    assert.match(desc, /ni imprimas el QR en una factura salvo que una persona confirme que el entorno es producción/);
+  });
+
+  test("ticketbai_status says it does not ask the Hacienda Foral or know the environment", () => {
+    const { server } = makeServer();
+    const desc = server.tools.get("ticketbai_status")!.config.description;
+    assert.match(desc, /does not ask the Hacienda Foral/);
+    assert.match(desc, /does not say whether the submission went to the test or the production environment/);
+    assert.match(desc, /No consulta a la Hacienda Foral/);
+  });
+
+  test("the send_einvoice workaround no longer calls the TicketBAI route live", async () => {
+    const { server } = makeServer({
+      sendEInvoice: async () => {
+        throw new FrihetApiError(404, "not_found", "Not found");
+      },
+    });
+    const result = await server.tools
+      .get("send_einvoice")!
+      .handler({ invoiceId: "inv_1", format: "ubl", dispatchMode: "download" });
+    assert.equal(result.isError, true);
+    const text = result.content.map((c) => c.text).join("\n");
+    assert.doesNotMatch(text, /those endpoints are live/);
+    assert.match(text, /ticketbai_submit is refused unless the workspace already has a TicketBAI integration/);
+  });
+
+  test("README, context7.json and the compliance guide no longer say Frihet does not submit through TicketBAI", () => {
+    for (const rel of ["README.md", "context7.json", "docs/error-handling-and-compliance.md"]) {
+      const text = readRepoFile(rel);
+      assert.doesNotMatch(text, /does (?:\*\*)?not(?:\*\*)? submit (?:invoices )?through TicketBAI/i, rel);
+      assert.doesNotMatch(text, /TicketBAI (?:submission|status) route in catalogue/i, rel);
+    }
+    assert.match(
+      readRepoFile("README.md"),
+      /\| `ticketbai_submit` \| Sends an invoice to the Basque TicketBAI service in the environment \(test or production\) stored in the workspace's TicketBAI integration\. Frihet's settings cannot create that integration; without it the call is refused and nothing is sent \|/,
+    );
+    assert.match(
+      readRepoFile("README.md"),
+      /\| `ticketbai_status` \| Reads Frihet's stored record of an accepted TicketBAI submission; does not ask the Hacienda Foral or say which environment it went to \|/,
+    );
+    for (const rel of ["context7.json", "docs/error-handling-and-compliance.md"]) {
+      const text = readRepoFile(rel);
+      assert.match(text, /Frihet does not offer TicketBAI\/BATUZ filing/, rel);
+      assert.match(text, /Never present a TicketBAI result as a tax filing/, rel);
+    }
+  });
+
+  test("a 422 from ticketbai_submit does not read as a plain validation failure", async () => {
+    const { server, calls } = makeServer({
+      ticketbaiSubmit: async () => {
+        throw new FrihetApiError(422, "unprocessable", "Unprocessable");
+      },
+    });
+    const result = await server.tools
+      .get("ticketbai_submit")!
+      .handler({ invoiceId: "inv_1", confirm: true });
+    assert.deepEqual(calls, ["ticketbaiSubmit"]);
+    assert.equal(result.isError, true);
+    const text = result.content.map((c) => c.text).join("\n");
+    assert.doesNotMatch(text, /Semantic validation failed/);
+    assert.match(text, /no TicketBAI integration, and then nothing was sent/);
+    assert.match(text, /the Hacienda Foral received the invoice and rejected it/);
+    assert.match(text, /does not say which/);
+    assert.match(text, /ticketbai_status will not show it/);
   });
 });
 
