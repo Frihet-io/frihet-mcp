@@ -27,8 +27,8 @@ Canonical contract coordination between `frihet-mcp` and `Frihet-ERP` for Platfo
 
 - **Delegated ERP endpoint**: `POST /api/v1/invoices` with `Idempotency-Key` header (max 10 items per batch).
 - **Authority split**:
-  - `authoritativeMathOwner`: `"Frihet-ERP"` (`mcpComputesLocalTotals: false`).
-  - `authoritativeNumberingOwner`: `"Frihet-ERP"` (`mcpAssignsDocumentNumbers: false`).
+  - `authoritativeMathOwner`: `"Frihet API"` (`mcpComputesLocalTotals: false`).
+  - `authoritativeNumberingOwner`: `"Frihet API"` (`mcpAssignsDocumentNumbers: false`).
   - Outbound delegation payloads are checked via `assertDelegatedInvoicePayloadHasNoServerFiscalOverrides`, rejecting caller-supplied `documentNumber`, `invoiceNumber`, `verifactuHash`, `hashChain`, or `issuerFiscalZone`.
 - **Deterministic per-item keys & recovery**:
   - `buildBatchItemIdempotencyKey(batchId, index)` derives `${batchId}-item-${index}` (validated against `/^[A-Za-z0-9._:-]{8,64}$/u`).

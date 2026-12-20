@@ -63,7 +63,7 @@ describe("Platform 1.0.6 ERP CTO Contract Coordination", () => {
       );
     });
 
-    test("keeps update_draft_quote gated until Frihet-ERP deploys assertQuotePreconditions and evaluates CAS semantics", () => {
+    test("keeps update_draft_quote gated until the backend deploys assertQuotePreconditions and evaluates CAS semantics", () => {
       assert.equal(QUOTE_ATOMIC_CAS_ERP_GATE.gated, true);
       const gated = evaluateQuoteAtomicCasPrecondition(
         {
@@ -176,11 +176,11 @@ describe("Platform 1.0.6 ERP CTO Contract Coordination", () => {
   });
 
   describe("(b) Batch Billing Delegation & Partial-Batch Recovery", () => {
-    test("keeps fiscal math and document numbering authoritative in Frihet-ERP", () => {
+    test("keeps fiscal math and document numbering authoritative in the Frihet API", () => {
       assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.endpoint, "POST /api/v1/invoices");
       assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.idempotencyHeader, "Idempotency-Key");
-      assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.authoritativeMathOwner, "Frihet-ERP");
-      assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.authoritativeNumberingOwner, "Frihet-ERP");
+      assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.authoritativeMathOwner, "Frihet API");
+      assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.authoritativeNumberingOwner, "Frihet API");
       assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.mcpComputesLocalTotals, false);
       assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.mcpAssignsDocumentNumbers, false);
 
