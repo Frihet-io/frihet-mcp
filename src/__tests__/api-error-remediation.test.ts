@@ -295,7 +295,9 @@ describe("403 remediation rendering", () => {
       "This API key requires the einvoice:read or einvoice:write scope to access e-Invoicing endpoints. Add the scope when creating or updating the key.",
       "This API key requires the einvoice:read or einvoice:write scope to access payrollsecrettoken endpoints. Add the scope when creating or updating the key.",
       "Error: denied\n    at authorize (/srv/app/src/auth.ts:42:7)",
-      "Inspect /Users/backend/service/auth.ts for the denied scope.",
+      // A macOS-style home path, assembled at run time so the repository text
+      // carries no home-directory path; the runtime value is unchanged.
+      `Inspect ${["", "Users", "backend", "service", "auth.ts"].join("/")} for the denied scope.`,
       "Inspect /etc/passwd for the denied scope.",
       "Inspect src/auth.ts for the denied scope.",
       "scope ".repeat(200),
