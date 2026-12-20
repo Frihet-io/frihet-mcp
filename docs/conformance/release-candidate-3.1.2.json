@@ -18,15 +18,15 @@
     "status": "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
     "liveDriftSnapshotAtGeneration": {
       "source": "git_history_snapshot_at_generation",
-      "commitsSincePublishedNpm": 23,
-      "filesChangedSincePublishedNpm": 50
+      "commitsSincePublishedNpm": 27,
+      "filesChangedSincePublishedNpm": 52
     },
     "realTarballPack": {
       "targetVersion": "3.1.2",
       "tarballFilename": "frihet-mcp-server-3.1.2.tgz",
-      "tarballBytes": 524586,
-      "tarballSha256": "6f151e424ae5359d6b18f002486d46bd61cebac41e969055a1eb1bc27855238f",
-      "contentMerkleSha256": "b7f1202d56ef2a441bd930ccbad277986d59f4f8cb94fb1bd494a2d4fba15745",
+      "tarballBytes": 524711,
+      "tarballSha256": "cc3a30fd7e764c41f6a8d731fd413c05e1530282c678c8484425e1d11d2923fc",
+      "contentMerkleSha256": "2e567d61f7de575ba697eee5f3d4b84172b5db2756c76dee96426c8ab58656a9",
       "reproducibleAcrossTwoCleanPacks": true,
       "entryCount": 217,
       "transitiveRuntimeModulesFromEntrypoint": 88,
