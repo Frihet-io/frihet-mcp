@@ -4174,3 +4174,41 @@ test("Registry publish workflow — the filter in the workflow matches the exact
   assert.equal(run({ servers: [entry("io.frihet/erp", "3.1.1", "deleted")] }, "3.1.1"), "0", "a deleted entry does not skip the publish");
   assert.equal(run({ servers: [{ server: { name: "io.frihet/erp", version: "3.1.1" } }] }, "3.1.1"), "1", "an entry without status counts as active");
 });
+
+test("Registry publish workflow — the publisher binary is a named release whose sha256 is checked before it is extracted", () => {
+  const install = publishRegistryStep("Install mcp-publisher");
+  assert.doesNotMatch(install, /releases\/latest/, "the download must name a release, never `latest`");
+  assert.doesNotMatch(install, /\|\s*tar\b/, "the archive must not be piped straight into tar");
+  const version = /PUBLISHER_VERSION="(v\d+\.\d+\.\d+)"/.exec(install);
+  assert.ok(version, "PUBLISHER_VERSION must be a pinned vMAJOR.MINOR.PATCH tag");
+  const sha = /PUBLISHER_SHA256="([a-f0-9]{64})"/.exec(install);
+  assert.ok(sha, "PUBLISHER_SHA256 must be a full sha256");
+  assert.match(install, /releases\/download\/\$\{PUBLISHER_VERSION\}\/mcp-publisher_linux_amd64\.tar\.gz/);
+  const check = install.indexOf("sha256sum");
+  const extract = install.search(/\btar\b[^\n]*\bx/);
+  assert.ok(check >= 0 && extract > check, "the checksum comparison must come before the extraction");
+  assert.match(install, /sha256sum -c -|sha256sum --check/, "a mismatch must fail the step");
+  assert.ok(install.indexOf("set -euo pipefail") >= 0, "the step must stop on the first failure");
+});
+
+test("Registry publish workflow — a wrong checksum makes the install step fail and extracts nothing", (t) => {
+  const install = publishRegistryStep("Install mcp-publisher");
+  const script = /run: \|\n((?:\s{10}.*\n?)+)/.exec(install);
+  assert.ok(script, "the run script must be extractable");
+  const body = script[1].split("\n").map((l) => l.replace(/^ {10}/, "")).join("\n");
+  const dir = mkdtempSync(join(tmpdir(), "publisher-pin-"));
+  try {
+    const stub = join(dir, "bin");
+    mkdirSync(stub);
+    // `curl` serves a local file instead of the network; `sudo mv` is replaced by a marker.
+    writeFileSync(join(dir, "payload.tar.gz"), "not the real archive");
+    writeFileSync(join(stub, "curl"), `#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift;; esac; shift; done\ncp "${join(dir, "payload.tar.gz")}" "$out"\n`, { mode: 0o755 });
+    writeFileSync(join(stub, "sudo"), `#!/bin/sh\ntouch "${join(dir, "moved")}"\n`, { mode: 0o755 });
+    const result = spawnSync("bash", ["-c", body], { cwd: dir, encoding: "utf8", env: { ...process.env, PATH: `${stub}:${process.env.PATH}` } });
+    assert.notEqual(result.status, 0, "a payload that does not match the pinned sha256 must fail the step");
+    assert.equal(existsSync(join(dir, "mcp-publisher")), false, "nothing is extracted on a mismatch");
+    assert.equal(existsSync(join(dir, "moved")), false, "nothing is installed on a mismatch");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
