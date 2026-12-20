@@ -36,7 +36,7 @@
       "install": "npm install @frihet/mcp-server",
       "npm": "@frihet/mcp-server",
       "status": "live",
-      "version": "3.1.1"
+      "version": "3.1.2"
     },
     "sdk": {
       "install": "npm install @frihet/sdk",
@@ -47,6 +47,15 @@
   },
   "releasedAt": "2026-12-20",
   "releases": [
+    {
+      "version": "3.1.2",
+      "date": "2026-12-20",
+      "mcpToolCount": 163,
+      "toolNamesCount": 171,
+      "resourcesCount": 7,
+      "promptsCount": 10,
+      "notes": "Patch release over 3.1.1. The descriptions of ticketbai_submit and ticketbai_status, and the answers to a 422 or an unknown outcome of ticketbai_submit, say where a TicketBAI submission goes, when the QR may be printed and what a 422 can mean. Installing the package runs no script. --version and --help answer without an API key. The compiled files carry no source-map references; the package has 217 files and packs to 524,964 bytes, where 3.1.1 is 527,977. Canonical operations, default tool counts and tool schemas are unchanged."
+    },
     {
       "version": "3.1.1",
       "date": "2026-12-20",
@@ -217,5 +226,5 @@
       "version": "1.7.0-beta.1"
     }
   ],
-  "version": "3.1.1"
+  "version": "3.1.2"
 }

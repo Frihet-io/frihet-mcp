@@ -2,7 +2,8 @@
 /**
  * Deterministic `@frihet/mcp-server@3.1.2` Release Candidate Preparer & Drift Gate.
  *
- * - Expects `package.json` at the released 3.1.1 (npm 3.1.1 @ `791d459`) until the release PR of 3.1.2.
+ * - Expects `package.json` at the candidate 3.1.2; npm `latest` stays at 3.1.1 (`791d459`) until the
+ *   owner publishes.
  * - Stages an isolated temporary copy at `version: "3.1.2"` and packs it twice with `npm pack`
  *   to check that the tarball contents are reproducible. Any change to the shipped files, package.json
  *   included, moves the content hash: run `--write` in the same PR.
@@ -19,7 +20,7 @@
  *   of both published records, so an overwritten record fails wave3. A branch that changed one of
  *   them must restore it from main.
  *
- * Releasing a candidate (done for 3.1.1): in the release PR, set CHECKED_IN_VERSION to CANDIDATE_SEMVER and run
+ * Releasing a candidate (done for 3.1.2): in the release PR, set CHECKED_IN_VERSION to CANDIDATE_SEMVER and run
  * `--write` again (checkedInVersionFrozenAt changes; the content hash does not), change the
  * package version in wave2 and its texts, `reason` and the first lines of this header (the same
  * files as the 3.1.0 release PR #424 change the version elsewhere).
@@ -49,7 +50,7 @@ import { verifyRealTarballAndCleanInstall } from "./verify-installed-tarball-e2e
 const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
 export const CANDIDATE_SEMVER = "3.1.2";
 export const FROZEN_LIVE_NPM_VERSION = "3.1.1";
-export const CHECKED_IN_VERSION = FROZEN_LIVE_NPM_VERSION;
+export const CHECKED_IN_VERSION = CANDIDATE_SEMVER;
 export const PUBLISHED_NPM_GIT_HEAD = "791d459";
 const OUT_NAME = `docs/conformance/release-candidate-${CANDIDATE_SEMVER}.json`;
 const OUT_PATH = new URL(`../${OUT_NAME}`, import.meta.url);
@@ -153,7 +154,7 @@ export async function buildReleaseCandidateReport({ runInstalledSmokes = true } 
       targetSemver: CANDIDATE_SEMVER,
       bumpKind: "patch",
       reason:
-        "Next patch after 3.1.1; its changes are listed under [Unreleased] in CHANGELOG.md.",
+        "Patch after 3.1.1; its changes are listed under [3.1.2] in CHANGELOG.md.",
       openaiV8PluginCandidateVersion: String(openai105Pkg.version ?? "1.0.5"),
       status: "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
       liveDriftSnapshotAtGeneration: gitInfo,

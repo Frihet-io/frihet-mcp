@@ -28,7 +28,7 @@ export const STEPS = [
     "test ! -e .npmrc",
     "test ! -e workers/remote-mcp/npm-shrinkwrap.json",
     "test ! -e workers/remote-mcp/.npmrc",
-    'echo "d3162985bc70c51264cda032bf8dff370540744171dd004198e2ed341284280d  package-lock.json" | sha256sum --check --strict -',
+    'echo "e491636194910eccf4d7b9b82028d47525c8e5a991f03aaed1273ed5e36eb6a4  package-lock.json" | sha256sum --check --strict -',
     'echo "13d47e01b431c8dff83e31486b7f9ba90dd05f7ab3c183484239f3f06bda855c  workers/remote-mcp/package-lock.json" | sha256sum --check --strict -',
   ] },
   { workflow: "ci.yml", ci: "Install", install: true, run: ["npm ci --ignore-scripts"] },

@@ -40,7 +40,7 @@ Lifecycle states follow a strict, evidence-based taxonomy:
 | **Docker MCP Registry** | `docker/mcp-registry#1711` | Docker Desktop & MCP Toolkit | Official containerized `@frihet/mcp-server` entry | **`SUBMITTED`** (PR #1711 open) |
 | **Meta Muse Connector** | `src/muse-profile.ts` | Meta Muse (candidate) | Curated 18-tool source profile | **`SOURCE_PREPARED`** (Profile and manifest) |
 | **Google Connected Apps** | `src/google-profile.ts` | Gemini & Google Search | Curated 18-tool profile, forced draft | **`PREVIEW_APPLIED`** (Form 46 preview access) |
-| **Official MCP Registry** | `server.json` | MCP ecosystem standard | Full (163 ops) / Draft invariant (`io.frihet/erp@3.1.0`) | **`PUBLISHED_VERIFIED`** |
+| **Official MCP Registry** | `server.json` | MCP ecosystem standard | Full (163 ops) / Draft invariant (`io.frihet/erp@3.1.1`) | **`PUBLISHED_VERIFIED`** |
 | **Vercel AI SDK** | `marketplace/vercel-ai/` | Next.js & TypeScript agents | Curated 10 tools, Zod schemas, Idempotency | **`CONTRACT_TESTED`** |
 | **Google Genkit** | `marketplace/genkit/` | Gemini & Firebase workflows | Curated 10 tools, Zod schemas, Idempotency | **`CONTRACT_TESTED`** |
 | **Microsoft AutoGen** | `marketplace/autogen/` | Python enterprise multi-agent | v0.4+ / v0.2 compatible, Pydantic validation | **`CONTRACT_TESTED`** |
