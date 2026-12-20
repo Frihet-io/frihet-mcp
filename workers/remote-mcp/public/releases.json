@@ -54,7 +54,7 @@
       "toolNamesCount": 171,
       "resourcesCount": 7,
       "promptsCount": 10,
-      "notes": "Patch release over 3.1.0. describe_tool answers for the fiscal aliases that tools/list shows (#395). A document without a stored total gets no derived total when a stored amount disagrees with its lines (#400). mark_invoice_paid writes only for an issued status. A text search that the API stopped at 500 records says that its result is partial (#409). Tools that the API does not run say so in the first sentence of their description (#434). The package ships without source comments: 525,482 bytes packed instead of 695,685. Canonical operations, default tool counts and tool schemas are unchanged."
+      "notes": "Patch release over 3.1.0. describe_tool answers for the fiscal aliases that tools/list shows (#395). A document without a stored total gets no derived total when a stored amount disagrees with its lines (#400). mark_invoice_paid writes only for an issued status. A text search that the API stopped at 500 records says that its result is partial (#409). Tools that the API does not run say so in the first sentence of their description (#434). The package ships without source comments: about 526 kB packed, where 3.1.0 is 693 kB. Canonical operations, default tool counts and tool schemas are unchanged."
     },
     {
       "version": "3.1.0",
