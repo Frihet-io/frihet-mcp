@@ -341,7 +341,7 @@ The committed OpenAPI projection, `workers/remote-mcp/public/openapi.json` (91 p
 | `einvoice_export` | Export e-invoice data in machine-readable formats (JSON/XML) for archival or integration |
 | `face_submit` | Submit invoice to FACe (Spain B2G government e-invoicing platform) |
 | `face_status` | Poll submission status from FACe for a submitted invoice |
-| `ticketbai_submit` | Sends an invoice to the Basque TicketBAI service in the environment (test or production) stored in the workspace's TicketBAI integration. Frihet's settings cannot create that integration; without it the call is refused and nothing is sent |
+| `ticketbai_submit` | Sends an invoice to the Basque TicketBAI service in the environment (test or production) stored in the workspace's TicketBAI integration. Frihet's settings cannot create that integration; without it nothing is sent and a new submission is refused |
 | `ticketbai_status` | Reads Frihet's stored record of an accepted TicketBAI submission; does not ask the Hacienda Foral or say which environment it went to |
 | `ksef_submit` | **NOT_DEPLOYED**: submit an invoice to KSeF (Poland). Returns a labeled "unavailable" error until activated |
 

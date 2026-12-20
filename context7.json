@@ -23,6 +23,6 @@
     "Use grouped progressive disclosure (FRIHET_TOOL_MODE=grouped, default on hosted): call list_tool_groups or search_tools, then describe_tool before invoking unfamiliar tools.",
     "Authenticate local stdio with FRIHET_API_KEY (fri_...) from app.frihet.io/settings/api, or set FRIHET_DEMO=1 for zero-network fixture testing.",
     "Handle 409 conflicts, 422 validation errors, and 429 Retry-After rate limits cleanly; pass idempotencyKey and confirm=true where required by tool schemas.",
-    "Frihet supports VeriFactu for Spanish peninsula/mainland IVA; it does not submit VeriFactu records for Canary Islands IGIC. Frihet does not offer TicketBAI/BATUZ filing: its settings cannot set up the TicketBAI integration that ticketbai_submit needs, and without one the API sends nothing. Never present a TicketBAI result as a tax filing."
+    "Frihet supports VeriFactu for Spanish peninsula/mainland IVA; it does not submit VeriFactu records for Canary Islands IGIC. Frihet does not offer TicketBAI/BATUZ filing: its settings cannot set up the TicketBAI integration that ticketbai_submit needs, and without one the API sends nothing. Never present a TicketBAI result as a tax filing unless a person has confirmed that the submission went to the production environment."
   ]
 }
