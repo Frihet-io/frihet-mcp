@@ -46,7 +46,7 @@ export const QUOTE_STATUS_VALUES = [
 export const QUOTE_CONVERSION_ENDPOINT_CONTRACT = Object.freeze({
   method: "POST" as const,
   pathTemplate: "/api/v1/quotes/:id/convert" as const,
-  erpSourceEvidence: "Frihet-ERP/functions/src/publicApi.ts:7765-7814" as const,
+  erpSourceEvidence: "The Frihet API quote conversion endpoint, POST /api/v1/quotes/:id/convert, as deployed" as const,
   requestBodyStrictEmpty: true as const,
   successStatuses: Object.freeze([200, 201] as const),
   conflictCodes: Object.freeze(["QUOTE_NOT_ACCEPTED"] as const),
@@ -589,7 +589,7 @@ const RECOVERY_RUN_ID_REGEX = /^gh[1-9][0-9]*a[1-9][0-9]*$/u;
 
 export const OAUTH_KEY_LIFECYCLE_CONTRACT = Object.freeze({
   contractVersion: "2026-12-01" as const,
-  erpSourceEvidence: "Frihet-ERP/functions/src/oauthApiKey.ts:46-100" as const,
+  erpSourceEvidence: "The Frihet API OAuth API-key lifecycle endpoints (issue, renew, revoke), as deployed" as const,
   readFirstScope: FRIHET_READ_FIRST_SCOPE,
   writeStepUpScope: FRIHET_WRITE_STEP_UP_SCOPE,
   readFirstScopes: FRIHET_READ_FIRST_SCOPES,

@@ -388,7 +388,7 @@ describe("Platform 1.0.6 readiness contracts", () => {
       assert.equal(QUOTE_ATOMIC_CAS_ERP_GATE.gated, true);
       assert.deepEqual(QUOTE_ATOMIC_CAS_ERP_GATE.enforcedResourcesInLiveErp, ["invoices"]);
       assert.equal(QUOTE_ATOMIC_CAS_ERP_GATE.missingErpGuard, "assertQuotePreconditions");
-      assert.equal(QUOTE_ATOMIC_CAS_ERP_GATE.erpSourceEvidence, "publicApi.ts:11397");
+      assert.equal(QUOTE_ATOMIC_CAS_ERP_GATE.erpSourceEvidence, "The Frihet API invoice update endpoint, as deployed");
       assert.equal(QUOTE_ATOMIC_CAS_ERP_GATE.preconditionParameter, "ifStatus");
     });
   });

@@ -17,7 +17,7 @@ import ts from "typescript";
 
 const ROOT = resolve(fileURLToPath(new URL("../../", import.meta.url)));
 
-function shippedCode(): string[] {
+function shippedText(): string[] {
   const out = execFileSync("npm", ["pack", "--dry-run", "--json", "--ignore-scripts"], {
     cwd: ROOT,
     encoding: "utf8",
@@ -25,7 +25,7 @@ function shippedCode(): string[] {
     maxBuffer: 64 * 1024 * 1024,
   });
   const files = (JSON.parse(out)[0].files as Array<{ path: string }>).map((f) => f.path);
-  return files.filter((p) => /\.(?:js|d\.ts)$/u.test(p)).sort();
+  return files.filter((p) => /\.(?:js|d\.ts|json|md)$/u.test(p)).sort();
 }
 
 /** Comments in a JavaScript or declaration file, as `line: text`. Shebang and `//# sourceMappingURL=` are allowed. */
@@ -70,12 +70,13 @@ const PRIVATE_REFERENCES: ReadonlyArray<readonly [string, RegExp]> = [
 const KNOWN_RUNTIME_STRINGS: ReadonlyMap<string, number> = new Map([["dist/claude-profile.js|private pull request", 6]]);
 
 describe("published files carry no internal references", () => {
-  const files = shippedCode();
+  const files = shippedText();
   const comments = new Map<string, string[]>();
   const references = new Map<string, string[]>();
   for (const f of files) {
     const text = readFileSync(join(ROOT, f), "utf8");
-    const c = commentsIn(f, text);
+    // Comments are stripped by tsc, so only compiled output is held to it; scripts/postinstall.js is hand-written and ships as is.
+    const c = f.startsWith("dist/") ? commentsIn(f, text) : [];
     if (c.length) comments.set(f, c);
     text.split("\n").forEach((line, i) => {
       for (const [label, re] of PRIVATE_REFERENCES) if (re.test(line)) references.set(`${f}|${label}`, [...(references.get(`${f}|${label}`) ?? []), `${i + 1}: ${line.trim().slice(0, 100)}`]);
