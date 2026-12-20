@@ -26,7 +26,7 @@ describe("Real .tgz Release Proof & Authenticated End-to-End Performance", () =>
       { cwd: REPO_ROOT, encoding: "utf8", timeout: 60_000 },
     );
     const pack = JSON.parse(out);
-    assert.equal(pack.targetVersion, "3.1.2");
+    assert.equal(pack.targetVersion, "3.1.3");
     assert.equal(pack.reproducibleAcrossTwoCleanPacks, true);
     assert.match(pack.contentMerkleSha256, /^[a-f0-9]{64}$/u);
     assert.equal(pack.missingTransitiveImports, 0);
@@ -56,12 +56,13 @@ describe("Real .tgz Release Proof & Authenticated End-to-End Performance", () =>
       [path.join(REPO_ROOT, "scripts/prepare-semver-release-candidate.mjs"), "--check"],
       { cwd: REPO_ROOT, encoding: "utf8", timeout: 60_000 },
     );
-    assert.match(rcOut, /GREEN — release candidate 3\.1\.2 verified/u);
+    assert.match(rcOut, /GREEN — release candidate 3\.1\.3 verified/u);
 
-    // The records of the published 3.1.0 and 3.1.1 are never regenerated.
+    // The records of the published 3.1.0, 3.1.1 and 3.1.2 are never regenerated.
     for (const [version, sha] of [
       ["3.1.0", "d8cb37566b4593059803aa5c340b276bf284be7970ffd2ee5ece881ae50a5c9a"],
       ["3.1.1", "02f7a04ef13fdc683fb12721d92a8590978daac1503d02526285d41b48e8ed47"],
+      ["3.1.2", "1c70186dc7c79c765185cbaa13027643ac55c6c2ceb0b0494294f3cfb31fec77"],
     ]) {
       const record = readFileSync(path.join(REPO_ROOT, `docs/conformance/release-candidate-${version}.json`));
       assert.equal(createHash("sha256").update(record).digest("hex"), sha, `release-candidate-${version}.json must stay as published`);
