@@ -6,7 +6,7 @@
  * Or via: npm test (after build: node --test dist/__tests__/einvoice-tools.test.js)
  *
  * Coverage:
- *   1. Tool registration — all original 4 tools registered on McpServer (plus 6 Day 4 = 10 total)
+ *   1. Tool registration — all original 4 tools registered on McpServer (plus 6 added later = 10 total)
  *   2. 404-fallback path — when CF endpoint returns 404, stub fallback fires
  *   3. Success path — when CF endpoint returns real data, it is passed through
  *   4. Stub response shape — matches declared outputSchema (via fallback)
@@ -116,7 +116,7 @@ describe("E-Invoice Tools — Registration", () => {
     registerEInvoiceTools(server as unknown as import("@modelcontextprotocol/sdk/server/mcp.js").McpServer, clientStub);
   });
 
-  test("registers exactly 10 e-invoice tools (4 original + 6 Day 4)", () => {
+  test("registers exactly 10 e-invoice tools (4 original + 6 added later)", () => {
     assert.equal(server.tools.size, 10);
   });
 
@@ -336,7 +336,7 @@ describe("Langfuse wrapper — patchServerWithTracing wraps all tool callbacks",
     const { registerEInvoiceTools } = await import("../tools/einvoice.js");
     registerEInvoiceTools(server as unknown as import("@modelcontextprotocol/sdk/server/mcp.js").McpServer, clientStub);
 
-    // All 10 tools were intercepted by the patch (4 original + 6 Day 4)
+    // All 10 tools were intercepted by the patch (4 original + 6 added later)
     assert.equal(interceptCount, 10, `Expected 10 tools intercepted by tracing patch, got ${interceptCount}`);
 
     // Exercise each tool to confirm the traced wrapper runs
@@ -359,7 +359,7 @@ function getValidArgs(toolName: string): Record<string, unknown> {
       return { xml: "<Invoice/>", format: "cii" };
     case "export_datev":
       return { periodStart: "2026-01-01", periodEnd: "2026-01-31", format: "extf-buchungsstapel" };
-    // Day 4 tools
+    // The 6 tools added later
     case "einvoice_export":
       return { invoiceId: "inv_123", format: "facturae" };
     case "face_submit":
