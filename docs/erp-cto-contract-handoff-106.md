@@ -43,7 +43,7 @@ Canonical contract coordination between `frihet-mcp` and the backend repository 
   - `ocrConfidence`: `[0, 1]` score; values below `DEFAULT_MIN_OCR_CONFIDENCE` (`0.7`) set `requiresManualVerification: true` without fabricating missing figures.
   - `extractedTotal` & `currency`: explicit extracted amount (> 0) and ISO 4217 currency.
   - `duplicateDetectionKey`: deterministic canonical key `buildReceiptDuplicateDetectionKey` (`sha:<prefix>|v:<vendor>|c:<cents>|d:<date>`), plus deterministic `recommendedIdempotencyKey` (`ocr-<sha16>-<cents>`).
-  - `taxWithholdingHint`: optional `{ vatRateHint, vatAmountHint, irpfWithholdingRateHint, irpfWithholdingAmountHint, authoritativeSource: "ocr_hint_pending_erp_validation" }` — explicitly marked as non-authoritative until validated by Frihet-ERP.
+  - `taxWithholdingHint`: optional `{ vatRateHint, vatAmountHint, irpfWithholdingRateHint, irpfWithholdingAmountHint, authoritativeSource: "ocr_hint_pending_erp_validation" }` — explicitly marked as non-authoritative until validated by the backend repository.
 
 ## 4. Progressive SEP-2350 OAuth Coordination
 
