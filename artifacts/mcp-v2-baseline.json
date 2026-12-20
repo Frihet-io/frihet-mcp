@@ -1353,7 +1353,7 @@
     {
       "name": "create_reservation",
       "title": "Create Reservation",
-      "description": "Create a new reservation manually (not via channel sync). Requires property ID, check-in/check-out dates, and guest count. Optionally provide a guest ID or inline guest data to create a new guest. / Crea una nueva reserva manualmente. Requiere propiedad, fechas y numero de huespedes.",
+      "description": "NOT IMPLEMENTED: create a new reservation manually (not via channel sync). The Frihet backend answers HTTP 501 to POST /v1/stay/reservations: no reservation is created. Create it in Frihet itself. When implemented, it requires property ID, check-in/check-out dates, and guest count. Optionally provide a guest ID or inline guest data to create a new guest. / NO IMPLEMENTADO: crear una reserva manualmente. El backend de Frihet responde HTTP 501 a POST /v1/stay/reservations: no se crea la reserva. Créala en el propio Frihet. Cuando esté implementado, requiere propiedad, fechas y número de huéspedes.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3204,7 +3204,7 @@
     {
       "name": "gestoria_message_send",
       "title": "Send Gestoria Message",
-      "description": "Send a message in a contextual thread between a gestor (accountant) and a client. Threads attach to a document request, a filing item, or a fiscal obligation — context is preserved so both sides see what the message is about. Useful for chasing a missing document, replying to a client's question, or annotating a presentation. Example: workspaceId='ws_abc', parentType='documentRequest', parentId='dr_q3_iva', body='Falta el extracto bancario de septiembre'. / Envia un mensaje en un hilo contextual entre gestor y cliente. Los hilos se anclan a una solicitud de documento, presentacion o obligacion fiscal — ambas partes ven a que se refiere. Util para pedir documentos, responder dudas o anotar presentaciones. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
+      "description": "NOT IMPLEMENTED: send a message in a contextual thread between a gestor (accountant) and a client. The Frihet backend answers HTTP 501 to POST /v1/gestoria/messages: no message is sent. When implemented, threads attach to a document request, a filing item, or a fiscal obligation — context is preserved so both sides see what the message is about. Useful for chasing a missing document, replying to a client's question, or annotating a presentation. Example: workspaceId='ws_abc', parentType='documentRequest', parentId='dr_q3_iva', body='Falta el extracto bancario de septiembre'. / NO IMPLEMENTADO: enviar un mensaje en un hilo contextual entre gestor y cliente. El backend de Frihet responde HTTP 501 a POST /v1/gestoria/messages: no se envía el mensaje. Cuando esté implementado, los hilos se anclan a una solicitud de documento, presentación u obligación fiscal — ambas partes ven a qué se refiere. Útil para pedir documentos, responder dudas o anotar presentaciones. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3267,7 +3267,7 @@
     {
       "name": "gestoria_messages_list",
       "title": "List Gestoria Messages",
-      "description": "List messages in a contextual gestor/cliente thread, newest first. Use `before` (message ID or ISO timestamp) to paginate backwards through history. Returns up to `limit` messages plus a `hasMore` flag so the agent knows when to stop. / Lista los mensajes de un hilo gestor/cliente, mas recientes primero. Usa `before` (ID o fecha) para paginar hacia atras. Devuelve hasta `limit` mensajes con flag `hasMore`.",
+      "description": "NOT IMPLEMENTED: list messages in a contextual gestor/cliente thread, newest first. The Frihet backend answers HTTP 501 to GET /v1/gestoria/messages: no messages are returned. When implemented, use `before` (message ID or ISO timestamp) to paginate backwards through history. Returns up to `limit` messages plus a `hasMore` flag so the agent knows when to stop. / NO IMPLEMENTADO: listar los mensajes de un hilo gestor/cliente, los más recientes primero. El backend de Frihet responde HTTP 501 a GET /v1/gestoria/messages: no se devuelven mensajes. Cuando esté implementado, usa `before` (ID o fecha) para paginar hacia atrás. Devuelve hasta `limit` mensajes con el indicador `hasMore`.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3326,7 +3326,7 @@
     {
       "name": "gestoria_template_bulk_send",
       "title": "Bulk Send Gestoria Template",
-      "description": "Send the same document request template to up to 500 client workspaces in one call. Each spawned request triggers the per-client notification handler (email + in-app). Honours `allowGestoriaCommunications=false` on the client user doc (opt-out). Uses `periodOverrides` to plug runtime values (quarter/year/month) into template variables. Returns a per-client outcome with success count, failures, and total wall-clock duration. Trust Area: RGPD — recipients must already have granted accountant access. Example: templateId='tpl_iva_q', clientWorkspaceIds=['ws_a','ws_b','ws_c'], periodOverrides={quarter:3, year:2026}. / Envia la misma plantilla a hasta 500 espacios cliente en una sola operacion. Respeta opt-out `allowGestoriaCommunications=false`. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
+      "description": "NOT IMPLEMENTED: send the same document request template to up to 500 client workspaces in one call. The Frihet backend answers HTTP 501 to POST /v1/gestoria/templates/bulk-send: nothing is sent to any client. When implemented, each spawned request triggers the per-client notification handler (email + in-app). Honours `allowGestoriaCommunications=false` on the client user doc (opt-out). Uses `periodOverrides` to plug runtime values (quarter/year/month) into template variables. Returns a per-client outcome with success count, failures, and total wall-clock duration. Trust Area: RGPD — recipients must already have granted accountant access. Example: templateId='tpl_iva_q', clientWorkspaceIds=['ws_a','ws_b','ws_c'], periodOverrides={quarter:3, year:2026}. / NO IMPLEMENTADO: enviar la misma plantilla a hasta 500 espacios cliente en una sola operación. El backend de Frihet responde HTTP 501 a POST /v1/gestoria/templates/bulk-send: no se envía nada a los clientes. Cuando esté implementado, respeta el opt-out `allowGestoriaCommunications=false`. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4643,7 +4643,7 @@
     {
       "name": "ksef_submit",
       "title": "Submit to KSeF (Poland)",
-      "description": "Submit an invoice to the Polish KSeF (Krajowy System e-Faktur) national e-invoicing system. Poland requires e-invoicing for B2B transactions (mandatory phase rolling out 2025). \n\nModes:\n  • mock — local simulation (no network call, safe for dev/test)\n  • sandbox — KSeF test environment (demo.ksef.mf.gov.pl)\n  • production — live KSeF endpoint (ksef.mf.gov.pl)\n\n\nNOTE: This tool is a forward-compatible stub. The KSeF transport is infra-ready in Frihet-ERP but not yet exposed as a live public endpoint (production gated on KSeF cert issuance). Until activated, all calls return a NotImplementedYet error with guidance. / NOTA: Este tool es un stub anticipatorio. El transporte KSeF está infra-ready en Frihet-ERP pero aún no expuesto como endpoint público (producción pendiente del certificado KSeF). Hasta su activación, todas las llamadas devuelven un error NotImplementedYet con instrucciones. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
+      "description": "NOT DEPLOYED: KSeF (Poland) submission has no live endpoint on the Frihet backend, so this tool never calls the API and returns a labelled unavailable error. Intended use: submit an invoice to the Polish KSeF (Krajowy System e-Faktur) national e-invoicing system. Poland requires e-invoicing for B2B transactions (mandatory phase rolling out 2025). \n\nModes:\n  • mock — local simulation (no network call, safe for dev/test)\n  • sandbox — KSeF test environment (demo.ksef.mf.gov.pl)\n  • production — live KSeF endpoint (ksef.mf.gov.pl)\n\n\nNOTE: This tool is a forward-compatible stub. The KSeF transport is infra-ready on the Frihet backend but not yet exposed as a live public endpoint (production gated on KSeF cert issuance). Until activated, all calls return a NotImplementedYet error with guidance. / NO DESPLEGADO: el envío a KSeF (Polonia) aún no tiene endpoint público en el backend de Frihet, así que esta herramienta nunca llama a la API y devuelve un error etiquetado de no disponible. NOTA: Este tool es un stub anticipatorio. El transporte KSeF está infra-ready en el backend de Frihet pero aún no expuesto como endpoint público (producción pendiente del certificado KSeF). Hasta su activación, todas las llamadas devuelven un error NotImplementedYet con instrucciones. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -6499,7 +6499,7 @@
     {
       "name": "period_close",
       "title": "Close Accounting Period",
-      "description": "TRUST AREA — FISCAL CLOSE. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/close, so calling this tool closes nothing. No invoices, expenses, journal entries or bank reconciliations are frozen, and there is no idempotent no-op to rely on. Close the period in the Frihet app instead. The call is still gated behind confirm=true and will surface the 501 as an error. Use period_close_status (implemented) to read the current period state. / AREA DE CONFIANZA — CIERRE FISCAL. HOY NO IMPLEMENTADO EN EL SERVIDOR: el backend responde HTTP 501 a POST /v1/periods/close, asi que esta herramienta no cierra nada ni congela nada. El cierre debe hacerse en la app de Frihet.",
+      "description": "NOT IMPLEMENTED: TRUST AREA — FISCAL CLOSE. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/close, so calling this tool closes nothing. No invoices, expenses, journal entries or bank reconciliations are frozen, and there is no idempotent no-op to rely on. Close the period in the Frihet app instead. The call is still gated behind confirm=true and will surface the 501 as an error. Use period_close_status (implemented) to read the current period state. / AREA DE CONFIANZA — CIERRE FISCAL. HOY NO IMPLEMENTADO EN EL SERVIDOR: el backend responde HTTP 501 a POST /v1/periods/close, asi que esta herramienta no cierra nada ni congela nada. El cierre debe hacerse en la app de Frihet.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -6570,7 +6570,7 @@
     {
       "name": "period_reopen",
       "title": "Reopen Accounting Period",
-      "description": "TRUST AREA — FISCAL REOPEN. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/{id}/reopen, so calling this tool reopens nothing and writes no audit entry. Reopen the period in the Frihet app instead. The call is still gated behind confirm=true plus a reason, and will surface the 501 as an error. / AREA DE CONFIANZA — REAPERTURA FISCAL. HOY NO IMPLEMENTADO EN EL SERVIDOR: el backend responde HTTP 501, asi que no se reabre nada ni se registra auditoria. Hazlo en la app de Frihet.",
+      "description": "NOT IMPLEMENTED: TRUST AREA — FISCAL REOPEN. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/{id}/reopen, so calling this tool reopens nothing and writes no audit entry. Reopen the period in the Frihet app instead. The call is still gated behind confirm=true plus a reason, and will surface the 501 as an error. / AREA DE CONFIANZA — REAPERTURA FISCAL. HOY NO IMPLEMENTADO EN EL SERVIDOR: el backend responde HTTP 501, asi que no se reabre nada ni se registra auditoria. Hazlo en la app de Frihet.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7099,7 +7099,7 @@
     {
       "name": "sync_channel",
       "title": "Sync Channel",
-      "description": "Trigger a manual sync of a booking channel (Airbnb, Booking.com, etc.). Pulls new reservations and/or pushes calendar updates. Returns sync status and counts. / Dispara sincronizacion manual de un canal de reservas. Importa reservas nuevas y/o envia actualizaciones de calendario.",
+      "description": "NOT IMPLEMENTED: trigger a manual sync of a booking channel (Airbnb, Booking.com, etc.). The Frihet backend answers HTTP 501 to POST /v1/stay/channels/{id}/sync: nothing is synced. There is no on-demand sync: channels already sync on their own by scheduled iCal polling. When implemented, it pulls new reservations and/or pushes calendar updates and returns sync status and counts. / NO IMPLEMENTADO: sincronización manual de un canal de reservas. El backend de Frihet responde HTTP 501 a POST /v1/stay/channels/{id}/sync: no se sincroniza nada. No hay sincronización bajo demanda: los canales ya se sincronizan solos mediante la consulta programada de su iCal. Cuando esté implementado, importa reservas nuevas y/o envía actualizaciones de calendario.",
       "inputSchema": {
         "type": "object",
         "properties": {
