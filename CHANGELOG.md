@@ -12,6 +12,10 @@ All notable changes to `@frihet/mcp-server` are documented here.
 - **README e-invoice rows.** The `send_einvoice` and `get_einvoice_status` rows now say that each tool returns `unavailable` when its backend is not deployed for the workspace, as the tool descriptions already state. Two table rows; no tool, schema or behaviour changes.
 - **Public tree hygiene.** An internal submission note with local paths was removed from the repository, the ChatGPT 1.0.3 eval script reads the backend checkout from `FRIHET_BACKEND_FUNCTIONS_DIR` instead of a hard-coded path, old CHANGELOG sections no longer cite a private repository, and two docs no longer give the old count of 157 (one of them now states 163 canonical operations and 171 names in the grouped profile). None of these files ship in the npm package.
 
+### Added
+
+- **`--version` and `--help`.** `npx @frihet/mcp-server --version` prints the package version and exits 0; `--help` prints a short usage (the environment variables the server reads and a link to the README) and exits 0. Both answer before any environment check, so they work without `FRIHET_API_KEY`; before, the command exited 1 asking for the key, or, with a key, started the server and waited on stdin.
+
 ### Changed
 
 - **The Claude profile's reasons for leaving out six e-invoicing tools no longer cite a private reference.** The reasons for `einvoice_export`, `face_status`, `face_submit`, `ticketbai_status`, `ticketbai_submit` and `send_einvoice` (in `dist/claude-profile.js`, the Claude candidate contract and `marketplace/anthropic/SUBMISSION.md`) dropped a parenthesis with a milestone and a pull request number of a private repository; the rest of each sentence is unchanged. The Claude profile's `tools/list` is unchanged (`--check-profile-pins` green). The published-files gate now allows no private reference at all (it allowed these six).
