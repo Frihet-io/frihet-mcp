@@ -9,7 +9,7 @@ description: >-
 license: MIT
 metadata:
   author: Frihet
-  version: 3.1.1
+  version: 3.1.2
   mcp-server: frihet
   documentation: https://docs.frihet.io/desarrolladores/mcp-server
 ---

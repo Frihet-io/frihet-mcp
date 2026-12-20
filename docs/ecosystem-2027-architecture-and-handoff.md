@@ -1,6 +1,6 @@
 # Frihet Ecosystem Architecture & Operational Handoff (2027 Baseline)
 
-> Canonical synthesis of the eight architectural capabilities, five flagship end-to-end journeys, ecosystem integration boundaries, **MAIN vs LIVE vs CANDIDATE** release state, and owner release/rollback gates for `@frihet/mcp-server` (`3.1.1`).
+> Canonical synthesis of the eight architectural capabilities, five flagship end-to-end journeys, ecosystem integration boundaries, **MAIN vs LIVE vs CANDIDATE** release state, and owner release/rollback gates for `@frihet/mcp-server` (`3.1.2`).
 
 ---
 
@@ -90,8 +90,8 @@ flowchart LR
 |---|---|---|---|
 | **OpenAI ChatGPT & Codex** (`openai_chatgpt`) | `1.0.5` manifests (`52` tools, `6` skills, `17` locales) while keeping `1.0.2`/`1.0.3`/`1.0.4` immutable (`marketplace/openai-1.0.4/`) | **`1.0.4` LIVE** worldwide (`37` tools, `4` skills, `17` languages, `countries: []`); `openai-mcp.frihet.io` serving runtime `3.0.1` (`77f7aefe`) | **`1.0.5+` (v8)** (`52` tools, `4` OpenAI-safe MCP Apps 2.0, `6` skills) gated behind `FRIHET_OPENAI_CANDIDATE_V8=1` |
 | **Claude Connector & Plugin** (`claude_anthropic`) | `1.18.0-preview.5` (`8` skills) preserved by default + `#333` confirm-parity candidate | **Connector PUBLISHED** (`claude.ai/directory/frihet`, `132` tools, `2` prompts, `claude-mcp.frihet.io` `1.18.0` `d6258b42`) & **Plugin `frihet-erp` `1.18.0-preview.5` PUBLISHED** (`e18c2ab`, `8` skills; portal icon review open) | **`#333` (`candidate/claude-preview6-333`)** gated behind `claudeCandidateNext: true`, ERP ceiling verification, and single-identity pilot |
-| **npm & Official MCP Registry** (`npm_and_mcp_registry`) | `@frihet/mcp-server@3.1.1` (`163` canonical operations) | **`3.1.0` LIVE** on npm & Official MCP Registry (`io.frihet/erp`; `#276` stays open for `mcp.frihet.io`) | `3.1.1` to be cut from `origin/main` via `.github/workflows/release-mcp-npm.yml` (`npm-only`) + `publish-mcp-registry.yml` |
-| **Remote Full Worker (`mcp.frihet.io`)** (`remote_full_worker`) | `3.1.1` source (`91` OpenAPI paths, `#261`) with `full-oauth-release-contract.json` (`status: hold`) | **`2.0.2` LIVE** (`2.0.2-hotfix.1`, `9cfdc20d`, `87` OpenAPI paths) | **`3.1.1` HELD by `#336`** (`separate-full-oauth-authority-not-implemented`; `sharedOpenAiCredentialAllowed: false`) |
+| **npm & Official MCP Registry** (`npm_and_mcp_registry`) | `@frihet/mcp-server@3.1.2` (`163` canonical operations) | **`3.1.1` LIVE** on npm & Official MCP Registry (`io.frihet/erp`; `#276` stays open for `mcp.frihet.io`) | `3.1.2` to be cut from `origin/main` via `.github/workflows/release-mcp-npm.yml` (`npm-only`) + `publish-mcp-registry.yml` |
+| **Remote Full Worker (`mcp.frihet.io`)** (`remote_full_worker`) | `3.1.2` source (`91` OpenAPI paths, `#261`) with `full-oauth-release-contract.json` (`status: hold`) | **`2.0.2` LIVE** (`2.0.2-hotfix.1`, `9cfdc20d`, `87` OpenAPI paths) | **`3.1.2` HELD by `#336`** (`separate-full-oauth-authority-not-implemented`; `sharedOpenAiCredentialAllowed: false`) |
 | **Frihet TypeScript SDK & CLI** (`frihet_sdk`) | `1.4.0` staged at `ae8bb1f` (`Frihet-io/frihet-sdk`, OIDC `#18`) | **`1.3.0` LIVE** on npm (`@frihet/sdk` & `frihet`) | **`1.4.0` `PENDING_PUBLISH`** (awaiting manual owner release run in `Frihet-io/frihet-sdk`) |
 | **Platform `1.0.6` Decoupled** (`platform_106_decoupled`) | `SEP-2350` read-first OAuth, `Sandbox106DemoFrihetClient`, `openai/fileParams`, `QUOTE_ATOMIC_CAS_ERP_GATE` (`ready: false, gated: true`) | _none_ (not promoted to any live endpoint or listing) | **`1.0.6` Decoupled** behind gate until `Frihet-ERP` ships `assertQuotePreconditions` & `SEP-2350` step-up OAuth |
 | **Next-Gen Protocol Surfaces** | `@modelcontextprotocol/sdk@1.32.2` (`#1578` v2 rename tracked); `mcp-events-pulse.ts` (`2026-07-28`); `a2a-mcp-bridge.ts` (`1.0`); `mpp-sandbox.ts` | Core `2025-06-18` / `2025-11-25` only (`A2A_PUBLIC_LIVE = false`, events & MPP disabled by default) | Isolated behind `FRIHET_MCP_EVENTS_EXPERIMENTAL="true"`, `FRIHET_MPP_EXPERIMENTAL="true"`, and sandbox preview |
@@ -106,7 +106,7 @@ flowchart LR
    - Run `node scripts/verify-openai-v7-to-v8-upgrade.mjs --check` and `npm run package:openai-105-plugin`.
    - Enable `FRIHET_OPENAI_CANDIDATE_V8=1` on `frihet-openai-mcp` via `.github/workflows/deploy-openai-mcp.yml` and submit `marketplace/openai-1.0.5/` only when ready to supersede `1.0.4`.
 2. **Remote Full Worker Unblock (`#336` + `#261` + `#276`):**
-   - Implement dedicated OAuth authority for `https://mcp.frihet.io` in `Frihet-ERP` and `workers/remote-mcp`, lift `workers/remote-mcp/full-oauth-release-contract.json` from `status: hold`, and ship the `91`-path OpenAPI Worker (source `3.1.1`, spec pinned to ERP f89a5c973 by #387) in place of the hosted `2.0.2`.
+   - Implement dedicated OAuth authority for `https://mcp.frihet.io` in `Frihet-ERP` and `workers/remote-mcp`, lift `workers/remote-mcp/full-oauth-release-contract.json` from `status: hold`, and ship the `91`-path OpenAPI Worker (source `3.1.2`, spec pinned to ERP f89a5c973 by #387) in place of the hosted `2.0.2`.
 3. **Claude `#333` & Portal Icon Verification (`#214` / `#354`):**
    - Complete Anthropic portal plugin icon check and capture non-PII live `132`-tool/UI receipts before promoting `candidate/claude-preview6-333` via `npm --prefix workers/remote-mcp run deploy:claude`.
 4. **OAuth Sliding Renewal (`#311`) & Platform `1.0.6` (`QUOTE_ATOMIC_CAS_ERP_GATE`):**

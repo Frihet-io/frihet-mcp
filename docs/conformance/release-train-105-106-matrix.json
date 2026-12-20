@@ -59,17 +59,17 @@
       "liveVersion": "2.0.2",
       "status": "HELD_BY_DESIGN",
       "decoupled": true,
-      "detail": "HELD_BY_DESIGN (`workers/remote-mcp/full-oauth-release-contract.json` status: hold); separate full OAuth authority incomplete and decoupled from both the published `@frihet/mcp-server@3.1.0` and the candidate `@frihet/mcp-server@3.1.1`."
+      "detail": "HELD_BY_DESIGN (`workers/remote-mcp/full-oauth-release-contract.json` status: hold); separate full OAuth authority incomplete and decoupled from both the published `@frihet/mcp-server@3.1.1` and the candidate `@frihet/mcp-server@3.1.2`."
     }
   },
   "repoFacts": {
     "packageName": "@frihet/mcp-server",
-    "packageVersion": "3.1.1",
+    "packageVersion": "3.1.2",
     "mcpName": "io.frihet/erp",
-    "serverJsonVersion": "3.1.1",
-    "serverJsonPackageVersion": "3.1.1",
+    "serverJsonVersion": "3.1.2",
+    "serverJsonPackageVersion": "3.1.2",
     "canonicalToolCount": 163,
-    "latestReleaseEntryVersion": "3.1.1",
+    "latestReleaseEntryVersion": "3.1.2",
     "fullOauthContractPath": "workers/remote-mcp/full-oauth-release-contract.json",
     "fullOauthContract": {
       "schemaVersion": 1,
@@ -185,7 +185,7 @@
     {
       "id": "npm_and_mcp_registry",
       "title": "npm & Official MCP Registry",
-      "verifiedAtIso": "2026-12-19T13:00:00Z",
+      "verifiedAtIso": "2026-12-20T13:55:10Z",
       "surface": "@frihet/mcp-server & io.frihet/erp",
       "sourceOfTruth": [
         "package.json",
@@ -195,20 +195,20 @@
       ],
       "states": {
         "MAIN": {
-          "version": "3.1.1",
-          "detail": "@frihet/mcp-server@3.1.1 (163 canonical operations); npm latest is 3.1.0 @ db45ac8, which was main when it was published (release-prep db45ac8). Drift run 50489698545 on c011821 reported only REMOTE_VERSION_DRIFT (mcp.frihet.io serves 2.0.2)."
+          "version": "3.1.2",
+          "detail": "@frihet/mcp-server@3.1.2 (163 canonical operations); npm latest is 3.1.1 @ 791d459, which was main when it was published (release-prep 791d459). Drift run 50633970876 on fd17dbb reported only PUBLISHED_SURFACE_DRIFT, REMOTE_VERSION_DRIFT (mcp.frihet.io serves 2.0.2)."
         },
         "LIVE": {
-          "version": "3.1.0",
-          "detail": "3.1.0 (@ db45ac8) live on npm & Official MCP Registry (verified 2026-12-19T13:00:00Z; drift run 50489698545 @ c011821: no npm or registry finding; #276 stays open for mcp.frihet.io)."
+          "version": "3.1.1",
+          "detail": "3.1.1 (@ 791d459) live on npm (verified 2026-12-20T13:55:10Z; drift run 50633970876 @ fd17dbb: npm or registry findings: PUBLISHED_SURFACE_DRIFT; #276 stays open for mcp.frihet.io)."
         },
         "IN_REVIEW": {
           "version": null,
           "detail": "None (no external store review queue)."
         },
         "CANDIDATE": {
-          "version": "3.1.1",
-          "detail": "Candidate @frihet/mcp-server@3.1.1 via .github/workflows/release-mcp-npm.yml (release_target: npm-only) followed by publish-mcp-registry.yml; cleanly decoupled from #336, #311, #333."
+          "version": "3.1.2",
+          "detail": "Candidate @frihet/mcp-server@3.1.2 via .github/workflows/release-mcp-npm.yml (release_target: npm-only) followed by publish-mcp-registry.yml; cleanly decoupled from #336, #311, #333."
         }
       },
       "promotionPath": {
@@ -217,7 +217,7 @@
           "release_target": "npm-only",
           "dry_run": false
         },
-        "candidatePackage": "@frihet/mcp-server@3.1.1",
+        "candidatePackage": "@frihet/mcp-server@3.1.2",
         "decoupledFrom": [
           "#336",
           "#311",
@@ -226,24 +226,25 @@
         "cascadeWorkflow": ".github/workflows/publish-mcp-registry.yml"
       },
       "rollback": {
-        "summary": "Repoint npm `latest` dist-tag to verified 3.1.0 release and reconcile the MCP Registry.",
+        "summary": "Repoint npm `latest` dist-tag to verified 3.1.1 release and reconcile the MCP Registry.",
         "steps": [
-          "Run `npm dist-tag add @frihet/mcp-server@3.1.0 latest` (never unpublish).",
+          "Run `npm dist-tag add @frihet/mcp-server@3.1.1 latest` (never unpublish).",
           "Verify `npm view @frihet/mcp-server dist-tags --json` and `node scripts/published-artifact-drift.mjs`.",
           "Reconcile the MCP Registry `isLatest` entry with the version npm `latest` serves. The `npm-only` train creates no git tag or GitHub release, so there is none to move."
         ]
       },
       "driftTracker": "#276",
       "driftObservation": {
-        "runId": "50489698545",
-        "headSha": "c011821",
-        "publishedVersion": "3.1.0",
-        "publishedGitHead": "db45ac8",
+        "runId": "50633970876",
+        "headSha": "fd17dbb",
+        "publishedVersion": "3.1.1",
+        "publishedGitHead": "791d459",
         "findings": [
+          "PUBLISHED_SURFACE_DRIFT",
           "REMOTE_VERSION_DRIFT"
         ],
-        "rollbackVersion": "3.1.0",
-        "candidatePackage": "@frihet/mcp-server@3.1.1",
+        "rollbackVersion": "3.1.1",
+        "candidatePackage": "@frihet/mcp-server@3.1.2",
         "decoupledFrom": [
           "#336",
           "#311",
@@ -267,9 +268,9 @@
       ],
       "states": {
         "MAIN": {
-          "version": "3.1.1",
+          "version": "3.1.2",
           "openApiPaths": 91,
-          "detail": "3.1.1 worker source with 91 OpenAPI paths (#261); held by workers/remote-mcp/full-oauth-release-contract.json (status: hold)."
+          "detail": "3.1.2 worker source with 91 OpenAPI paths (#261); held by workers/remote-mcp/full-oauth-release-contract.json (status: hold)."
         },
         "LIVE": {
           "version": "2.0.2",
@@ -281,7 +282,7 @@
           "detail": "None (held internally prior to full-profile OAuth authority completion)."
         },
         "CANDIDATE": {
-          "version": "3.1.1",
+          "version": "3.1.2",
           "openApiPaths": 91,
           "detail": "Blocked in release-mcp-npm.yml preflight while full-oauth-release-contract status == \"hold\" (reason: separate-full-oauth-authority-not-implemented)."
         }
