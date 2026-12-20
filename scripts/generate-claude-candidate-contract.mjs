@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Writes the Claude candidate fixture and keeps FIXTURE_SHA256 in scripts/claude-hosted-acceptance.mjs
-// in step with it. --check fails when the fixture drifts from the capture or the pin from the fixture.
+// in step with it. --check fails when the fixture drifts from the capture or the pin from the fixture;
+// --check-pin checks only the pin and needs no build.
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
@@ -38,6 +39,13 @@ export function fixturePinDrift(fixtureBytes, acceptanceSource) {
 }
 
 async function main() {
+  if (process.argv.includes("--check-pin")) {
+    // Pin only: no build needed, so CI runs it before the suites.
+    const drift = fixturePinDrift(await readFile(FIXTURE_PATH), await readFile(ACCEPTANCE_PATH, "utf8"));
+    if (drift) throw new Error(drift);
+    console.log("Claude candidate fixture digest pin in step");
+    return;
+  }
   const { captureClaudeCandidateContract, serializeClaudeCandidateContract } = await import("../dist/claude-candidate-contract.js");
   const captured = await captureClaudeCandidateContract();
   const serialized = serializeClaudeCandidateContract(captured);

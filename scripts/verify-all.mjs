@@ -38,6 +38,7 @@ export const STEPS = [
     "node --test scripts/__tests__/analytics-tripwire.test.mjs",
     "node scripts/check-no-analytics-emitters.mjs",
   ] },
+  { workflow: "ci.yml", ci: "Claude candidate fixture digest pin", run: ["node scripts/generate-claude-candidate-contract.mjs --check-pin"] },
   // `prep` runs before the CI lines and is not part of the parity comparison: CI starts from a
   // fresh checkout, but locally tsc never deletes stale dist/__tests__/*.js, so a deleted test
   // suite would keep running (and keep the count gate green) without this.

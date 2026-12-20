@@ -1,7 +1,7 @@
 /** Offline only: all network, Firebase input and deployment admission are fake. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -714,4 +714,27 @@ test("the fixture digest pin reader and writer fail closed on a missing or doubl
   assert.throws(() => writeFixturePin(source, "abc"), /not a sha256 hex digest/);
   assert.throws(() => writeFixturePin(source, "A".repeat(64)), /not a sha256 hex digest/);
   assert.throws(() => fixturePinDrift(Buffer.from("{}"), source.replace(line, "")), /found 0/);
+});
+
+test("--check-pin needs no build, passes on a pin in step and exits 1 on a stale one", () => {
+  const root = mkdtempSync(join(tmpdir(), "claude-pin-"));
+  try {
+    mkdirSync(join(root, "scripts"));
+    mkdirSync(join(root, "src/__tests__/fixtures"), { recursive: true });
+    const generator = join(root, "scripts/generate-claude-candidate-contract.mjs");
+    copyFileSync(new URL("../generate-claude-candidate-contract.mjs", import.meta.url), generator);
+    copyFileSync(ACCEPTANCE_PATH, join(root, "scripts/claude-hosted-acceptance.mjs"));
+    copyFileSync(FIXTURE_PATH, join(root, "src/__tests__/fixtures/claude-candidate-contract.json"));
+    const run = () => spawnSync(process.execPath, [generator, "--check-pin"], { encoding: "utf8" });
+    const green = run();
+    assert.equal(green.status, 0, green.stderr);
+    assert.match(green.stdout, /fixture digest pin in step/);
+    const acceptance = join(root, "scripts/claude-hosted-acceptance.mjs");
+    writeFileSync(acceptance, writeFixturePin(readFileSync(acceptance, "utf8"), "0".repeat(64)));
+    const red = run();
+    assert.equal(red.status, 1);
+    assert.match(red.stderr, /FIXTURE_SHA256 in scripts\/claude-hosted-acceptance\.mjs is 0{64}, but the fixture hashes to [0-9a-f]{64}/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
