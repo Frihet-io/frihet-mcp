@@ -1,5 +1,5 @@
 /**
- * Frihet Care — read-only contextual diagnostic contract (FRI-275).
+ * Frihet Care — read-only contextual diagnostic contract.
  *
  * Explains why one case (an "expediente": a document id plus its kind) is blocked,
  * with the user's explicit consent for exactly that case and company, and without

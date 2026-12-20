@@ -1,4 +1,4 @@
-# Frihet Care — read-only contextual diagnostic contract (FRI-275)
+# Frihet Care — read-only contextual diagnostic contract
 
 Status: **contract + tests only.** `src/care-diagnostic.ts` is a library. It is not
 registered as an MCP tool on any profile and adds no permission. It is compiled into

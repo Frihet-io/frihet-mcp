@@ -47,7 +47,16 @@ jobs:
       - name: Install mcp-publisher
         if: steps.registry.outputs.publish == 'true'
         run: |
-          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+          set -euo pipefail
+          # A named release with its sha256 pinned: this binary runs with the registry
+          # key, so `latest` is never downloaded. Move the pair together when upgrading;
+          # the hash is the one in the release's registry_<version>_checksums.txt.
+          PUBLISHER_VERSION="v1.8.41"
+          PUBLISHER_SHA256="19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821"
+          curl -fsSL --retry 3 --max-time 120 -o mcp-publisher.tar.gz \
+            "https://github.com/modelcontextprotocol/registry/releases/download/${PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          echo "${PUBLISHER_SHA256}  mcp-publisher.tar.gz" | sha256sum -c -
+          tar xzf mcp-publisher.tar.gz mcp-publisher
           sudo mv mcp-publisher /usr/local/bin/
           mcp-publisher --version
 

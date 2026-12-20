@@ -344,6 +344,7 @@ function runCanaryCheckWithThrowingHarness(thrownSource) {
       'export async function runMcpBaseline() { return { serverInfo: { version: "1.0.0" }, tools: [], summary }; }',
       "export function serializeMcpBaseline(report) { return JSON.stringify(report); }",
       `export function assertMcpBaseline() { throw ${thrownSource}; }`,
+      "export function collectCheckDrifts() { return []; }",
     ].join("\n"),
   );
   writeFileSync(join(dir, "artifacts/mcp-v2-baseline.json"), '{"serverInfo":{"version":"1.0.0"},"tools":[]}\n');
@@ -388,6 +389,28 @@ describe("canary-mcp --check server version", () => {
     assert.ok(cli.stderr.includes(packageVersion), cli.stderr);
   });
 
+  test("a check of the baseline that is no longer exercised, or a check count that was edited, exits 1 and names the check", () => {
+    let degraded = "";
+    const cli = runStagedCanaryCheck((baseline) => {
+      const target = baseline.checkMatrix.find((c) => c.status === "NOT_EXERCISED");
+      degraded = target.id;
+      target.status = "PASS";
+      baseline.summary.checks.notExercised -= 1;
+      baseline.summary.checks.pass += 1;
+      baseline.summary.overallStatus = baseline.summary.checks.notExercised > 0 ? "PASS_WITH_GAPS" : "PASS";
+    });
+    assert.ok(degraded, "the committed baseline has a check that is not exercised");
+    assert.equal(cli.status, 1, `${cli.stdout.slice(-300)}\n${cli.stderr}`);
+    assert.ok(cli.stderr.includes(`${degraded}: PASS -> NOT_EXERCISED`), cli.stderr);
+    assert.match(cli.stderr, /All check drifts \(1\)/u);
+
+    const edited = runStagedCanaryCheck((baseline) => {
+      baseline.summary.checks.pass += 1;
+    });
+    assert.equal(edited.status, 1, `${edited.stdout.slice(-300)}\n${edited.stderr}`);
+    assert.match(edited.stderr, /Baseline inconsistent: summary\.checks\.pass/u);
+  });
+
   test("a falsy value thrown by assertMcpBaseline still fails the check", () => {
     for (const thrown of ["null", "undefined", "0"]) {
       const cli = runCanaryCheckWithThrowingHarness(thrown);
@@ -419,12 +442,13 @@ describe("ecosystem-2027-architecture-and-handoff doc & no-public-leak", () => {
       "Receipt ≠ factura",
       "ERP Authority",
       "VeriFactu",
-      "FRI-260",
+      "5-axis cold-agent benchmark",
+      "the backend repository",
       "release-train-105-106-matrix",
       "published-drift",
-      "FRI-255",
-      "FRI-256",
-      "FRI-265",
+      "Linear Agent Scope",
+      "Nango Boundary",
+      "Hermes Plugin Track",
       "frihet-sdk@1.4.0",
       "OIDC",
       "#18",
@@ -432,9 +456,9 @@ describe("ecosystem-2027-architecture-and-handoff doc & no-public-leak", () => {
       "openai-mcp.frihet.io",
       "1.18.0-preview.5",
       "serving runtime `3.0.1`",
-      "**`3.1.1` LIVE** on npm & Official MCP Registry",
+      "**`3.1.2` LIVE** on npm & Official MCP Registry",
       "`#276` stays open for `mcp.frihet.io`",
-      "`3.1.2` to be cut from `origin/main`",
+      "`3.1.3` to be cut from `origin/main`",
       "(source `3.1.2`, spec pinned to ERP f89a5c973 by #387) in place of the hosted `2.0.2`",
       "sliding renewal stays off (`OAUTH_SLIDING_RENEWAL=false`) until the owner also activates it in production",
       "mcp.frihet.io",

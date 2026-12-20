@@ -620,6 +620,28 @@ export function serializeMcpBaseline(report: McpBaselineReport): string {
   return `${JSON.stringify(deterministic, null, 2)}\n`;
 }
 
+/**
+ * Every difference between the check matrix of the baseline and the one of the
+ * current run: a check id on one side only, or a status that changed. A check
+ * that was `PASS` and is now `UNSUPPORTED` or `NOT_EXERCISED` is a lost
+ * coverage that no `FAIL` row would show, so each difference is listed, in the
+ * same order for every run.
+ */
+export function collectCheckDrifts(actual: McpBaselineReport, expected: McpBaselineReport): string[] {
+  const out: string[] = [];
+  const actualById = new Map(actual.checkMatrix.map((c) => [c.id, c.status]));
+  const expectedById = new Map(expected.checkMatrix.map((c) => [c.id, c.status]));
+  for (const [id, status] of expectedById) {
+    const now = actualById.get(id);
+    if (now === undefined) out.push(`${id}: in the baseline, absent from the current run`);
+    else if (now !== status) out.push(`${id}: ${status} -> ${now}`);
+  }
+  for (const id of actualById.keys()) {
+    if (!expectedById.has(id)) out.push(`${id}: present in the current run, absent from the baseline`);
+  }
+  return out;
+}
+
 export function assertMcpBaseline(
   actual: McpBaselineReport,
   expected: McpBaselineReport,
@@ -668,6 +690,28 @@ export function assertMcpBaseline(
     throw new Error(`Baseline inconsistent: tools.length ${expected.tools.length} !== summary.totalTools ${expected.summary.totalTools}`);
   }
 
+  // The check counters of the baseline must describe its own check matrix, and
+  // no check id may repeat, so a matrix that was emptied or edited by hand cannot
+  // keep passing.
+  const expectedIds = expected.checkMatrix.map((c) => c.id);
+  if (new Set(expectedIds).size !== expectedIds.length) {
+    throw new Error("Duplicate check id detected in expected baseline checkMatrix");
+  }
+  const actualIds = actual.checkMatrix.map((c) => c.id);
+  if (new Set(actualIds).size !== actualIds.length) {
+    throw new Error("Duplicate check id detected in actual baseline checkMatrix");
+  }
+  const recorded = expected.summary.checks;
+  if (expected.checkMatrix.length !== recorded.total) {
+    throw new Error(`Baseline inconsistent: checkMatrix has ${expected.checkMatrix.length} entries but summary.checks.total ${recorded.total}`);
+  }
+  for (const [field, status] of [["pass", "PASS"], ["fail", "FAIL"], ["unsupported", "UNSUPPORTED"], ["notExercised", "NOT_EXERCISED"]] as const) {
+    const counted = expected.checkMatrix.filter((c) => c.status === status).length;
+    if (counted !== recorded[field]) {
+      throw new Error(`Baseline inconsistent: summary.checks.${field} ${recorded[field]} !== ${counted} ${status} entries in checkMatrix`);
+    }
+  }
+
   for (const kind of ["resources", "prompts"] as const) {
     const exp = new Set(expected[kind]);
     const act = new Set(actual[kind]);
@@ -698,5 +742,10 @@ export function assertMcpBaseline(
     if (JSON.stringify(act.annotations) !== JSON.stringify(exp.annotations)) {
       throw new Error(`Annotation drift on tool ${name}`);
     }
+  }
+
+  const checkDrifts = collectCheckDrifts(actual, expected);
+  if (checkDrifts.length > 0) {
+    throw new Error(`Check matrix drift (${checkDrifts.length}): ${checkDrifts.join("; ")}. Run the snapshot command once the change is intended.`);
   }
 }

@@ -52,19 +52,23 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
   snapshotDate: "2026-12-16",
   verifiedAtIso: "2026-12-16T16:15:00Z",
   npmAndRegistry: Object.freeze({
-    verifiedAtIso: "2026-12-20T13:55:10Z",
+    verifiedAtIso: "2026-12-20T20:10:17Z",
     packageName: "@frihet/mcp-server",
     registryName: "io.frihet/erp",
-    liveVersion: "3.1.1",
-    liveGitHead: "791d459",
+    liveVersion: "3.1.2",
+    liveGitHead: "b36d0d7",
+    // The version the Official MCP Registry lists as latest and active, read from its public API
+    // at `verifiedAtIso`. It is a fact of its own: a drift run can predate a publication.
+    registryVersion: "3.1.2",
     driftTrackerIssue: "#276",
-    releasePrepCommit: "791d459",
-    driftRunId: "50633970876",
-    driftHeadSha: "fd17dbb",
-    driftFindings: Object.freeze(["PUBLISHED_SURFACE_DRIFT", "REMOTE_VERSION_DRIFT"]),
-    candidateVersion: "3.1.2",
-    candidatePackage: "@frihet/mcp-server@3.1.2",
-    rollbackVersion: "3.1.1",
+    releasePrepCommit: "b36d0d7",
+    driftRunId: "50637283274",
+    driftRunAtIso: "2026-12-20T14:26:22Z",
+    driftHeadSha: "b36d0d7",
+    driftFindings: Object.freeze(["UNPUBLISHED_VERSION", "REMOTE_VERSION_DRIFT"]),
+    candidateVersion: "3.1.3",
+    candidatePackage: "@frihet/mcp-server@3.1.3",
+    rollbackVersion: "3.1.2",
     decoupledFrom: Object.freeze(["#336", "#311", "#333"]),
   }),
   remoteFullWorker: Object.freeze({
@@ -108,23 +112,23 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
     gate: "Owner confirmation on privacy/support/consent retention text + ERP oauthApiKey PATCH deploy + owner activation in production (OAUTH_SLIDING_RENEWAL=false on the branch until then)",
   }),
   ecosystemIntegrations: Object.freeze({
-    fri255LinearAgent: Object.freeze({
-      issue: "FRI-255",
+    linearAgent: Object.freeze({
+      label: "linear-agent",
       surface: "Linear Agent",
       status: "PRIVATE_CUSTOM_MCP_READ_VERIFIED",
       decoupled: true,
       detail: "Private Custom MCP read verified; global catalog submission separate.",
     }),
-    fri256Nango: Object.freeze({
-      issue: "FRI-256",
+    nango: Object.freeze({
+      label: "nango",
       surface: "Nango",
       pilotSlug: "frihet-nango",
       status: "SINGLE_API_DISTRIBUTION_PILOT",
       decoupled: true,
       detail: "Single API distribution pilot (`frihet-nango`); decoupled from first-party OAuth authorities.",
     }),
-    fri265Hermes: Object.freeze({
-      issue: "FRI-265",
+    hermes: Object.freeze({
+      label: "hermes",
       surface: "Hermes Agent",
       upstreamPr: "#134790",
       upstreamPath: "optional-mcps/",
@@ -148,7 +152,7 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
       liveVersion: "2.0.2",
       status: "HELD_BY_DESIGN",
       decoupled: true,
-      detail: "HELD_BY_DESIGN (`workers/remote-mcp/full-oauth-release-contract.json` status: hold); separate full OAuth authority incomplete and decoupled from both the published `@frihet/mcp-server@3.1.1` and the candidate `@frihet/mcp-server@3.1.2`.",
+      detail: "HELD_BY_DESIGN (`workers/remote-mcp/full-oauth-release-contract.json` status: hold); separate full OAuth authority incomplete and decoupled from both the published `@frihet/mcp-server@3.1.2` and the candidate `@frihet/mcp-server@3.1.3`.",
     }),
   }),
   frihetSdk: Object.freeze({
@@ -482,6 +486,11 @@ export function assertBaselineSnapshotConsistency(
     npmSnap.driftRunId.trim().length === 0 ||
     typeof npmSnap?.driftHeadSha !== "string" ||
     npmSnap.driftHeadSha.trim().length === 0 ||
+    typeof npmSnap?.driftRunAtIso !== "string" ||
+    !ISO_UTC_OR_OFFSET_TIMESTAMP_RX.test(npmSnap.driftRunAtIso) ||
+    Number.isNaN(Date.parse(npmSnap.driftRunAtIso)) ||
+    typeof npmSnap?.registryVersion !== "string" ||
+    npmSnap.registryVersion.trim().length === 0 ||
     !Array.isArray(npmSnap?.driftFindings) ||
     !npmSnap.driftFindings.every((id) => typeof id === "string" && id.trim().length > 0)
   ) {
@@ -490,9 +499,9 @@ export function assertBaselineSnapshotConsistency(
 
   const eco = snapshot?.ecosystemIntegrations;
   if (
-    !eco?.fri255LinearAgent?.issue ||
-    !eco?.fri256Nango?.issue ||
-    !eco?.fri265Hermes?.issue ||
+    !eco?.linearAgent?.label ||
+    !eco?.nango?.label ||
+    !eco?.hermes?.label ||
     eco?.pr311OauthSlidingRenewal?.mergeStateStatus !== "CLEAN" ||
     eco?.issue336RemoteFullOauth?.status !== "HELD_BY_DESIGN"
   ) {
@@ -513,7 +522,6 @@ function describeDrift(findings) {
   return {
     reported: findings.length === 0 ? "reported no finding" : `reported only ${findings.join(", ")}`,
     npmSummary,
-    npmAndRegistryAgree: npmOrRegistry.length === 0,
     hostedFinding: npmOrRegistry.length < findings.length,
   };
 }
@@ -541,11 +549,11 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT, snap = VERIFIED_
       states: {
         MAIN: {
           version: facts.packageVersion,
-          detail: `${facts.packageName}@${facts.packageVersion} (${facts.canonicalToolCount} canonical operations); npm latest is ${snap.npmAndRegistry.liveVersion} @ ${snap.npmAndRegistry.liveGitHead}, which was main when it was published (release-prep ${snap.npmAndRegistry.releasePrepCommit}). Drift run ${snap.npmAndRegistry.driftRunId} on ${snap.npmAndRegistry.driftHeadSha} ${drift.reported}${hostedVersionNote}.`,
+          detail: `${facts.packageName}@${facts.packageVersion} (${facts.canonicalToolCount} canonical operations); npm latest is ${snap.npmAndRegistry.liveVersion} @ ${snap.npmAndRegistry.liveGitHead}, which was main when it was published (release-prep ${snap.npmAndRegistry.releasePrepCommit}). Drift run ${snap.npmAndRegistry.driftRunId} on ${snap.npmAndRegistry.driftHeadSha} (taken ${snap.npmAndRegistry.driftRunAtIso}) ${drift.reported}${hostedVersionNote}.`,
         },
         LIVE: {
           version: snap.npmAndRegistry.liveVersion,
-          detail: `${snap.npmAndRegistry.liveVersion} (@ ${snap.npmAndRegistry.liveGitHead}) live on npm${drift.npmAndRegistryAgree ? " & Official MCP Registry" : ""} (verified ${snap.npmAndRegistry.verifiedAtIso}; drift run ${snap.npmAndRegistry.driftRunId} @ ${snap.npmAndRegistry.driftHeadSha}: ${drift.npmSummary}${drift.hostedFinding ? `; ${snap.npmAndRegistry.driftTrackerIssue} stays open for ${snap.remoteFullWorker.host}` : ""}).`,
+          detail: `${snap.npmAndRegistry.liveVersion} (@ ${snap.npmAndRegistry.liveGitHead}) live on npm${snap.npmAndRegistry.registryVersion === snap.npmAndRegistry.liveVersion ? " & Official MCP Registry" : ""} (verified ${snap.npmAndRegistry.verifiedAtIso}; drift run ${snap.npmAndRegistry.driftRunId} @ ${snap.npmAndRegistry.driftHeadSha}, taken ${snap.npmAndRegistry.driftRunAtIso}: ${drift.npmSummary}${drift.hostedFinding ? `; ${snap.npmAndRegistry.driftTrackerIssue} stays open for ${snap.remoteFullWorker.host}` : ""}).`,
         },
         IN_REVIEW: {
           version: null,
@@ -574,9 +582,11 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT, snap = VERIFIED_
       driftTracker: snap.npmAndRegistry.driftTrackerIssue,
       driftObservation: {
         runId: snap.npmAndRegistry.driftRunId,
+        runAtIso: snap.npmAndRegistry.driftRunAtIso,
         headSha: snap.npmAndRegistry.driftHeadSha,
         publishedVersion: snap.npmAndRegistry.liveVersion,
         publishedGitHead: snap.npmAndRegistry.liveGitHead,
+        registryVersion: snap.npmAndRegistry.registryVersion,
         findings: [...snap.npmAndRegistry.driftFindings],
         rollbackVersion: snap.npmAndRegistry.rollbackVersion,
         candidatePackage: snap.npmAndRegistry.candidatePackage,
@@ -615,7 +625,8 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT, snap = VERIFIED_
           detail: "None (held internally prior to full-profile OAuth authority completion).",
         },
         CANDIDATE: {
-          version: facts.packageVersion,
+          // The worker rides the same release as the package: its candidate is the package candidate.
+          version: snap.npmAndRegistry.candidateVersion,
           openApiPaths: facts.openApiPathCount,
           detail: `Blocked in release-mcp-npm.yml preflight while full-oauth-release-contract status == "${facts.fullOauthContract.status}" (reason: ${facts.fullOauthContract.reason}).`,
         },
@@ -830,7 +841,7 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT, snap = VERIFIED_
       },
       promotionPath: {
         decoupled: true,
-        blockingGate: "QUOTE_ATOMIC_CAS_ERP_GATE (assertQuotePreconditions in Frihet-ERP) + SEP-2350 OAuth server support",
+        blockingGate: "QUOTE_ATOMIC_CAS_ERP_GATE (assertQuotePreconditions in the backend repository) + SEP-2350 OAuth server support",
       },
       rollback: {
         summary: "Decoupled and gated; revert or keep promotion flag disabled with zero impact on 1.0.3-1.0.5+ tracks.",
@@ -916,7 +927,7 @@ export function renderReleaseTrainMarkdown(matrix) {
     lines.push("## Cross-Cutting Trackers", "");
     if (drift) {
       lines.push(
-        `- **Published Artifact Drift (#276 / #261)**: run \`${drift.runId}\` on \`${drift.headSha}\` ${driftText.reported} (verified \`${npmTrack.verifiedAtIso}\`; npm serves \`${drift.publishedVersion}\` @ \`${drift.publishedGitHead}\`${driftText.npmAndRegistryAgree ? " and the MCP Registry serves the same version" : ""}); candidate \`${drift.candidatePackage}\` (\`npm-only\` dispatch, \`npm dist-tag add @frihet/mcp-server@${drift.rollbackVersion} latest\` rollback) is decoupled from ${drift.decoupledFrom.join(", ")}.`,
+        `- **Published Artifact Drift (#276 / #261)**: run \`${drift.runId}\` on \`${drift.headSha}\` (taken \`${drift.runAtIso}\`) ${driftText.reported} (verified \`${npmTrack.verifiedAtIso}\`; npm serves \`${drift.publishedVersion}\` @ \`${drift.publishedGitHead}\`${drift.registryVersion === drift.publishedVersion ? " and the MCP Registry lists the same version" : ""}); candidate \`${drift.candidatePackage}\` (\`npm-only\` dispatch, \`npm dist-tag add @frihet/mcp-server@${drift.rollbackVersion} latest\` rollback) is decoupled from ${drift.decoupledFrom.join(", ")}.`,
       );
     }
     lines.push(
@@ -930,11 +941,11 @@ export function renderReleaseTrainMarkdown(matrix) {
     lines.push(
       "## Ecosystem Integrations & Decoupled Boundaries",
       "",
-      "| Tracker | Surface | Status | Decoupled Boundary |",
+      "| Track | Surface | Status | Decoupled Boundary |",
       "|---|---|---|---|",
-      `| \`${eco.fri255LinearAgent.issue}\` | ${eco.fri255LinearAgent.surface} | \`${eco.fri255LinearAgent.status}\` | ${eco.fri255LinearAgent.detail} |`,
-      `| \`${eco.fri256Nango.issue}\` | ${eco.fri256Nango.surface} (\`${eco.fri256Nango.pilotSlug}\`) | \`${eco.fri256Nango.status}\` | ${eco.fri256Nango.detail} |`,
-      `| \`${eco.fri265Hermes.issue}\` | ${eco.fri265Hermes.surface} (${eco.fri265Hermes.upstreamPr}) | \`${eco.fri265Hermes.status}\` | ${eco.fri265Hermes.detail} |`,
+      `| \`${eco.linearAgent.label}\` | ${eco.linearAgent.surface} | \`${eco.linearAgent.status}\` | ${eco.linearAgent.detail} |`,
+      `| \`${eco.nango.label}\` | ${eco.nango.surface} (\`${eco.nango.pilotSlug}\`) | \`${eco.nango.status}\` | ${eco.nango.detail} |`,
+      `| \`${eco.hermes.label}\` | ${eco.hermes.surface} (${eco.hermes.upstreamPr}) | \`${eco.hermes.status}\` | ${eco.hermes.detail} |`,
       `| \`${eco.pr311OauthSlidingRenewal.pr}\` | \`${eco.pr311OauthSlidingRenewal.branch}\` | \`${eco.pr311OauthSlidingRenewal.status}\` | ${eco.pr311OauthSlidingRenewal.detail} Verified \`${eco.pr311OauthSlidingRenewal.verifiedAtIso}\`. |`,
       `| \`${eco.issue336RemoteFullOauth.issue}\` | \`${eco.issue336RemoteFullOauth.surface}\` (\`${eco.issue336RemoteFullOauth.liveVersion}\`) | \`${eco.issue336RemoteFullOauth.status}\` | ${eco.issue336RemoteFullOauth.detail} |`,
       "",
@@ -1031,9 +1042,9 @@ export function validateMatrix(matrix) {
 
   const eco = matrix.ecosystemIntegrations;
   if (
-    !eco?.fri255LinearAgent?.issue ||
-    !eco?.fri256Nango?.issue ||
-    !eco?.fri265Hermes?.issue ||
+    !eco?.linearAgent?.label ||
+    !eco?.nango?.label ||
+    !eco?.hermes?.label ||
     eco?.pr311OauthSlidingRenewal?.mergeStateStatus !== "CLEAN" ||
     eco?.issue336RemoteFullOauth?.status !== "HELD_BY_DESIGN"
   ) {

@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { CONFORMANCE_VERSION, INSPECTOR_VERSION } from "./pinned-versions.mjs";
 
 export const REQUIRED_VERSION_FIELDS = Object.freeze([
-  "serverSha",
+  "serverSrcTree",
   "serverPackageVersion",
   "sdkVersion",
   "protocolVersion",
@@ -105,8 +105,8 @@ export function validateBaseline(
         : `baseline says server package ${recordedPackageVersion}, package.json says ${expectedPackageVersion}`,
     );
   }
-  if (versions.serverSha && !/^[0-9a-f]{40}$/.test(versions.serverSha)) {
-    fail("R4-version-metadata-missing", `versions.serverSha "${versions.serverSha}" is not a 40-hex commit sha`);
+  if (versions.serverSrcTree && !/^[0-9a-f]{40}$/.test(versions.serverSrcTree)) {
+    fail("R4-version-metadata-missing", `versions.serverSrcTree "${versions.serverSrcTree}" is not a 40-hex git tree id`);
   }
 
   const matrix = baseline.conformance?.matrix;

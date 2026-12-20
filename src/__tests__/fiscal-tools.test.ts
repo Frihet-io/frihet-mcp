@@ -15,7 +15,7 @@
  *   8. verifactu_resubmit — confirm=false gate + confirm=true success
  *   9. API error — 404 propagated as isError=true
  *
- * NOTE: ticketbai_status is tested in einvoice-day4-tools.test.ts (canonical).
+ * NOTE: ticketbai_status is tested in einvoice-submission-tools.test.ts (canonical).
  */
 
 import { test, describe, beforeEach } from "node:test";
@@ -344,7 +344,7 @@ describe("verifactu_resubmit — trust area gate", () => {
   });
 });
 
-// ticketbai_status is tested in einvoice-day4-tools.test.ts (canonical location).
+// ticketbai_status is tested in einvoice-submission-tools.test.ts (canonical location).
 
 test("Modelo 130 discovery describes the backend's year-to-date and preliminary amounts", async () => {
   const { z } = await import("zod/v4");

@@ -57,7 +57,7 @@ describe("Benchmark Truth, Blind External Stdio Eval & Semver Release Candidate"
     const artifact = JSON.parse(
       readFileSync(path.join(REPO_ROOT, "docs/conformance/cold-agent-and-journeys-2027.json"), "utf8"),
     );
-    const layers = artifact.fri260ColdAgent24.verificationLayers;
+    const layers = artifact.coldAgent24.verificationLayers;
     assert.equal(layers.discovery.total, 24);
     assert.equal(layers.profileAvailability.openaiV8Available, 14);
     assert.equal(layers.profileAvailability.openaiV8OutOfScope, 10);

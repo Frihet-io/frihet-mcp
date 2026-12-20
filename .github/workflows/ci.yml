@@ -131,13 +131,14 @@ jobs:
       # be re-snapshotted in the same PR (`npm run canary:mcp:snapshot`).
       # Compared with the baseline: server version, contractVersion,
       # overallStatus, tool/canonical-operation/resource/prompt counts,
-      # resource and prompt names, tool set, inputSchema and annotations. The
-      # check also fails on any FAIL row of the current run. A red run lists
-      # every drifting tool's inputSchema/annotations property, also when the
-      # version differs too; for the other comparisons it prints the first one
-      # that fails (a current-run failure lists all its FAIL rows). Not
-      # compared: the baseline's checkMatrix and check counters, descriptions,
-      # titles, capabilityMeta.
+      # resource and prompt names, tool set, inputSchema and annotations, and
+      # the status of each check id of the baseline (plus the baseline's own
+      # check counters against its matrix). The check also fails on any FAIL
+      # row of the current run. A red run lists every drifting tool's
+      # inputSchema/annotations property and every check whose status changed,
+      # also when the version differs too; for the other comparisons it prints
+      # the first one that fails (a current-run failure lists all its FAIL
+      # rows). Not compared: descriptions, titles, capabilityMeta.
       - name: MCP golden baseline (tool schema drift)
         run: npm run canary:mcp:check
 

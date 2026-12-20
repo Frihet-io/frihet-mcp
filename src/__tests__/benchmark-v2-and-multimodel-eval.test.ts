@@ -29,7 +29,7 @@ describe("Benchmark V2 Taxonomy & Blind Multi-Model Generalist Eval", () => {
     const artifact = JSON.parse(
       readFileSync(path.join(REPO_ROOT, "docs/conformance/cold-agent-and-journeys-2027.json"), "utf8"),
     );
-    assert.equal(artifact.fri260ColdAgent24.totalTasks, 24);
+    assert.equal(artifact.coldAgent24.totalTasks, 24);
     assert.equal(artifact.goldenJourneysSummary.passedJourneys, 8);
 
     const v2 = artifact.benchmarkV2Taxonomy;

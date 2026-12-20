@@ -1,5 +1,5 @@
 /**
- * Opt-in MCP Events & Now/Pulse engine coordinated with Frihet-ERP #4574 and FRI-261/262.
+ * Opt-in MCP Events & Now/Pulse engine coordinated with the backend repository.
  *
  * Design invariants:
  *   - Experimental opt-in only: disabled fail-closed unless

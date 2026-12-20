@@ -201,7 +201,7 @@
       "kind": "issue",
       "title": "MCP Apps: review invoices and reconciliation candidates before taking action",
       "bucket": "implemented_in_main_pending_deploy",
-      "evidenceInMain": "All 5 SEP-1865 MCP Apps surfaces (invoice-review, reconciliation-review, expense-review, today-summary, monthly-billing-review) are implemented and tested on 05029ad in src/mcp-apps/*.ts, src/__tests__/mcp-apps-surfaces.test.ts, src/__tests__/mcp-apps-host-acceptance-2027.test.ts, and src/__tests__/mcp-apps-polish-11-10.test.ts (commits 71f98f5, b5b5e83, 3249342, 9a41fad, 05029ad).",
+      "evidenceInMain": "All 5 SEP-1865 MCP Apps surfaces (invoice-review, reconciliation-review, expense-review, today-summary, monthly-billing-review) are implemented and tested on 05029ad in src/mcp-apps/*.ts, src/__tests__/mcp-apps-surfaces.test.ts, src/__tests__/mcp-apps-host-acceptance-2027.test.ts, and src/__tests__/mcp-apps-interaction-polish.test.ts (commits 71f98f5, b5b5e83, 3249342, 9a41fad, 05029ad).",
       "waveTarget": "release_105_and_npm_next",
       "ownerGateRequired": true,
       "recommendedAction": "Verify live host rendering on npm next release / OpenAI 1.0.5+ rollout (4 OpenAI-safe apps; banking reconciliation excluded from OpenAI scope) and close #351."
