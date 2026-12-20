@@ -896,26 +896,32 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
               "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a TicketBAI. Revisa el id.",
             );
           }
-          // A 422 here is either "no TicketBAI integration" (nothing sent) or a rejection by the
-          // Hacienda Foral (sent, not stored). The shared text reads "Semantic validation failed",
-          // which an agent takes for "nothing happened". The API's own text is not forwarded here,
-          // as the shared handler does not forward it for a 422 either. A 422 whose code is one the
-          // shared handler reads as "outcome unknown" keeps that reading.
+          // The API answers this route with 422 in several cases: some send nothing (no integration or
+          // certificate, an incomplete record of the previous invoice of the chain), one is a rejection by
+          // the Hacienda Foral, and one is a provincial service that did not answer after retries, where the
+          // invoice may be registered although nothing was stored. The answer does not say which, and this
+          // code does not read the body to guess: every such 422 gets one fixed text that asks a person to
+          // confirm with the Hacienda Foral before submitting again. The shared text ("Semantic validation
+          // failed") reads as "nothing happened". Nothing from the body is forwarded, as the shared handler
+          // does not forward it for a 422 either. A 422 whose code is one the shared handler reads as
+          // "outcome unknown" keeps that reading.
           const apiErr = err as { statusCode?: unknown; errorCode?: unknown } | null;
           if (apiErr?.statusCode === 422 && !OUTCOME_UNKNOWN_CODES.has(String(apiErr.errorCode ?? ""))) {
             return refusedResult(
-              "the API refused this TicketBAI submission (HTTP 422) and this answer does not say which cause. " +
-                "It can mean the workspace has no TicketBAI integration, and then nothing was sent, " +
-                "or that the Hacienda Foral received the invoice and rejected it. " +
-                "A rejected submission is not stored, so ticketbai_status will not show it. " +
-                "Do not report the invoice as filed or as not sent; ask a person to check the workspace's TicketBAI setup " +
-                "and the invoice before trying again.",
-              "la API rechazó este envío TicketBAI (HTTP 422) y esta respuesta no dice el motivo. " +
-                "Puede ser que el espacio no tenga integración TicketBAI, y entonces no se envió nada, " +
-                "o que la Hacienda Foral recibiera la factura y la rechazara. " +
-                "Un envío rechazado no se guarda, así que ticketbai_status no lo mostrará. " +
-                "No presentes la factura como presentada ni como no enviada; pide a una persona que revise " +
-                "la configuración TicketBAI del espacio y la factura antes de volver a intentarlo.",
+              "the API refused this TicketBAI submission (HTTP 422) and this answer does not say why. " +
+                "It can mean, among other causes, that the workspace has no TicketBAI integration or that the record of the previous invoice " +
+                "in the chain is incomplete, and then nothing was sent; that the Hacienda Foral received the invoice and rejected it; " +
+                "or that the Hacienda Foral could not be reached or did not answer, and then it may have registered the invoice although " +
+                "Frihet stored nothing. None of these is stored, so ticketbai_status will not show it. " +
+                "Do not report the invoice as filed or as not sent, and do not submit it again until a person has confirmed with the " +
+                "Hacienda Foral whether this invoice is registered and has checked the workspace's TicketBAI setup and the invoice.",
+              "la API rechazó este envío TicketBAI (HTTP 422) y esta respuesta no dice por qué. " +
+                "Puede significar, entre otras causas, que el espacio no tenga integración TicketBAI o que el registro de la factura anterior " +
+                "de la cadena esté incompleto, y entonces no se envió nada; que la Hacienda Foral recibiera la factura y la rechazara; " +
+                "o que no se pudiera contactar con la Hacienda Foral o no respondiera, y entonces puede haber registrado la factura aunque " +
+                "Frihet no guardó nada. Nada de esto se guarda, así que ticketbai_status no lo mostrará. " +
+                "No presentes la factura como presentada ni como no enviada, y no la envíes de nuevo hasta que una persona haya confirmado " +
+                "con la Hacienda Foral si esta factura está registrada y haya revisado la configuración TicketBAI del espacio y la factura.",
             );
           }
           throw err;
