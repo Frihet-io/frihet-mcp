@@ -221,8 +221,8 @@ One API key maps to one Frihet workspace, and you need a Frihet account. [Open F
 The full catalogue includes `get_invoice_payment_link` (canonical balance and a validated signed portal URL),
 `issue_invoice` (confirmed fiscal issuance without email, with idempotent retries), and `list_series`
 (read-only invoice numbering configuration). These use the ERP OpenAPI contract; the reviewed OpenAI profile is unchanged.
-The committed OpenAPI projection, `workers/remote-mcp/public/openapi.json` (91 paths in this release), is derived from the spec the API serves at `https://api.frihet.io/openapi.json`.
-`scripts/sync-openapi.mjs --check --live` compares it, and what the hosts publish, with that source every day (`.github/workflows/openapi-freshness.yml`).
+The committed OpenAPI projection, `workers/remote-mcp/public/openapi.json` (91 paths in this release), is derived from the OpenAPI spec the Frihet API serves, also published at `https://api.frihet.io/openapi.json`.
+`scripts/sync-openapi.mjs --check --live` compares them every day (`.github/workflows/openapi-freshness.yml`).
 
 ### Invoices (15)
 
@@ -460,7 +460,7 @@ The committed OpenAPI projection, `workers/remote-mcp/public/openapi.json` (91 p
 
 | Tool | What it does |
 |------|-------------|
-| `list_purchase_orders` | List purchase orders with optional filters: vendor, status, line items and totals per order |
+| `list_purchase_orders` | List purchase orders, optionally filtered by vendor and status; each with its line items and totals |
 | `get_purchase_order` | Get one purchase order by ID: vendor, line items, totals, status, dates and currency |
 
 ### Banking (6)
