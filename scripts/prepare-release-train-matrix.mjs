@@ -52,19 +52,23 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
   snapshotDate: "2026-12-16",
   verifiedAtIso: "2026-12-16T16:15:00Z",
   npmAndRegistry: Object.freeze({
-    verifiedAtIso: "2026-12-20T13:55:10Z",
+    verifiedAtIso: "2026-12-20T20:10:17Z",
     packageName: "@frihet/mcp-server",
     registryName: "io.frihet/erp",
-    liveVersion: "3.1.1",
-    liveGitHead: "791d459",
+    liveVersion: "3.1.2",
+    liveGitHead: "b36d0d7",
+    // The version the Official MCP Registry lists as latest and active, read from its public API
+    // at `verifiedAtIso`. It is a fact of its own: a drift run can predate a publication.
+    registryVersion: "3.1.2",
     driftTrackerIssue: "#276",
-    releasePrepCommit: "791d459",
-    driftRunId: "50633970876",
-    driftHeadSha: "fd17dbb",
-    driftFindings: Object.freeze(["PUBLISHED_SURFACE_DRIFT", "REMOTE_VERSION_DRIFT"]),
-    candidateVersion: "3.1.2",
-    candidatePackage: "@frihet/mcp-server@3.1.2",
-    rollbackVersion: "3.1.1",
+    releasePrepCommit: "b36d0d7",
+    driftRunId: "50637283274",
+    driftRunAtIso: "2026-12-20T14:26:22Z",
+    driftHeadSha: "b36d0d7",
+    driftFindings: Object.freeze(["UNPUBLISHED_VERSION", "REMOTE_VERSION_DRIFT"]),
+    candidateVersion: "3.1.3",
+    candidatePackage: "@frihet/mcp-server@3.1.3",
+    rollbackVersion: "3.1.2",
     decoupledFrom: Object.freeze(["#336", "#311", "#333"]),
   }),
   remoteFullWorker: Object.freeze({
@@ -148,7 +152,7 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
       liveVersion: "2.0.2",
       status: "HELD_BY_DESIGN",
       decoupled: true,
-      detail: "HELD_BY_DESIGN (`workers/remote-mcp/full-oauth-release-contract.json` status: hold); separate full OAuth authority incomplete and decoupled from both the published `@frihet/mcp-server@3.1.1` and the candidate `@frihet/mcp-server@3.1.2`.",
+      detail: "HELD_BY_DESIGN (`workers/remote-mcp/full-oauth-release-contract.json` status: hold); separate full OAuth authority incomplete and decoupled from both the published `@frihet/mcp-server@3.1.2` and the candidate `@frihet/mcp-server@3.1.3`.",
     }),
   }),
   frihetSdk: Object.freeze({
@@ -482,6 +486,11 @@ export function assertBaselineSnapshotConsistency(
     npmSnap.driftRunId.trim().length === 0 ||
     typeof npmSnap?.driftHeadSha !== "string" ||
     npmSnap.driftHeadSha.trim().length === 0 ||
+    typeof npmSnap?.driftRunAtIso !== "string" ||
+    !ISO_UTC_OR_OFFSET_TIMESTAMP_RX.test(npmSnap.driftRunAtIso) ||
+    Number.isNaN(Date.parse(npmSnap.driftRunAtIso)) ||
+    typeof npmSnap?.registryVersion !== "string" ||
+    npmSnap.registryVersion.trim().length === 0 ||
     !Array.isArray(npmSnap?.driftFindings) ||
     !npmSnap.driftFindings.every((id) => typeof id === "string" && id.trim().length > 0)
   ) {
@@ -513,7 +522,6 @@ function describeDrift(findings) {
   return {
     reported: findings.length === 0 ? "reported no finding" : `reported only ${findings.join(", ")}`,
     npmSummary,
-    npmAndRegistryAgree: npmOrRegistry.length === 0,
     hostedFinding: npmOrRegistry.length < findings.length,
   };
 }
@@ -545,7 +553,7 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT, snap = VERIFIED_
         },
         LIVE: {
           version: snap.npmAndRegistry.liveVersion,
-          detail: `${snap.npmAndRegistry.liveVersion} (@ ${snap.npmAndRegistry.liveGitHead}) live on npm${drift.npmAndRegistryAgree ? " & Official MCP Registry" : ""} (verified ${snap.npmAndRegistry.verifiedAtIso}; drift run ${snap.npmAndRegistry.driftRunId} @ ${snap.npmAndRegistry.driftHeadSha}: ${drift.npmSummary}${drift.hostedFinding ? `; ${snap.npmAndRegistry.driftTrackerIssue} stays open for ${snap.remoteFullWorker.host}` : ""}).`,
+          detail: `${snap.npmAndRegistry.liveVersion} (@ ${snap.npmAndRegistry.liveGitHead}) live on npm${snap.npmAndRegistry.registryVersion === snap.npmAndRegistry.liveVersion ? " & Official MCP Registry" : ""} (verified ${snap.npmAndRegistry.verifiedAtIso}; drift run ${snap.npmAndRegistry.driftRunId} @ ${snap.npmAndRegistry.driftHeadSha}, taken ${snap.npmAndRegistry.driftRunAtIso}: ${drift.npmSummary}${drift.hostedFinding ? `; ${snap.npmAndRegistry.driftTrackerIssue} stays open for ${snap.remoteFullWorker.host}` : ""}).`,
         },
         IN_REVIEW: {
           version: null,
@@ -574,9 +582,11 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT, snap = VERIFIED_
       driftTracker: snap.npmAndRegistry.driftTrackerIssue,
       driftObservation: {
         runId: snap.npmAndRegistry.driftRunId,
+        runAtIso: snap.npmAndRegistry.driftRunAtIso,
         headSha: snap.npmAndRegistry.driftHeadSha,
         publishedVersion: snap.npmAndRegistry.liveVersion,
         publishedGitHead: snap.npmAndRegistry.liveGitHead,
+        registryVersion: snap.npmAndRegistry.registryVersion,
         findings: [...snap.npmAndRegistry.driftFindings],
         rollbackVersion: snap.npmAndRegistry.rollbackVersion,
         candidatePackage: snap.npmAndRegistry.candidatePackage,
@@ -916,7 +926,7 @@ export function renderReleaseTrainMarkdown(matrix) {
     lines.push("## Cross-Cutting Trackers", "");
     if (drift) {
       lines.push(
-        `- **Published Artifact Drift (#276 / #261)**: run \`${drift.runId}\` on \`${drift.headSha}\` ${driftText.reported} (verified \`${npmTrack.verifiedAtIso}\`; npm serves \`${drift.publishedVersion}\` @ \`${drift.publishedGitHead}\`${driftText.npmAndRegistryAgree ? " and the MCP Registry serves the same version" : ""}); candidate \`${drift.candidatePackage}\` (\`npm-only\` dispatch, \`npm dist-tag add @frihet/mcp-server@${drift.rollbackVersion} latest\` rollback) is decoupled from ${drift.decoupledFrom.join(", ")}.`,
+        `- **Published Artifact Drift (#276 / #261)**: run \`${drift.runId}\` on \`${drift.headSha}\` (taken \`${drift.runAtIso}\`) ${driftText.reported} (verified \`${npmTrack.verifiedAtIso}\`; npm serves \`${drift.publishedVersion}\` @ \`${drift.publishedGitHead}\`${drift.registryVersion === drift.publishedVersion ? " and the MCP Registry lists the same version" : ""}); candidate \`${drift.candidatePackage}\` (\`npm-only\` dispatch, \`npm dist-tag add @frihet/mcp-server@${drift.rollbackVersion} latest\` rollback) is decoupled from ${drift.decoupledFrom.join(", ")}.`,
       );
     }
     lines.push(
