@@ -13,12 +13,12 @@
       "label": "Full local npm stdio (FRIHET_TOOL_MODE unset = full)",
       "host": "npm @frihet/mcp-server default",
       "toolCount": 168,
-      "toolsListBytes": 366416,
-      "toolsListTokensEst": 91604,
+      "toolsListBytes": 368485,
+      "toolsListTokensEst": 92122,
       "bytesByField": {
         "name": 3246,
         "title": 3902,
-        "description": 76580,
+        "description": 78649,
         "inputSchema": 95573,
         "outputSchema": 123969,
         "annotations": 14984,
@@ -136,20 +136,20 @@
       ],
       "initializeInstructionsBytes": 3154,
       "progressiveDiscovery": false,
-      "coldStartBytes": 369570,
-      "coldStartTokensEst": 92393
+      "coldStartBytes": 371639,
+      "coldStartTokensEst": 92910
     },
     {
       "id": "remote_grouped",
       "label": "Remote grouped discovery remoteMcpSurfaceComposition(false,true,false)",
       "host": "mcp.frihet.io default Worker ([vars] FRIHET_TOOL_MODE=grouped)",
       "toolCount": 171,
-      "toolsListBytes": 320684,
-      "toolsListTokensEst": 80171,
+      "toolsListBytes": 320869,
+      "toolsListTokensEst": 80218,
       "bytesByField": {
         "name": 3293,
         "title": 3949,
-        "description": 28380,
+        "description": 28565,
         "inputSchema": 96391,
         "outputSchema": 124458,
         "annotations": 15251,
@@ -269,7 +269,7 @@
       "progressiveDiscovery": true,
       "discovery": {
         "listToolGroupsBytes": 4128,
-        "meanSearchDefaultLimitBytes": 26999,
+        "meanSearchDefaultLimitBytes": 27020,
         "tasks": [
           {
             "id": "T1",
@@ -320,7 +320,7 @@
               "structuredContent": 711
             },
             "taskBytes": 7996,
-            "searchDefaultLimitBytes": 22802
+            "searchDefaultLimitBytes": 22870
           },
           {
             "id": "T4",
@@ -337,7 +337,7 @@
               "structuredContent": 701
             },
             "taskBytes": 7280,
-            "searchDefaultLimitBytes": 25078
+            "searchDefaultLimitBytes": 25112
           },
           {
             "id": "T5",
@@ -360,8 +360,8 @@
         "meanTaskBytes": 7906,
         "meanTaskTokensEst": 1977
       },
-      "coldStartBytes": 320684,
-      "coldStartTokensEst": 80171
+      "coldStartBytes": 320869,
+      "coldStartTokensEst": 80218
     },
     {
       "id": "claude_grouped_remote",
@@ -1026,15 +1026,15 @@
   "current": {
     "full_local": {
       "toolCount": 168,
-      "toolsListBytes": 366416,
+      "toolsListBytes": 368485,
       "initializeInstructionsBytes": 3154
     },
     "remote_grouped": {
       "toolCount": 171,
-      "toolsListBytes": 320684,
+      "toolsListBytes": 320869,
       "initializeInstructionsBytes": 0,
       "meanTaskBytes": 7906,
-      "meanSearchDefaultLimitBytes": 26999,
+      "meanSearchDefaultLimitBytes": 27020,
       "listToolGroupsBytes": 4128
     },
     "claude_grouped_remote": {
