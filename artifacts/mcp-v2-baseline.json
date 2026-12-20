@@ -1353,7 +1353,7 @@
     {
       "name": "create_reservation",
       "title": "Create Reservation",
-      "description": "NOT IMPLEMENTED: create a new reservation manually (not via channel sync). The Frihet backend answers HTTP 501 to POST /v1/stay/reservations: no reservation is created. Create it in Frihet itself. When implemented, it requires property ID, check-in/check-out dates, and guest count. Optionally provide a guest ID or inline guest data to create a new guest. / NO IMPLEMENTADO: crear una reserva manualmente. El backend de Frihet responde HTTP 501 a POST /v1/stay/reservations: no se crea la reserva. Créala en el propio Frihet. Cuando esté implementado, requiere propiedad, fechas y número de huéspedes.",
+      "description": "NOT IMPLEMENTED, do not call: create a new reservation manually (not via channel sync). The Frihet backend answers HTTP 501 to POST /v1/stay/reservations: no reservation is created. Create it in Frihet itself. Not available, described for reference: it requires property ID, check-in/check-out dates, and guest count, and optionally a guest ID or inline guest data to create a new guest. / NO IMPLEMENTADO, no llamar: crear una reserva manualmente. El backend de Frihet responde HTTP 501 a POST /v1/stay/reservations: no se crea la reserva. Créala en el propio Frihet. No disponible; se describe como referencia: requiere propiedad, fechas y número de huéspedes.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2370,7 +2370,7 @@
     {
       "name": "frihet_aiem_calculate",
       "title": "Calculate AIEM (Arbitrio Importación Canarias)",
-      "description": "NOT DEPLOYED: AIEM (Arbitrio sobre Importaciones y Entrega de Mercancias, Canary Islands) calculation has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never a rate or amount. / NO DESPLEGADO: el calculo del AIEM (Canarias) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca un tipo ni una cuota.",
+      "description": "NOT DEPLOYED: AIEM calculation has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never a rate or amount. AIEM is the Arbitrio sobre Importaciones y Entrega de Mercancias (Canary Islands). / NO DESPLEGADO: el calculo del AIEM (Canarias) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca un tipo ni una cuota.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2694,7 +2694,7 @@
     {
       "name": "frihet_modelo_180_summary",
       "title": "Get Modelo 180 Summary (IRPF Rentals Annual)",
-      "description": "NOT DEPLOYED: Modelo 180 (annual informative return of IRPF withholdings on rental income, Spain) has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. / NO DESPLEGADO: el Modelo 180 (resumen anual de retenciones sobre alquileres) aun no tiene backend en Frihet; esta herramienta devuelve un error NOT_DEPLOYED y nunca datos.",
+      "description": "NOT DEPLOYED: Modelo 180 has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. Modelo 180 is the annual informative return of IRPF withholdings on rental income (Spain). / NO DESPLEGADO: el Modelo 180 (resumen anual de retenciones sobre alquileres) aun no tiene backend en Frihet; esta herramienta devuelve un error NOT_DEPLOYED y nunca datos.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2723,7 +2723,7 @@
     {
       "name": "frihet_modelo_200_summary",
       "title": "Get Modelo 200 Summary (Corporate Tax — Annual IS)",
-      "description": "NOT DEPLOYED: Modelo 200 (annual corporate income tax return, Impuesto sobre Sociedades) has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. / NO DESPLEGADO: el Modelo 200 (declaracion anual del Impuesto sobre Sociedades) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
+      "description": "NOT DEPLOYED: Modelo 200 has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. Modelo 200 is the annual corporate income tax return (Impuesto sobre Sociedades). / NO DESPLEGADO: el Modelo 200 (declaracion anual del Impuesto sobre Sociedades) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2752,7 +2752,7 @@
     {
       "name": "frihet_modelo_202_summary",
       "title": "Get Modelo 202 Summary (Corporate Tax — Installment Payments)",
-      "description": "NOT DEPLOYED: Modelo 202 (Impuesto sobre Sociedades installment payments, 1P/2P/3P) has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. / NO DESPLEGADO: el Modelo 202 (pagos fraccionados del Impuesto sobre Sociedades) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
+      "description": "NOT DEPLOYED: Modelo 202 has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. Modelo 202 covers the Impuesto sobre Sociedades installment payments (1P/2P/3P). / NO DESPLEGADO: el Modelo 202 (pagos fraccionados del Impuesto sobre Sociedades) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2877,7 +2877,7 @@
     {
       "name": "frihet_modelo_415_summary",
       "title": "Get Modelo 415 Summary (IGIC Annual Operations >€3,005)",
-      "description": "NOT DEPLOYED: IGIC Modelo 415 (annual declaration of operations with third parties exceeding €3,005, Canary Islands) has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. / NO DESPLEGADO: el Modelo 415 IGIC (operaciones con terceros > €3.005) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
+      "description": "NOT DEPLOYED: IGIC Modelo 415 has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. Modelo 415 is the annual declaration of operations with third parties exceeding €3,005 (Canary Islands). / NO DESPLEGADO: el Modelo 415 IGIC (operaciones con terceros > €3.005) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2906,7 +2906,7 @@
     {
       "name": "frihet_modelo_418_summary",
       "title": "Get Modelo 418 Summary (IGIC Monthly, Group of Entities)",
-      "description": "NOT DEPLOYED: IGIC Modelo 418 is the monthly individual self-assessment filed by each entity (dominant and dependent) under the special regime for groups of entities (regimen especial del grupo de entidades, Agencia Tributaria Canaria). It has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. / NO DESPLEGADO: el Modelo 418 IGIC es la autoliquidacion mensual individual de cada entidad del regimen especial del grupo de entidades (ATC). Aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
+      "description": "NOT DEPLOYED: IGIC Modelo 418 has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. Modelo 418 is the monthly individual self-assessment filed by each entity (dominant and dependent) under the special regime for groups of entities (regimen especial del grupo de entidades, Agencia Tributaria Canaria). / NO DESPLEGADO: el Modelo 418 IGIC es la autoliquidacion mensual individual de cada entidad del regimen especial del grupo de entidades (ATC). Aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3204,7 +3204,7 @@
     {
       "name": "gestoria_message_send",
       "title": "Send Gestoria Message",
-      "description": "NOT IMPLEMENTED: send a message in a contextual thread between a gestor (accountant) and a client. The Frihet backend answers HTTP 501 to POST /v1/gestoria/messages: no message is sent. When implemented, threads attach to a document request, a filing item, or a fiscal obligation — context is preserved so both sides see what the message is about. Useful for chasing a missing document, replying to a client's question, or annotating a presentation. Example: workspaceId='ws_abc', parentType='documentRequest', parentId='dr_q3_iva', body='Falta el extracto bancario de septiembre'. / NO IMPLEMENTADO: enviar un mensaje en un hilo contextual entre gestor y cliente. El backend de Frihet responde HTTP 501 a POST /v1/gestoria/messages: no se envía el mensaje. Cuando esté implementado, los hilos se anclan a una solicitud de documento, presentación u obligación fiscal — ambas partes ven a qué se refiere. Útil para pedir documentos, responder dudas o anotar presentaciones. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
+      "description": "NOT IMPLEMENTED, do not call: send a message in a contextual thread between a gestor (accountant) and a client. The Frihet backend answers HTTP 501 to POST /v1/gestoria/messages: no message is sent. Not available, described for reference: threads attach to a document request, a filing item, or a fiscal obligation — context is preserved so both sides see what the message is about. Useful for chasing a missing document, replying to a client's question, or annotating a presentation. Example: workspaceId='ws_abc', parentType='documentRequest', parentId='dr_q3_iva', body='Falta el extracto bancario de septiembre'. / NO IMPLEMENTADO, no llamar: enviar un mensaje en un hilo contextual entre gestor y cliente. El backend de Frihet responde HTTP 501 a POST /v1/gestoria/messages: no se envía el mensaje. No disponible; se describe como referencia: los hilos se anclan a una solicitud de documento, presentación u obligación fiscal — ambas partes ven a qué se refiere. Útil para pedir documentos, responder dudas o anotar presentaciones. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3267,7 +3267,7 @@
     {
       "name": "gestoria_messages_list",
       "title": "List Gestoria Messages",
-      "description": "NOT IMPLEMENTED: list messages in a contextual gestor/cliente thread, newest first. The Frihet backend answers HTTP 501 to GET /v1/gestoria/messages: no messages are returned. When implemented, use `before` (message ID or ISO timestamp) to paginate backwards through history. Returns up to `limit` messages plus a `hasMore` flag so the agent knows when to stop. / NO IMPLEMENTADO: listar los mensajes de un hilo gestor/cliente, los más recientes primero. El backend de Frihet responde HTTP 501 a GET /v1/gestoria/messages: no se devuelven mensajes. Cuando esté implementado, usa `before` (ID o fecha) para paginar hacia atrás. Devuelve hasta `limit` mensajes con el indicador `hasMore`.",
+      "description": "NOT IMPLEMENTED, do not call: list messages in a contextual gestor/cliente thread, newest first. The Frihet backend answers HTTP 501 to GET /v1/gestoria/messages: no messages are returned. Not available, described for reference: use `before` (message ID or ISO timestamp) to paginate backwards through history. Returns up to `limit` messages plus a `hasMore` flag so the agent knows when to stop. / NO IMPLEMENTADO, no llamar: listar los mensajes de un hilo gestor/cliente, los más recientes primero. El backend de Frihet responde HTTP 501 a GET /v1/gestoria/messages: no se devuelven mensajes. No disponible; se describe como referencia: usa `before` (ID o fecha) para paginar hacia atrás. Devuelve hasta `limit` mensajes con el indicador `hasMore`.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3326,7 +3326,7 @@
     {
       "name": "gestoria_template_bulk_send",
       "title": "Bulk Send Gestoria Template",
-      "description": "NOT IMPLEMENTED: send the same document request template to up to 500 client workspaces in one call. The Frihet backend answers HTTP 501 to POST /v1/gestoria/templates/bulk-send: nothing is sent to any client. When implemented, each spawned request triggers the per-client notification handler (email + in-app). Honours `allowGestoriaCommunications=false` on the client user doc (opt-out). Uses `periodOverrides` to plug runtime values (quarter/year/month) into template variables. Returns a per-client outcome with success count, failures, and total wall-clock duration. Trust Area: RGPD — recipients must already have granted accountant access. Example: templateId='tpl_iva_q', clientWorkspaceIds=['ws_a','ws_b','ws_c'], periodOverrides={quarter:3, year:2026}. / NO IMPLEMENTADO: enviar la misma plantilla a hasta 500 espacios cliente en una sola operación. El backend de Frihet responde HTTP 501 a POST /v1/gestoria/templates/bulk-send: no se envía nada a los clientes. Cuando esté implementado, respeta el opt-out `allowGestoriaCommunications=false`. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
+      "description": "NOT IMPLEMENTED, do not call: send the same document request template to up to 500 client workspaces in one call. The Frihet backend answers HTTP 501 to POST /v1/gestoria/templates/bulk-send: nothing is sent to any client. Not available, described for reference: each spawned request triggers the per-client notification handler (email + in-app). Honours `allowGestoriaCommunications=false` on the client user doc (opt-out). Uses `periodOverrides` to plug runtime values (quarter/year/month) into template variables. Returns a per-client outcome with success count, failures, and total wall-clock duration. Trust Area: RGPD — recipients must already have granted accountant access. Example: templateId='tpl_iva_q', clientWorkspaceIds=['ws_a','ws_b','ws_c'], periodOverrides={quarter:3, year:2026}. / NO IMPLEMENTADO, no llamar: enviar la misma plantilla a hasta 500 espacios cliente en una sola operación. El backend de Frihet responde HTTP 501 a POST /v1/gestoria/templates/bulk-send: no se envía nada a los clientes. No disponible; se describe como referencia: respeta el opt-out `allowGestoriaCommunications=false`. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3901,7 +3901,7 @@
     {
       "name": "get_modelo_180_summary",
       "title": "Get Modelo 180 Summary (IRPF Rentals Annual)",
-      "description": "NOT DEPLOYED: Modelo 180 (annual informative return of IRPF withholdings on rental income, Spain) has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. / NO DESPLEGADO: el Modelo 180 (resumen anual de retenciones sobre alquileres) aun no tiene backend en Frihet; esta herramienta devuelve un error NOT_DEPLOYED y nunca datos.",
+      "description": "NOT DEPLOYED: Modelo 180 has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. Modelo 180 is the annual informative return of IRPF withholdings on rental income (Spain). / NO DESPLEGADO: el Modelo 180 (resumen anual de retenciones sobre alquileres) aun no tiene backend en Frihet; esta herramienta devuelve un error NOT_DEPLOYED y nunca datos.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4643,7 +4643,7 @@
     {
       "name": "ksef_submit",
       "title": "Submit to KSeF (Poland)",
-      "description": "NOT DEPLOYED: KSeF (Poland) submission has no live endpoint on the Frihet backend, so this tool never calls the API and returns a labelled unavailable error. Intended use: submit an invoice to the Polish KSeF (Krajowy System e-Faktur) national e-invoicing system. Poland requires e-invoicing for B2B transactions (mandatory phase rolling out 2025). \n\nModes:\n  • mock — local simulation (no network call, safe for dev/test)\n  • sandbox — KSeF test environment (demo.ksef.mf.gov.pl)\n  • production — live KSeF endpoint (ksef.mf.gov.pl)\n\n\nNOTE: This tool is a forward-compatible stub. The KSeF transport is infra-ready on the Frihet backend but not yet exposed as a live public endpoint (production gated on KSeF cert issuance). Until activated, all calls return a NotImplementedYet error with guidance. / NO DESPLEGADO: el envío a KSeF (Polonia) aún no tiene endpoint público en el backend de Frihet, así que esta herramienta nunca llama a la API y devuelve un error etiquetado de no disponible. NOTA: Este tool es un stub anticipatorio. El transporte KSeF está infra-ready en el backend de Frihet pero aún no expuesto como endpoint público (producción pendiente del certificado KSeF). Hasta su activación, todas las llamadas devuelven un error NotImplementedYet con instrucciones. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
+      "description": "NOT DEPLOYED: KSeF (Poland) submission has no live endpoint on the Frihet backend, so this tool never calls the API. Every call, in every mode, returns an error labelled unavailable, with guidance. Not available, described for reference: submit an invoice to the Polish KSeF (Krajowy System e-Faktur) national e-invoicing system. Poland requires e-invoicing for B2B transactions (mandatory phase rolling out 2025). \n\nAccepted `mode` values (none of them runs today; each returns the same unavailable error):\n  • mock — local simulation\n  • sandbox — KSeF test environment (demo.ksef.mf.gov.pl)\n  • production — live KSeF endpoint (ksef.mf.gov.pl)\n\n\nNOTE: The KSeF transport is infra-ready on the Frihet backend but is not exposed as a public endpoint (production gated on KSeF cert issuance). / NO DESPLEGADO: el envío a KSeF (Polonia) no tiene endpoint público en el backend de Frihet, así que esta herramienta nunca llama a la API. Todas las llamadas, en cualquier modo, devuelven un error marcado como no disponible, con instrucciones. NOTA: el transporte KSeF está infra-ready en el backend de Frihet, pero no está expuesto como endpoint público (producción pendiente del certificado KSeF). Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -6499,7 +6499,7 @@
     {
       "name": "period_close",
       "title": "Close Accounting Period",
-      "description": "NOT IMPLEMENTED: TRUST AREA — FISCAL CLOSE. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/close, so calling this tool closes nothing. No invoices, expenses, journal entries or bank reconciliations are frozen, and there is no idempotent no-op to rely on. Close the period in the Frihet app instead. The call is still gated behind confirm=true and will surface the 501 as an error. Use period_close_status (implemented) to read the current period state. / AREA DE CONFIANZA — CIERRE FISCAL. HOY NO IMPLEMENTADO EN EL SERVIDOR: el backend responde HTTP 501 a POST /v1/periods/close, asi que esta herramienta no cierra nada ni congela nada. El cierre debe hacerse en la app de Frihet.",
+      "description": "NOT IMPLEMENTED, do not call: TRUST AREA — FISCAL CLOSE. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/close, so calling this tool closes nothing. No invoices, expenses, journal entries or bank reconciliations are frozen, and there is no idempotent no-op to rely on. Close the period in the Frihet app instead. The call is still gated behind confirm=true and will surface the 501 as an error. Use period_close_status (implemented) to read the current period state. / AREA DE CONFIANZA — CIERRE FISCAL. HOY NO IMPLEMENTADO EN EL SERVIDOR: el backend responde HTTP 501 a POST /v1/periods/close, asi que esta herramienta no cierra nada ni congela nada. El cierre debe hacerse en la app de Frihet.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -6570,7 +6570,7 @@
     {
       "name": "period_reopen",
       "title": "Reopen Accounting Period",
-      "description": "NOT IMPLEMENTED: TRUST AREA — FISCAL REOPEN. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/{id}/reopen, so calling this tool reopens nothing and writes no audit entry. Reopen the period in the Frihet app instead. The call is still gated behind confirm=true plus a reason, and will surface the 501 as an error. / AREA DE CONFIANZA — REAPERTURA FISCAL. HOY NO IMPLEMENTADO EN EL SERVIDOR: el backend responde HTTP 501, asi que no se reabre nada ni se registra auditoria. Hazlo en la app de Frihet.",
+      "description": "NOT IMPLEMENTED, do not call: TRUST AREA — FISCAL REOPEN. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/{id}/reopen, so calling this tool reopens nothing and writes no audit entry. Reopen the period in the Frihet app instead. The call is still gated behind confirm=true plus a reason, and will surface the 501 as an error. / AREA DE CONFIANZA — REAPERTURA FISCAL. HOY NO IMPLEMENTADO EN EL SERVIDOR: el backend responde HTTP 501, asi que no se reabre nada ni se registra auditoria. Hazlo en la app de Frihet.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7099,7 +7099,7 @@
     {
       "name": "sync_channel",
       "title": "Sync Channel",
-      "description": "NOT IMPLEMENTED: trigger a manual sync of a booking channel (Airbnb, Booking.com, etc.). The Frihet backend answers HTTP 501 to POST /v1/stay/channels/{id}/sync: nothing is synced. There is no on-demand sync: channels already sync on their own by scheduled iCal polling. When implemented, it pulls new reservations and/or pushes calendar updates and returns sync status and counts. / NO IMPLEMENTADO: sincronización manual de un canal de reservas. El backend de Frihet responde HTTP 501 a POST /v1/stay/channels/{id}/sync: no se sincroniza nada. No hay sincronización bajo demanda: los canales ya se sincronizan solos mediante la consulta programada de su iCal. Cuando esté implementado, importa reservas nuevas y/o envía actualizaciones de calendario.",
+      "description": "NOT IMPLEMENTED, do not call: trigger a manual sync of a booking channel (Airbnb, Booking.com, etc.). The Frihet backend answers HTTP 501 to POST /v1/stay/channels/{id}/sync: nothing is synced. There is no on-demand sync: channels already sync on their own by scheduled iCal polling. Not available, described for reference: it pulls new reservations and/or pushes calendar updates and returns sync status and counts. / NO IMPLEMENTADO, no llamar: sincronización manual de un canal de reservas. El backend de Frihet responde HTTP 501 a POST /v1/stay/channels/{id}/sync: no se sincroniza nada. No hay sincronización bajo demanda: los canales ya se sincronizan solos mediante la consulta programada de su iCal. No disponible; se describe como referencia: importa reservas nuevas y/o envía actualizaciones de calendario.",
       "inputSchema": {
         "type": "object",
         "properties": {
