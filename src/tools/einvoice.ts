@@ -104,6 +104,13 @@ const OUTCOME_UNKNOWN_CODES: ReadonlySet<string> = new Set([
   "invalid_response_after_success",
 ]);
 
+/** The shared handler's "outcome unknown" reading (handleToolError in ./shared.ts), on typed fields only. */
+function isOutcomeUnknown(status: unknown, code: string): boolean {
+  return OUTCOME_UNKNOWN_CODES.has(code)
+    || (typeof status === "number" && status >= 500 && status <= 599)
+    || (status === 409 && code.toUpperCase() === "IDEMPOTENCY_REQUEST_IN_PROGRESS");
+}
+
 /** A refusal whose cause the answer does not carry. Text only, like notFoundResult. */
 function refusedResult(en: string, es: string): { content: Array<{ type: "text"; text: string }>; isError: true } {
   return { content: [{ type: "text", text: `Error: ${en} / ${es}` }], isError: true };
@@ -840,9 +847,9 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       outputSchema: ticketbaiSubmitOutput,
     },
     async ({ invoiceId, sandbox, confirm }) => {
-      // Set when the API answers 422: the error is rethrown so the wrapper logs and counts the call as
-      // failed, like any other API error, and this fixed answer replaces the shared one.
-      let refused422: ReturnType<typeof refusedResult> | undefined;
+      // Set for an outcome-unknown answer or a 422: the error is rethrown so the wrapper logs and counts
+      // the call as failed, like any other API error, and this fixed answer replaces the shared one.
+      let fixedAnswer: ReturnType<typeof refusedResult> | undefined;
       const answer = await withToolLogging("ticketbai_submit", async () => {
         if (!confirm) {
           return {
@@ -901,6 +908,24 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
               "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a TicketBAI. Revisa el id.",
             );
           }
+          // Outcome unknown (5xx, network, timeouts, a request still in progress): the shared text says
+          // "Read the current record before deciding whether to retry", but after a failed submission there
+          // is no record (ticketbai_status answers 404) while the Hacienda Foral may have registered the
+          // invoice. Fixed text, nothing from the body.
+          const apiErr = err as { statusCode?: unknown; errorCode?: unknown } | null;
+          if (apiErr && isOutcomeUnknown(apiErr.statusCode, String(apiErr.errorCode ?? ""))) {
+            fixedAnswer = refusedResult(
+              "the outcome of this TicketBAI submission is unknown: Frihet could not confirm whether it completed, " +
+                "and the Hacienda Foral may have registered the invoice; ticketbai_status may show nothing even then. " +
+                "Do not report the invoice as filed or as not sent, and do not submit it again until a person has confirmed with the " +
+                "Hacienda Foral whether this invoice is registered.",
+              "no se sabe cómo terminó este envío TicketBAI: Frihet no pudo confirmar si se completó. " +
+                "La Hacienda Foral puede haber registrado la factura, y ticketbai_status puede no mostrar nada aunque sea así. " +
+                "No presentes la factura como presentada ni como no enviada, y no la envíes de nuevo hasta que una persona haya confirmado " +
+                "con la Hacienda Foral si esta factura está registrada.",
+            );
+            throw err;
+          }
           // The API answers this route with 422 in several cases: some send nothing (no integration or
           // certificate, an incomplete record of the previous invoice of the chain), one is a rejection by
           // the Hacienda Foral, and one is a provincial service that did not answer after retries, where the
@@ -908,11 +933,9 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           // code does not read the body to guess: every such 422 gets one fixed text that asks a person to
           // confirm with the Hacienda Foral before submitting again. The shared text ("Semantic validation
           // failed") reads as "nothing happened". Nothing from the body is forwarded, as the shared handler
-          // does not forward it for a 422 either. A 422 whose code is one the shared handler reads as
-          // "outcome unknown" keeps that reading.
-          const apiErr = err as { statusCode?: unknown; errorCode?: unknown } | null;
-          if (apiErr?.statusCode === 422 && !OUTCOME_UNKNOWN_CODES.has(String(apiErr.errorCode ?? ""))) {
-            refused422 = refusedResult(
+          // does not forward it for a 422 either. A 422 with an outcome-unknown code got the answer above.
+          if (apiErr?.statusCode === 422) {
+            fixedAnswer = refusedResult(
               "the API refused this TicketBAI submission (HTTP 422) and this answer does not say why. " +
                 "It can mean, among other causes, that the workspace has no TicketBAI integration or that the record of the previous invoice " +
                 "in the chain is incomplete, and then nothing was sent; that the Hacienda Foral received the invoice and rejected it; " +
@@ -932,7 +955,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           throw err;
         }
       });
-      return refused422 ?? answer;
+      return fixedAnswer ?? answer;
     },
   );
 
