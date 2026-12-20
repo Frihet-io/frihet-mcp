@@ -14,6 +14,10 @@
  *    - Executes `search_clients`, `search_vendors`, `get_daily_operational_brief`, and
  *      `get_business_period_summary` through the real 37-tool MCP server + `FrihetClient`.
  *
+ *    - Without an API key, ephemeral key provisioning needs a local checkout of the
+ *      backend repository: set `FRIHET_BACKEND_FUNCTIONS_DIR` to its `functions/`
+ *      directory (with `node_modules` installed). Unset, the live check is skipped.
+ *
  * 2. Real LLM Multi-Turn Conversational Evaluation (`http://127.0.0.1:4000/v1/chat/completions`):
  *    - Loads `plugin.json` and the 4 `SKILL.md` files directly from the packaged
  *      `frihet-1.0.3.zip` bundle.
@@ -793,7 +797,10 @@ function summarizeStructuredOutput(toolName, sc) {
  */
 async function runLiveBackendProjectionAndRuntimeVerification() {
   const configuredApiKey = (process.env.FRIHET_QA_API_KEY || process.env.FRIHET_API_KEY || "").trim();
-  const erpFunctionsNodeModules = "/Users/brthls/Documents/Frihet-ERP/functions/node_modules";
+  // Directory of the backend repository's `functions/` package, used only to
+  // provision an ephemeral QA key when no API key is set. No default: unset skips.
+  const erpFunctionsDir = (process.env.FRIHET_BACKEND_FUNCTIONS_DIR || "").trim();
+  const erpFunctionsNodeModules = erpFunctionsDir ? join(erpFunctionsDir, "node_modules") : "";
 
   let rawKey = configuredApiKey;
   let keyCreated = false;
@@ -832,10 +839,10 @@ const prefix = process.argv[5];
 
   try {
     if (!rawKey) {
-      if (!existsSync(erpFunctionsNodeModules)) {
+      if (!erpFunctionsNodeModules || !existsSync(erpFunctionsNodeModules)) {
         return {
           executedAgainstLiveApi: false,
-          reason: "No FRIHET_API_KEY set and Frihet-ERP/functions/node_modules not present locally",
+          reason: "No FRIHET_API_KEY set and FRIHET_BACKEND_FUNCTIONS_DIR/node_modules not present locally",
         };
       }
       rawKey = `fri_qa103_${randomBytes(18).toString("hex")}`;
@@ -843,7 +850,7 @@ const prefix = process.argv[5];
       execFileSync(
         "node",
         ["-e", manageKeyScript, "create", keyId, QA_UID, keyHash, rawKey.slice(0, 12)],
-        { cwd: "/Users/brthls/Documents/Frihet-ERP/functions", encoding: "utf8", timeout: 20000 },
+        { cwd: erpFunctionsDir, encoding: "utf8", timeout: 20000 },
       );
       keyCreated = true;
     }
@@ -1009,7 +1016,7 @@ const prefix = process.argv[5];
     let postDeleteStatus = null;
     if (keyCreated) {
       execFileSync("node", ["-e", manageKeyScript, "delete", keyId], {
-        cwd: "/Users/brthls/Documents/Frihet-ERP/functions",
+        cwd: erpFunctionsDir,
         encoding: "utf8",
         timeout: 20000,
       });
@@ -1082,7 +1089,7 @@ const prefix = process.argv[5];
     if (keyCreated) {
       try {
         execFileSync("node", ["-e", manageKeyScript, "delete", keyId], {
-          cwd: "/Users/brthls/Documents/Frihet-ERP/functions",
+          cwd: erpFunctionsDir,
           encoding: "utf8",
           timeout: 20000,
         });
