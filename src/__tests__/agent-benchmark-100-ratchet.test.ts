@@ -1,5 +1,5 @@
 /**
- * Permanent ratchet Suite:
+ * Permanent ratchet suite:
  * 1. 100-Intent Multilingual ES/EN/SV Discovery & Safety Benchmark (40 ES + 40 EN + 20 SV)
  * 2. #319 `redactPolicyOutput` O(1) pre-sort byte-parity & 100-record performance guard
  * 3. Trust invariants (unknown IRPF truth, hostile note containment, <30 KB response size)

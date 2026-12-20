@@ -42,8 +42,9 @@
  * --live, --expect-sha256 or --out.
  *
  * The pinned spec is `functions/src/openapi.json` at <sha>, read with
- * `git -C $FRIHET_ERP_REPO show <sha>:…` (no fetch or
- * checkout of the backend repository; a partial clone may still download the blob) and, if that fails,
+ * `git -C $FRIHET_ERP_REPO show <sha>:…` on a local checkout of the backend
+ * repository (a default location is used when the variable is unset; no fetch or
+ * checkout; a partial clone may still download the blob) and, if that fails,
  * `gh api` on the contents endpoint of the backend repository.
  * `--expect-sha256` hashes the RAW bytes of that file (before any re-format).
  * Without `--erp-sha` nothing below changes: the canonical is the live origin

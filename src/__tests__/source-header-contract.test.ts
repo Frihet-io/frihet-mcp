@@ -49,8 +49,8 @@ let baseUrl: string;
 /**
  * Verbatim copy of `detectApiInvoiceSource` from the backend repository
  * functions/src/publicApi.ts. Copied rather than imported because the backend
- * lives in a different repo — if it ever diverges, this test is what tells us,
- * which is the point.
+ * lives in a different repo. This test pins the copy; nothing here compares it
+ * with the backend.
  */
 function detectApiInvoiceSource(headers: Record<string, string>): "api" | "mcp" {
   const marker = [

@@ -13,7 +13,7 @@
  *
  * REST surface: /v1/recurring/invoices
  *
- * Backend: /v1/recurring/* endpoints live as of this release (the backend repository's functions/src/publicApi.ts).
+ * Backend: /v1/recurring/* endpoints are live in the Frihet API.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";

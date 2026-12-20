@@ -236,7 +236,7 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
       const trimmedQ = q?.trim();
       const trimmedAfter = after?.trim();
 
-      // Limitation in the backend repository `listResources` (publicApi.ts L8158-8268):
+      // Limitation in the backend's `listResources` (publicApi.ts L8158-8268):
       // When `search` (`q`) is provided, the backend slices results by `offset`/`limit`
       // and returns before evaluating `cursorParam` (`after`). Moreover, protected
       // profiles (Claude `claudeToolResult` and OpenAI `applyOpenAIProfile`) rebuild

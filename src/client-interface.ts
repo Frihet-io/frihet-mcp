@@ -154,7 +154,7 @@ export interface IFrihetClient {
   validateEInvoiceXml(params: { xml: string; format: string }): Promise<{ valid: boolean; errors: Array<{ severity: string; location: string; message: string; rule: string }>; validator: "kosit" | "mustang" | "xsd" | "schematron"; durationMs: number }>;
   exportDatev(params: { periodStart: string; periodEnd: string; format: string }): Promise<{ fileUrl: string; filename: string; rowCount: number; fiscalPeriod: string; encoding: "cp1252" }>;
 
-  // E-Invoicing Day 4 endpoints (PR #414 + FACe PR #411 + TicketBAI PR #356)
+  // E-Invoicing endpoints
   exportEInvoice(params: {
     invoiceId: string;
     format: import("./client.js").McpEInvoiceExportFormat;
@@ -254,7 +254,7 @@ export interface IFrihetClient {
   createBankRule(data: { name: string; bankConditions: Array<{ field: string; operator: string; value: string }>; action: string; actionConfig: Record<string, unknown>; isActive?: boolean }): Promise<Record<string, unknown>>;
 
   // Gestoria endpoints (/v1/gestoria/*) — surface for accountants.
-  // Backend support: bulk send, aging and messaging. REST routes will proxy callables + Firestore reads.
+  // Bulk send, aging and messaging are pending in the backend; tools surface 404 until then.
   sendGestoriaMessage(data: {
     workspaceId: string;
     parentType: "documentRequest" | "filingItem" | "obligation";

@@ -1808,7 +1808,7 @@ export class FrihetClient {
     return this.requestUnwrapped("POST", "/einvoice/export-datev", params);
   }
 
-  // ---------------------------------------------------------------- E-Invoice Day 4 (PR #414 + FACe PR #411 + TicketBAI PR #356)
+  // ---------------------------------------------------------------- E-Invoice
   // ----------------------------------------------------------------
   // New per-invoice endpoints: /v1/invoices/:id/einvoice/export, /face/*, /ticketbai/*
   // A 404 propagates to the tool, which says what was not found.
@@ -2057,7 +2057,7 @@ export class FrihetClient {
   // ---------------------------------------------------------------- Fiscal
   // RESOLVED (was: "planned — 404 propagates until backend ships"). The
   // /v1/fiscal/modelo/:code summary backend (Modelo 303/130/390 READ-ONLY)
-  // has SHIPPED in the backend repository (publicApi.ts). The CF wraps the single-object
+  // has shipped in the Frihet API. The CF wraps the single-object
   // summary in a `{ data, meta }` envelope, so this read MUST unwrap to
   // `body.data` — otherwise the tool's structuredContent is the envelope, not
   // the modelo summary. See requestUnwrapped().
@@ -2092,7 +2092,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Time Tracking
-  // Backend: /v1/time/* endpoints live as of this release (the backend repository's functions/src/publicApi.ts).
+  // Backend: /v1/time/* endpoints are live in the Frihet API.
 
   async listTimeEntries(
     params?: { userId?: string; projectId?: string; from?: string; to?: string; billable?: boolean; limit?: number; offset?: number },
@@ -2137,7 +2137,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Recurring Invoices
-  // Backend: /v1/recurring/* endpoints live as of this release (the backend repository's functions/src/publicApi.ts).
+  // Backend: /v1/recurring/* endpoints are live in the Frihet API.
 
   async listRecurringInvoices(
     params?: { status?: string; limit?: number; offset?: number },
@@ -2183,7 +2183,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Team Management
-  // Backend: /v1/team/* endpoints live as of this release (the backend repository's functions/src/publicApi.ts).
+  // Backend: /v1/team/* endpoints are live in the Frihet API.
 
   async listTeamMembers(
     params?: { role?: string; status?: string; limit?: number; offset?: number },
@@ -2210,9 +2210,8 @@ export class FrihetClient {
 
   // ---------------------------------------------------------------- Gestoria
   // Backend: /v1/gestoria/* endpoints land with a later backend release.
-  // PRs: #383 gestoriaBulkSendRequests callable (live), #384 aging consolidated,
-  // #385 contextual messaging. REST shell proxies the callables + Firestore reads.
-  // Tools surface 404 until backend ships.
+  // Bulk send, consolidated aging and contextual messaging are proxied through
+  // callables and Firestore reads. Tools surface 404 until the backend ships them.
 
   async sendGestoriaMessage(data: {
     workspaceId: string;
@@ -2267,7 +2266,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Audit GL
-  // NOTE: /v1/gl/* endpoints proxy Firebase callables (PR #395). 404 until REST shell ships.
+  // NOTE: /v1/gl/* endpoints proxy Firebase callables. 404 until REST shell ships.
 
   async approveGLEntry(entryId: string, notes?: string): Promise<Record<string, unknown>> {
     return this.requestUnwrapped("POST", `/gl/entries/${pathSegment(entryId)}/approve`, { notes });
@@ -2282,7 +2281,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- White-label Portal Domain
-  // NOTE: /v1/portal/domain/* endpoints proxy Firebase callables (PR #397). 404 until REST shell ships.
+  // NOTE: /v1/portal/domain/* endpoints proxy Firebase callables. 404 until REST shell ships.
 
   async addCustomPortalDomain(data: { domain: string; workspaceId?: string }): Promise<Record<string, unknown>> {
     return this.requestUnwrapped("POST", "/portal/domain", data);
@@ -2297,7 +2296,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Self-onboard + VIES
-  // NOTE: /v1/portal/onboard/* endpoints proxy Firebase callables (PR #398). 404 until REST shell ships.
+  // NOTE: /v1/portal/onboard/* endpoints proxy Firebase callables. 404 until REST shell ships.
 
   async generatePortalOnboardLink(data: { email: string; name?: string; expiresInHours?: number; workspaceId?: string }): Promise<Record<string, unknown>> {
     return this.requestUnwrapped("POST", "/portal/onboard/link", data);
@@ -2311,7 +2310,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- IGIC (Canary Islands)
-  // NOTE: /v1/igic/* endpoints (PR #390). 404 until REST shell ships.
+  // NOTE: /v1/igic/* endpoints. 404 until REST shell ships.
 
   async getIgicModeloSummary(modeloCode: string, params?: { year?: string; period?: string }): Promise<Record<string, unknown>> {
     return this.request("GET", `/igic/modelo/${pathSegment(modeloCode)}`, undefined, {
@@ -2325,7 +2324,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Impuesto Sociedades (IS)
-  // NOTE: /v1/is/* endpoints (PR #392). 404 until REST shell ships.
+  // NOTE: /v1/is/* endpoints. 404 until REST shell ships.
 
   async getISSummary(modeloCode: string, params?: { year?: string; installment?: string }): Promise<Record<string, unknown>> {
     return this.request("GET", `/is/modelo/${pathSegment(modeloCode)}`, undefined, {
@@ -2335,7 +2334,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Bank Rules
-  // NOTE: /v1/banking/rules Q3-flagged (PR #394). 404 until callable wrapper ships.
+  // NOTE: /v1/banking/rules Q3-flagged. 404 until callable wrapper ships.
 
   async listBankRules(params?: { isActive?: boolean; limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>> {
     return this.requestPaginated("GET", "/banking/rules", undefined, {
