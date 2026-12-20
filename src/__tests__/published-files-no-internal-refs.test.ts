@@ -1,8 +1,8 @@
 /**
  * Gate: the compiled files that npm would publish carry no comments, and the
  * published files carry none of the references to private source files,
- * trackers or pull requests that the patterns below know how to spell, beyond
- * one allowance pinned by content.
+ * trackers or pull requests that the patterns below know how to spell. The
+ * allowance map is empty; an exception added to it is pinned by content.
  *
  * It is a tripwire for those spellings, not a proof that nothing internal
  * ships: a reference written another way passes.
@@ -101,19 +101,12 @@ function referencesIn(line: string, inDist = true): Array<readonly [string, stri
 }
 
 /**
- * Six reasons the Claude profile gives for leaving six e-invoicing tools out
- * carry a milestone and a pull request of the private repository in parentheses.
- * They are not read by an agent over stdio and the approved-profile pins do not
- * cover them (removing the parenthesis leaves `--check-profile-pins` green).
- * What fixes the text is `src/__tests__/fixtures/claude-candidate-contract.json`,
- * and the same text is in `marketplace/anthropic/SUBMISSION.md`, so they are left
- * for #444, which already tracks the wording of that map. The allowance is pinned by content:
- * the number of matches and the sha256 of the sorted matched substrings. Another
- * number, a further occurrence or a removed one fails, each with its own message.
+ * Reviewed exceptions, keyed `file|label`. None today: no published file may
+ * match a pattern above. An entry is pinned by content: the number of matches
+ * and the sha256 of the sorted matched substrings. Another number, a further
+ * occurrence or a removed one fails, each with its own message.
  */
-const KNOWN_RUNTIME_STRINGS: ReadonlyMap<string, { readonly count: number; readonly sha256: string }> = new Map([
-  ["dist/claude-profile.js|private pull request", { count: 6, sha256: "4e466a265bb9c65da90a787a2144d211180347bdf42975c6efef0e6254085650" }],
-]);
+const KNOWN_RUNTIME_STRINGS: ReadonlyMap<string, { readonly count: number; readonly sha256: string }> = new Map();
 
 const digest = (matches: string[]): string => createHash("sha256").update(JSON.stringify([...matches].sort())).digest("hex");
 
@@ -208,16 +201,16 @@ describe("published files: comments and known private references", () => {
     assert.deepEqual(labels("open Mon-Fri-9h"), [], "a weekday is not a tracker id");
     assert.deepEqual(labels("//# sourceMappingURL=index.d.ts.map"), []);
     assert.deepEqual(labels("//# sourceMappingURL=index.js.map and functions/src/a"), ["private path"], "only the exact map line is skipped");
-    // The allowance is pinned by content.
-    const key = [...KNOWN_RUNTIME_STRINGS.keys()][0];
-    const { count, sha256 } = KNOWN_RUNTIME_STRINGS.get(key)!;
-    const same = Array.from({ length: count }, () => "ERP #1");
-    const real = new Map([[key, found.get(key) ?? []]]);
-    assert.deepEqual(offences(real), []);
-    assert.equal(offences(new Map([[key, [...real.get(key)!, "ERP #9"]]])).length, 1, "a further occurrence fails");
-    assert.equal(offences(new Map([[key, real.get(key)!.slice(1)]])).length, 1, "a removed occurrence fails");
-    assert.equal(offences(new Map([[key, same]])).length, 1, "another number fails");
-    assert.equal(offences(new Map()).length, 1, "a stale allowance fails");
-    assert.equal(sha256.length, 64);
+    assert.equal(KNOWN_RUNTIME_STRINGS.size, 0, "no private reference is allowed in the published files");
+    // An allowance, when one is added, is pinned by content.
+    const key = "dist/x.js|private pull request";
+    const real = ["ERP #1", "ERP #2"];
+    const pinned = new Map([[key, { count: real.length, sha256: digest(real) }]]);
+    assert.deepEqual(offences(new Map([[key, real]]), pinned), []);
+    assert.equal(offences(new Map([[key, [...real, "ERP #9"]]]), pinned).length, 1, "a further occurrence fails");
+    assert.equal(offences(new Map([[key, real.slice(1)]]), pinned).length, 1, "a removed occurrence fails");
+    assert.equal(offences(new Map([[key, ["ERP #1", "ERP #3"]]]), pinned).length, 1, "another number fails");
+    assert.equal(offences(new Map(), pinned).length, 1, "a stale allowance fails");
+    assert.equal(offences(new Map([[key, real]])).length, 1, "with no allowance any match fails");
   });
 });
