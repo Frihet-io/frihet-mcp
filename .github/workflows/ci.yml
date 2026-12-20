@@ -126,11 +126,18 @@ jobs:
 
       # MCP SDK golden baseline (artifacts/mcp-v2-baseline.json). In-process
       # client/server over an in-memory transport with the demo client: no
-      # network, no secrets. Any tool inputSchema/annotation change must be
-      # re-snapshotted in the same PR (`npm run canary:mcp:snapshot`); a red
-      # run lists every drifting tool's inputSchema/annotations property, but
-      # only the first failure for counters, contractVersion, overallStatus and
-      # checkMatrix. Not compared: descriptions, titles, capabilityMeta.
+      # network, no secrets. Any tool inputSchema/annotation change, and any
+      # package version change (the baseline records serverInfo.version), must
+      # be re-snapshotted in the same PR (`npm run canary:mcp:snapshot`).
+      # Compared with the baseline: server version, contractVersion,
+      # overallStatus, tool/canonical-operation/resource/prompt counts,
+      # resource and prompt names, tool set, inputSchema and annotations. The
+      # check also fails on any FAIL row of the current run. A red run lists
+      # every drifting tool's inputSchema/annotations property, also when the
+      # version differs too; for the other comparisons it prints the first one
+      # that fails (a current-run failure lists all its FAIL rows). Not
+      # compared: the baseline's checkMatrix and check counters, descriptions,
+      # titles, capabilityMeta.
       - name: MCP golden baseline (tool schema drift)
         run: npm run canary:mcp:check
 
