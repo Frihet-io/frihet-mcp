@@ -18,7 +18,7 @@ import { FrihetClient } from "../client.js";
 import { CLAUDE_CANDIDATE_TOOLS } from "../claude-profile.js";
 import { registerMcpSurface, remoteMcpSurfaceComposition } from "../server-composition.js";
 
-/** Mirrored byte-for-byte in the backend repository functions/src/publicApi/claudeWriteRoutes.ts. */
+/** Mirrored byte-for-byte in the backend repository's functions/src/publicApi/claudeWriteRoutes.ts. */
 const CLAUDE_WRITE_ROUTES_SHA256 = "bcf2185915523c60468afc380d1e2456a5c0da5cb2ca4b4820e74886b06b928f";
 
 const FIXTURE = new URL("../../src/__tests__/fixtures/claude-write-route-contract.json", import.meta.url);

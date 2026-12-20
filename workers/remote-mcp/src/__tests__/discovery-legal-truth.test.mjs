@@ -14,7 +14,7 @@
  *   2. Both Workers published `rateLimit: { tier: "pro", requestsPerMinute: 600 }`.
  *      No rate limiter is implemented for mcp.frihet.io in any repo — the Worker
  *      only passes an upstream 429 through. And 600 is the BUSINESS tier of
- *      api.frihet.io (the backend repository unkeyService PLAN_RATE_LIMITS; pro is 300), so
+ *      api.frihet.io (the backend repository's unkeyService PLAN_RATE_LIMITS; pro is 300), so
  *      the number promised a pro key twice what it actually gets. An agent paces
  *      its request budget against this blob, which makes an unsupported precise
  *      figure worse than no figure. Owner decision: publish nothing — do NOT

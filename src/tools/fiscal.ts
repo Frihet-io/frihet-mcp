@@ -12,7 +12,7 @@
  *
  * NOTE: ticketbai_status is registered by einvoice.ts (canonical, more complete impl).
  *
- * REST surface: the backend repository functions/src/publicApi.ts serves READ-ONLY
+ * REST surface: the backend repository's functions/src/publicApi.ts serves READ-ONLY
  * GET /v1/fiscal/modelo/{303,130,390,347}. Modelo 180 has no route; its tool
  * returns NOT_DEPLOYED without calling. Period params: src/fiscal-period.ts.
  */
@@ -84,7 +84,7 @@ async function fiscalModeloSummary(
   }
   const result = await client.getFiscalModeloSummary(modeloCode, period);
   // The backend names the modelo in `modeloCode` and/or legacy `model`
-  // (the backend repository publicApi.ts). Every key present must name the requested
+  // (the backend repository's publicApi.ts). Every key present must name the requested
   // modelo, and at least one must be present; otherwise another modelo's
   // figures would be shown under this one's label.
   const returnedModelos = [result["modeloCode"], result["model"]].filter((v) => v !== undefined);

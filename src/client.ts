@@ -2003,7 +2003,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Banking
-  // /v1/banking/* endpoints are LIVE in the backend repository : accounts list/get,
+  // /v1/banking/* endpoints are live in the Frihet API: accounts list/get,
   // transactions list/suggestions/categorize/match. Paths below match the shipped server
   // actions verbatim. Client contract smoke: src/__tests__/banking-client-contract.test.ts.
 
@@ -2092,7 +2092,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Time Tracking
-  // Backend: /v1/time/* endpoints live as of this release (the backend repository functions/src/publicApi.ts).
+  // Backend: /v1/time/* endpoints live as of this release (the backend repository's functions/src/publicApi.ts).
 
   async listTimeEntries(
     params?: { userId?: string; projectId?: string; from?: string; to?: string; billable?: boolean; limit?: number; offset?: number },
@@ -2137,7 +2137,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Recurring Invoices
-  // Backend: /v1/recurring/* endpoints live as of this release (the backend repository functions/src/publicApi.ts).
+  // Backend: /v1/recurring/* endpoints live as of this release (the backend repository's functions/src/publicApi.ts).
 
   async listRecurringInvoices(
     params?: { status?: string; limit?: number; offset?: number },
@@ -2183,7 +2183,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Team Management
-  // Backend: /v1/team/* endpoints live as of this release (the backend repository functions/src/publicApi.ts).
+  // Backend: /v1/team/* endpoints live as of this release (the backend repository's functions/src/publicApi.ts).
 
   async listTeamMembers(
     params?: { role?: string; status?: string; limit?: number; offset?: number },

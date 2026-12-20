@@ -581,7 +581,7 @@ export const deleteResultOutput = z.object({
  * The backend refuses to destroy a non-draft invoice/quote (VeriFactu hash
  * chain) and soft-CANCELS it instead, distinguishing the outcomes on the wire:
  * 204 = row destroyed, 200 + body = document kept with status=cancelled
- * (the backend repository publicApi.ts `deleteResource`). `outcome` is what lets an agent
+ * (the backend repository's publicApi.ts `deleteResource`). `outcome` is what lets an agent
  * tell the user which one actually happened (GAP-12).
  *
  * Deliberately NOT folded into {@link deleteResultOutput}: that one is shared by
@@ -940,7 +940,7 @@ export const posTerminalItemOutput = z.object({
   label: z.string().optional(),
   deviceType: z.string().optional(),
   locationId: z.string().optional(),
-  // Raw stored value: the backend repository apps/erp/modules/pos/schema/collections.ts
+  // Raw stored value: the backend repository's apps/erp/modules/pos/schema/collections.ts
   // (posTerminals.status), returned verbatim by publicApi/families/pos.ts.
   status: z.enum(["active", "paused", "retired"]).optional(),
   stripeReaderId: z.string().optional(),
@@ -1300,7 +1300,7 @@ export const teamMemberItemOutput = z.object({
   id: z.string(),
   name: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
-  // The backend repository functions/src/publicApi.ts team listing: invitation rows whose
+  // The backend repository's functions/src/publicApi.ts team listing: invitation rows whose
   // stored role is not assignable are rendered with `role: null` and
   // `status: 'invalid'`; past-expiry invitations surface as `expired`.
   role: z.enum(["owner", "admin", "editor", "accountant", "viewer"]).nullable().optional(),
@@ -1411,7 +1411,7 @@ export const gestoriaAgingConsolidatedOutput = z.object({
 
 /* --- HR / Webhook test / Payroll / Permissions / Period close ---
  * Onboarding (onboarding_status, onboarding_persona_set) was withdrawn via
- * issue #124 because the backend repository has no /v1/onboarding/* family. The schemas
+ * issue #124 because the API has no /v1/onboarding/* family. The schemas
  * lived here previously; the registration in register-all.ts and the file
  * src/tools/onboarding.ts are also gone. If a future backend release
  * ships the family, restore src/tools/onboarding.ts, re-add the export

@@ -9,7 +9,7 @@
  *
  * REST surface: /v1/team/members
  *
- * Backend: /v1/team/* endpoints live as of this release (the backend repository functions/src/publicApi.ts).
+ * Backend: /v1/team/* endpoints live as of this release (the backend repository's functions/src/publicApi.ts).
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";

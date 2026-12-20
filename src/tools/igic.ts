@@ -10,7 +10,7 @@
  *
  * NOTE: ATC SOAP integration skipped — internal infrastructure, not exposed via MCP.
  *
- * REST surface: the backend repository functions/src/publicApi.ts has NO /v1/igic/* route
+ * REST surface: the backend repository's functions/src/publicApi.ts has NO /v1/igic/* route
  * (neither modelo summaries nor AIEM), so all four tools return NOT_DEPLOYED
  * without calling (capability truth: `unavailable`, src/capability-truth.ts).
  */

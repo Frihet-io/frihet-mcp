@@ -63,7 +63,7 @@ import { registerSearchTools } from "./search.js";
  *   Webhook trust (1): test_webhook (added to registerWebhookTools)
  *   Payroll (2): payroll_export, payroll_checklist
  *   (Onboarding tools onboarding_status / onboarding_persona_set withdrawn
- *    via #124 — the backend repository /v1/onboarding/* family absent; tools were deleted,
+ *    via #124 — the API's /v1/onboarding/* family absent; tools were deleted,
  *    not stubbed, to keep the catalogue honest. See src/tools/igic.ts for the
  *    precedent of an inline NOT_DEPLOYED stub where the tool is retained.)
  *   Permissions (2): permissions_matrix, permissions_me

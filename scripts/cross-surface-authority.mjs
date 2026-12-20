@@ -794,7 +794,7 @@ function main() {
     console.error(
       `\nProducer→consumer drift detected. The committed projection ${PROJECTION} ` +
         `no longer satisfies the consumer-required contract at ${REQUIRED}. ` +
-        `Either restore the contract in the producer (the backend repository publicApi), ` +
+        `Either restore the contract in the producer (the backend repository's publicApi), ` +
         `or update the consumer contract in this same PR after reviewing the projection diff.`,
     );
     process.exit(1);

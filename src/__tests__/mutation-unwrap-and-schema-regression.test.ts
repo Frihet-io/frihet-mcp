@@ -359,7 +359,7 @@ describe("BUG-2 — output schemas tolerate projections, drafts, and action shap
 
 describe("Frihet ERP Backend Contract Compliance — createInvoice and sendInvoice strict schema validation", () => {
   // Verbatim Zod schemas transcribed directly from Frihet ERP backend
-  // Source: the backend repository functions/src/publicApi.ts:835-960 and 6201-6213
+  // Source: the backend repository's functions/src/publicApi.ts:835-960 and 6201-6213
   const erpSendSchema = z.object({
     recipientEmail: z.string().email().max(255),
     recipientName: z.string().max(200).optional(),

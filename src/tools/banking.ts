@@ -11,7 +11,7 @@
  *
  * REST surface: /v1/banking/accounts, /v1/banking/transactions
  *
- * NOTE: ERP backend endpoints /v1/banking/* are LIVE in the backend repository :
+ * NOTE: ERP backend endpoints /v1/banking/* are live in the Frihet API:
  * accounts list/get, transactions list/suggestions/categorize/match. Tools are wired and
  * hit the shipped server actions. Client contract smoke:
  * src/__tests__/banking-client-contract.test.ts.

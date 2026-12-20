@@ -495,7 +495,7 @@ const AGENTS_JSON = JSON.stringify({
   // local limiter — this Worker only passes an upstream 429 through
   // (auth-handler.ts). The figure previously published here was also wrong on
   // the tier axis: the only enforced per-minute cap of that size in the fleet
-  // belongs to the BUSINESS tier of api.frihet.io (the backend repository unkeyService
+  // belongs to the BUSINESS tier of api.frihet.io (the backend repository's unkeyService
   // PLAN_RATE_LIMITS), which is double what the advertised tier actually gets.
   // An agent paces its request budget against whatever this blob says, so a
   // precise number no code applies is worse than none. Owner decision: publish
@@ -1650,7 +1650,7 @@ export default {
       // OpenAI host returns 404 above and ships no OpenAPI asset at all.
       //
       // This comment used to say the file was "copied from
-      // The backend repository's functions/src/openapi.json at deploy time". No such copy step
+      // the backend repository's functions/src/openapi.json at deploy time". No such copy step
       // existed anywhere — no script, no workflow, no hook — and the file sat
       // six weeks stale, telling every client that POST /credit-note returns 200
       // and issues a fiscal document.

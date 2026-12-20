@@ -203,7 +203,7 @@ describe("get_modelo_390_summary — success path", () => {
 });
 
 describe("get_modelo_180_summary — not deployed", () => {
-  // The backend repository functions/src/publicApi.ts only serves /fiscal/modelo/{303,130,390,347};
+  // The backend repository's functions/src/publicApi.ts only serves /fiscal/modelo/{303,130,390,347};
   // a "success" here would be fabricated. See fiscal-period-contract.test.ts.
   test("returns NOT_DEPLOYED without calling the client", async () => {
     const server = await makeServer(makeSuccessClient);

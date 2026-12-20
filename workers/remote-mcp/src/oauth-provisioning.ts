@@ -41,7 +41,7 @@ export const OAUTH_PROVISIONING_CONTRACT = {
   /**
    * Baseline permissions written to legacy (1.16.x-compatible) keys and to the
    * server-derived OpenAI candidate profile.
-   * Mirror of ERP the backend repository OAUTH_PROVISIONING_CONTRACT — keep
+   * Mirror of the backend's OAUTH_PROVISIONING_CONTRACT — keep
    * byte-for-byte identical.
    */
   permissions: ["read", "write"],
