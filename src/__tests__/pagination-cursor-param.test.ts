@@ -3,7 +3,7 @@
  *
  * Bug (verified live): the client built the cursor-pagination query as
  * `after: params?.after`, but the ERP backend reads `req.query.cursor`
- * (functions/src/publicApi.ts:6472 in the backend repository) and returns `nextCursor`.
+ * and returns `nextCursor`.
  * The cursor token therefore never reached the backend, every "next page"
  * request fell back to offset=0, and cursor-based pagination looped on
  * page 1 forever.

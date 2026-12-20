@@ -8,7 +8,7 @@ Canonical contract coordination between `frihet-mcp` and the backend repository 
 
 ## 1. Atomic Quote CAS & Accepted-Quote Conversion
 
-- **Live ERP conversion endpoint**: `POST /api/v1/quotes/:id/convert` (the backend repository's `functions/src/publicApi.ts:7765-7814`).
+- **Live ERP conversion endpoint**: `POST /api/v1/quotes/:id/convert`.
   - Request body schema: `quoteConvertBodySchema = z.object({}).strict()` (empty strict object).
   - Success responses: `201` (`outcome: "created"`) or `200` idempotent replay (`{ success: true, quoteId, invoiceId, outcome }`).
   - Conflict/precondition errors:
@@ -16,7 +16,7 @@ Canonical contract coordination between `frihet-mcp` and the backend repository 
     - `422 QUOTE_CONVERSION_PRECONDITION_FAILED` for other failed-precondition states.
     - `404 QUOTE_NOT_FOUND`, `400 INVALID_QUOTE_ID` / `INVALID_ARGUMENT`, `403 FORBIDDEN`.
 - **Requested ERP guard for draft quote edits**: `assertQuotePreconditions`.
-  - the backend repository's `functions/src/publicApi.ts:11228-11321` (`assertInvoicePreconditions`) and `11397` currently enforce `ifStatus` and `ifUpdatedAt` only on `resource === "invoices"`.
+  - The backend's `assertInvoicePreconditions` currently enforces `ifStatus` and `ifUpdatedAt` only on `resource === "invoices"`.
   - `QUOTE_ATOMIC_CAS_ERP_GATE` keeps `update_draft_quote` gated (`gated: true`) until the backend repository deploys `assertQuotePreconditions` for `resource === "quotes"` (`QUOTE_STATUS_PRECONDITION_FAILED` / `QUOTE_REVISION_PRECONDITION_FAILED`, HTTP `409`).
 - **MCP coordination helpers**:
   - `quoteConvertRequestBodySchema`, `quoteConvertSuccessSchema`, `quoteCasPreconditionSchema`
@@ -51,7 +51,7 @@ Canonical contract coordination between `frihet-mcp` and the backend repository 
   - `FRIHET_READ_FIRST_SCOPE = "frihet:workspace.read"` (with `FRIHET_READ_FIRST_SCOPES = ["openid", "email", "frihet:workspace.read"]`).
   - `FRIHET_WRITE_STEP_UP_SCOPE = "frihet:workspace.manage"` (fail-closed for any tool without `readOnlyHint: true`).
   - `evaluateStepUpAuthorization` emits an `HTTP 403` `insufficient_scope` challenge requesting only the single missing scope while preserving client-side union semantics.
-- **Alignment with the backend repository's `functions/src/oauthApiKey.ts:46-100`**:
+- **Alignment with the backend's OAuth API-key sliding-expiry rule**:
   - Candidate provisioning request: `{ uid, correlationId }` -> `{ apiKey, keyId, expiresAt }` (30-day candidate lifetime, 20-char `keyId`).
   - Sliding renewal (`PATCH`): `{ keyId, uid }` -> `{ expiresAt, keyId }` computing `max(old, min(now + 30d, createdAt + 365d))` via `computeSlidingRenewalExpiry`.
   - Revocation (`DELETE`): supports `keyId`, `correlationId`, and `recoveryIntent` (`operation: "recover-cleanup"`, `runId`, `identityEmail`) modes; `deleteResponseIsIndependentProof: false`, verified via live probe `GET /api/v1/permissions/me` (`200` active -> `401` revoked) or `correlation-tombstone-plus-zero-active-keys`.
