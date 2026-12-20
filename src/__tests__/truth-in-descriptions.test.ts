@@ -804,12 +804,14 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     const tbai = collection.item.flatMap((folder) => folder.item ?? []).filter((r) => r.request.url.raw.includes("/ticketbai/"));
     assert.equal(tbai.length, 2);
     for (const request of tbai) {
-      assert.doesNotMatch(request.name, /sandbox|preview/i, request.name);
+      assert.doesNotMatch(request.name, /preview|Sandbox Status/i, request.name);
       const description = request.request.description ?? "";
       assert.match(description, /environment \(test or production\) stored in the workspace's TicketBAI integration/, request.name);
       assert.match(description, /does not say which environment/, request.name);
     }
     const submit = tbai.find((r) => r.request.url.raw.endsWith("/submit"))!;
+    // The body keeps `sandbox: true`, so the name says it is an override whose effect is not guaranteed.
+    assert.equal(submit.name, "Submit to TicketBAI (sandbox override; environment not guaranteed)");
     assert.match(submit.request.description ?? "", /Frihet's settings cannot create that integration, and without one nothing reaches the Hacienda Foral/);
     assert.match(submit.request.description ?? "", /print the QR on an invoice only when a person has confirmed that the environment is production/);
     assert.match(submit.request.description ?? "", /do not take this request for a test/);
@@ -1008,7 +1010,9 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     });
   }
 
-  test("a 501 from ticketbai_submit is a definite answer, not the TicketBAI outcome-unknown one", async () => {
+  // A fiscal submission stays fail-closed: the shared handler reads a 501 as definite, but nothing in this
+  // repository proves that a 501 of this route came before anything reached the Hacienda Foral.
+  test("a 501 from ticketbai_submit keeps the TicketBAI outcome-unknown answer, not the shared definite one", async () => {
     const { server } = makeServer({
       ticketbaiSubmit: async () => {
         throw new FrihetApiError(501, "NOT_IMPLEMENTED", "PRIVATE_server_message");
@@ -1019,13 +1023,8 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
       .get("ticketbai_submit")!
       .handler({ invoiceId: "inv_1", confirm: true });
     const after = getMetrics().tools.ticketbai_submit;
-    assert.equal(result.isError, true);
-    const text = result.content.map((c) => c.text).join("\n");
-    assert.doesNotMatch(text, /outcome of this TicketBAI submission is unknown|among other causes|PRIVATE_/);
-    assert.match(text, /HTTP 501/);
-    assert.match(text, /so nothing was done/);
-    const meta = (result as { _meta?: Record<string, unknown> })._meta ?? {};
-    assert.equal(meta["io.frihet/operationOutcomeUnknown"], undefined);
+    const text = assertUnknownOutcome(result);
+    assert.doesNotMatch(text, /HTTP 501|nothing was done|PRIVATE_/);
     assert.equal(after.errors, before.errors + 1);
   });
 

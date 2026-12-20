@@ -20,8 +20,9 @@
  * the backend never had.
  *
  * `withBackendGuard` converts 404 only (backend-availability.ts isBackendNotFound),
- * so a 501 surfaces through the generic error path as isError with the backend's
- * own NOT_IMPLEMENTED message — an honest failure, not a fake success.
+ * so a 501 surfaces through the generic error path as isError with the fixed 501
+ * answer of handleToolError ("Not implemented (HTTP 501)", nothing from the
+ * backend's body) — an honest failure, not a fake success.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";

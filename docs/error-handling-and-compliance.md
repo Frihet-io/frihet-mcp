@@ -25,7 +25,7 @@ Frihet MCP translates upstream HTTP statuses and client-side guards into structu
 ### Rate Limits (`429` & `Retry-After`)
 
 - Frihet API enforces plan-tier rate limits and returns `429 Too Many Requests` with a `Retry-After` header.
-- The MCP client automatically retries transient `429` and `5xx` responses with bounded exponential backoff respecting `Retry-After` (`src/client.ts`).
+- The MCP client re-sends a request after a `429` (up to 3 times by default), waiting as `Retry-After` says within a bounded wait budget (`src/client.ts`). It does not retry any other response, `5xx` included.
 - When a tool still surfaces `429` after retries, pause before issuing additional calls and narrow list pagination (`limit` / `after`) rather than polling in a tight loop.
 
 ### Human-Authority Confirmation (`confirm=true`)
