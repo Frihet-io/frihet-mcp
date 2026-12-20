@@ -724,9 +724,11 @@ jobs:
           # `npm view` that returns dist.tarball and the download of that
           # tarball sit inside the same loop, so a missing or not yet served
           # tarball waits within the same deadline. Every network call has its
-          # own timeout and the download timeout shrinks to the time left, so
-          # the deadline is a ceiling, not an estimate. Elapsed time is
-          # measured, not computed from the attempt number.
+          # own timeout and the download timeout shrinks to the time left: no
+          # attempt starts after the deadline, and one already running ends
+          # at most about 65 s later (a 60 s `npm view` plus the 5 s download
+          # floor). Elapsed time is measured, not computed from the attempt
+          # number.
           MAX_ATTEMPTS=60
           INTERVAL_SECONDS=10
           WAIT_BUDGET_SECONDS=600
