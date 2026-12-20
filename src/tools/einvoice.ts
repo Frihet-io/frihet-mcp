@@ -96,6 +96,11 @@ function notFoundResult(en: string, es: string): { content: Array<{ type: "text"
   return { content: [{ type: "text", text: `Error: ${en} / ${es}` }], isError: true };
 }
 
+/** A refusal whose cause the answer does not carry. Text only, like notFoundResult. */
+function refusedResult(en: string, es: string): { content: Array<{ type: "text"; text: string }>; isError: true } {
+  return { content: [{ type: "text", text: `Error: ${en} / ${es}` }], isError: true };
+}
+
 /* ------------------------------------------------------------------ */
 /*  Shared format union                                                 */
 /* ------------------------------------------------------------------ */
@@ -869,6 +874,26 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
             return notFoundResult(
               "the API did not find this invoice, so this call sent nothing to TicketBAI. Check the id.",
               "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a TicketBAI. Revisa el id.",
+            );
+          }
+          // A 422 here is either "no TicketBAI integration" (nothing sent) or a rejection by the
+          // Hacienda Foral (sent, not stored). The shared text reads "Semantic validation failed",
+          // which an agent takes for "nothing happened". The API's own text is not forwarded:
+          // only allow-listed server texts reach tool answers (sanitizeServerRemediation).
+          if ((err as { statusCode?: unknown } | null)?.statusCode === 422) {
+            return refusedResult(
+              "the API refused this TicketBAI submission (HTTP 422) and this answer does not say which cause. " +
+                "It can mean the workspace has no TicketBAI integration, and then nothing was sent, " +
+                "or that the Hacienda Foral received the invoice and rejected it. " +
+                "A rejected submission is not stored, so ticketbai_status will not show it. " +
+                "Do not report the invoice as filed or as not sent; ask a person to check the workspace's TicketBAI setup " +
+                "and the invoice before trying again.",
+              "la API rechazó este envío TicketBAI (HTTP 422) y esta respuesta no dice el motivo. " +
+                "Puede ser que el espacio no tenga integración TicketBAI, y entonces no se envió nada, " +
+                "o que la Hacienda Foral recibiera la factura y la rechazara. " +
+                "Un envío rechazado no se guarda, así que ticketbai_status no lo mostrará. " +
+                "No presentes la factura como presentada ni como no enviada; pide a una persona que revise " +
+                "la configuración TicketBAI del espacio y la factura antes de volver a intentarlo.",
             );
           }
           throw err;
