@@ -660,6 +660,27 @@ test("Release workflow — hostile case 2: npm partial publication (verify-npm b
   );
 });
 
+test("Release workflow — verify-npm waits at least 10 minutes for the registry, with elapsed time in each notice", () => {
+  const verifyNpm = findStage(parseWorkflowStages(loadWorkflow()), "verify-npm");
+  assert.ok(verifyNpm, "verify-npm stage must exist");
+  const attempts = [...verifyNpm.body.matchAll(/MAX_ATTEMPTS=(\d+)/g)].map((m) => Number(m[1]));
+  const intervals = [...verifyNpm.body.matchAll(/INTERVAL_SECONDS=(\d+)/g)].map((m) => Number(m[1]));
+  // One budget for the tarball wait and one for the gitHead wait.
+  assert.equal(attempts.length, 2, "tarball wait and gitHead wait must each declare MAX_ATTEMPTS");
+  assert.equal(intervals.length, 2, "tarball wait and gitHead wait must each declare INTERVAL_SECONDS");
+  for (let i = 0; i < 2; i += 1) {
+    assert.ok(attempts[i] * intervals[i] >= 600, `wait ${i} budget ${attempts[i] * intervals[i]}s must be >= 600s`);
+  }
+  assert.doesNotMatch(verifyNpm.body, /seq 1 (12|6)\)/, "no fixed short attempt loops");
+  assert.match(verifyNpm.body, /s elapsed\)/, "each wait notice must carry the elapsed time");
+  assert.match(
+    verifyNpm.body,
+    /npm view returned no dist\.tarball for @frihet\/mcp-server@\$\{VERSION\} after \$\{MAX_ATTEMPTS\} attempts/,
+    "the failure message when the wait runs out must stay",
+  );
+  assert.match(verifyNpm.body, /npm registry returned no gitHead for the published version/);
+});
+
 test("Release workflow — hostile case 3: Worker failure after npm (deploy-worker depends on verify-npm)", () => {
   const wf = loadWorkflow();
   const stages = parseWorkflowStages(wf);

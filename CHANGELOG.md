@@ -4,6 +4,10 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **The release workflow waits up to 10 minutes for the npm registry (repository only, not in the package).** The `verify-npm` job gave up after 2 minutes (12 attempts, 10 s apart) for the tarball and 30 seconds (6 attempts, 5 s apart) for `gitHead`; on 2026-12-20 npm served the new version about 4 minutes after `npm publish` and the job failed until it was re-run. Both waits are now 60 attempts, 10 s apart, each notice shows the elapsed seconds, and the failure message stays when the wait runs out.
+
 ## [3.1.1] — 2026-12-20
 
 Patch release over 3.1.0: no tool is added or removed, and no input or output schema changes.
