@@ -197,8 +197,8 @@ describe("anti-defang contract", () => {
     );
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],
-      // says that send_einvoice and get_einvoice_status return unavailable when their backend is not deployed (two table rows, no emitter). Earlier: marks the 501 tools as not implemented, completes the operations list and fixes two stale sentences (prose and table rows only, no emitter)
-      "dbc086476bc02e2e8e64d12ccaa92f154ab2cc63fb0a0c93856f4180fded9cf4",
+      // the two TicketBAI table rows say when the API sends and what Frihet's settings cannot do (table rows only, no emitter). Earlier: says that send_einvoice and get_einvoice_status return unavailable when their backend is not deployed (two table rows, no emitter). Earlier: marks the 501 tools as not implemented, completes the operations list and fixes two stale sentences (prose and table rows only, no emitter)
+      "8b360d4df8aa85c620182c7a4e2b50b2953d01b2a1e68475d075ec08da9b8a4e",
     );
     assert.deepEqual(APPROVED_PLATFORM_TELEMETRY, {
       "workers/remote-mcp/wrangler.toml|cloudflare-observability": "enabled",
