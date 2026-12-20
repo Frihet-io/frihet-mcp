@@ -794,6 +794,45 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     assert.match(text, /ticketbai_submit sends nothing unless the workspace already has a TicketBAI integration/);
   });
 
+  test("the Postman collection, Dify, Antigravity and remote-summary texts no longer call TicketBAI sandbox, preview or plain compliance", () => {
+    const CONDITION = /TicketBAI submission only through a TicketBAI integration the workspace already has/;
+    const postmanReadme = readRepoFile("marketplace/postman/README.md");
+    assert.doesNotMatch(postmanReadme, /TicketBAI sandbox|preview submit/i);
+    assert.match(postmanReadme, CONDITION);
+
+    const collection = JSON.parse(readRepoFile("marketplace/postman/frihet-erp.postman_collection.json")) as { item: Array<{ item?: Array<{ name: string; request: { url: { raw: string }; description?: string } }> }> };
+    const tbai = collection.item.flatMap((folder) => folder.item ?? []).filter((r) => r.request.url.raw.includes("/ticketbai/"));
+    assert.equal(tbai.length, 2);
+    for (const request of tbai) {
+      assert.doesNotMatch(request.name, /sandbox|preview/i, request.name);
+      const description = request.request.description ?? "";
+      assert.match(description, /environment \(test or production\) stored in the workspace's TicketBAI integration/, request.name);
+      assert.match(description, /does not say which environment/, request.name);
+    }
+    const submit = tbai.find((r) => r.request.url.raw.endsWith("/submit"))!;
+    assert.match(submit.request.description ?? "", /Frihet's settings cannot create that integration, and without one nothing reaches the Hacienda Foral/);
+    assert.match(submit.request.description ?? "", /print the QR on an invoice only when a person has confirmed that the environment is production/);
+    assert.match(submit.request.description ?? "", /do not take this request for a test/);
+
+    const dify = readRepoFile("marketplace/dify/provider.yaml");
+    assert.doesNotMatch(dify, /TicketBAI/, "the short Dify description drops the TicketBAI claim");
+
+    for (const rel of ["marketplace/antigravity/plugin.json", ".antigravity-plugin/plugin.json"]) {
+      const description = (JSON.parse(readRepoFile(rel)) as { description: string }).description;
+      assert.doesNotMatch(description, /TicketBAI/, rel);
+    }
+    for (const rel of ["marketplace/antigravity/README.md", ".antigravity-plugin/README.md"]) {
+      const intro = readRepoFile(rel).split("\n")[2];
+      assert.doesNotMatch(intro, /\(VeriFactu, TicketBAI, Facturae\)/, rel);
+      assert.match(intro, CONDITION, rel);
+    }
+
+    const worker = readRepoFile("workers/remote-mcp/src/index.ts");
+    assert.doesNotMatch(worker, /E-invoicing \(VeriFactu, TicketBAI,/);
+    assert.match(worker, new RegExp(`E-invoicing \\(VeriFactu, Facturae, Factur-X, XRechnung, UBL, Peppol; ${CONDITION.source}\\)`));
+    assert.doesNotMatch(worker, /fiscal compliance: VeriFactu, TicketBAI/);
+  });
+
   test("README, context7.json and the compliance guide no longer say Frihet does not submit through TicketBAI", () => {
     for (const rel of ["README.md", "context7.json", "docs/error-handling-and-compliance.md"]) {
       const text = readRepoFile(rel);

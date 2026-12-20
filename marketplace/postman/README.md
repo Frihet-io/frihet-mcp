@@ -9,7 +9,7 @@ Official [Postman](https://www.postman.com/) collection and environment for Frih
 ## Coverage (10 Folders, 52 Requests)
 1. **Intelligence, Summaries & Global Search** — `/context`, `/summary`, `/monthly`, `/quarterly`, `/search/global`
 2. **Invoices** — list, get, create draft (`status: "draft"`, `provisionalDraft: true`), credit note draft, PDF download, invoice series
-3. **Fiscal, VeriFactu & E-Invoicing (ES/EU)** — VeriFactu AEAT status, e-invoice XML export (Facturae / EN 16931), XML download, FACe B2G status & sandbox submit, TicketBAI sandbox status & preview submit
+3. **Fiscal, VeriFactu & E-Invoicing (ES/EU)** — VeriFactu AEAT status, e-invoice XML export (Facturae / EN 16931), XML download, FACe B2G status & sandbox submit, TicketBAI submit and stored submission (TicketBAI submission only through a TicketBAI integration the workspace already has, in the environment, test or production, stored in it)
 4. **Banking & Reconciliation** — accounts, transactions, manual transaction creation, categorize, invoice/expense matching, reconciliation suggestions
 5. **Quotes** — list, create draft quote, PDF download
 6. **Expenses** — list, get, create expense
