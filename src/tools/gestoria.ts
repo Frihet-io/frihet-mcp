@@ -73,14 +73,14 @@ export function registerGestoriaTools(server: McpServer, client: IFrihetClient):
     {
       title: "Send Gestoria Message",
       description:
-        "NOT IMPLEMENTED: send a message in a contextual thread between a gestor (accountant) and a client. " +
+        "NOT IMPLEMENTED, do not call: send a message in a contextual thread between a gestor (accountant) and a client. " +
         "The Frihet backend answers HTTP 501 to POST /v1/gestoria/messages: no message is sent. " +
         "Not available, described for reference: threads attach to a document request, a filing item, or a fiscal obligation — " +
         "context is preserved so both sides see what the message is about. " +
         "Useful for chasing a missing document, replying to a client's question, or " +
         "annotating a presentation. " +
         "Example: workspaceId='ws_abc', parentType='documentRequest', parentId='dr_q3_iva', body='Falta el extracto bancario de septiembre'. " +
-        "/ NO IMPLEMENTADO: enviar un mensaje en un hilo contextual entre gestor y cliente. " +
+        "/ NO IMPLEMENTADO, no llamar: enviar un mensaje en un hilo contextual entre gestor y cliente. " +
         "El backend de Frihet responde HTTP 501 a POST /v1/gestoria/messages: no se envía el mensaje. " +
         "No disponible; se describe como referencia: los hilos se anclan a una solicitud de documento, presentación u obligación fiscal — " +
         "ambas partes ven a qué se refiere. Útil para pedir documentos, responder dudas o anotar presentaciones.",
@@ -119,11 +119,11 @@ export function registerGestoriaTools(server: McpServer, client: IFrihetClient):
     {
       title: "List Gestoria Messages",
       description:
-        "NOT IMPLEMENTED: list messages in a contextual gestor/cliente thread, newest first. " +
+        "NOT IMPLEMENTED, do not call: list messages in a contextual gestor/cliente thread, newest first. " +
         "The Frihet backend answers HTTP 501 to GET /v1/gestoria/messages: no messages are returned. " +
         "Not available, described for reference: use `before` (message ID or ISO timestamp) to paginate backwards through history. " +
         "Returns up to `limit` messages plus a `hasMore` flag so the agent knows when to stop. " +
-        "/ NO IMPLEMENTADO: listar los mensajes de un hilo gestor/cliente, los más recientes primero. " +
+        "/ NO IMPLEMENTADO, no llamar: listar los mensajes de un hilo gestor/cliente, los más recientes primero. " +
         "El backend de Frihet responde HTTP 501 a GET /v1/gestoria/messages: no se devuelven mensajes. " +
         "No disponible; se describe como referencia: usa `before` (ID o fecha) para paginar hacia atrás. Devuelve hasta `limit` mensajes con el indicador `hasMore`.",
       annotations: READ_ONLY_ANNOTATIONS,
@@ -248,7 +248,7 @@ export function registerGestoriaTools(server: McpServer, client: IFrihetClient):
     {
       title: "Bulk Send Gestoria Template",
       description:
-        "NOT IMPLEMENTED: send the same document request template to up to 500 client workspaces in one call. " +
+        "NOT IMPLEMENTED, do not call: send the same document request template to up to 500 client workspaces in one call. " +
         "The Frihet backend answers HTTP 501 to POST /v1/gestoria/templates/bulk-send: nothing is sent to any client. " +
         "Not available, described for reference: each spawned request triggers the per-client notification handler (email + in-app). " +
         "Honours `allowGestoriaCommunications=false` on the client user doc (opt-out). " +
@@ -256,7 +256,7 @@ export function registerGestoriaTools(server: McpServer, client: IFrihetClient):
         "Returns a per-client outcome with success count, failures, and total wall-clock duration. " +
         "Trust Area: RGPD — recipients must already have granted accountant access. " +
         "Example: templateId='tpl_iva_q', clientWorkspaceIds=['ws_a','ws_b','ws_c'], periodOverrides={quarter:3, year:2026}. " +
-        "/ NO IMPLEMENTADO: enviar la misma plantilla a hasta 500 espacios cliente en una sola operación. " +
+        "/ NO IMPLEMENTADO, no llamar: enviar la misma plantilla a hasta 500 espacios cliente en una sola operación. " +
         "El backend de Frihet responde HTTP 501 a POST /v1/gestoria/templates/bulk-send: no se envía nada a los clientes. " +
         "No disponible; se describe como referencia: respeta el opt-out `allowGestoriaCommunications=false`.",
       annotations: CREATE_ANNOTATIONS,
