@@ -17,16 +17,45 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Check whether the registry already lists this version
+        id: registry
+        run: |
+          set -u
+          NAME="$(jq -r .name server.json)"
+          VERSION="$(jq -r .version server.json)"
+          # Exact name and version match on the public read API. If the read
+          # itself fails, publish as before (fail closed) and say so.
+          if BODY="$(curl -fsS --max-time 20 --get \
+                --data-urlencode "search=${NAME}" --data-urlencode "version=latest" \
+                "https://registry.modelcontextprotocol.io/v0/servers")" \
+             && LISTED="$(printf '%s' "$BODY" | jq -r --arg n "$NAME" --arg v "$VERSION" \
+                '[.servers[]?.server | select(.name == $n and .version == $v)] | length')" \
+             && [ "$LISTED" -ge 0 ] 2>/dev/null; then
+            if [ "$LISTED" -gt 0 ]; then
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              echo "::notice::MCP registry already lists ${NAME}@${VERSION}; skipping publish"
+            else
+              echo "publish=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::MCP registry does not list ${NAME}@${VERSION}; publishing"
+            fi
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::Could not read the MCP registry to check ${NAME}@${VERSION}; publishing as usual"
+          fi
+
       - name: Install mcp-publisher
+        if: steps.registry.outputs.publish == 'true'
         run: |
           curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
           sudo mv mcp-publisher /usr/local/bin/
           mcp-publisher --version
 
       - name: Validate server.json
+        if: steps.registry.outputs.publish == 'true'
         run: mcp-publisher validate
 
       - name: Login with DNS auth and publish
+        if: steps.registry.outputs.publish == 'true'
         env:
           MCP_REGISTRY_PRIVATE_KEY: ${{ secrets.MCP_REGISTRY_PRIVATE_KEY }}
         run: |

@@ -4117,3 +4117,36 @@ test("Release candidate record — the live drift snapshot says it was taken at 
     assert.ok(Number.isInteger(info.filesChangedSincePublishedNpm));
   }
 });
+
+const publishRegistryWf = readFileSync(".github/workflows/publish-mcp-registry.yml", "utf8");
+const publishRegistryStep = (name) => {
+  const start = publishRegistryWf.indexOf(`- name: ${name}`);
+  assert.ok(start >= 0, `step ${name} must exist`);
+  const next = publishRegistryWf.indexOf("\n      - name:", start + 1);
+  return publishRegistryWf.slice(start, next < 0 ? undefined : next);
+};
+
+test("Registry publish workflow — checks the registry first and skips the publish steps when the version is listed", () => {
+  const check = publishRegistryStep("Check whether the registry already lists this version");
+  assert.match(check, /id: registry/);
+  assert.match(check, /registry\.modelcontextprotocol\.io\/v0\/servers/);
+  assert.match(check, /select\(\.name == \$n and \.version == \$v\)/, "exact name and version match");
+  assert.match(check, /skipping publish/);
+  assert.match(check, /Could not read the MCP registry.*publishing as usual/s, "read failure publishes and says so");
+  for (const name of ["Install mcp-publisher", "Validate server.json", "Login with DNS auth and publish"]) {
+    assert.match(publishRegistryStep(name), /if: steps\.registry\.outputs\.publish == 'true'/, `${name} must be gated`);
+  }
+  assert.ok(publishRegistryWf.indexOf("id: registry") < publishRegistryWf.indexOf("- name: Install mcp-publisher"), "check runs before install");
+});
+
+test("Registry publish workflow — the filter matches the exact name and version, not a substring", (t) => {
+  const jq = spawnSync("jq", ["--version"]);
+  if (jq.status !== 0) return t.skip("jq not available");
+  const filter = '[.servers[]?.server | select(.name == $n and .version == $v)] | length';
+  const run = (body, v) =>
+    spawnSync("jq", ["-r", "--arg", "n", "io.frihet/erp", "--arg", "v", v, filter], { input: JSON.stringify(body), encoding: "utf8" }).stdout.trim();
+  const body = { servers: [{ server: { name: "io.frihet/erp", version: "3.1.1" } }, { server: { name: "io.frihet/erp-extra", version: "3.1.2" } }] };
+  assert.equal(run(body, "3.1.1"), "1");
+  assert.equal(run(body, "3.1.2"), "0");
+  assert.equal(run({ servers: [] }, "3.1.1"), "0");
+});
