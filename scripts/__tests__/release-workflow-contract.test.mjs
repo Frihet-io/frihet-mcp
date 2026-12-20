@@ -4191,24 +4191,73 @@ test("Registry publish workflow — the publisher binary is a named release whos
   assert.ok(install.indexOf("set -euo pipefail") >= 0, "the step must stop on the first failure");
 });
 
-test("Registry publish workflow — a wrong checksum makes the install step fail and extracts nothing", (t) => {
+test("Registry publish workflow — the checksum line has no escape and set -e is on", () => {
+  const install = publishRegistryStep("Install mcp-publisher");
+  const line = install.split("\n").find((l) => l.includes("sha256sum"));
+  assert.ok(line, "the step must run sha256sum");
+  assert.doesNotMatch(line, /\|\||;\s*true|&&\s*true|\|\s*true/, "the checksum line must not swallow a failure");
+  assert.doesNotMatch(install, /set \+e|set \+o errexit|\|\|\s*true|\|\|\s*:|continue-on-error/, "no escape from set -e anywhere in the step");
+  assert.match(install, /set -euo pipefail/);
+  assert.doesNotMatch(install, /continue-on-error/);
+  assert.doesNotMatch(publishRegistryStep("Install mcp-publisher") + publishRegistryWf.slice(0, publishRegistryWf.indexOf("- name: Install mcp-publisher")), /continue-on-error/);
+});
+
+// Runs the real `run:` script of the install step in a scratch directory with a
+// stubbed `curl` (serves a local archive) and `sudo` (installs a stub binary).
+function runInstallStep({ archiveName, pinnedSha, transform = (s) => s }) {
   const install = publishRegistryStep("Install mcp-publisher");
   const script = /run: \|\n((?:\s{10}.*\n?)+)/.exec(install);
   assert.ok(script, "the run script must be extractable");
-  const body = script[1].split("\n").map((l) => l.replace(/^ {10}/, "")).join("\n");
+  let body = script[1].split("\n").map((l) => l.replace(/^ {10}/, "")).join("\n");
+  const pinned = /PUBLISHER_SHA256="([a-f0-9]{64})"/.exec(body)[1];
+  body = transform(body.replace(pinned, pinnedSha));
   const dir = mkdtempSync(join(tmpdir(), "publisher-pin-"));
   try {
     const stub = join(dir, "bin");
     mkdirSync(stub);
-    // `curl` serves a local file instead of the network; `sudo mv` is replaced by a marker.
-    writeFileSync(join(dir, "payload.tar.gz"), "not the real archive");
-    writeFileSync(join(stub, "curl"), `#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift;; esac; shift; done\ncp "${join(dir, "payload.tar.gz")}" "$out"\n`, { mode: 0o755 });
-    writeFileSync(join(stub, "sudo"), `#!/bin/sh\ntouch "${join(dir, "moved")}"\n`, { mode: 0o755 });
-    const result = spawnSync("bash", ["-c", body], { cwd: dir, encoding: "utf8", env: { ...process.env, PATH: `${stub}:${process.env.PATH}` } });
-    assert.notEqual(result.status, 0, "a payload that does not match the pinned sha256 must fail the step");
-    assert.equal(existsSync(join(dir, "mcp-publisher")), false, "nothing is extracted on a mismatch");
-    assert.equal(existsSync(join(dir, "moved")), false, "nothing is installed on a mismatch");
+    const payload = join(dir, "fixture");
+    mkdirSync(payload);
+    writeFileSync(join(payload, "mcp-publisher"), "#!/bin/sh\necho fixture\n", { mode: 0o755 });
+    writeFileSync(join(payload, "marker.txt"), archiveName);
+    const archive = join(dir, "served.tar.gz");
+    const packed = spawnSync("tar", ["czf", archive, "-C", payload, "mcp-publisher", "marker.txt"]);
+    assert.equal(packed.status, 0, "the fixture archive must be a valid tar.gz");
+    const sha = createHash("sha256").update(readFileSync(archive)).digest("hex");
+    writeFileSync(join(stub, "curl"), `#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift;; esac; shift; done\ncp "${archive}" "$out"\n`, { mode: 0o755 });
+    writeFileSync(join(stub, "sudo"), `#!/bin/sh\ncp "$2" "${join(stub, "mcp-publisher")}" && touch "${join(dir, "installed")}"\n`, { mode: 0o755 });
+    const work = join(dir, "work");
+    mkdirSync(work);
+    const result = spawnSync("bash", ["-c", body.replaceAll("__SHA__", sha)], { cwd: work, encoding: "utf8", env: { ...process.env, PATH: `${stub}:${process.env.PATH}` } });
+    return { status: result.status, stderr: result.stderr, sha, extracted: existsSync(join(work, "mcp-publisher")), installed: existsSync(join(dir, "installed")) };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+// The archive hash is only known after packing, so the pinned value is injected through a marker.
+const WRONG_SHA = "0".repeat(64);
+const runAgainst = (mode, transform) =>
+  runInstallStep({
+    archiveName: "fixture",
+    pinnedSha: mode === "right" ? "__SHA__" : WRONG_SHA,
+    transform,
+  });
+
+test("Registry publish workflow — a valid archive with the pinned sha256 is extracted and installed", () => {
+  const result = runAgainst("right");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.extracted, true);
+  assert.equal(result.installed, true);
+});
+
+test("Registry publish workflow — a valid archive with another sha256 stops the job before extracting", () => {
+  const result = runAgainst("wrong");
+  assert.notEqual(result.status, 0, "a hash mismatch must fail the step");
+  assert.equal(result.extracted, false, "nothing is extracted on a mismatch");
+  assert.equal(result.installed, false, "nothing is installed on a mismatch");
+});
+
+test("Registry publish workflow — the mismatch test catches a neutralised check (sha256sum -c - || true)", () => {
+  const mutated = runAgainst("wrong", (body) => body.replace("sha256sum -c -", "sha256sum -c - || true"));
+  assert.ok(mutated.extracted === true || mutated.status === 0, "with the check neutralised the wrong archive is extracted, which the previous test rejects");
 });
