@@ -343,8 +343,9 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
               plannedEndpoint,
               what: "E-invoice dispatch",
               workaround:
-                "Use einvoice_export to produce the XML, then face_submit (Spain B2G). " +
-                "ticketbai_submit is refused unless the workspace already has a TicketBAI integration.",
+                "Use einvoice_export to produce the XML, then face_submit (Spain B2G): face_submit defaults to production mode, " +
+                "which files the invoice with FACe for real when the workspace has a certificate loaded, so confirm with a person " +
+                "before calling it. ticketbai_submit is refused unless the workspace already has a TicketBAI integration.",
             });
           }
           throw err;
