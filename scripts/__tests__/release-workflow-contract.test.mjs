@@ -673,6 +673,10 @@ test("Release workflow — verify-npm waits at least 10 minutes for the registry
   }
   assert.doesNotMatch(verifyNpm.body, /seq 1 (12|6)\)/, "no fixed short attempt loops");
   assert.match(verifyNpm.body, /s elapsed\)/, "each wait notice must carry the elapsed time");
+  assert.doesNotMatch(verifyNpm.body, /ATTEMPT \* INTERVAL_SECONDS/, "elapsed time is measured, not computed from the attempt number");
+  assert.equal((verifyNpm.body.match(/date \+%s/g) ?? []).length >= 4, true, "both waits measure real time");
+  assert.doesNotMatch(verifyNpm.body, /curl -fsSL --retry 3/, "the tarball download is inside the wait loop, not after it");
+  assert.match(verifyNpm.body, /\] && curl -fsSL --max-time \d+ -o registry\.tarball "\$REGISTRY_TARBALL_URL"; then/, "the download is part of the loop condition");
   assert.match(
     verifyNpm.body,
     /npm view returned no dist\.tarball for @frihet\/mcp-server@\$\{VERSION\} after \$\{MAX_ATTEMPTS\} attempts/,
@@ -4130,7 +4134,9 @@ test("Registry publish workflow — checks the registry first and skips the publ
   const check = publishRegistryStep("Check whether the registry already lists this version");
   assert.match(check, /id: registry/);
   assert.match(check, /registry\.modelcontextprotocol\.io\/v0\/servers/);
-  assert.match(check, /select\(\.name == \$n and \.version == \$v\)/, "exact name and version match");
+  assert.match(check, /select\(\.server\.name == \$n and \.server\.version == \$v/, "exact name and version match");
+  assert.match(check, /!= "deleted"/, "a deleted entry does not count");
+  assert.match(check, /\(the version server\.json asks for\)/, "the not-listed notice names the version server.json asked for");
   assert.match(check, /skipping publish/);
   assert.match(check, /Could not read the MCP registry.*publishing as usual/s, "read failure publishes and says so");
   for (const name of ["Install mcp-publisher", "Validate server.json", "Login with DNS auth and publish"]) {
@@ -4139,14 +4145,21 @@ test("Registry publish workflow — checks the registry first and skips the publ
   assert.ok(publishRegistryWf.indexOf("id: registry") < publishRegistryWf.indexOf("- name: Install mcp-publisher"), "check runs before install");
 });
 
-test("Registry publish workflow — the filter matches the exact name and version, not a substring", (t) => {
+test("Registry publish workflow — the filter in the workflow matches the exact name and version of an active entry", (t) => {
   const jq = spawnSync("jq", ["--version"]);
   if (jq.status !== 0) return t.skip("jq not available");
-  const filter = '[.servers[]?.server | select(.name == $n and .version == $v)] | length';
+  const check = publishRegistryStep("Check whether the registry already lists this version");
+  const found = /--arg v "\$VERSION" \\\n\s*'([^']+)'/.exec(check);
+  assert.ok(found, "the jq filter must be extractable from the workflow step");
+  const filter = found[1];
   const run = (body, v) =>
     spawnSync("jq", ["-r", "--arg", "n", "io.frihet/erp", "--arg", "v", v, filter], { input: JSON.stringify(body), encoding: "utf8" }).stdout.trim();
-  const body = { servers: [{ server: { name: "io.frihet/erp", version: "3.1.1" } }, { server: { name: "io.frihet/erp-extra", version: "3.1.2" } }] };
+  const meta = (status) => ({ "io.modelcontextprotocol.registry/official": { status } });
+  const entry = (name, version, status) => ({ server: { name, version }, _meta: meta(status) });
+  const body = { servers: [entry("io.frihet/erp", "3.1.1", "active"), entry("io.frihet/erp-extra", "3.1.2", "active")] };
   assert.equal(run(body, "3.1.1"), "1");
-  assert.equal(run(body, "3.1.2"), "0");
+  assert.equal(run(body, "3.1.2"), "0", "a name that only contains ours does not match");
   assert.equal(run({ servers: [] }, "3.1.1"), "0");
+  assert.equal(run({ servers: [entry("io.frihet/erp", "3.1.1", "deleted")] }, "3.1.1"), "0", "a deleted entry does not skip the publish");
+  assert.equal(run({ servers: [{ server: { name: "io.frihet/erp", version: "3.1.1" } }] }, "3.1.1"), "1", "an entry without status counts as active");
 });

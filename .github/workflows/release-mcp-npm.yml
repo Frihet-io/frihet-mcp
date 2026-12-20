@@ -717,22 +717,32 @@ jobs:
           REGISTRY_TARBALL_URL=""
           # npm can answer "being processed and may take a few minutes" for
           # about 4 minutes after publish, so the wait budget is 10 minutes
-          # (60 attempts, 10 s apart), not 2.
+          # (60 attempts, 10 s apart), not 2. Both the `npm view` that returns
+          # dist.tarball and the download of that tarball sit inside the same
+          # loop, so a missing or not yet served tarball waits within the
+          # same budget. Elapsed time is measured, not computed from the
+          # attempt number.
           MAX_ATTEMPTS=60
           INTERVAL_SECONDS=10
+          WAIT_START="$(date +%s)"
+          DOWNLOADED=0
           for ATTEMPT in $(seq 1 "$MAX_ATTEMPTS"); do
             REGISTRY_TARBALL_URL="$(npm view "@frihet/mcp-server@${VERSION}" dist.tarball 2>/dev/null || true)"
-            if [ -n "$REGISTRY_TARBALL_URL" ]; then
+            if [ -n "$REGISTRY_TARBALL_URL" ] && curl -fsSL --max-time 120 -o registry.tarball "$REGISTRY_TARBALL_URL"; then
+              DOWNLOADED=1
               break
             fi
-            echo "::notice::Waiting for npm registry propagation of @frihet/mcp-server@${VERSION} (attempt ${ATTEMPT}/${MAX_ATTEMPTS}, $(( ATTEMPT * INTERVAL_SECONDS ))s elapsed)"
+            echo "::notice::Waiting for npm registry propagation of @frihet/mcp-server@${VERSION} (attempt ${ATTEMPT}/${MAX_ATTEMPTS}, $(( $(date +%s) - WAIT_START ))s elapsed)"
             sleep "$INTERVAL_SECONDS"
           done
-          if [ -z "$REGISTRY_TARBALL_URL" ]; then
-            echo "::error::npm view returned no dist.tarball for @frihet/mcp-server@${VERSION} after ${MAX_ATTEMPTS} attempts"
+          if [ "$DOWNLOADED" -ne 1 ]; then
+            if [ -z "$REGISTRY_TARBALL_URL" ]; then
+              echo "::error::npm view returned no dist.tarball for @frihet/mcp-server@${VERSION} after ${MAX_ATTEMPTS} attempts"
+            else
+              echo "::error::could not download the registry tarball for @frihet/mcp-server@${VERSION} after ${MAX_ATTEMPTS} attempts"
+            fi
             exit 1
           fi
-          curl -fsSL --retry 3 --retry-delay 5 -o registry.tarball "$REGISTRY_TARBALL_URL"
           REGISTRY_SHA="$(sha256sum registry.tarball | awk '{print $1}')"
           if [ "$REGISTRY_SHA" != "$EXPECTED_TARBALL_SHA" ]; then
             echo "::error::registry tarball sha mismatch"
@@ -762,12 +772,13 @@ jobs:
           # Same registry delay as the tarball wait above: up to 10 minutes.
           MAX_ATTEMPTS=60
           INTERVAL_SECONDS=10
+          WAIT_START="$(date +%s)"
           for ATTEMPT in $(seq 1 "$MAX_ATTEMPTS"); do
             GIT_HEAD="$(npm view "@frihet/mcp-server@${{ inputs.version }}" gitHead 2>/dev/null || true)"
             if [ -n "$GIT_HEAD" ]; then
               break
             fi
-            echo "::notice::Waiting for npm gitHead propagation (attempt ${ATTEMPT}/${MAX_ATTEMPTS}, $(( ATTEMPT * INTERVAL_SECONDS ))s elapsed)"
+            echo "::notice::Waiting for npm gitHead propagation (attempt ${ATTEMPT}/${MAX_ATTEMPTS}, $(( $(date +%s) - WAIT_START ))s elapsed)"
             sleep "$INTERVAL_SECONDS"
           done
           # npm 10.x on Node 22 returns gitHead for trusted-publisher

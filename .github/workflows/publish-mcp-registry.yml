@@ -23,20 +23,21 @@ jobs:
           set -u
           NAME="$(jq -r .name server.json)"
           VERSION="$(jq -r .version server.json)"
-          # Exact name and version match on the public read API. If the read
+          # Exact name and version match on the public read API; an entry whose
+          # status is deleted does not count. If the read
           # itself fails, publish as before (fail closed) and say so.
           if BODY="$(curl -fsS --max-time 20 --get \
                 --data-urlencode "search=${NAME}" --data-urlencode "version=latest" \
                 "https://registry.modelcontextprotocol.io/v0/servers")" \
              && LISTED="$(printf '%s' "$BODY" | jq -r --arg n "$NAME" --arg v "$VERSION" \
-                '[.servers[]?.server | select(.name == $n and .version == $v)] | length')" \
+                '[.servers[]? | select(.server.name == $n and .server.version == $v and ((._meta["io.modelcontextprotocol.registry/official"].status // "active") != "deleted"))] | length')" \
              && [ "$LISTED" -ge 0 ] 2>/dev/null; then
             if [ "$LISTED" -gt 0 ]; then
               echo "publish=false" >> "$GITHUB_OUTPUT"
               echo "::notice::MCP registry already lists ${NAME}@${VERSION}; skipping publish"
             else
               echo "publish=true" >> "$GITHUB_OUTPUT"
-              echo "::notice::MCP registry does not list ${NAME}@${VERSION}; publishing"
+              echo "::notice::MCP registry does not list ${NAME}@${VERSION} (the version server.json asks for); publishing"
             fi
           else
             echo "publish=true" >> "$GITHUB_OUTPUT"
