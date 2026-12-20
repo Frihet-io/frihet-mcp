@@ -3,7 +3,7 @@
  * Genuine `.tgz` Packaging, Content Reproducibility & Clean-Room Installed CLI/MCP E2E Verifier.
  *
  * Replaces `--dry-run` filename hashing with real tarball generation and verification:
- *   1. Stages an isolated copy of `@frihet/mcp-server` at `targetVersion` (`3.1.2`) twice
+ *   1. Stages an isolated copy of `@frihet/mcp-server` at `targetVersion` (`3.1.3`) twice
  *      and packs real `.tgz` archives via `npm pack`.
  *   2. Extracts both `.tgz` archives, hashes EVERY file's bytes, asserts zero content drift
  *      between the two packs of the same `dist/` (`contentMerkleSha256`), and verifies every
@@ -20,7 +20,7 @@
  *        against a local TCP HTTP ERP server via `scripts/qa-local-fetch-router.mjs`
  *
  * Usage:
- *   node scripts/verify-installed-tarball-e2e.mjs [--version 3.1.2] [--json]
+ *   node scripts/verify-installed-tarball-e2e.mjs [--version 3.1.3] [--json]
  */
 
 import assert from "node:assert/strict";
@@ -222,7 +222,7 @@ async function startMinimalErpHttpServer() {
 }
 
 export async function verifyRealTarballAndCleanInstall({
-  targetVersion = "3.1.2",
+  targetVersion = "3.1.3",
   runInstalledSmokes = true,
 } = {}) {
   const packA = stageAndPackTarball(targetVersion, "a");
@@ -461,7 +461,7 @@ export async function verifyRealTarballAndCleanInstall({
 async function main() {
   const versionFlagIdx = process.argv.indexOf("--version");
   const targetVersion =
-    versionFlagIdx >= 0 && process.argv[versionFlagIdx + 1] ? process.argv[versionFlagIdx + 1] : "3.1.2";
+    versionFlagIdx >= 0 && process.argv[versionFlagIdx + 1] ? process.argv[versionFlagIdx + 1] : "3.1.3";
   const result = await verifyRealTarballAndCleanInstall({ targetVersion, runInstalledSmokes: true });
   if (process.argv.includes("--json")) {
     console.log(JSON.stringify(result, null, 2));
