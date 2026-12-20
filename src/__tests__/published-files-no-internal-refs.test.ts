@@ -1,8 +1,8 @@
 /**
  * Gate: the compiled files that npm would publish carry no comments, and the
  * published files carry none of the references to private source files,
- * trackers or pull requests that the patterns below know how to spell, beyond
- * one allowance pinned by content.
+ * trackers or pull requests that the patterns below know how to spell. The
+ * allowance map is empty; an exception added to it is pinned by content.
  *
  * It is a tripwire for those spellings, not a proof that nothing internal
  * ships: a reference written another way passes.
@@ -75,14 +75,17 @@ const isOwnSource = (name: string): boolean => OWN_SOURCE_NAMES.has(name) || OWN
  *   included) that is not a base name of `src/`. A private file that shares its
  *   base name with one of ours passes. The check applies to `dist/` only,
  *   because the README and the examples name files of the user.
- * - `Node.js:22` reads as file:line and `the ERP #1` as a pull request.
+ * - `Node.js:22` reads as file:line and `the ERP #1` as a pull request. A
+ *   number after the repository name counts only behind `#`, `PR` or
+ *   `pull request` (any spaces or tabs around them, or in a `/pulls/` or
+ *   `/issues/` URL), so a year does not.
  * A legitimate match is added to the allowance map below, with its content.
  */
 const PRIVATE_REFERENCES: ReadonlyArray<readonly [string, RegExp]> = [
   ["private path", /functions\/src\/|apps\/erp\//gu],
   ["source file:line", /\.(?:[cm]?[jt]sx?|rules|py):\d+/gu],
   ["tracker id", /\b(?:FRI|fri)-\d+/gu],
-  ["private pull request", /\bERP ?(?:PR ?)?#\d+|Frihet-ERP ?(?:PR|pull request)? ?#?\d+|Frihet-ERP\/(?:pulls?|issues)\/\d+/giu],
+  ["private pull request", /\bERP\s*(?:PR\s*)?#\d+|Frihet-ERP\s*(?:(?:PR|pull\s+request)\s*#?|#)\d+|Frihet-ERP\/(?:pulls?|issues)\/\d+/giu],
   ["foreign source file", /(?<![\w.-])[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.tsx?\b/gu],
 ];
 const DIST_ONLY: ReadonlySet<string> = new Set(["foreign source file"]);
@@ -101,19 +104,12 @@ function referencesIn(line: string, inDist = true): Array<readonly [string, stri
 }
 
 /**
- * Six reasons the Claude profile gives for leaving six e-invoicing tools out
- * carry a milestone and a pull request of the private repository in parentheses.
- * They are not read by an agent over stdio and the approved-profile pins do not
- * cover them (removing the parenthesis leaves `--check-profile-pins` green).
- * What fixes the text is `src/__tests__/fixtures/claude-candidate-contract.json`,
- * and the same text is in `marketplace/anthropic/SUBMISSION.md`, so they are left
- * for #444, which already tracks the wording of that map. The allowance is pinned by content:
- * the number of matches and the sha256 of the sorted matched substrings. Another
- * number, a further occurrence or a removed one fails, each with its own message.
+ * Reviewed exceptions, keyed `file|label`. None today: no published file may
+ * match a pattern above. An entry is pinned by content: the number of matches
+ * and the sha256 of the sorted matched substrings. Another number, a further
+ * occurrence or a removed one fails, each with its own message.
  */
-const KNOWN_RUNTIME_STRINGS: ReadonlyMap<string, { readonly count: number; readonly sha256: string }> = new Map([
-  ["dist/claude-profile.js|private pull request", { count: 6, sha256: "4e466a265bb9c65da90a787a2144d211180347bdf42975c6efef0e6254085650" }],
-]);
+const KNOWN_RUNTIME_STRINGS: ReadonlyMap<string, { readonly count: number; readonly sha256: string }> = new Map();
 
 const digest = (matches: string[]): string => createHash("sha256").update(JSON.stringify([...matches].sort())).digest("hex");
 
@@ -143,7 +139,7 @@ describe("published files: comments and known private references", () => {
       continue;
     }
     const text = buf.toString("utf8");
-    // Comments are stripped by tsc, so only compiled output is held to it; scripts/postinstall.js is hand-written and ships as is.
+    // Comments are stripped by tsc, so only compiled output is held to it.
     const c = f.startsWith("dist/") && /\.(?:js|d\.ts)$/u.test(f) ? commentsIn(f, text) : [];
     if (c.length) comments.set(f, c);
     for (const line of text.split("\n")) {
@@ -165,6 +161,14 @@ describe("published files: comments and known private references", () => {
       0,
       `${total} comments in ${comments.size} shipped files (removeComments in tsconfig.json strips them; a /*! comment at the top of a source file survives it and has to go from the source). First:\n  ${sample}`,
     );
+  });
+
+  test("no compiled file points to a source map", () => {
+    // The maps are not in the package, so a sourceMappingURL line points to nothing.
+    const pointing = files.filter((f) => f.startsWith("dist/") && /\.(?:js|d\.ts)$/u.test(f)
+      && /^\/\/# sourceMappingURL=/mu.test(readFileSync(join(ROOT, f), "utf8")));
+    assert.deepEqual(pointing.slice(0, 5), [], `${pointing.length} shipped files end with a sourceMappingURL line (sourceMap and declarationMap are off in tsconfig.json)`);
+    assert.equal(files.some((f) => f.endsWith(".map")), false, "no source map ships");
   });
 
   test("no known private reference ships beyond the pinned allowance", () => {
@@ -197,6 +201,12 @@ describe("published files: comments and known private references", () => {
       ["private pull request", "frihet-erp#12"],
       ["private pull request", "Frihet-ERP/pull/12"],
       ["private pull request", "Frihet-ERP/pulls/12"],
+      ["private pull request", "Frihet-ERP  #12"],
+      ["private pull request", "Frihet-ERP\t#12"],
+      ["private pull request", "Frihet-ERP #2027"],
+      ["private pull request", "Frihet-ERP PR 2027"],
+      ["private pull request", "Frihet-ERP  PR  12"],
+      ["private pull request", "ERP  #12"],
       ["foreign source file", "see zzz-not-in-this-repo.ts for the handler"],
       ["foreign source file", "see zzz-not-in-this-repo.test.ts"],
       ["foreign source file", "see zzz-not-in-this-repo.d.ts"],
@@ -206,18 +216,22 @@ describe("published files: comments and known private references", () => {
     assert.deepEqual(labels("create zzz-your-server.ts in your project", false), [], "outside dist a file name is the user's");
     assert.deepEqual(labels("see functions/src/a", false), ["private path"], "outside dist the other patterns still apply");
     assert.deepEqual(labels("open Mon-Fri-9h"), [], "a weekday is not a tracker id");
+    assert.deepEqual(labels("Frihet-ERP 2027"), [], "the repository name followed by a year is not a pull request");
+    assert.deepEqual(labels("frihet-erp 12 tools"), [], "nor by a bare number");
+    assert.deepEqual(labels("2027"), [], "a bare year is not a pull request");
+    assert.deepEqual(labels("Frihet-ERP\t2027"), [], "nor the name, a tab and a year");
     assert.deepEqual(labels("//# sourceMappingURL=index.d.ts.map"), []);
     assert.deepEqual(labels("//# sourceMappingURL=index.js.map and functions/src/a"), ["private path"], "only the exact map line is skipped");
-    // The allowance is pinned by content.
-    const key = [...KNOWN_RUNTIME_STRINGS.keys()][0];
-    const { count, sha256 } = KNOWN_RUNTIME_STRINGS.get(key)!;
-    const same = Array.from({ length: count }, () => "ERP #1");
-    const real = new Map([[key, found.get(key) ?? []]]);
-    assert.deepEqual(offences(real), []);
-    assert.equal(offences(new Map([[key, [...real.get(key)!, "ERP #9"]]])).length, 1, "a further occurrence fails");
-    assert.equal(offences(new Map([[key, real.get(key)!.slice(1)]])).length, 1, "a removed occurrence fails");
-    assert.equal(offences(new Map([[key, same]])).length, 1, "another number fails");
-    assert.equal(offences(new Map()).length, 1, "a stale allowance fails");
-    assert.equal(sha256.length, 64);
+    assert.equal(KNOWN_RUNTIME_STRINGS.size, 0, "no private reference is allowed in the published files");
+    // An allowance, when one is added, is pinned by content.
+    const key = "dist/x.js|private pull request";
+    const real = ["ERP #1", "ERP #2"];
+    const pinned = new Map([[key, { count: real.length, sha256: digest(real) }]]);
+    assert.deepEqual(offences(new Map([[key, real]]), pinned), []);
+    assert.equal(offences(new Map([[key, [...real, "ERP #9"]]]), pinned).length, 1, "a further occurrence fails");
+    assert.equal(offences(new Map([[key, real.slice(1)]]), pinned).length, 1, "a removed occurrence fails");
+    assert.equal(offences(new Map([[key, ["ERP #1", "ERP #3"]]]), pinned).length, 1, "another number fails");
+    assert.equal(offences(new Map(), pinned).length, 1, "a stale allowance fails");
+    assert.equal(offences(new Map([[key, real]])).length, 1, "with no allowance any match fails");
   });
 });

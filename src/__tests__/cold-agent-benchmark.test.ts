@@ -1,8 +1,8 @@
 /**
- * FRI-260 Comparable Cold-Agent (24 Tasks) & 8 Golden Journeys Benchmark Gate.
+ * Comparable Cold-Agent (24 Tasks) & 8 Golden Journeys Benchmark Gate.
  *
  * Verifies deterministic parity of `docs/conformance/cold-agent-and-journeys-2027.json`
- * and `docs/conformance/mcp-apps-benchmark.json`, keeping FRI-260 cold-agent KPIs,
+ * and `docs/conformance/mcp-apps-benchmark.json`, keeping the cold-agent KPIs,
  * 163/52/29 tool schema footprint reductions, 5 MCP App HTML size budgets (<50 KB),
  * and J1-J8 end-to-end execution SLA guarantees permanently enforced.
  */
@@ -151,8 +151,8 @@ interface McpAppsBenchmarkReport {
   };
 }
 
-describe("FRI-260 Comparable Cold-Agent & 8 Golden Journeys Benchmark", () => {
-  test("checked-in FRI-260 benchmark meets >=22/24 score, 0 contradictions, and 8/8 zero-duplicate journeys", () => {
+describe("Comparable Cold-Agent & 8 Golden Journeys Benchmark", () => {
+  test("checked-in cold-agent benchmark meets >=22/24 score, 0 contradictions, and 8/8 zero-duplicate journeys", () => {
     const reportPath = new URL("../../docs/conformance/cold-agent-and-journeys-2027.json", import.meta.url);
     const report = JSON.parse(readFileSync(reportPath, "utf8")) as ColdAgentBenchmarkReport;
 

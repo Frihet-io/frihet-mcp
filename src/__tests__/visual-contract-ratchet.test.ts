@@ -1,5 +1,5 @@
 /**
- * Permanent anti-regression ratchet for La Muda (FRI-259 & FRI-260):
+ * Permanent anti-regression ratchet for the MCP Apps visual contract:
  * 1. Shared @frihet/tokens parity & WCAG 2.1 AA contrast across light and dark modes in html-shell.ts
  * 2. Mutation test proving low-contrast grays (< 4.5:1) are caught by the contrast evaluator
  * 3. Canonical SVG StatusCircle geometry + visible status text + aria-label for all 6 invoice states
@@ -67,7 +67,7 @@ function makeInvoiceClient(record: Record<string, unknown>, hasPaymentLink = fal
   } as unknown as IFrihetClient;
 }
 
-describe("La Muda visual contract ratchet (FRI-259 2nd consumer) & currency grouping", () => {
+describe("Visual contract ratchet & currency grouping", () => {
   test("shared tokens match canonical palette, satisfy WCAG AA >= 4.5:1, and reject low-contrast mutation", () => {
     // Mutation sanity check: deprecated gray #85857f on #ffffff fails AA (< 4.5:1)
     assert.ok(contrastRatioHex("#85857f", "#ffffff") < 4.5, "Low-contrast reference must be caught below 4.5:1");
@@ -277,7 +277,7 @@ describe("Two-sided invoice continuity & partial payment edge cases (Estudio Nor
     assert.equal(draftEn.data.rows[0]?.cells.balance, "Not applicable");
   });
 
-  test("conformance artifact la-muda-mcp-views-and-continuity.json matches live build (--check)", () => {
+  test("the views and continuity conformance artifact matches the live build (--check)", () => {
     const repoRoot = path.resolve(import.meta.dirname, "..", "..");
     execFileSync(
       process.execPath,

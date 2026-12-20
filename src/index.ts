@@ -53,7 +53,31 @@ import { log } from "./logger.js";
 import { registerShutdownHook } from "./metrics.js";
 import { setTraceContext } from "./observability.js";
 
+const USAGE = `Usage: frihet-mcp [--version | --help]
+
+@frihet/mcp-server ${PKG_VERSION}: MCP server for Frihet ERP over stdio.
+With no flag it starts the server and waits for an MCP client on stdin.
+
+Environment:
+  FRIHET_API_KEY     Your Frihet API key (starts with fri_). Required unless FRIHET_DEMO is set.
+                     Create one at https://app.frihet.io/settings/api
+  FRIHET_DEMO        1 or true: example data, no key, no network calls.
+  FRIHET_API_URL     API base URL (default https://api.frihet.io/v1).
+  FRIHET_TOOL_MODE   full (default) or grouped.
+  FRIHET_MCP_DEBUG   1 or true: debug logs on stderr.
+
+Documentation: https://github.com/Frihet-io/frihet-mcp#readme`;
+
 function main(): void {
+  // Answered before any environment check, so they work without a key.
+  if (process.argv.includes("--version")) {
+    console.log(PKG_VERSION);
+    return;
+  }
+  if (process.argv.includes("--help")) {
+    console.log(USAGE);
+    return;
+  }
   const openaiMode = process.env.FRIHET_OPENAI_MODE === "true";
   const openaiCandidateV7 = process.env.FRIHET_OPENAI_CANDIDATE_V7 === "1" || process.env.FRIHET_OPENAI_CANDIDATE_V7 === "true";
   const openaiCandidateV8 = process.env.FRIHET_OPENAI_CANDIDATE_V8 === "1" || process.env.FRIHET_OPENAI_CANDIDATE_V8 === "true";

@@ -11,7 +11,7 @@
  *   3. Verifies QA/sandbox/Lumen non-runtime subtrees (`qa-sandbox-runtime`, `qa-harness`,
  *      `journeys`, `canary`) are cleanly excluded from the production npm artifact.
  *   4. Executes real out-of-process CLI/stdio smoke tests from the unpacked package directory:
- *      - `postinstall.js` exits 0
+ *      - the installed package.json declares no install-time script
  *      - missing API key exits 1 with remediation guidance
  *      - `FRIHET_DEMO=1` exposes 168 tools and executes `get_business_context` + `list_invoices`
  *      - `FRIHET_OPENAI_MODE=true FRIHET_OPENAI_CANDIDATE_V8=true` exposes 52 tools / 4 MCP Apps
@@ -112,7 +112,7 @@ function stageAndPackTarball(targetVersion, label) {
   const stagedPkg = { ...pkg, version: targetVersion };
   writeFileSync(join(stageDir, "package.json"), `${JSON.stringify(stagedPkg, null, 2)}\n`, "utf8");
 
-  for (const rel of ["README.md", "LICENSE", "server.json", "docs/agent-onboarding.json", "scripts/postinstall.js"]) {
+  for (const rel of ["README.md", "LICENSE", "server.json", "docs/agent-onboarding.json"]) {
     const src = join(REPO_ROOT, rel);
     if (!existsSync(src)) continue;
     mkdirSync(join(stageDir, rel, ".."), { recursive: true });
@@ -302,12 +302,10 @@ export async function verifyRealTarballAndCleanInstall({
 
       const installedEntry = join(installedPkgDir, "dist/index.js");
 
-      // 1. postinstall script runs cleanly
-      const postinstallRes = spawnSync(process.execPath, [join(installedPkgDir, "scripts/postinstall.js")], {
-        cwd: cleanInstallRoot,
-        encoding: "utf8",
-      });
-      assert.equal(postinstallRes.status, 0, `postinstall failed: ${postinstallRes.stderr}`);
+      // 1. the installed package runs nothing at install time
+      const installedScripts = JSON.parse(readFileSync(join(installedPkgDir, "package.json"), "utf8")).scripts ?? {};
+      const installLifecycleScripts = ["preinstall", "install", "postinstall", "prepare"].filter((name) => name in installedScripts);
+      assert.deepEqual(installLifecycleScripts, [], `install-time scripts in the package: ${installLifecycleScripts.join(", ")}`);
 
       // 2. CLI without FRIHET_API_KEY fails closed with machine-readable recovery guidance
       const cleanEnv = { ...process.env };
@@ -439,7 +437,7 @@ export async function verifyRealTarballAndCleanInstall({
       }
 
       summary.cleanRoomInstalledChecks = {
-        postinstallExitCode: postinstallRes.status,
+        installLifecycleScripts,
         missingKeyExitCode: noKeyRes.status,
         demoStdioTools: demoToolCount,
         openaiV8StdioTools: openaiV8ToolCount,

@@ -1,8 +1,8 @@
 /**
- * Wave 5 Verification Suite (Benchmark V2 & Blind Multi-Model Generalist Eval):
+ * Verification suite (Benchmark V2 & Blind Multi-Model Generalist Eval):
  * 1. Benchmark V2 4-regime taxonomy separation (`unassistedDiscovery`,
  *    `directedSemanticExecution`, `deterministicExternalStdioClient`, `realGeneralistLlmAgents`)
- *    plus `#331` user-phrased discovery corpus while keeping `FRI-260` comparable.
+ *    plus `#331` user-phrased discovery corpus while keeping the 24-task cold-agent benchmark comparable.
  * 2. Strict source blindness & DLP minimization invariants on `multimodel-generalist-agent-runner.mjs`.
  * 3. Offline deterministic CI verification of `docs/conformance/multimodel-blind-eval-2027.json`
  *    (3 distinct generalist models, 36 trajectories across ES/EN/SV and 4 profiles,
@@ -17,14 +17,14 @@ import { describe, test } from "node:test";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
 
-describe("Wave 5 Benchmark V2 Taxonomy & Blind Multi-Model Generalist Eval", () => {
-  test("benchmark-cold-agent-and-journeys.mjs --check preserves FRI-260 comparability and separates 4 V2 regimes", () => {
+describe("Benchmark V2 Taxonomy & Blind Multi-Model Generalist Eval", () => {
+  test("benchmark-cold-agent-and-journeys.mjs --check preserves cold-agent comparability and separates 4 V2 regimes", () => {
     const out = execFileSync(
       process.execPath,
       [path.join(REPO_ROOT, "scripts/benchmark-cold-agent-and-journeys.mjs"), "--check"],
       { cwd: REPO_ROOT, encoding: "utf8" },
     );
-    assert.match(out, /GREEN — FRI-260/u);
+    assert.match(out, /GREEN — cold-agent/u);
 
     const artifact = JSON.parse(
       readFileSync(path.join(REPO_ROOT, "docs/conformance/cold-agent-and-journeys-2027.json"), "utf8"),

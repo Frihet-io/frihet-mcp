@@ -29,7 +29,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
 export const SCAN_ROOTS = Object.freeze(["src", "workers"]);
-export const EXTRA_RUNTIME_FILES = Object.freeze(["scripts/postinstall.js"]);
+export const EXTRA_RUNTIME_FILES = Object.freeze([]);
 export const FORBIDDEN_REPOSITORY_FILES = Object.freeze([
   ".npmrc",
   "npm-shrinkwrap.json",
@@ -40,11 +40,10 @@ export const FORBIDDEN_REPOSITORY_FILES = Object.freeze([
   "workers/remote-mcp/wrangler.json",
   "workers/remote-mcp/wrangler.jsonc",
 ]);
-export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
-  postinstall: "node scripts/postinstall.js || true",
-});
+// The package runs nothing at install time: any preinstall, install, postinstall or prepare script is drift.
+export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({});
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "2415c074ff839b476e8f0a73628eaf70856fe3903012c6c0235d54ec54dd4f9c", // published-files-no-internal-refs.test added. Earlier: merge of main (#400 sync): union of test files. Earlier: merge of main (#330 sync): union of test files. Earlier: tool-answers.test added. Earlier: merge of main (#412 sync): stored-records.test added. Earlier: merge of main (#387 sync): union of test files. Earlier: merge of main (#397 sync): union of test files. Earlier: merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
+  "package.json": "9ed3c9d98415b90b439ee285f00f901e737e16718d3e47eea7aae1ea46fd92ff", // cli-version-and-help.test added. Earlier: the release-candidate test file renamed to a version-neutral name. Earlier: nine test files renamed to drop internal ids and jargon from their names. Earlier: postinstall script removed. Earlier: published-files-no-internal-refs.test added. Earlier: merge of main (#400 sync): union of test files. Earlier: merge of main (#330 sync): union of test files. Earlier: tool-answers.test added. Earlier: merge of main (#412 sync): stored-records.test added. Earlier: merge of main (#387 sync): union of test files. Earlier: merge of main (#397 sync): union of test files. Earlier: merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -78,7 +77,6 @@ export const APPROVED_PACKAGE_RUNTIME_METADATA = Object.freeze({
       "!dist/qa-harness/**",
       "!dist/journeys/**",
       "!dist/canary/**",
-      "scripts/postinstall.js",
       "assets/banner.svg",
       "assets/banner-light.svg",
       "assets/logo-400.png",
@@ -316,7 +314,7 @@ export const APPROVED_PUBLISHED_FILE_HASHES = Object.freeze({
   "LICENSE": "4114205a864bbaf10b8c6fe8659cb7504562447c47c500fe4d0032dcf3aa2c97",
 });
 export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
-  "scripts/__tests__/no-public-leak.test.mjs": "4878eefc6c792a686baae1a4c13a770ca6adca9c4e7e2f227d132ca3e4b729d9", // synthetic credential and restricted-brand regressions in temporary repos; for both, the gate must report paths and never the matching line; no network, no emitter
+  "scripts/__tests__/no-public-leak.test.mjs": "160b24126ce07bb4e3897ac8aee7ad2c7dc52c971c29d794c5db80e8288d646d", // the removed install script is no longer in the list of scanned paths. Earlier: synthetic credential and restricted-brand regressions in temporary repos; for both, the gate must report paths and never the matching line; no network, no emitter
   "scripts/verify-claude-erp-source-release.mjs": "c9bbfdcea3f070a925c5d77bf1b0ed082f791485c1ee42bbee240f9d9d4b8ccd", // authenticated read-only GitHub artifacts and exact approved BEFORE-version backup; no telemetry or cloud mutation
   "scripts/check-claude-bootstrap-secrets.mjs": "323b768dd7e9d65454668657782960855d77df77618464185efd6a303b2cfe7c", // local Claude bootstrap secret check; no network or raw credential output
   "scripts/__tests__/claude-bootstrap-secrets.test.mjs": "90159f0a689cb8f5d6ffc6630871b0b596510b1e9f24e32adbdfe4dc2c779095", // local Claude bootstrap secret check; no network or raw credential output
@@ -326,15 +324,15 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/__tests__/claude-oauth-provider.test.mjs": "38574a639ea001da69eff795d3d9c7a22959c355a0430e6b0065328ed6e30447", // isolated Claude build and release boundary
   "scripts/check-openai-public-surface.mjs": "1c24ac70b9e6a1c80a179a574bd7ac3b6bf7e488ee667b093ba26e16c6616986", // #341: compare descriptor auth.scopes against requested FRIHET_CONNECTOR_SCOPE rather than authorizationServer.scopes_supported (no new network sink or probe)
   "scripts/__tests__/openai-public-surface.test.mjs": "62be72268be10c00da2b5b01efd1b1dc9a59e56444c1a5be0a0bab445b4c4d7c", // #341: fixture and regression for descriptor auth.scopes vs FRIHET_CONNECTOR_SCOPE
-  ".github/workflows/ci.yml": "fd68c80f964764405ad090992f853242d51e8a7d4fa39ac2f77c0da5faa8110a", // 3.1.1 release: pre-install lockfile pin follows the 3.1.1 root version; no network sink, no new action. Earlier: comment lines only: the comment of the canary step says what --check compares with the baseline and what it does not (the baseline's checkMatrix and check counters), and that a server version change also needs a new snapshot; no step, action or network sink changes. Earlier: 3.1.0 release: pre-install lockfile pin follows the 3.1.0 root version; no network sink, no new action. Earlier: #393: adds the offline canary:mcp:check step (3.0.1 release: pre-install lockfile pin for package-lock.json follows the 3.0.1 root version, adbacd06 -> a82162a3); no network sink, no new action. Earlier: adds one local step running scripts/check-colab-notebooks.mjs and scripts/run-colab-notebooks.mjs (static notebook gate; headless execution of the demo notebook against the local build in a throwaway venv, pip install from PyPI with exact pins); no analytics sink, no new GitHub action. Earlier: 3.0.0 release: pre-install lockfile pin for package-lock.json follows the 3.0.0 root version (d61731b7 -> adbacd06); the rest of the file is the check:test-counts step already approved; no network sink, no new action
+  ".github/workflows/ci.yml": "3b56faa4bb37277c065cd849c25e75b27a102828b93a0fce4c0b7bdf0beef3dd", // comment of the Install step only: the package declares no install-time script. Earlier: 3.1.1 release: pre-install lockfile pin follows the 3.1.1 root version; no network sink, no new action. Earlier: comment lines only: the comment of the canary step says what --check compares with the baseline and what it does not (the baseline's checkMatrix and check counters), and that a server version change also needs a new snapshot; no step, action or network sink changes. Earlier: 3.1.0 release: pre-install lockfile pin follows the 3.1.0 root version; no network sink, no new action. Earlier: #393: adds the offline canary:mcp:check step (3.0.1 release: pre-install lockfile pin for package-lock.json follows the 3.0.1 root version, adbacd06 -> a82162a3); no network sink, no new action. Earlier: adds one local step running scripts/check-colab-notebooks.mjs and scripts/run-colab-notebooks.mjs (static notebook gate; headless execution of the demo notebook against the local build in a throwaway venv, pip install from PyPI with exact pins); no analytics sink, no new GitHub action. Earlier: 3.0.0 release: pre-install lockfile pin for package-lock.json follows the 3.0.0 root version (d61731b7 -> adbacd06); the rest of the file is the check:test-counts step already approved; no network sink, no new action
   "scripts/__tests__/conformance-phase0.test.mjs": "9e4a3d51314a3ae8500b8edf8af3c780d47156003fc1559fca4b071366152365", // tests of the R4 version comparison (the baseline's serverPackageVersion against package.json#version); local files only
   "scripts/__tests__/conformance-provenance.test.mjs": "c12334f25dca21d4c8133a4e9c1bcbf569335b854dbfab4f73683e964cddd8ec",
   "scripts/__tests__/openai-worker-review-wire.test.mjs": "83e0ef30c411c938dfc4ca0ff08cbdc067f470cd93a1111763f3934d77f7ebd5",
-  "scripts/__tests__/published-artifact-drift.test.mjs": "f33fe3ab8229af5d8c688881e20d0895238edc71ecc6b5e92c0fc7250a112630", // remote axis, issue-on-red planner, main() and workflow contract tests; stubbed fetch and stubbed GitHub API, no live calls
+  "scripts/__tests__/published-artifact-drift.test.mjs": "6c76639022f067b414aaa7266cf81e6aa33e7f731ec06a0e66de07e1cd8ad01b", // the removed install script is no longer a published path. Earlier: remote axis, issue-on-red planner, main() and workflow contract tests; stubbed fetch and stubbed GitHub API, no live calls
   "scripts/__tests__/sync-openapi-retry.test.mjs": "67828e32c4fb6ad007ab0b940625f5c40edfbde22149eddf7e0de5527f78b41a",
   "scripts/analytics-tripwire.sh": "ddc434ddb44b7e7c9cb55f935d3b64c2b7e4e299fe7da1398f107e020068defd",
   "scripts/assert-publish-anchor.mjs": "2c1627b3f0703c1c62e1c4890ea3654c6b77abd7d1c155f8cc1b157c63ae5571",
-  "scripts/audit-mcp-refs.mjs": "b20dc93f8ed25e30b150a084a05c1465eef2c8c5dad5618f4188d53526fab5d3", // audit also reads the two banner SVGs; accepts opt-in 1.0.5+ workflow registrations in openai-105/openai-expansion-105.js and review_monthly_billing in mcp-apps/register.js; AST-only, no network sink
+  "scripts/audit-mcp-refs.mjs": "73f16b9848e7113d3187c241d57cb1933744180389838db36b2c1c4c3ceb1422", // stops reading the removed install script. Earlier: audit also reads the two banner SVGs; accepts opt-in 1.0.5+ workflow registrations in openai-105/openai-expansion-105.js and review_monthly_billing in mcp-apps/register.js; AST-only, no network sink
   "scripts/canary-mcp.mjs": "fb331a9e047be5ab65bf528b2e6afca58f7cd79737ffc3172582542489305499", // --check also fails when the baseline was recorded for another server version, reports that together with any tool drift, and fails on any value thrown by the baseline comparison; it reads the same files, no network. Earlier: #393: --check lists every drifting tool, not only the first
   "scripts/check-openai-worker-topology.mjs": "7cd82f608260b2450593735aee1f3b5fa250845825472ef63b5c2a92a03cf04a",
   "scripts/check-openai-review-descriptor.mjs": "494acb06357f8ce080cb755b96d40b4959811223271b6d1419448e4fa76065cd",
@@ -352,13 +350,12 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/generate-public-capability-contract.mjs": "7c6f08e3a28c9bc2cd50a9e791571eaf4987b2c618f4c614ae55c9ed811cf1f2",
   "scripts/no-legacy-region.sh": "560cc8a7b9c35d39418f5331833eaa28840d4528e7bfc863918b8d5ff2574ef7",
   "scripts/no-public-leak.sh": "8460b21f7c9146a157bd197b59a2b91cf0ba74c2272fb57a8af23c5ff1b9e9aa", // restricted-brand scan covers the content and the file names of every tracked file and of dist/, except three root test directories and the script itself; the brand checks and the credential checks print file names only, checks 2, 3, 4 and 6 print the matching line; local git and grep only, no network, no emitter
-  "scripts/postinstall.js": "02947d11d324048f69bc92d253d7c41f947aa338d1d6315b1579492689d462e3",
-  "scripts/published-artifact-drift.mjs": "11271e8378b4797ec6acc3ab55beb453fc1f481bc58eefbddb8e9d52e10fb890", // adds a read-only GET of https://mcp.frihet.io/health (first-party origin) and --json-out; no telemetry
+  "scripts/published-artifact-drift.mjs": "d4fc374eef75194bb517f82b6463b775d1dc282bbe539ee215b64d940e904072", // the removed install script is no longer a published path. Earlier: adds a read-only GET of https://mcp.frihet.io/health (first-party origin) and --json-out; no telemetry
   "scripts/published-drift-issue.mjs": "8222431a25091ec20ee693adcf627bbef569efca878d4523ee8ecd97b5afaf07", // CI-only reporter: GitHub REST issues API with the workflow token; not shipped, no telemetry
   "scripts/sync-openapi.mjs": "040c8d835f8a4ae35c6a638db8f3d475af3a908c6e6df3ed750b5ee705ff5bd2", // #399: two comments corrected, no code change
   "scripts/test-openai-full-compose.mjs": "24b6c922553fedcb6fe9836b768d88b1e10a93d6a6877ebbf2a67551be6b2b79", // directory-readiness: also compares the path-inserted metadata to the snapshot
   "scripts/validate-openai-submission-schema.mjs": "a3fa908a5ea83d6468f2d77345e464f1832845f45677df2627d2eebb423c548a",
-  "tsconfig.json": "24ba778696c573483e106d9a8f621f3a7c08a6a040838ba0fb298415d9dd668e",
+  "tsconfig.json": "0de8b26494b472c68fb25187f328428583f271981af6a5aee5ad67c03a0695da", // sourceMap and declarationMap off: the package ships no map and no sourceMappingURL line
   "workers/remote-mcp/scripts/capture-openai-review.mjs": "155921985f9df2f9ed029691b7baf021c8737a7d9cb485dc366ab7ff9c890be2",
   "workers/remote-mcp/tsconfig.json": "b53cafb806b2071b822ce5e20b8461e960d17f2b848d278b176e104a33a8814e",
 });

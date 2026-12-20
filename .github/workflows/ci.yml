@@ -41,8 +41,8 @@ jobs:
 
       - name: Install
         # Lifecycle hooks are executable supply-chain surface. Install the
-        # parser dependency inertly; the analytics gate below first scans and
-        # freezes the one published postinstall entrypoint.
+        # parser dependency inertly; the analytics gate below rejects any
+        # install-time script in package.json (the package declares none).
         run: npm ci --ignore-scripts
 
       - name: Install Worker dependencies

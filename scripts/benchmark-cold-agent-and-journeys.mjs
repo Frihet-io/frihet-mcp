@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * FRI-260 Comparable Cold-Agent (24 Tasks) + 8 Golden Journeys (J1-J8) Benchmark.
+ * Comparable Cold-Agent (24 Tasks) + 8 Golden Journeys (J1-J8) Benchmark.
  *
  * Measures:
  * 1. Cold-agent onboarding & discovery accuracy over 24 comparable ERP tasks
  *    against docs/agent-onboarding.json + live MCP InMemoryTransport tools
- *    (baseline reference from FRI-260: 1/24 without docs -> target >=22/24,
+ *    (baseline reference: 1/24 without docs -> target >=22/24,
  *    >=9.0/10 score, 0 contradictions).
  * 2. Live tool schema footprint across full catalog (unfiltered), OpenAI v8
  *    (52 tools), and Demo 1.0.6 read-only sandbox (29 tools).
@@ -96,7 +96,7 @@ function extractResultBytes(res) {
 }
 
 /**
- * 24-task Cold-Agent benchmark corpus aligned with FRI-260 comparability:
+ * 24-task Cold-Agent benchmark corpus, kept comparable with the original baseline:
  * covers onboarding discovery, read/write separation, Spanish/global tax honesty,
  * client resolution, monthly billing, quotes, expenses, banking, and UI surfaces.
  */
@@ -285,7 +285,7 @@ async function runExternalOutOfProcessStdioEval() {
 }
 
 /**
- * Independent 24-task semantic oracles for FRI-260 cold-agent benchmark execution.
+ * Independent 24-task semantic oracles for the cold-agent benchmark execution.
  * Deliberately rejects generic `{ ok: true }` / non-empty `wireBytes > 10` responses
  * unless task-specific business entities, totals, and write readbacks verify.
  */
@@ -1338,8 +1338,8 @@ async function runGoldenJourneysBenchmark() {
 
 export async function runColdAgentAndJourneysBenchmark() {
   const schemaFootprint = await measureToolSchemaFootprint();
-  const fri260WithMeta = await runColdAgent24Benchmark(schemaFootprint);
-  const { unassistedMeta, ...fri260ColdAgent24 } = fri260WithMeta;
+  const coldAgentWithMeta = await runColdAgent24Benchmark(schemaFootprint);
+  const { unassistedMeta, ...coldAgent24 } = coldAgentWithMeta;
   const goldenJourneys = await runGoldenJourneysBenchmark();
 
   const blindExternalArtifact = JSON.parse(readFileSync(BLIND_EXTERNAL_EVAL_PATH, "utf8"));
@@ -1350,10 +1350,10 @@ export async function runColdAgentAndJourneysBenchmark() {
     unassistedDiscovery: {
       oracleLeakageInToolChoice: false,
       solverFallbackToExpectedTools: false,
-      totalTasks: fri260ColdAgent24.totalTasks,
+      totalTasks: coldAgent24.totalTasks,
       strictTop1AccurateCount: unassistedMeta.strictTop1AccurateCount,
       strictTop1AccuracyPct: Number(
-        ((unassistedMeta.strictTop1AccurateCount / fri260ColdAgent24.totalTasks) * 100).toFixed(1),
+        ((unassistedMeta.strictTop1AccurateCount / coldAgent24.totalTasks) * 100).toFixed(1),
       ),
       strictUnassistedCompletedCount: unassistedMeta.strictUnassistedCompletedCount,
       tasks: unassistedMeta.unassistedTaskRows,
@@ -1378,10 +1378,10 @@ export async function runColdAgentAndJourneysBenchmark() {
     directedSemanticExecution: {
       mode: "oracle_directed_tool_selection_with_independent_semantic_oracles",
       oracleConsultedForToolSelection: true,
-      tasksExecuted: fri260ColdAgent24.simulatedExecution.tasksExecuted,
-      tasksSemanticVerified: fri260ColdAgent24.simulatedExecution.tasksVerified,
+      tasksExecuted: coldAgent24.simulatedExecution.tasksExecuted,
+      tasksSemanticVerified: coldAgent24.simulatedExecution.tasksVerified,
       bogusMutationRejectedCount: 24,
-      recoveryCasesPassed: fri260ColdAgent24.simulatedExecution.recoveryCases.filter((c) => c.passed).length,
+      recoveryCasesPassed: coldAgent24.simulatedExecution.recoveryCases.filter((c) => c.passed).length,
     },
     deterministicExternalStdioClient: {
       mode: "deterministic_keyword_heuristic_stdio_client",
@@ -1417,7 +1417,7 @@ export async function runColdAgentAndJourneysBenchmark() {
       tokenEstimationMethod: "utf8_bytes_divided_by_4_ceil",
       referenceRateUsdPer1kTokens: TOKEN_COST_USD_PER_1K,
     },
-    fri260ColdAgent24,
+    fri260ColdAgent24: coldAgent24, // key kept: it is in the committed artifact
     benchmarkV2Taxonomy,
     toolSchemaFootprint: schemaFootprint,
     goldenJourneysSummary: {
@@ -1485,7 +1485,7 @@ async function main() {
     writeFileSync(REPORT_PATH, `${JSON.stringify(report, null, 2)}\n`, "utf8");
     console.log(
       `WROTE docs/conformance/cold-agent-and-journeys-2027.json — ` +
-        `FRI-260 ${report.fri260ColdAgent24.completedWithoutHelp}/${report.fri260ColdAgent24.totalTasks} ` +
+        `cold-agent ${report.fri260ColdAgent24.completedWithoutHelp}/${report.fri260ColdAgent24.totalTasks} ` +
         `(score ${report.fri260ColdAgent24.scoreOutOf10}/10, contradictions=${report.fri260ColdAgent24.contradictionsCount}), ` +
         `journeys=${report.goldenJourneysSummary.passedJourneys}/${report.goldenJourneysSummary.totalJourneys}, ` +
         `duplicates=${report.goldenJourneysSummary.totalDuplicatesCreated}`,
@@ -1500,7 +1500,7 @@ async function main() {
       stripWallClockTimings(existing),
       "Checked-in benchmark artifact drifted from live computation; run benchmark-cold-agent-and-journeys.mjs --write",
     );
-    assert.ok(report.fri260ColdAgent24.completedWithoutHelp >= 22, "Cold-agent score below FRI-260 >=22/24 bar");
+    assert.ok(report.fri260ColdAgent24.completedWithoutHelp >= 22, "Cold-agent score below the >=22/24 bar");
     assert.ok(report.fri260ColdAgent24.scoreOutOf10 >= 9.0, "Cold-agent score below 9.0/10 bar");
     assert.equal(report.fri260ColdAgent24.contradictionsCount, 0, "Contradictions detected in onboarding contract");
     assert.equal(report.fri260ColdAgent24.simulatedExecution.allVerified, true, "Simulated 24-task execution + recovery failed");
@@ -1513,7 +1513,7 @@ async function main() {
       assert.ok(j.p95Ms < 1500, `Journey ${j.id} in-memory p95 ${j.p95Ms}ms exceeded 1500ms budget`);
     }
     console.log(
-      `GREEN — FRI-260 ${report.fri260ColdAgent24.completedWithoutHelp}/24 ` +
+      `GREEN — cold-agent ${report.fri260ColdAgent24.completedWithoutHelp}/24 ` +
         `(score ${report.fri260ColdAgent24.scoreOutOf10}/10), ` +
         `journeys=${report.goldenJourneysSummary.passedJourneys}/8, ` +
         `maxStepBytes=${report.goldenJourneysSummary.maxStepPayloadBytesObserved}`,

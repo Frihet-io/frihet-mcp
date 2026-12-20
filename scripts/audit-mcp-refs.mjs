@@ -378,7 +378,6 @@ const REPOS = {
       'skills/frihet-mcp/SKILL.md',
       'marketplace/anthropic/connector/manifest.json',
       'src/index.ts',
-      'scripts/postinstall.js',
       'assets/banner.svg',
       'assets/banner-light.svg',
       'workers/api-proxy/worker.js',

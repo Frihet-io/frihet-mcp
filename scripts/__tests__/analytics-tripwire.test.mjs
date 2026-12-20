@@ -67,17 +67,24 @@ function temporaryRoot(prefix = "frihet-analytics-gate-") {
 describe("anti-defang contract", () => {
   test("pins scan roots, runtime entrypoints, package contracts, and alternatives", () => {
     assert.deepEqual(SCAN_ROOTS, ["src", "workers"]);
-    assert.deepEqual(EXTRA_RUNTIME_FILES, ["scripts/postinstall.js"]);
+    assert.deepEqual(EXTRA_RUNTIME_FILES, []);
     assert.deepEqual(EXCLUDED_DIRECTORIES, [".git", ".wrangler", "__tests__", "dist", "node_modules"]);
     assert.deepEqual(CODE_EXTENSIONS, [".cjs", ".cts", ".js", ".jsx", ".mjs", ".mts", ".ts", ".tsx"]);
-    assert.deepEqual(APPROVED_LIFECYCLE_SCRIPTS, { postinstall: "node scripts/postinstall.js || true" });
+    assert.deepEqual(APPROVED_LIFECYCLE_SCRIPTS, {});
+    for (const name of ["preinstall", "install", "postinstall", "prepare"]) {
+      assert.ok(
+        analyzeManifest("package.json", JSON.stringify({ scripts: { [name]: "node scripts/postinstall.js || true" } }))
+          .some((finding) => finding.code === "LIFECYCLE_SCRIPT_DRIFT"),
+        `${name} must be rejected: the package runs nothing at install time`,
+      );
+    }
     assert.deepEqual(APPROVED_WORKER_MAINS, {
       "workers/api-proxy/wrangler.toml": "worker.js",
       "workers/remote-mcp/wrangler.toml": "src/index.ts",
       "workers/remote-mcp/wrangler.claude.toml": "src/index.ts",
     });
     assert.equal(APPROVED_PACKAGE_RUNTIME_METADATA["package.json"].type, "module");
-    assert.equal(APPROVED_PACKAGE_RUNTIME_METADATA["package.json"].files.includes("scripts/postinstall.js"), true);
+    assert.equal(APPROVED_PACKAGE_RUNTIME_METADATA["package.json"].files.some((entry) => entry.startsWith("scripts/")), false);
     assert.deepEqual(Object.keys(APPROVED_PACKAGE_DEPENDENCIES["package.json"].dependencies), [
       "@modelcontextprotocol/sdk",
     ]);
@@ -181,12 +188,12 @@ describe("anti-defang contract", () => {
     });
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES[".github/workflows/ci.yml"],
-      // 3.1.1 release: the pre-install lockfile pin follows the 3.1.1 root version. Earlier: comment lines only: the comment of the canary step says what --check compares with the baseline and what it does not, and that a server version change also needs a new snapshot. Earlier: adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
-      "fd68c80f964764405ad090992f853242d51e8a7d4fa39ac2f77c0da5faa8110a",
+      // comment of the Install step only: the package declares no install-time script. Earlier: 3.1.1 release: the pre-install lockfile pin follows the 3.1.1 root version. Earlier: comment lines only: the comment of the canary step says what --check compares with the baseline and what it does not, and that a server version change also needs a new snapshot. Earlier: adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
+      "3b56faa4bb37277c065cd849c25e75b27a102828b93a0fce4c0b7bdf0beef3dd",
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],
-      "b20dc93f8ed25e30b150a084a05c1465eef2c8c5dad5618f4188d53526fab5d3", // reads the two banner SVGs; opt-in 1.0.5+ workflows + review_monthly_billing + 3.0.0 wrappers; AST-only, no network sink
+      "73f16b9848e7113d3187c241d57cb1933744180389838db36b2c1c4c3ceb1422", // stops reading the removed install script. Earlier: reads the two banner SVGs; opt-in 1.0.5+ workflows + review_monthly_billing + 3.0.0 wrappers; AST-only, no network sink
     );
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],
@@ -526,8 +533,7 @@ describe("executable analytics shapes fail closed", () => {
     const root = temporaryRoot();
     mkdirSync(join(root, "src"));
     mkdirSync(join(root, "workers"));
-    mkdirSync(join(root, "scripts"));
-    writeFileSync(join(root, "scripts", "postinstall.js"), 'import "posthog-node";\n');
+    writeFileSync(join(root, "src", "emitter.js"), 'import "posthog-node";\n');
     writeFileSync(join(root, "package.json"), '{}\n');
     writeFileSync(join(root, "package-lock.json"), '{}\n');
     const executable = join(root, "workers", "payload.bin");
