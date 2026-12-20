@@ -41,7 +41,8 @@ import { registerClientTools } from "../tools/clients.js";
 import { registerVendorTools } from "../tools/vendors.js";
 import { localMcpSurfaceComposition, registerMcpSurface, remoteMcpSurfaceComposition } from "../server-composition.js";
 import { initLangfuse } from "../observability.js";
-import { clientItemOutput, vendorItemOutput, paginatedOutput } from "../tools/shared.js";
+import { clientItemOutput, vendorItemOutput, paginatedOutput, partialScanText } from "../tools/shared.js";
+import { partialScanNotice } from "../partial-scan.js";
 import type { IFrihetClient } from "../client-interface.js";
 import { erpServer, mcpSurface } from "./helpers/erp-parity.js";
 
@@ -809,21 +810,157 @@ describe("A search that the API did not finish says that it is partial, in its t
     }
   });
 
-  // There the flag is in the schema, and it also means that a type has more hits than the page: the notice would be false.
-  test("global_search keeps its flag and gets no notice about 500 records", async (t) => {
-    const page = { data: [{ type: "clients", id: "cli_1" }], total: 1, limit: 25, offset: 0, hasMore: false, query: "acme", types: ["clients"], truncated: true };
+  // In the global search the flag is in the schema, and it also means that a type has more hits than were read, so the
+  // advice about 500 records and about repeating without the text would be false there. It has its own notice.
+  // Both languages pinned whole: an added, removed or changed sentence fails.
+  const GLOBAL_EN = "PARTIAL RESULT: the API did not read every match of this search in at least one of the types searched, so results can be missing and the total can be too low. Do not conclude that a record does not exist. To find the rest, read the list tool of each type searched (list_invoices, list_expenses, list_vendors, list_clients or list_products) page by page, without a text search.";
+  const GLOBAL_ES = "RESULTADO PARCIAL: la API no leyó todas las coincidencias de esta búsqueda en al menos uno de los tipos buscados, así que pueden faltar resultados y el total puede ser demasiado bajo. No concluyas que un registro no existe. Para encontrar el resto, lee la herramienta de listado de cada tipo buscado (list_invoices, list_expenses, list_vendors, list_clients o list_products) página a página, sin búsqueda de texto.";
+  const GLOBAL_ROWS = [{ type: "clients", id: "cli_1", name: "Acme" }, { type: "invoices", id: "inv_1", documentNumber: "F-1", total: 121 }];
+  const globalPage = (extra: Row, data: Row[] = GLOBAL_ROWS) =>
+    ({ data, total: data.length, limit: 25, offset: 0, hasMore: false, query: "acme", types: ["clients", "invoices"], ...extra });
+
+  for (const [profile, composition] of [
+    ...PROFILES.filter(([name]) => ["general", "grouped", "apps"].includes(name)),
+    ["remote general", remoteMcpSurfaceComposition(false, false)],
+  ] as const) {
+    test(`${profile}: global_search says in its text that a global search is partial, and keeps its flag`, async (t) => {
+      let answer: Row = {};
+      const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify(answer)));
+      const client = await mcpSurface(t, backend, composition);
+      await client.listTools();
+      const call = async (page: Row) => {
+        answer = page;
+        const result = await client.callTool({ name: "global_search", arguments: { q: "acme" } }) as Row;
+        assert.equal(result.isError, undefined, profile);
+        assert.deepEqual(result.structuredContent, page, profile);
+        return textOf(result);
+      };
+      for (const data of [GLOBAL_ROWS, []]) {
+        const whole = await call(globalPage({}, data));
+        assert.doesNotMatch(whole, /PARTIAL|RESULTADO/, profile);
+        // Any value that is not `true` says nothing.
+        assert.equal(await call(globalPage({ truncated: false }, data)), whole, profile);
+        // The notice in both languages, and then exactly the text of the same answer without the flag.
+        assert.equal(await call(globalPage({ truncated: true }, data)), `${GLOBAL_EN} / ${GLOBAL_ES}\n\n${whole}`, profile);
+      }
+    });
+  }
+
+  // Its text is the JSON of the data, so the flag is already there; the default notice about 500 records would be false.
+  test("claude: global_search keeps its flag in the JSON of its text and gets no notice", async (t) => {
+    const page = globalPage({ truncated: true });
     const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify(page)));
-    for (const composition of [PROFILES[0][1], PROFILES[3][1]]) {
+    for (const [profile, composition] of PROFILES.filter(([name]) => name.startsWith("claude"))) {
       const client = await mcpSurface(t, backend, composition);
       await client.listTools();
       const result = await client.callTool({ name: "global_search", arguments: { q: "acme" } }) as Row;
-      assert.deepEqual(result.structuredContent, page);
-      assert.doesNotMatch(textOf(result), /PARTIAL RESULT/);
+      // The privacy boundary of this profile drops some fields of the rows; the flag stays.
+      assert.equal((result.structuredContent as Row).truncated, true, profile);
+      assert.equal(textOf(result), JSON.stringify(result.structuredContent, null, 2), profile);
     }
     // Neither does an answer of another shape, where the flag would mean something else.
     const other = claudeToolResult({ content: [], structuredContent: { entries: [], truncated: true } }, "audit_gl_entries") as Row;
     assert.deepEqual(other.structuredContent, { entries: [], truncated: true });
     assert.doesNotMatch(textOf(other), /PARTIAL RESULT/);
+  });
+
+  // The profile writes its own text for this tool and keeps the English notice in it, as for the other tools.
+  test("openai v8: search_workspace_context says in its text that the search is partial", async (t) => {
+    let answer: Row = {};
+    const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify(answer)));
+    const composition = PROFILES.find(([name]) => name === "openai v8")![1];
+    const client = await mcpSurface(t, backend, composition);
+    await client.listTools();
+    const FIXED = "Frihet returned the reviewed search_workspace_context result in structuredContent.";
+    for (const data of [GLOBAL_ROWS, []]) {
+      const call = async (extra: Row) => {
+        answer = globalPage(extra, data);
+        const result = await client.callTool({ name: "search_workspace_context", arguments: { query: "acme" } }) as Row;
+        assert.equal(result.isError, undefined);
+        const out = result.structuredContent as { truncated: boolean; returned: number; types: string[] };
+        assert.deepEqual([out.truncated, out.returned, out.types], [extra.truncated === true, data.length, ["clients", "invoices"]]);
+        return textOf(result);
+      };
+      assert.equal(await call({}), FIXED);
+      assert.equal(await call({ truncated: false }), FIXED);
+      assert.equal(await call({ truncated: true }), `${GLOBAL_EN} ${FIXED}`);
+    }
+  });
+
+  // The notice of the global search is chosen by the tool that answers, never by the fields of the answer: an answer of
+  // another tool that carries `query` and `types` gets exactly what it got before that notice existed.
+  const DEFAULT_EN = "PARTIAL RESULT: the API stopped this search at its limit of 500 records, so results can be missing and the total can be too low. Do not conclude that a record does not exist. To find the rest, repeat the call without the text search and read every page.";
+  const DEFAULT_ES = "RESULTADO PARCIAL: la API detuvo esta búsqueda en su límite de 500 registros, así que pueden faltar resultados y el total puede ser demasiado bajo. No concluyas que un registro no existe. Para encontrar el resto, repite la llamada sin la búsqueda de texto y lee todas las páginas.";
+  const SHAPE = { query: "acme", types: ["clients"], truncated: true };
+
+  test("(a) the helpers give a page with `query` and `types` the notice about 500 records, and a record none", () => {
+    assert.equal(partialScanText({ data: [], total: 0, limit: 5, offset: 0, ...SHAPE }), `${DEFAULT_EN} / ${DEFAULT_ES}\n\n`);
+    assert.deepEqual(partialScanNotice({ data: [], ...SHAPE }), { en: DEFAULT_EN, es: DEFAULT_ES });
+    assert.deepEqual(partialScanNotice({ id: "cli_1", ...SHAPE }), undefined);
+  });
+
+  test("(a) general: list_products with `query` and `types` in the API answer gets the notice about 500 records", async (t) => {
+    const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify({ data: [ROWS["/v1/products"]], total: 1, limit: 5, offset: 0, ...SHAPE })));
+    const client = await mcpSurface(t, backend);
+    await client.listTools();
+    const result = await client.callTool({ name: "list_products", arguments: { q: "acme", limit: 5 } }) as Row;
+    assert.ok(textOf(result).startsWith(`${DEFAULT_EN} / ${DEFAULT_ES}\n\nFound 1 `));
+    assert.doesNotMatch(textOf(result), /types searched/);
+  });
+
+  test("(b) claude: a tool that is not a search, answering `query`, `types` and the flag without `data`, gets no notice", async (t) => {
+    const answer = { id: "cli_1", name: "Acme", ...SHAPE };
+    const { backend } = await erpServer(t, ({ method }, res) =>
+      res.end(JSON.stringify(method === "GET" ? { data: [], total: 0, limit: 20, offset: 0 } : answer)));
+    for (const [profile, composition] of PROFILES.filter(([name]) => name === "claude" || name === "claude grouped")) {
+      const client = await mcpSurface(t, backend, composition);
+      await client.listTools();
+      const result = await client.callTool({ name: "create_client", arguments: { name: "Acme" } }) as Row;
+      assert.equal(result.isError, undefined, profile);
+      // The flag stays in the data, and the text is only its JSON.
+      assert.deepEqual(result.structuredContent, answer, profile);
+      assert.equal((result.content as unknown[]).length, 1, profile);
+      assert.equal(textOf(result), JSON.stringify(answer, null, 2), profile);
+    }
+  });
+
+  test("(c) openai: the same answer of create_client keeps the fixed sentence alone", async (t) => {
+    // Reads (a lookup before the write) get an empty page; the write gets the answer.
+    const { backend } = await erpServer(t, ({ method }, res) =>
+      res.end(JSON.stringify(method === "GET" ? { data: [], total: 0, limit: 20, offset: 0 } : { id: "cli_1", name: "Acme", ...SHAPE })));
+    for (const [profile, composition] of PROFILES.filter(([name]) => name.startsWith("openai"))) {
+      const client = await mcpSurface(t, backend, composition);
+      const tool = (await client.listTools()).tools.find(({ name }) => name === "create_client")!;
+      const confirm = tool.inputSchema.properties?.confirm ? { confirm: true } : {};
+      const result = await client.callTool({ name: "create_client", arguments: { name: "Acme", ...confirm } }) as Row;
+      assert.equal(result.isError, undefined, `${profile}: ${textOf(result)}`);
+      assert.equal(textOf(result), "Frihet completed create_client. The reviewed result and any disclosed external effects are available in structuredContent.", profile);
+    }
+  });
+
+  // The notice of the global search depends on the tool and the flag, not on `types`.
+  test("(d) the notice of the global search does not need `types`", () => {
+    const notice = (partialScanNotice as (answer: unknown, kind?: string) => { en: string; es: string } | undefined)({ data: [], truncated: true }, "global_search");
+    assert.deepEqual(notice, { en: GLOBAL_EN, es: GLOBAL_ES });
+  });
+
+  test("(d) global_search with empty `types`, and search_workspace_context without them, keep the notice", async (t) => {
+    let answer: Row = {};
+    const { backend } = await erpServer(t, (_req, res) => res.end(JSON.stringify(answer)));
+    const general = await mcpSurface(t, backend);
+    await general.listTools();
+    answer = globalPage({ truncated: true, types: [] });
+    const result = await general.callTool({ name: "global_search", arguments: { q: "acme" } }) as Row;
+    assert.equal(result.isError, undefined);
+    assert.deepEqual(result.structuredContent, answer);
+    assert.ok(textOf(result).startsWith(`${GLOBAL_EN} / ${GLOBAL_ES}\n\nFound 2 `));
+    // search_workspace_context fills in the types searched when the API does not send them.
+    const v8 = await mcpSurface(t, backend, PROFILES.find(([name]) => name === "openai v8")![1]);
+    await v8.listTools();
+    const { types: _types, ...withoutTypes } = globalPage({ truncated: true });
+    answer = withoutTypes;
+    const searched = await v8.callTool({ name: "search_workspace_context", arguments: { query: "acme" } }) as Row;
+    assert.equal(textOf(searched), `${GLOBAL_EN} Frihet returned the reviewed search_workspace_context result in structuredContent.`);
   });
 
   for (const [profile, composition] of PROFILES.filter(([name]) => name === "openai v7" || name === "openai v8")) {

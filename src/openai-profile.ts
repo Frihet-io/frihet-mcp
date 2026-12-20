@@ -1949,7 +1949,7 @@ export function applyOpenAIProfile(server: any, options?: ApplyOpenAIProfileOpti
       // future fields) rather than trying to maintain an exhaustive blacklist.
       let preRedactFiscalNote = "";
       // Before the projection, which drops the flag that the notice comes from.
-      const partial = partialScanNotice(result.structuredContent);
+      const partial = partialScanNotice(result.structuredContent, name === "search_workspace_context" ? "global_search" : undefined);
       if (result.structuredContent) {
         if (isRecord(result.structuredContent)) {
           if (
