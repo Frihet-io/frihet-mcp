@@ -3,7 +3,7 @@
  *
  * Wired to real CF endpoints at api.frihet.io/v1/invoices/:id/einvoice/*.
  *
- * The 5 per-invoice endpoints below are LIVE server-side (Frihet-ERP publicApi.ts):
+ * The 5 per-invoice routes below exist in the public API:
  * einvoice/export, face/submit, face/status, ticketbai/submit, ticketbai/status.
  * On a successful fetch the tools return the real CF response unchanged.
  *
@@ -18,7 +18,7 @@
  *
  * Trace names prefix: mcp.einvoice.*
  * Original 4 CF endpoints: https://api.frihet.io/v1/einvoice/{send,status,validate,export-datev}
- * Day 4 Wave 6 CF endpoints (PR #414 + FACe PR #411 + TicketBAI PR #356) — LIVE:
+ * Per-invoice routes of the public API:
  *   POST /v1/invoices/:id/einvoice/export  — export XML in specific format (signed Facturae etc.)
  *   POST /v1/invoices/:id/face/submit      — Spain B2G FACe portal submission
  *   GET  /v1/invoices/:id/face/status      — FACe submission status
@@ -200,8 +200,8 @@ export const exportDatevOutput = z.object({
   encoding: z.literal("cp1252").describe("File encoding — always CP1252 per DATEV EXTF spec"),
 }).passthrough();
 
-/* Day 4 Wave output schemas — fields match the LIVE CF response
- * (Frihet-ERP functions/src/publicApi.ts) exactly. No fabricated fields. */
+/* Output schemas of the per-invoice routes: fields match the API response.
+ * No fabricated fields. */
 
 export const einvoiceExportOutput = z.object({
   xml: z.string().describe("Raw e-invoice XML content (the document itself, returned inline by the CF)"),
