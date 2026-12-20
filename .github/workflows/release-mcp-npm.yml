@@ -684,6 +684,9 @@ jobs:
     name: Verify npm registry bytes
     needs: [preflight, build-pack, publish-npm]
     runs-on: ubuntu-latest
+    # Backstop: two registry waits of at most 10 minutes each plus the rest
+    # of the job fit well inside 30 minutes.
+    timeout-minutes: 30
     # Read-only public registry verification (no secrets, no mutations);
     # intentionally does not bind the protected npm-release environment.
     steps:
@@ -715,19 +718,52 @@ jobs:
           # it is the artifact users install. Wait briefly for npm CDN readback
           # propagation across replicas after OIDC publish, then sha256-compare.
           REGISTRY_TARBALL_URL=""
-          for ATTEMPT in $(seq 1 12); do
-            REGISTRY_TARBALL_URL="$(npm view "@frihet/mcp-server@${VERSION}" dist.tarball 2>/dev/null || true)"
-            if [ -n "$REGISTRY_TARBALL_URL" ]; then
+          # npm can answer "being processed and may take a few minutes" for
+          # about 4 minutes after publish, so the wait has a real deadline of
+          # 10 minutes (600 s from the start of the wait), not 2. Both the
+          # `npm view` that returns dist.tarball and the download of that
+          # tarball sit inside the same loop, so a missing or not yet served
+          # tarball waits within the same deadline. Every network call has its
+          # own timeout and the download timeout shrinks to the time left: no
+          # attempt starts after the deadline, and one already running ends
+          # at most about 65 s later (a 60 s `npm view` plus the 5 s download
+          # floor). Elapsed time is measured, not computed from the attempt
+          # number.
+          MAX_ATTEMPTS=60
+          INTERVAL_SECONDS=10
+          WAIT_BUDGET_SECONDS=600
+          WAIT_START="$(date +%s)"
+          WAIT_DEADLINE=$(( WAIT_START + WAIT_BUDGET_SECONDS ))
+          DOWNLOADED=0
+          TRIES=0
+          for ATTEMPT in $(seq 1 "$MAX_ATTEMPTS"); do
+            NOW="$(date +%s)"
+            if [ "$NOW" -ge "$WAIT_DEADLINE" ]; then
               break
             fi
-            echo "::notice::Waiting for npm registry propagation of @frihet/mcp-server@${VERSION} (attempt ${ATTEMPT}/12)"
-            sleep 10
+            TRIES=$ATTEMPT
+            REGISTRY_TARBALL_URL="$(timeout 60 npm view "@frihet/mcp-server@${VERSION}" dist.tarball 2>/dev/null || true)"
+            if [ -n "$REGISTRY_TARBALL_URL" ]; then
+              LEFT=$(( WAIT_DEADLINE - $(date +%s) ))
+              CURL_MAX=120
+              if [ "$LEFT" -lt "$CURL_MAX" ]; then CURL_MAX=$LEFT; fi
+              if [ "$CURL_MAX" -lt 5 ]; then CURL_MAX=5; fi
+              if curl -fsSL --max-time "$CURL_MAX" -o registry.tarball "$REGISTRY_TARBALL_URL"; then
+                DOWNLOADED=1
+                break
+              fi
+            fi
+            echo "::notice::Waiting for npm registry propagation of @frihet/mcp-server@${VERSION} (attempt ${ATTEMPT}/${MAX_ATTEMPTS}, $(( $(date +%s) - WAIT_START ))s elapsed)"
+            sleep "$INTERVAL_SECONDS"
           done
-          if [ -z "$REGISTRY_TARBALL_URL" ]; then
-            echo "::error::npm view returned no dist.tarball for @frihet/mcp-server@${VERSION} after 12 attempts"
+          if [ "$DOWNLOADED" -ne 1 ]; then
+            if [ -z "$REGISTRY_TARBALL_URL" ]; then
+              echo "::error::npm view returned no dist.tarball for @frihet/mcp-server@${VERSION} after ${TRIES} attempts ($(( $(date +%s) - WAIT_START ))s)"
+            else
+              echo "::error::could not download the registry tarball for @frihet/mcp-server@${VERSION} after ${TRIES} attempts ($(( $(date +%s) - WAIT_START ))s)"
+            fi
             exit 1
           fi
-          curl -fsSL --retry 3 --retry-delay 5 -o registry.tarball "$REGISTRY_TARBALL_URL"
           REGISTRY_SHA="$(sha256sum registry.tarball | awk '{print $1}')"
           if [ "$REGISTRY_SHA" != "$EXPECTED_TARBALL_SHA" ]; then
             echo "::error::registry tarball sha mismatch"
@@ -754,13 +790,23 @@ jobs:
         run: |
           set -euo pipefail
           GIT_HEAD=""
-          for ATTEMPT in $(seq 1 6); do
-            GIT_HEAD="$(npm view "@frihet/mcp-server@${{ inputs.version }}" gitHead 2>/dev/null || true)"
+          # Same registry delay as the tarball wait above: a real deadline of
+          # 10 minutes, with a timeout on every `npm view`.
+          MAX_ATTEMPTS=60
+          INTERVAL_SECONDS=10
+          WAIT_BUDGET_SECONDS=600
+          WAIT_START="$(date +%s)"
+          WAIT_DEADLINE=$(( WAIT_START + WAIT_BUDGET_SECONDS ))
+          for ATTEMPT in $(seq 1 "$MAX_ATTEMPTS"); do
+            if [ "$(date +%s)" -ge "$WAIT_DEADLINE" ]; then
+              break
+            fi
+            GIT_HEAD="$(timeout 60 npm view "@frihet/mcp-server@${{ inputs.version }}" gitHead 2>/dev/null || true)"
             if [ -n "$GIT_HEAD" ]; then
               break
             fi
-            echo "::notice::Waiting for npm gitHead propagation (attempt ${ATTEMPT}/6)"
-            sleep 5
+            echo "::notice::Waiting for npm gitHead propagation (attempt ${ATTEMPT}/${MAX_ATTEMPTS}, $(( $(date +%s) - WAIT_START ))s elapsed)"
+            sleep "$INTERVAL_SECONDS"
           done
           # npm 10.x on Node 22 returns gitHead for trusted-publisher
           # publishes; absent gitHead is a release-anchor RED.
