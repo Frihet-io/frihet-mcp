@@ -1,5 +1,5 @@
 /**
- * Wave 3 (Real-World Proof Wave 1) Verification Suite:
+ * Real tarball and authenticated performance verification suite:
  *   1. Authentic reproducible `.tgz` packaging + byte-content Merkle hash parity
  *   2. Production tarball cleanly excludes QA sandbox, harness, journeys, and canary artifacts
  *   3. Clean-room installed binary E2E (no install-time script, missing-key fail-closed, Demo 168 tools,
@@ -18,7 +18,7 @@ import { describe, test } from "node:test";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
 
-describe("Wave 3 Real .tgz Release Proof & Authenticated End-to-End Performance", () => {
+describe("Real .tgz Release Proof & Authenticated End-to-End Performance", () => {
   test("real .tgz packaging is reproducible by content hash, excludes QA artifacts, and runs from unpacked install", () => {
     const out = execFileSync(
       process.execPath,

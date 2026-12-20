@@ -1,5 +1,5 @@
 /**
- * Verification tests for A2A 1.0 <-> MCP & Agent Work Bridge (Frihet-ERP #4555).
+ * Verification tests for A2A 1.0 <-> MCP & Agent Work Bridge.
  */
 
 import assert from "node:assert/strict";
@@ -28,7 +28,7 @@ const VALID_TRACE: AgentWorkTrace = {
   idempotencyKey: "idem_a2a_4555_001",
 };
 
-describe("A2A 1.0 <-> MCP & Agent Work Bridge (#4555)", () => {
+describe("A2A 1.0 <-> MCP & Agent Work Bridge", () => {
   test("1. dormant fail-closed Agent Card and runtime containment", () => {
     assert.equal(A2A_PROTOCOL_VERSION, "1.0");
     assert.equal(A2A_PUBLIC_LIVE, false);
