@@ -268,13 +268,13 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
     const mockClient = {
       listClients: async (params: { q?: string; offset?: number; limit?: number }) => {
         queriedTerms.push(`${params.q}|${params.offset ?? 0}`);
-        if (params.q === "CanariasBlue") {
+        if (params.q === "AcmeIberia") {
           return { data: [], total: 0, limit: params.limit ?? 20, offset: params.offset ?? 0 };
         }
-        if (params.q === "Canarias Blue") {
+        if (params.q === "Acme Iberia") {
           const start = params.offset ?? 0;
           return {
-            data: [{ id: `cli_${start + 1}`, name: "Canarias Blue S.L.", address: "Calle Mayor 1" }],
+            data: [{ id: `cli_${start + 1}`, name: "Acme Iberia S.L.", address: "Calle Mayor 1" }],
             total: 35,
             limit: params.limit ?? 20,
             offset: start,
@@ -282,7 +282,7 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
         }
         return { data: [], total: 0, limit: 20, offset: 0 };
       },
-      getClient: async () => ({ id: "cli_1", name: "Canarias Blue S.L." }),
+      getClient: async () => ({ id: "cli_1", name: "Acme Iberia S.L." }),
     } as unknown as IFrihetClient;
 
     const tools = new Map<string, (args: any) => Promise<any>>();
@@ -296,20 +296,20 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
     const listClientsTool = tools.get("list_clients")!;
 
     // Page 1
-    const page1 = await listClientsTool({ q: "CanariasBlue", offset: 0, limit: 20 });
+    const page1 = await listClientsTool({ q: "AcmeIberia", offset: 0, limit: 20 });
     assert.equal(page1.structuredContent.total, 35);
     assert.equal(page1.structuredContent.data.length, 1);
     assert.equal(page1.structuredContent.data[0].id, "cli_1");
     assert.deepEqual(page1.structuredContent.data[0].address, { street: "Calle Mayor 1" });
 
     // Page 2: with offset=20
-    const page2 = await listClientsTool({ q: "CanariasBlue", offset: 20, limit: 20 });
+    const page2 = await listClientsTool({ q: "AcmeIberia", offset: 20, limit: 20 });
     assert.equal(page2.structuredContent.total, 35);
     assert.equal(page2.structuredContent.data.length, 1);
     assert.equal(page2.structuredContent.data[0].id, "cli_21");
 
-    assert.ok(queriedTerms.includes("Canarias Blue|0"), "Page 1 must query split terms");
-    assert.ok(queriedTerms.includes("Canarias Blue|20"), "Page 2 must query split terms with matching offset");
+    assert.ok(queriedTerms.includes("Acme Iberia|0"), "Page 1 must query split terms");
+    assert.ok(queriedTerms.includes("Acme Iberia|20"), "Page 2 must query split terms with matching offset");
   });
 
   test("list_clients and list_vendors refuse q+after before any request, in the general and Claude profiles", async () => {
@@ -338,7 +338,7 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
 
     // 2. Direct handler: combining q with after cursor refuses conservatively without calling backend
     queriedTerms.length = 0;
-    const cursorSearchRes = await listClientsTool({ q: "CanariasBlue", after: "cur_1" });
+    const cursorSearchRes = await listClientsTool({ q: "AcmeIberia", after: "cur_1" });
     const vendorCursorSearchRes = await listVendorsTool({ q: "VendorBlue", after: "cur_1" });
     assert.deepEqual(queriedTerms, [], "Must fail closed before calling backend when q and after are combined");
     assert.equal(cursorSearchRes.isError, true);
@@ -357,7 +357,7 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
     try {
       const claudeQAfter = await claudeClient.callTool({
         name: "list_clients",
-        arguments: { q: "CanariasBlue", after: "cur_1" },
+        arguments: { q: "AcmeIberia", after: "cur_1" },
       });
       assert.equal(claudeQAfter.isError, true, "Claude profile must receive isError=true when q and after are combined");
       assert.equal(claudeQAfter.structuredContent, undefined);
@@ -506,14 +506,14 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
     const mockClient = {
       listVendors: async (params: { q?: string; offset?: number; limit?: number; after?: string }) => {
         queriedVendors.push(`${params.q ?? ""}|${params.offset ?? 0}|${params.after ?? ""}`);
-        if (params.q === "Canarias_Blue") {
+        if (params.q === "Acme_Iberia") {
           return { data: [], total: 0, limit: 20, offset: 0 };
         }
-        if (params.q === "Canarias Blue") {
+        if (params.q === "Acme Iberia") {
           return {
             data: [{
               id: "ven_1",
-              name: "Canarias Blue Suministros",
+              name: "Acme Iberia Suministros",
               email: null,
               taxId: null,
               cif: "B76543210",
@@ -582,8 +582,8 @@ describe("Client & Vendor search, normalization, and listResources limitation tr
 
     registerVendorTools(fakeServer, mockClient);
 
-    const listed = await tools.get("list_vendors")!({ q: "Canarias_Blue" });
-    assert.ok(queriedVendors.includes("Canarias Blue|0|"));
+    const listed = await tools.get("list_vendors")!({ q: "Acme_Iberia" });
+    assert.ok(queriedVendors.includes("Acme Iberia|0|"));
     assert.deepEqual(listed.structuredContent.data[0].address, {
       street: "Poligono Industrial 3",
       city: "Telde",
@@ -768,24 +768,24 @@ describe("A search that the API did not finish says that it is partial, in its t
     assert.ok(bilingual > 0);
   });
 
-  // "CanariasBlue" finds nothing, so the two directories look for "Canarias Blue" too. A partial first search does not stop that.
+  // "AcmeIberia" finds nothing, so the two directories look for "Acme Iberia" too. A partial first search does not stop that.
   test("list_clients and list_vendors still retry with split words, and say it if either search was partial", async (t) => {
     let partialQuery = "";
     let found = true;
     const { backend, requests } = await erpServer(t, ({ url }, res) => {
       const q = url.searchParams.get("q");
-      const data = found && q === "Canarias Blue" ? [ROWS[url.pathname]] : [];
+      const data = found && q === "Acme Iberia" ? [ROWS[url.pathname]] : [];
       res.end(JSON.stringify({ data, total: data.length, limit: 20, offset: 0, ...(q === partialQuery ? { truncated: true } : {}) }));
     });
     const client = await mcpSurface(t, backend);
     await client.listTools();
     for (const name of ["list_clients", "list_vendors"]) {
-      for (partialQuery of ["CanariasBlue", "Canarias Blue", ""]) {
+      for (partialQuery of ["AcmeIberia", "Acme Iberia", ""]) {
         for (found of [true, false]) {
           const label = `${name}, partial: "${partialQuery}", found: ${found}`;
           requests.length = 0;
-          const result = await client.callTool({ name, arguments: { q: "CanariasBlue" } }) as Row;
-          assert.deepEqual(requests.map(({ url }) => url.searchParams.get("q")), ["CanariasBlue", "Canarias Blue"], label);
+          const result = await client.callTool({ name, arguments: { q: "AcmeIberia" } }) as Row;
+          assert.deepEqual(requests.map(({ url }) => url.searchParams.get("q")), ["AcmeIberia", "Acme Iberia"], label);
           const page = result.structuredContent as { data: Row[] };
           assert.equal(page.data.length, found ? 1 : 0, label);
           assert.ok(!("truncated" in page), label);
