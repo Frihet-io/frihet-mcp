@@ -6,13 +6,13 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ### Added
 
-- **`--version` and `--help`.** `npx @frihet/mcp-server --version` prints the package version and exits 0; `--help` prints a short usage (the environment variables the server reads and a link to the README) and exits 0. Both answer before any environment check, so they work without `FRIHET_API_KEY`; before, the command exited 1 asking for the key, or, with a key, started the server and waited on stdin.
+- **`--version` and `--help`.** `npx @frihet/mcp-server --version` prints the package version and exits 0; `--help` prints a short usage (five environment variables: `FRIHET_API_KEY`, `FRIHET_DEMO`, `FRIHET_API_URL`, `FRIHET_TOOL_MODE` and `FRIHET_MCP_DEBUG`, and a link to the README) and exits 0. Both answer before any environment check, so they work without `FRIHET_API_KEY`; before, the command exited 1 asking for the key, or, with a key, started the server and waited on stdin.
 
 ### Changed
 
 - **The Claude profile's reasons for leaving out six e-invoicing tools no longer cite a private reference.** The reasons for `einvoice_export`, `face_status`, `face_submit`, `ticketbai_status`, `ticketbai_submit` and `send_einvoice` (in `dist/claude-profile.js`, the Claude candidate contract and `marketplace/anthropic/SUBMISSION.md`) dropped a parenthesis with a milestone and a pull request number of a private repository; the rest of each sentence is unchanged. The Claude profile's `tools/list` is unchanged (`--check-profile-pins` green). The published-files gate now allows no private reference at all (it allowed these six).
 - **The compiled files no longer point to source maps that are not in the package.** 210 `.js` and `.d.ts` files under `dist/` ended with a `//# sourceMappingURL=` line, while the maps were excluded from the package. `tsconfig.json` now turns `sourceMap` and `declarationMap` off, so the build emits neither maps nor those lines. Measured with `npm pack --dry-run --json`: the tarball goes from 525023 to 523216 bytes and the unpacked size from 2318167 to 2309359 bytes (217 files either way).
-- **The published `package.json` no longer names internal test files.** Ten test files listed in its `test` script carried internal ids or jargon in their names; they are renamed to descriptive names (contents unchanged, same number of tests).
+- **Ten test files named in the published `package.json` have descriptive names.** In its `test` script, ten test file names carried a tracker id, private pull request numbers or internal process words; they are renamed (contents unchanged apart from titles and comments, same number of tests).
 
 ### Fixed
 
