@@ -181,8 +181,8 @@ describe("anti-defang contract", () => {
     });
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES[".github/workflows/ci.yml"],
-      // adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
-      "d0cdaa9d785b220fc891a1b695f0931a57567b8e77db9ee1d98e18032423f765",
+      // comment lines only: the comment of the canary step says what --check compares with the baseline and what it does not, and that a server version change also needs a new snapshot. Earlier: adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
+      "43b8883825e59009650c0ef06c4c3c779713ec59cf133dc72200de27875454ca",
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],
