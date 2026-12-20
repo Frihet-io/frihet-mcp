@@ -176,13 +176,13 @@ describe("anti-defang contract", () => {
       );
     }
     assert.deepEqual(APPROVED_LOCKFILE_HASHES, {
-      "package-lock.json": "906f1e221ded325c3ea0f22bde8590f39b59e9386ecef6220921ed4e1c92d7f2",
+      "package-lock.json": "d3162985bc70c51264cda032bf8dff370540744171dd004198e2ed341284280d",
       "workers/remote-mcp/package-lock.json": "13d47e01b431c8dff83e31486b7f9ba90dd05f7ab3c183484239f3f06bda855c",
     });
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES[".github/workflows/ci.yml"],
-      // comment lines only: the comment of the canary step says what --check compares with the baseline and what it does not, and that a server version change also needs a new snapshot. Earlier: adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
-      "43b8883825e59009650c0ef06c4c3c779713ec59cf133dc72200de27875454ca",
+      // 3.1.1 release: the pre-install lockfile pin follows the 3.1.1 root version. Earlier: comment lines only: the comment of the canary step says what --check compares with the baseline and what it does not, and that a server version change also needs a new snapshot. Earlier: adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
+      "fd68c80f964764405ad090992f853242d51e8a7d4fa39ac2f77c0da5faa8110a",
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],

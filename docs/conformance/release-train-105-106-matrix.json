@@ -64,12 +64,12 @@
   },
   "repoFacts": {
     "packageName": "@frihet/mcp-server",
-    "packageVersion": "3.1.0",
+    "packageVersion": "3.1.1",
     "mcpName": "io.frihet/erp",
-    "serverJsonVersion": "3.1.0",
-    "serverJsonPackageVersion": "3.1.0",
+    "serverJsonVersion": "3.1.1",
+    "serverJsonPackageVersion": "3.1.1",
     "canonicalToolCount": 163,
-    "latestReleaseEntryVersion": "3.1.0",
+    "latestReleaseEntryVersion": "3.1.1",
     "fullOauthContractPath": "workers/remote-mcp/full-oauth-release-contract.json",
     "fullOauthContract": {
       "schemaVersion": 1,
@@ -195,8 +195,8 @@
       ],
       "states": {
         "MAIN": {
-          "version": "3.1.0",
-          "detail": "@frihet/mcp-server@3.1.0 (163 canonical operations); npm latest is 3.1.0 @ db45ac8, which was main when it was published (release-prep db45ac8). Drift run 50489698545 on c011821 reported only REMOTE_VERSION_DRIFT (mcp.frihet.io serves 2.0.2)."
+          "version": "3.1.1",
+          "detail": "@frihet/mcp-server@3.1.1 (163 canonical operations); npm latest is 3.1.0 @ db45ac8, which was main when it was published (release-prep db45ac8). Drift run 50489698545 on c011821 reported only REMOTE_VERSION_DRIFT (mcp.frihet.io serves 2.0.2)."
         },
         "LIVE": {
           "version": "3.1.0",
@@ -267,9 +267,9 @@
       ],
       "states": {
         "MAIN": {
-          "version": "3.1.0",
+          "version": "3.1.1",
           "openApiPaths": 91,
-          "detail": "3.1.0 worker source with 91 OpenAPI paths (#261); held by workers/remote-mcp/full-oauth-release-contract.json (status: hold)."
+          "detail": "3.1.1 worker source with 91 OpenAPI paths (#261); held by workers/remote-mcp/full-oauth-release-contract.json (status: hold)."
         },
         "LIVE": {
           "version": "2.0.2",
@@ -281,7 +281,7 @@
           "detail": "None (held internally prior to full-profile OAuth authority completion)."
         },
         "CANDIDATE": {
-          "version": "3.1.0",
+          "version": "3.1.1",
           "openApiPaths": 91,
           "detail": "Blocked in release-mcp-npm.yml preflight while full-oauth-release-contract status == \"hold\" (reason: separate-full-oauth-authority-not-implemented)."
         }
