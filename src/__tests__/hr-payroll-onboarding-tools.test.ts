@@ -264,7 +264,7 @@ async function makeAccountingCloseServer(clientFn: () => import("../client-inter
 }
 
 // (Onboarding family withdrawn via issue #124: there is no registerOnboardingTools
-//  anymore because the Frihet-ERP /v1/onboarding/* family does not exist. No
+//  anymore because the backend repository /v1/onboarding/* family does not exist. No
 //  standalone onboarding server is created here; if a future ERP release
 //  ships the family and re-introduces src/tools/onboarding.ts, restore the
 //  makeOnboardingServer helper alongside registerOnboardingTools.)
@@ -304,7 +304,7 @@ describe("HR, payroll and onboarding registration counts", () => {
   });
 
   test("Onboarding tools — withdrawn via #124 (none registered)", () => {
-    // Frihet-ERP has no /v1/onboarding/* family; src/tools/onboarding.ts and
+    // The backend repository has no /v1/onboarding/* family; src/tools/onboarding.ts and
     // its registration in src/tools/register-all.ts were deleted. This guard
     // catches any silent re-introduction that would re-create the original
     // bug (catalogue-overpromising tools that always 404 / return NOT_DEPLOYED).
@@ -446,10 +446,10 @@ describe("Payroll Tools", () => {
 });
 
 // ── Onboarding — withdrawn via issue #124 ───────────────────────────────────
-// The Frihet-ERP /v1/onboarding/* family does not exist as of this change.
+// The backend repository /v1/onboarding/* family does not exist as of this change.
 // src/tools/onboarding.ts and the registration in register-all.ts were
 // deleted; there is no `onboarding_status` or `onboarding_persona_set` tool
-// to call. If a future Frihet-ERP release ships the family, reintroduce
+// to call. If a future backend release ships the family, reintroduce
 // src/tools/onboarding.ts (mirroring src/tools/igic.ts for the inline
 // NOT_DEPLOYED precedent or restoring real handlers once the family ships)
 // and add a positive describe block here. The "Onboarding tools — withdrawn

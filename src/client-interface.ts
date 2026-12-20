@@ -228,34 +228,33 @@ export interface IFrihetClient {
   updateTeamMemberRole(memberId: string, role: string): Promise<Record<string, unknown>>;
   removeTeamMember(memberId: string): Promise<void>;
 
-  // Audit GL endpoints (/v1/gl/*) — Day 1 Megasprint PR #395.
+  // Audit GL endpoints (/v1/gl/*).
   approveGLEntry(entryId: string, notes?: string): Promise<Record<string, unknown>>;
   rejectGLEntry(entryId: string, note: string): Promise<Record<string, unknown>>;
   getGLEntryAuditLog(entryId: string): Promise<Record<string, unknown>>;
 
-  // White-label portal domain endpoints (/v1/portal/domain/*) — Day 1 Megasprint PR #397.
+  // White-label portal domain endpoints (/v1/portal/domain/*).
   addCustomPortalDomain(data: { domain: string; workspaceId?: string }): Promise<Record<string, unknown>>;
   verifyCustomPortalDomain(data: { domain: string }): Promise<Record<string, unknown>>;
   removeCustomPortalDomain(data: { domain: string }): Promise<Record<string, unknown>>;
 
-  // Self-onboard + VIES endpoints (/v1/portal/onboard/*) — Day 1 Megasprint PR #398.
+  // Self-onboard + VIES endpoints (/v1/portal/onboard/*).
   generatePortalOnboardLink(data: { email: string; name?: string; expiresInHours?: number; workspaceId?: string }): Promise<Record<string, unknown>>;
   lookupTaxIdViaVIES(data: { vatNumber: string; countryCode: string }): Promise<Record<string, unknown>>;
 
-  // IGIC endpoints (/v1/igic/*) — Day 1 Megasprint PR #390.
+  // IGIC endpoints (/v1/igic/*).
   getIgicModeloSummary(modeloCode: string, params?: { year?: string; period?: string }): Promise<Record<string, unknown>>;
   calculateAiem(data: { ncCode: string; amount: number; description?: string }): Promise<Record<string, unknown>>;
 
-  // Impuesto Sociedades endpoints (/v1/is/*) — Day 1 Megasprint PR #392.
+  // Impuesto Sociedades endpoints (/v1/is/*).
   getISSummary(modeloCode: string, params?: { year?: string; installment?: string }): Promise<Record<string, unknown>>;
 
-  // Bank rules endpoints (/v1/banking/rules) — Day 1 Megasprint PR #394 (Q3-flagged).
+  // Bank rules endpoints (/v1/banking/rules).
   listBankRules(params?: { isActive?: boolean; limit?: number; offset?: number }): Promise<import("./types.js").PaginatedResponse<Record<string, unknown>>>;
   createBankRule(data: { name: string; bankConditions: Array<{ field: string; operator: string; value: string }>; action: string; actionConfig: Record<string, unknown>; isActive?: boolean }): Promise<Record<string, unknown>>;
 
-  // Gestoria endpoints (/v1/gestoria/*) — Wave Fase 1 surface for accountants.
-  // Backend lands with Frihet-ERP PRs #383 (bulk send), #384 (aging), #385
-  // (messaging). REST routes will proxy callables + Firestore reads.
+  // Gestoria endpoints (/v1/gestoria/*) — surface for accountants.
+  // Backend support: bulk send, aging and messaging. REST routes will proxy callables + Firestore reads.
   sendGestoriaMessage(data: {
     workspaceId: string;
     parentType: "documentRequest" | "filingItem" | "obligation";
@@ -295,14 +294,14 @@ export interface IFrihetClient {
   getOvertimeReport(params: { period: string; employeeId?: string }): Promise<Record<string, unknown>>;
   listAnomalies(params?: { type?: string; severity?: string; from?: string; to?: string; limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>>;
 
-  // Webhook trust-area extensions (/v1/webhooks/:id/test) — D4-B megasprint.
+  // Webhook trust-area extensions (/v1/webhooks/:id/test).
   testWebhook(id: string, data?: { eventType?: string }): Promise<Record<string, unknown>>;
 
   // Live, read-only payroll preparation endpoints (/v1/payroll/prep/*).
   exportPayroll(params: { format: "a3" | "contasol" | "sage" | "siltra"; month: string }): Promise<Record<string, unknown>>;
   getPayrollChecklist(params: { month: string }): Promise<Record<string, unknown>>;
 
-  // (Onboarding endpoints /v1/onboarding/* withdrawn via #124 — Frihet-ERP has
+  // (Onboarding endpoints /v1/onboarding/* withdrawn via #124 — the backend has
   //  no /v1/onboarding/* family. Interface methods removed alongside the tool
   //  registrations; if the ERP family ships later, restore the methods and
   //  the corresponding src/tools/onboarding.ts registration.)

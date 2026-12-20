@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Wave 3 Blind Multi-Model Generalist LLM Agent Evaluator (Benchmark V2).
+ * Blind Multi-Model Generalist LLM Agent Evaluator (Benchmark V2).
  *
  * Feeds ONLY `promptText`, `locale`, and live MCP tool schemas + callbacks into
  * strictly isolated `runGeneralistLlmAgent()`. Grades every trajectory via

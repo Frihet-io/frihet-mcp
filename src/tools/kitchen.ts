@@ -1,7 +1,7 @@
 /**
  * Kitchen (KDS) tools for the Frihet MCP server.
  *
- * Wave 6 — 6 tools for kitchen display system management:
+ * 6 tools for kitchen display system management:
  *   list_kitchen_tickets, get_kitchen_ticket, update_kitchen_ticket,
  *   list_kitchen_stations, list_menu_items, kitchen_flow_summary
  *

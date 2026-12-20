@@ -11,7 +11,7 @@
  *
  * REST surface: /v1/time/entries, /v1/time/summary
  *
- * Backend: /v1/time/* endpoints live as of Wave 4-A (Frihet-ERP functions/src/publicApi.ts).
+ * Backend: /v1/time/* endpoints live as of this release (the backend repository functions/src/publicApi.ts).
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";

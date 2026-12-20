@@ -220,7 +220,7 @@ export function registerVendorTools(server: McpServer, client: IFrihetClient): v
       const trimmedQ = q?.trim();
       const trimmedAfter = after?.trim();
 
-      // Limitation in Frihet-ERP `listResources` (publicApi.ts L8158-8268):
+      // Limitation in the backend repository `listResources` (publicApi.ts L8158-8268):
       // When `search` (`q`) is provided, the backend slices results by `offset`/`limit`
       // and returns before evaluating `cursorParam` (`after`). Protected profiles
       // (Claude `claudeToolResult` and OpenAI `applyOpenAIProfile`) rebuild `content`

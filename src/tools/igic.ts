@@ -1,5 +1,5 @@
 /**
- * IGIC (Canary Islands indirect tax) tools for the Frihet MCP server — Day 1 Megasprint (4 tools).
+ * IGIC (Canary Islands indirect tax) tools for the Frihet MCP server (4 tools).
  *
  * Tools:
  *   1. frihet_modelo_415_summary — M415 operations >€3,005 annual (Canarias) — NOT DEPLOYED
@@ -10,7 +10,7 @@
  *
  * NOTE: ATC SOAP integration skipped — internal infrastructure, not exposed via MCP.
  *
- * REST surface: Frihet-ERP functions/src/publicApi.ts has NO /v1/igic/* route
+ * REST surface: the backend repository functions/src/publicApi.ts has NO /v1/igic/* route
  * (neither modelo summaries nor AIEM), so all four tools return NOT_DEPLOYED
  * without calling (capability truth: `unavailable`, src/capability-truth.ts).
  */

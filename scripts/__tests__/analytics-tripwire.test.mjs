@@ -193,7 +193,7 @@ describe("anti-defang contract", () => {
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],
-      "73f16b9848e7113d3187c241d57cb1933744180389838db36b2c1c4c3ceb1422", // stops reading the removed install script. Earlier: reads the two banner SVGs; opt-in 1.0.5+ workflows + review_monthly_billing + 3.0.0 wrappers; AST-only, no network sink
+      "efad94f5a9754c52f8d7cbb46299d901d49395a9ed0b25c3af8e9c7e3a68cf3c", // comment-only: the private repository name removed from a comment (no code change). Earlier: stops reading the removed install script. Earlier: reads the two banner SVGs; opt-in 1.0.5+ workflows + review_monthly_billing + 3.0.0 wrappers; AST-only, no network sink
     );
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],

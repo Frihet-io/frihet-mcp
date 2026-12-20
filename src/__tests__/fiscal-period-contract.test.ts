@@ -1,8 +1,8 @@
 /**
  * Fiscal period wiring + contract-drift regression (fix/fiscal-period-wiring).
  *
- * Every fixture below is copied from the REAL Frihet-ERP backend source
- * (Frihet-ERP origin/main 1024c4f05), not from what the MCP assumes:
+ * Every fixture below is copied from the REAL backend source
+ * (the backend repository's main), not from what the MCP assumes:
  *
  *   - functions/src/publicApi.ts:3136-3183  GET /fiscal/modelo/347 reads `?year=YYYY`
  *   - functions/src/publicApi.ts:3200-3334  GET /fiscal/modelo/{303,130,390}
@@ -258,7 +258,7 @@ describe("fiscal tools without a backend are honest NOT_DEPLOYED errors", () => 
     ["frihet_modelo_415_summary", { year: "2025" }],
     ["frihet_modelo_418_summary", { period: "2026-04" }],
     ["frihet_modelo_425_summary", { year: "2025" }],
-    // Frihet-ERP origin/main publicApi.ts: no /igic/aiem and no /is/modelo route.
+    // The backend repository's main-branch publicApi.ts: no /igic/aiem and no /is/modelo route.
     ["frihet_aiem_calculate", { ncCode: "8471", amount: 1000 }],
     ["frihet_modelo_200_summary", { year: "2025" }],
     ["frihet_modelo_202_summary", { year: "2026", installment: "1P" }],

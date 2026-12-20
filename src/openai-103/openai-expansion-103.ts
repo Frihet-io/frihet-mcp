@@ -12,7 +12,7 @@
  * 4. `search_vendors` — Multi-page commercial-name vendor search with ambiguity & coverage truth
  *
  * Architectural note on `update_draft_invoice` (excluded from 1.0.3):
- * Inspection of `Frihet-ERP/functions/src/publicApi.ts:10175-10350` (`updateResource`)
+ * Inspection of `the backend repository's functions/src/publicApi.ts:10175-10350` (`updateResource`)
  * shows that an MCP-only pre-flight (`getInvoice` + `updateInvoice`) is NOT atomic
  * end-to-end:
  * - `PATCH /v1/invoices/:id` runs a Firestore transaction (`db.runTransaction`),

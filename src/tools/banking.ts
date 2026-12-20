@@ -1,5 +1,5 @@
 /**
- * Banking tools for the Frihet MCP server — Wave 6 plus read-only rankings (6 tools).
+ * Banking tools for the Frihet MCP server plus read-only rankings (6 tools).
  *
  * Tools:
  *   1. list_bank_accounts  — list connected bank accounts per workspace
@@ -11,7 +11,7 @@
  *
  * REST surface: /v1/banking/accounts, /v1/banking/transactions
  *
- * NOTE: ERP backend endpoints /v1/banking/* are LIVE in Frihet-ERP (#848):
+ * NOTE: ERP backend endpoints /v1/banking/* are LIVE in the backend repository :
  * accounts list/get, transactions list/suggestions/categorize/match. Tools are wired and
  * hit the shipped server actions. Client contract smoke:
  * src/__tests__/banking-client-contract.test.ts.

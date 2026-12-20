@@ -1,5 +1,5 @@
 /**
- * Period close tools for the Frihet MCP server — D4-B megasprint (3 tools).
+ * Period close tools for the Frihet MCP server (3 tools).
  *
  * Tools:
  *   1. period_close_status — get the current or selected fiscal-year state

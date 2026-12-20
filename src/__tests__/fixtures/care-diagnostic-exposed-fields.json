@@ -1,6 +1,6 @@
 {
   "purpose": "Fields the Frihet ERP public API returns on the two reads the Care diagnostic makes (src/care-diagnostic.ts). A field not listed here can never be evidence. Pinned by src/__tests__/care-diagnostic.test.ts ('exposed fields').",
-  "erpRepo": "Frihet-io/Frihet-ERP",
+  "erpRepo": "the backend repository",
   "erpSha": "f89a5c973e6aa388916169e47027508b39bdcf7e",
   "invoice": {
     "route": "GET /v1/invoices/{id}",

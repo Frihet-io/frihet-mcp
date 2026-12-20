@@ -5,7 +5,7 @@
  * X-API-Key / Content-Type / Accept (+ Idempotency-Key), so an invoice created
  * through the MCP server was byte-identical on the wire to one created by a
  * direct API call. The backend classifier `detectApiInvoiceSource`
- * (Frihet-ERP functions/src/publicApi.ts) therefore returned 'api' for every
+ * (the backend repository functions/src/publicApi.ts) therefore returned 'api' for every
  * MCP create and the `invoice_created` analytics event attributed 100% of MCP
  * usage to the raw API — MCP adoption was unmeasurable. `grep -rn
  * "x-frihet-source" src/ workers/` returned 0 hits before this change.
@@ -47,7 +47,7 @@ let server: Server;
 let baseUrl: string;
 
 /**
- * Verbatim copy of `detectApiInvoiceSource` from Frihet-ERP
+ * Verbatim copy of `detectApiInvoiceSource` from the backend repository
  * functions/src/publicApi.ts. Copied rather than imported because the backend
  * lives in a different repo — if it ever diverges, this test is what tells us,
  * which is the point.

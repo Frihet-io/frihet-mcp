@@ -8,7 +8,7 @@
  * `{ after }` unchanged — it's a naming alias only), but the wire query
  * built for `requestPaginated` always sends it under the `cursor` key
  * (`cursor: apiCursor(params?.after)`) — the query param the backend actually reads
- * (`req.query.cursor`, functions/src/publicApi.ts in Frihet-ERP). `after`
+ * (`req.query.cursor`, functions/src/publicApi.ts in the backend repository). `after`
  * is never sent on the wire. Eight more tools declare `after` although their
  * routes read no cursor: they refuse it (`cursorUnsupportedResult`), and their
  * methods here take none. See src/__tests__/pagination-cursor-param.test.ts.
@@ -231,7 +231,7 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  * Origin marker sent on every request so the backend can tell an MCP-driven
  * create apart from a direct-API one.
  *
- * The backend classifier (`detectApiInvoiceSource`, Frihet-ERP
+ * The backend classifier (`detectApiInvoiceSource`, the backend repository
  * functions/src/publicApi.ts) matches `mcp` / `frihet-mcp` / `@frihet/mcp`
  * across three headers: `x-frihet-source`, `x-frihet-client` and `user-agent`.
  * We send TWO markers because they survive different network paths:
@@ -457,7 +457,7 @@ function normalizeApiError(
   const record = typeof value === "object" && value !== null
     ? value as Record<string, unknown>
     : undefined;
-  // publicApi error envelopes carry `meta: { requestId }` (Frihet-ERP
+  // publicApi error envelopes carry `meta: { requestId }` (the backend repository
   // functions/src/publicApi.ts, e.g. the 401/404 branches).
   const meta = typeof record?.meta === "object" && record.meta !== null
     ? record.meta as Record<string, unknown>
@@ -1856,11 +1856,11 @@ export class FrihetClient {
     return this.requestUnwrapped("GET", `/invoices/${pathSegment(params.invoiceId)}/ticketbai/status`);
   }
 
-  // kSeFSubmit intentionally omitted — ksef_submit tool is always-stub (public KSeF endpoint not yet exposed; transport infra-ready in Frihet-ERP).
+  // kSeFSubmit intentionally omitted — ksef_submit tool is always-stub (public KSeF endpoint not yet exposed; transport infra-ready in the backend repository).
 
   // ---------------------------------------------------------------- Stay (Vacation Rental)
   // ----------------------------------------------------------------
-  // NOTE: ERP backend endpoints /v1/stay/* land in Frihet-ERP S2 sprint.
+  // NOTE: ERP backend endpoints /v1/stay/* land in a later backend release.
   // These methods target the documented v1 surface; 404 responses will
   // propagate as FrihetApiError(404) to tool handlers.
 
@@ -1904,7 +1904,7 @@ export class FrihetClient {
 
   // ---------------------------------------------------------------- POS (Point of Sale)
   // ----------------------------------------------------------------
-  // NOTE: ERP backend endpoints /v1/pos/* land in Frihet-ERP S2 sprint.
+  // NOTE: ERP backend endpoints /v1/pos/* land in a later backend release.
 
   async listTerminals(
     params?: { locationId?: string; limit?: number; offset?: number },
@@ -2003,7 +2003,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Banking
-  // /v1/banking/* endpoints are LIVE in Frihet-ERP (#848): accounts list/get,
+  // /v1/banking/* endpoints are LIVE in the backend repository : accounts list/get,
   // transactions list/suggestions/categorize/match. Paths below match the shipped server
   // actions verbatim. Client contract smoke: src/__tests__/banking-client-contract.test.ts.
 
@@ -2057,7 +2057,7 @@ export class FrihetClient {
   // ---------------------------------------------------------------- Fiscal
   // RESOLVED (was: "planned — 404 propagates until backend ships"). The
   // /v1/fiscal/modelo/:code summary backend (Modelo 303/130/390 READ-ONLY)
-  // has SHIPPED in Frihet-ERP (publicApi.ts). The CF wraps the single-object
+  // has SHIPPED in the backend repository (publicApi.ts). The CF wraps the single-object
   // summary in a `{ data, meta }` envelope, so this read MUST unwrap to
   // `body.data` — otherwise the tool's structuredContent is the envelope, not
   // the modelo summary. See requestUnwrapped().
@@ -2092,7 +2092,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Time Tracking
-  // Backend: /v1/time/* endpoints live as of Wave 4-A (Frihet-ERP functions/src/publicApi.ts).
+  // Backend: /v1/time/* endpoints live as of this release (the backend repository functions/src/publicApi.ts).
 
   async listTimeEntries(
     params?: { userId?: string; projectId?: string; from?: string; to?: string; billable?: boolean; limit?: number; offset?: number },
@@ -2137,7 +2137,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Recurring Invoices
-  // Backend: /v1/recurring/* endpoints live as of Wave 4-A (Frihet-ERP functions/src/publicApi.ts).
+  // Backend: /v1/recurring/* endpoints live as of this release (the backend repository functions/src/publicApi.ts).
 
   async listRecurringInvoices(
     params?: { status?: string; limit?: number; offset?: number },
@@ -2183,7 +2183,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Team Management
-  // Backend: /v1/team/* endpoints live as of Wave 4-A (Frihet-ERP functions/src/publicApi.ts).
+  // Backend: /v1/team/* endpoints live as of this release (the backend repository functions/src/publicApi.ts).
 
   async listTeamMembers(
     params?: { role?: string; status?: string; limit?: number; offset?: number },
@@ -2208,8 +2208,8 @@ export class FrihetClient {
     return this.request("DELETE", `/team/members/${pathSegment(memberId)}`);
   }
 
-  // ---------------------------------------------------------------- Gestoria (Wave Fase 1)
-  // Backend: /v1/gestoria/* endpoints land with Frihet-ERP Wave Fase 1 closure.
+  // ---------------------------------------------------------------- Gestoria
+  // Backend: /v1/gestoria/* endpoints land with a later backend release.
   // PRs: #383 gestoriaBulkSendRequests callable (live), #384 aging consolidated,
   // #385 contextual messaging. REST shell proxies the callables + Firestore reads.
   // Tools surface 404 until backend ships.

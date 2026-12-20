@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Out-of-process Blind External Stdio Agent Evaluator (Wave 2).
+ * Out-of-process Blind External Stdio Agent Evaluator.
  *
  * Spawns real `node dist/index.js` child process with `FRIHET_DEMO=1` over
  * `StdioClientTransport`. Feeds natural-language prompts ONLY into the isolated

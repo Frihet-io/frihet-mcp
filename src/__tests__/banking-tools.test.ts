@@ -1,5 +1,5 @@
 /**
- * Tests for Banking MCP tools — Wave 6 plus read-only rankings (6 tools).
+ * Tests for Banking MCP tools plus read-only rankings (6 tools).
  *
  * Uses Node.js built-in test runner (node:test + node:assert).
  * Run: npm test (after build)
