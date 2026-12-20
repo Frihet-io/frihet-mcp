@@ -18,8 +18,8 @@
     "status": "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
     "liveDriftSnapshotAtGeneration": {
       "source": "git_history_snapshot_at_generation",
-      "commitsSincePublishedNpm": 4,
-      "filesChangedSincePublishedNpm": 73
+      "commitsSincePublishedNpm": 9,
+      "filesChangedSincePublishedNpm": 129
     },
     "realTarballPack": {
       "targetVersion": "3.1.3",
