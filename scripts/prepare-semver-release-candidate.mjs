@@ -74,7 +74,10 @@ export const DECOUPLED_LANES = Object.freeze({
   },
 });
 
-function computeGitDriftInfo() {
+// The counts are taken when the record is generated, from the checkout that
+// generates it. They do not verify the history of the final published commit,
+// and `--check` masks this whole field, so the label says what it is.
+export function computeGitDriftInfo() {
   try {
     execFileSync("git", ["rev-parse", "--verify", `${PUBLISHED_NPM_GIT_HEAD}^{commit}`], {
       cwd: REPO_ROOT,
@@ -91,7 +94,7 @@ function computeGitDriftInfo() {
       { cwd: REPO_ROOT, encoding: "utf8" },
     ).trim();
     return {
-      source: "git_history_verified",
+      source: "git_history_snapshot_at_generation",
       commitsSincePublishedNpm: Number(commitCountRaw),
       filesChangedSincePublishedNpm: filesRaw ? filesRaw.split("\n").length : 0,
     };

@@ -4103,3 +4103,17 @@ test("Full Worker topology guard — mutations in workflow steps are only the st
   const another = { ...files, "other.yml": "name: x\non: push\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - name: S\n        run: npx wrangler deploy\n" };
   assert.equal(violations(another).length, 2, "a new workflow that deploys must be reported");
 });
+
+test("Release candidate record — the live drift snapshot says it was taken at generation, never that history was verified", async () => {
+  const { computeGitDriftInfo } = await import("../prepare-semver-release-candidate.mjs");
+  const info = computeGitDriftInfo();
+  assert.notEqual(info.source, "git_history_verified");
+  assert.ok(
+    ["git_history_snapshot_at_generation", "shallow_clone_baseline"].includes(info.source),
+    `unexpected source ${info.source}`,
+  );
+  if (info.source === "git_history_snapshot_at_generation") {
+    assert.ok(Number.isInteger(info.commitsSincePublishedNpm));
+    assert.ok(Number.isInteger(info.filesChangedSincePublishedNpm));
+  }
+});
