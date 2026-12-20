@@ -839,8 +839,11 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       },
       outputSchema: ticketbaiSubmitOutput,
     },
-    async ({ invoiceId, sandbox, confirm }) =>
-      withToolLogging("ticketbai_submit", async () => {
+    async ({ invoiceId, sandbox, confirm }) => {
+      // Set when the API answers 422: the error is rethrown so the wrapper logs and counts the call as
+      // failed, like any other API error, and this fixed answer replaces the shared one.
+      let refused422: ReturnType<typeof refusedResult> | undefined;
+      const answer = await withToolLogging("ticketbai_submit", async () => {
         if (!confirm) {
           return {
             content: [{
@@ -909,7 +912,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           // "outcome unknown" keeps that reading.
           const apiErr = err as { statusCode?: unknown; errorCode?: unknown } | null;
           if (apiErr?.statusCode === 422 && !OUTCOME_UNKNOWN_CODES.has(String(apiErr.errorCode ?? ""))) {
-            return refusedResult(
+            refused422 = refusedResult(
               "the API refused this TicketBAI submission (HTTP 422) and this answer does not say why. " +
                 "It can mean, among other causes, that the workspace has no TicketBAI integration or that the record of the previous invoice " +
                 "in the chain is incomplete, and then nothing was sent; that the Hacienda Foral received the invoice and rejected it; " +
@@ -928,7 +931,9 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           }
           throw err;
         }
-      }),
+      });
+      return refused422 ?? answer;
+    },
   );
 
   // -- ticketbai_status --
