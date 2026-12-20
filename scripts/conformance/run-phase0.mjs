@@ -178,8 +178,11 @@ async function main() {
   mkdirSync(RAW_DIR, { recursive: true });
   mkdirSync(join(RAW_DIR, "conformance"), { recursive: true });
 
-  // The source tree, not the commit: a squash merge leaves the branch commits out of
-  // the history of main, and the tree id is what can still be matched there.
+  // The committed `src` tree at generation time, not the commit: a squash merge leaves
+  // the branch commits out of the history of main. The tree id matches a tree in main
+  // only if `src` is unchanged between this run and the merge, so run this as the last
+  // commit of a release pull request. Uncommitted edits to `src` are built and tested
+  // but not reflected in this id.
   const git = await sh("git", ["rev-parse", "HEAD:src"], { cwd: REPO });
   const serverSrcTree = git.stdout.trim();
   const pkg = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8"));

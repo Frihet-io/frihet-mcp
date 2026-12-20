@@ -97,6 +97,8 @@ describe("prepare-release-train-matrix", () => {
     assert.equal(byId.npm_and_mcp_registry.states.MAIN.version, "3.1.2");
     assert.equal(byId.npm_and_mcp_registry.states.LIVE.version, "3.1.2");
     assert.equal(byId.npm_and_mcp_registry.states.CANDIDATE.version, "3.1.3");
+    // One release carries the package and the worker: both candidates are the same version.
+    assert.equal(byId.remote_full_worker.states.CANDIDATE.version, byId.npm_and_mcp_registry.states.CANDIDATE.version);
     assert.equal(byId.npm_and_mcp_registry.driftTracker, "#276");
     assert.deepEqual(byId.npm_and_mcp_registry.driftObservation, {
       runId: "50637283274",
@@ -132,7 +134,7 @@ describe("prepare-release-train-matrix", () => {
     });
     assert.equal(
       byId.npm_and_mcp_registry.states.MAIN.detail,
-      "@frihet/mcp-server@3.1.2 (163 canonical operations); npm latest is 3.1.2 @ b36d0d7, which was main when it was published (release-prep b36d0d7). Drift run 50637283274 on b36d0d7 reported only UNPUBLISHED_VERSION, REMOTE_VERSION_DRIFT (mcp.frihet.io serves 2.0.2).",
+      "@frihet/mcp-server@3.1.2 (163 canonical operations); npm latest is 3.1.2 @ b36d0d7, which was main when it was published (release-prep b36d0d7). Drift run 50637283274 on b36d0d7 (taken 2026-12-20T14:26:22Z) reported only UNPUBLISHED_VERSION, REMOTE_VERSION_DRIFT (mcp.frihet.io serves 2.0.2).",
     );
     assert.equal(
       byId.npm_and_mcp_registry.states.LIVE.detail,
@@ -234,7 +236,7 @@ describe("prepare-release-train-matrix", () => {
     };
 
     const none = render([]);
-    assert.match(none.main, /on b36d0d7 reported no finding\.$/);
+    assert.match(none.main, /on b36d0d7 \(taken 2026-12-20T14:26:22Z\) reported no finding\.$/);
     assert.match(none.live, /live on npm & Official MCP Registry \(.*@ b36d0d7, taken .*: no finding\)\.$/);
     assert.match(none.tracker, /on `b36d0d7` \(taken `2026-12-20T14:26:22Z`\) reported no finding \(/);
     assert.match(none.tracker, /and the MCP Registry lists the same version/);

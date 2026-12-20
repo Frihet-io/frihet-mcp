@@ -549,7 +549,7 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT, snap = VERIFIED_
       states: {
         MAIN: {
           version: facts.packageVersion,
-          detail: `${facts.packageName}@${facts.packageVersion} (${facts.canonicalToolCount} canonical operations); npm latest is ${snap.npmAndRegistry.liveVersion} @ ${snap.npmAndRegistry.liveGitHead}, which was main when it was published (release-prep ${snap.npmAndRegistry.releasePrepCommit}). Drift run ${snap.npmAndRegistry.driftRunId} on ${snap.npmAndRegistry.driftHeadSha} ${drift.reported}${hostedVersionNote}.`,
+          detail: `${facts.packageName}@${facts.packageVersion} (${facts.canonicalToolCount} canonical operations); npm latest is ${snap.npmAndRegistry.liveVersion} @ ${snap.npmAndRegistry.liveGitHead}, which was main when it was published (release-prep ${snap.npmAndRegistry.releasePrepCommit}). Drift run ${snap.npmAndRegistry.driftRunId} on ${snap.npmAndRegistry.driftHeadSha} (taken ${snap.npmAndRegistry.driftRunAtIso}) ${drift.reported}${hostedVersionNote}.`,
         },
         LIVE: {
           version: snap.npmAndRegistry.liveVersion,
@@ -625,7 +625,8 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT, snap = VERIFIED_
           detail: "None (held internally prior to full-profile OAuth authority completion).",
         },
         CANDIDATE: {
-          version: facts.packageVersion,
+          // The worker rides the same release as the package: its candidate is the package candidate.
+          version: snap.npmAndRegistry.candidateVersion,
           openApiPaths: facts.openApiPathCount,
           detail: `Blocked in release-mcp-npm.yml preflight while full-oauth-release-contract status == "${facts.fullOauthContract.status}" (reason: ${facts.fullOauthContract.reason}).`,
         },

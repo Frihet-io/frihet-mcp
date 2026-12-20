@@ -196,7 +196,7 @@
       "states": {
         "MAIN": {
           "version": "3.1.2",
-          "detail": "@frihet/mcp-server@3.1.2 (163 canonical operations); npm latest is 3.1.2 @ b36d0d7, which was main when it was published (release-prep b36d0d7). Drift run 50637283274 on b36d0d7 reported only UNPUBLISHED_VERSION, REMOTE_VERSION_DRIFT (mcp.frihet.io serves 2.0.2)."
+          "detail": "@frihet/mcp-server@3.1.2 (163 canonical operations); npm latest is 3.1.2 @ b36d0d7, which was main when it was published (release-prep b36d0d7). Drift run 50637283274 on b36d0d7 (taken 2026-12-20T14:26:22Z) reported only UNPUBLISHED_VERSION, REMOTE_VERSION_DRIFT (mcp.frihet.io serves 2.0.2)."
         },
         "LIVE": {
           "version": "3.1.2",
@@ -284,7 +284,7 @@
           "detail": "None (held internally prior to full-profile OAuth authority completion)."
         },
         "CANDIDATE": {
-          "version": "3.1.2",
+          "version": "3.1.3",
           "openApiPaths": 91,
           "detail": "Blocked in release-mcp-npm.yml preflight while full-oauth-release-contract status == \"hold\" (reason: separate-full-oauth-authority-not-implemented)."
         }

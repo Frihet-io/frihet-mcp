@@ -4,7 +4,7 @@
  *
  * Usage:
  *   node scripts/canary-mcp.mjs              # Run canary checks & print table
- *   node scripts/canary-mcp.mjs --check      # Compare against committed baseline (exit 1 on drift in server version, contractVersion, overallStatus, tool/canonical-operation/resource/prompt counts, tool set, inputSchema, annotations, resource/prompt names, or on any FAIL row of the current run; NOT compared: the baseline's checkMatrix and check counters, descriptions, titles, capabilityMeta)
+ *   node scripts/canary-mcp.mjs --check      # Compare against committed baseline (exit 1 on drift in server version, contractVersion, overallStatus, tool/canonical-operation/resource/prompt counts, tool set, inputSchema, annotations, resource/prompt names, the status of any check id of the baseline, the baseline's own check counters against its matrix, or on any FAIL row of the current run; NOT compared: descriptions, titles, capabilityMeta)
  *   node scripts/canary-mcp.mjs --snapshot   # Regenerate golden baseline snapshot file
  */
 
@@ -134,7 +134,7 @@ async function main() {
         console.error(`[canary:mcp:check] All tool drifts (${drifts.filter((d) => !d.startsWith(" ")).length}):`);
         console.error(drifts.join("\n"));
       }
-      // Only for a baseline whose counters are consistent: a hand-edited baseline is reported by assertMcpBaseline itself.
+      // Listed in addition to the message above, whenever the baseline has a matrix to compare.
       const checkDrifts = Array.isArray(baseline?.checkMatrix) ? collectCheckDrifts(report, baseline) : [];
       if (checkDrifts.length > 0) {
         console.error(`[canary:mcp:check] All check drifts (${checkDrifts.length}):`);

@@ -97,6 +97,20 @@ describe("assertMcpBaseline — gate holes (PR #398 M1)", () => {
     assert.throws(() => assertMcpBaseline(actual, counter), /Baseline inconsistent: summary\.checks\.pass/);
   });
 
+  test("a repeated check id, in the baseline or in the current run (counters consistent) → RED", () => {
+    const counterOf = { PASS: "pass", FAIL: "fail", UNSUPPORTED: "unsupported", NOT_EXERCISED: "notExercised" } as const;
+    const repeated = committed();
+    const first = repeated.checkMatrix[0]!;
+    repeated.checkMatrix.push({ ...first });
+    repeated.summary.checks.total += 1;
+    repeated.summary.checks[counterOf[first.status]] += 1;
+    assert.throws(() => assertMcpBaseline(actual, repeated), /Duplicate check id detected in expected baseline checkMatrix/);
+
+    const doubled = structuredClone(actual);
+    doubled.checkMatrix.push({ ...doubled.checkMatrix[0]! });
+    assert.throws(() => assertMcpBaseline(doubled, committed()), /Duplicate check id detected in actual baseline checkMatrix/);
+  });
+
   test("collectCheckDrifts lists every difference, and none for the committed baseline", () => {
     assert.deepEqual(collectCheckDrifts(actual, committed()), []);
     const changed = structuredClone(actual);
