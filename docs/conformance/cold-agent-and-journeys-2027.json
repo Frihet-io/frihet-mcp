@@ -1,13 +1,13 @@
 {
-  "benchmarkVersion": "2027-wave3",
+  "benchmarkVersion": "2027-v3",
   "measurementBoundary": "in_memory_mcp_sdk_plus_stateful_erp_worker_qa_excludes_wan_oauth_roundtrips",
   "costModel": {
     "tokenEstimationMethod": "utf8_bytes_divided_by_4_ceil",
     "referenceRateUsdPer1kTokens": 0.003
   },
-  "fri260ColdAgent24": {
+  "coldAgent24": {
     "baselineReference": {
-      "issue": "FRI-260",
+      "reference": "cold-agent-24-task-baseline",
       "withoutDocsCompleted": 1,
       "totalTasks": 24,
       "withDocsTargetCompleted": 22,

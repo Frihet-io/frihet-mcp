@@ -793,7 +793,7 @@ async function runColdAgent24Benchmark(schemaFootprint) {
 
     return {
       baselineReference: {
-        issue: "FRI-260",
+        reference: "cold-agent-24-task-baseline",
         withoutDocsCompleted: 1,
         totalTasks,
         withDocsTargetCompleted: 22,
@@ -1411,13 +1411,13 @@ export async function runColdAgentAndJourneysBenchmark() {
   const allJourneysPassed = goldenJourneys.every((j) => j.passed);
 
   return {
-    benchmarkVersion: "2027-wave3",
+    benchmarkVersion: "2027-v3",
     measurementBoundary: "in_memory_mcp_sdk_plus_stateful_erp_worker_qa_excludes_wan_oauth_roundtrips",
     costModel: {
       tokenEstimationMethod: "utf8_bytes_divided_by_4_ceil",
       referenceRateUsdPer1kTokens: TOKEN_COST_USD_PER_1K,
     },
-    fri260ColdAgent24: coldAgent24, // key kept: it is in the committed artifact
+    coldAgent24,
     benchmarkV2Taxonomy,
     toolSchemaFootprint: schemaFootprint,
     goldenJourneysSummary: {
@@ -1448,12 +1448,12 @@ function stripWallClockTimings(report) {
     return out;
   };
 
-  const simExec = report.fri260ColdAgent24?.simulatedExecution;
-  const extStdio = report.fri260ColdAgent24?.externalOutOfProcessStdioEval;
+  const simExec = report.coldAgent24?.simulatedExecution;
+  const extStdio = report.coldAgent24?.externalOutOfProcessStdioEval;
   return {
     ...report,
-    fri260ColdAgent24: {
-      ...report.fri260ColdAgent24,
+    coldAgent24: {
+      ...report.coldAgent24,
       ...(simExec
         ? {
             simulatedExecution: {
@@ -1485,8 +1485,8 @@ async function main() {
     writeFileSync(REPORT_PATH, `${JSON.stringify(report, null, 2)}\n`, "utf8");
     console.log(
       `WROTE docs/conformance/cold-agent-and-journeys-2027.json — ` +
-        `cold-agent ${report.fri260ColdAgent24.completedWithoutHelp}/${report.fri260ColdAgent24.totalTasks} ` +
-        `(score ${report.fri260ColdAgent24.scoreOutOf10}/10, contradictions=${report.fri260ColdAgent24.contradictionsCount}), ` +
+        `cold-agent ${report.coldAgent24.completedWithoutHelp}/${report.coldAgent24.totalTasks} ` +
+        `(score ${report.coldAgent24.scoreOutOf10}/10, contradictions=${report.coldAgent24.contradictionsCount}), ` +
         `journeys=${report.goldenJourneysSummary.passedJourneys}/${report.goldenJourneysSummary.totalJourneys}, ` +
         `duplicates=${report.goldenJourneysSummary.totalDuplicatesCreated}`,
     );
@@ -1500,12 +1500,12 @@ async function main() {
       stripWallClockTimings(existing),
       "Checked-in benchmark artifact drifted from live computation; run benchmark-cold-agent-and-journeys.mjs --write",
     );
-    assert.ok(report.fri260ColdAgent24.completedWithoutHelp >= 22, "Cold-agent score below the >=22/24 bar");
-    assert.ok(report.fri260ColdAgent24.scoreOutOf10 >= 9.0, "Cold-agent score below 9.0/10 bar");
-    assert.equal(report.fri260ColdAgent24.contradictionsCount, 0, "Contradictions detected in onboarding contract");
-    assert.equal(report.fri260ColdAgent24.simulatedExecution.allVerified, true, "Simulated 24-task execution + recovery failed");
-    assert.equal(report.fri260ColdAgent24.externalOutOfProcessStdioEval.passed, true, "External stdio child eval failed");
-    assert.equal(report.fri260ColdAgent24.externalOutOfProcessStdioEval.stepsSucceeded, 5, "External stdio 5-step eval incomplete");
+    assert.ok(report.coldAgent24.completedWithoutHelp >= 22, "Cold-agent score below the >=22/24 bar");
+    assert.ok(report.coldAgent24.scoreOutOf10 >= 9.0, "Cold-agent score below 9.0/10 bar");
+    assert.equal(report.coldAgent24.contradictionsCount, 0, "Contradictions detected in onboarding contract");
+    assert.equal(report.coldAgent24.simulatedExecution.allVerified, true, "Simulated 24-task execution + recovery failed");
+    assert.equal(report.coldAgent24.externalOutOfProcessStdioEval.passed, true, "External stdio child eval failed");
+    assert.equal(report.coldAgent24.externalOutOfProcessStdioEval.stepsSucceeded, 5, "External stdio 5-step eval incomplete");
     assert.equal(report.goldenJourneysSummary.allPassed, true, "At least one golden journey failed");
     assert.equal(report.goldenJourneysSummary.totalDuplicatesCreated, 0, "Duplicates created in golden journeys");
     assert.ok(report.goldenJourneysSummary.maxStepPayloadBytesObserved <= 30_000, "Step payload exceeded 30 KB");
@@ -1513,8 +1513,8 @@ async function main() {
       assert.ok(j.p95Ms < 1500, `Journey ${j.id} in-memory p95 ${j.p95Ms}ms exceeded 1500ms budget`);
     }
     console.log(
-      `GREEN — cold-agent ${report.fri260ColdAgent24.completedWithoutHelp}/24 ` +
-        `(score ${report.fri260ColdAgent24.scoreOutOf10}/10), ` +
+      `GREEN — cold-agent ${report.coldAgent24.completedWithoutHelp}/24 ` +
+        `(score ${report.coldAgent24.scoreOutOf10}/10), ` +
         `journeys=${report.goldenJourneysSummary.passedJourneys}/8, ` +
         `maxStepBytes=${report.goldenJourneysSummary.maxStepPayloadBytesObserved}`,
     );

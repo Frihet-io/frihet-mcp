@@ -28,9 +28,9 @@ import type { IFrihetClient } from "../client-interface.js";
 
 interface ColdAgentBenchmarkReport {
   benchmarkVersion: string;
-  fri260ColdAgent24: {
+  coldAgent24: {
     baselineReference: {
-      issue: string;
+      reference: string;
       withoutDocsCompleted: number;
       totalTasks: number;
       withDocsTargetCompleted: number;
@@ -156,34 +156,34 @@ describe("Comparable Cold-Agent & 8 Golden Journeys Benchmark", () => {
     const reportPath = new URL("../../docs/conformance/cold-agent-and-journeys-2027.json", import.meta.url);
     const report = JSON.parse(readFileSync(reportPath, "utf8")) as ColdAgentBenchmarkReport;
 
-    assert.equal(report.fri260ColdAgent24.baselineReference.issue, "FRI-260");
-    assert.equal(report.fri260ColdAgent24.baselineReference.withoutDocsCompleted, 1);
-    assert.equal(report.fri260ColdAgent24.totalTasks, 24);
+    assert.equal(report.coldAgent24.baselineReference.reference, "cold-agent-24-task-baseline");
+    assert.equal(report.coldAgent24.baselineReference.withoutDocsCompleted, 1);
+    assert.equal(report.coldAgent24.totalTasks, 24);
     assert.ok(
-      report.fri260ColdAgent24.completedWithoutHelp >= 22,
-      `Expected >=22/24 completedWithoutHelp, got ${report.fri260ColdAgent24.completedWithoutHelp}`,
+      report.coldAgent24.completedWithoutHelp >= 22,
+      `Expected >=22/24 completedWithoutHelp, got ${report.coldAgent24.completedWithoutHelp}`,
     );
-    assert.ok(report.fri260ColdAgent24.scoreOutOf10 >= 9.0);
-    assert.equal(report.fri260ColdAgent24.contradictionsCount, 0);
-    assert.deepEqual(report.fri260ColdAgent24.contradictions, []);
-    assert.equal(report.fri260ColdAgent24.tasks.length, 24);
-    assert.ok(report.fri260ColdAgent24.tasks.filter((t) => t.passed).length >= 22);
+    assert.ok(report.coldAgent24.scoreOutOf10 >= 9.0);
+    assert.equal(report.coldAgent24.contradictionsCount, 0);
+    assert.deepEqual(report.coldAgent24.contradictions, []);
+    assert.equal(report.coldAgent24.tasks.length, 24);
+    assert.ok(report.coldAgent24.tasks.filter((t) => t.passed).length >= 22);
 
-    assert.equal(report.fri260ColdAgent24.discovery.top3Resolved, 24);
-    assert.equal(report.fri260ColdAgent24.discovery.contradictionsCount, 0);
-    assert.equal(report.fri260ColdAgent24.profileAvailability.full168Count, 24);
-    assert.equal(report.fri260ColdAgent24.profileAvailability.openaiV8Count, 14);
-    assert.equal(report.fri260ColdAgent24.profileAvailability.openaiV8OutOfScopeTasks.length, 10);
-    assert.equal(report.fri260ColdAgent24.simulatedExecution.tasksExecuted, 24);
-    assert.equal(report.fri260ColdAgent24.simulatedExecution.tasksVerified, 24);
-    assert.equal(report.fri260ColdAgent24.simulatedExecution.allVerified, true);
-    assert.equal(report.fri260ColdAgent24.simulatedExecution.recoveryCases.length, 3);
-    assert.equal(report.fri260ColdAgent24.simulatedExecution.recoveryCases.every((c) => c.passed), true);
-    assert.ok(report.fri260ColdAgent24.simulatedExecution.contextCacheEfficiency.hits >= 1);
-    assert.equal(report.fri260ColdAgent24.externalOutOfProcessStdioEval.transport, "stdio");
-    assert.equal(report.fri260ColdAgent24.externalOutOfProcessStdioEval.passed, true);
-    assert.equal(report.fri260ColdAgent24.externalOutOfProcessStdioEval.stepsSucceeded, 5);
-    assert.ok(report.fri260ColdAgent24.costAndContext.estimatedCombinedCostUsd > 0);
+    assert.equal(report.coldAgent24.discovery.top3Resolved, 24);
+    assert.equal(report.coldAgent24.discovery.contradictionsCount, 0);
+    assert.equal(report.coldAgent24.profileAvailability.full168Count, 24);
+    assert.equal(report.coldAgent24.profileAvailability.openaiV8Count, 14);
+    assert.equal(report.coldAgent24.profileAvailability.openaiV8OutOfScopeTasks.length, 10);
+    assert.equal(report.coldAgent24.simulatedExecution.tasksExecuted, 24);
+    assert.equal(report.coldAgent24.simulatedExecution.tasksVerified, 24);
+    assert.equal(report.coldAgent24.simulatedExecution.allVerified, true);
+    assert.equal(report.coldAgent24.simulatedExecution.recoveryCases.length, 3);
+    assert.equal(report.coldAgent24.simulatedExecution.recoveryCases.every((c) => c.passed), true);
+    assert.ok(report.coldAgent24.simulatedExecution.contextCacheEfficiency.hits >= 1);
+    assert.equal(report.coldAgent24.externalOutOfProcessStdioEval.transport, "stdio");
+    assert.equal(report.coldAgent24.externalOutOfProcessStdioEval.passed, true);
+    assert.equal(report.coldAgent24.externalOutOfProcessStdioEval.stepsSucceeded, 5);
+    assert.ok(report.coldAgent24.costAndContext.estimatedCombinedCostUsd > 0);
 
     assert.equal(report.toolSchemaFootprint.openaiV8.toolCount, 52);
     assert.equal(report.toolSchemaFootprint.demo106ReadOnly.declaredAllowlistCount, 29);

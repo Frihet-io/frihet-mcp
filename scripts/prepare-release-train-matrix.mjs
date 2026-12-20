@@ -840,7 +840,7 @@ export function buildReleaseTrainMatrix(rootDir = DEFAULT_ROOT, snap = VERIFIED_
       },
       promotionPath: {
         decoupled: true,
-        blockingGate: "QUOTE_ATOMIC_CAS_ERP_GATE (assertQuotePreconditions in Frihet-ERP) + SEP-2350 OAuth server support",
+        blockingGate: "QUOTE_ATOMIC_CAS_ERP_GATE (assertQuotePreconditions in the backend repository) + SEP-2350 OAuth server support",
       },
       rollback: {
         summary: "Decoupled and gated; revert or keep promotion flag disabled with zero impact on 1.0.3-1.0.5+ tracks.",

@@ -1,5 +1,5 @@
 /**
- * Tests for D4-B megasprint MCP tools — HR + Webhook test + Payroll + Onboarding + Permissions + Period close (20 tools).
+ * Tests for the HR + Webhook test + Payroll + Onboarding + Permissions + Period close (20 tools).
  *
  * Uses Node.js built-in test runner (node:test + node:assert). Run: npm test (after build).
  *
@@ -271,7 +271,7 @@ async function makeAccountingCloseServer(clientFn: () => import("../client-inter
 
 // ── Registration tests ───────────────────────────────────────────────────────
 
-describe("D4-B Registration counts", () => {
+describe("HR, payroll and onboarding registration counts", () => {
   test("HR tools — 9 registered", async () => {
     const s = await makeHrServer(makeSuccessClient);
     assert.equal(s.tools.size, 9);

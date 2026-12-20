@@ -17,7 +17,7 @@ import {
   type AgentSpendAccountingRecord,
 } from "../mpp/mpp-economy-flows.js";
 
-describe("MPP Agentic Economy Kernel (ADR 0024)", () => {
+describe("MPP Agentic Economy Kernel", () => {
   test("exports shadow-only execution and observation-only settlement constants", () => {
     assert.equal(MPP_ECONOMY_EXECUTION_MODE, "shadow_only");
     assert.equal(MPP_SETTLEMENT_AUTHORITY, "adapter_observation_only");
