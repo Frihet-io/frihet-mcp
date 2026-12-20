@@ -166,13 +166,13 @@ describe("prepare-release-train-matrix", () => {
       gate: "Owner confirmation on privacy/support/consent retention text + ERP oauthApiKey PATCH deploy + owner activation in production (OAUTH_SLIDING_RENEWAL=false on the branch until then)",
     });
 
-    assert.equal(matrix.ecosystemIntegrations.fri255LinearAgent.issue, "FRI-255");
-    assert.match(matrix.ecosystemIntegrations.fri255LinearAgent.detail, /private Custom MCP read verified/i);
-    assert.equal(matrix.ecosystemIntegrations.fri256Nango.issue, "FRI-256");
-    assert.equal(matrix.ecosystemIntegrations.fri256Nango.pilotSlug, "frihet-nango");
-    assert.equal(matrix.ecosystemIntegrations.fri265Hermes.issue, "FRI-265");
-    assert.equal(matrix.ecosystemIntegrations.fri265Hermes.upstreamPr, "#134790");
-    assert.equal(matrix.ecosystemIntegrations.fri265Hermes.upstreamPath, "optional-mcps/");
+    assert.equal(matrix.ecosystemIntegrations.linearAgent.label, "linear-agent");
+    assert.match(matrix.ecosystemIntegrations.linearAgent.detail, /private Custom MCP read verified/i);
+    assert.equal(matrix.ecosystemIntegrations.nango.label, "nango");
+    assert.equal(matrix.ecosystemIntegrations.nango.pilotSlug, "frihet-nango");
+    assert.equal(matrix.ecosystemIntegrations.hermes.label, "hermes");
+    assert.equal(matrix.ecosystemIntegrations.hermes.upstreamPr, "#134790");
+    assert.equal(matrix.ecosystemIntegrations.hermes.upstreamPath, "optional-mcps/");
     assert.deepEqual(matrix.ecosystemIntegrations.pr311OauthSlidingRenewal, {
       verifiedAtIso: "2026-12-19T13:00:00Z",
       pr: "#311",
@@ -491,10 +491,10 @@ describe("prepare-release-train-matrix", () => {
     assert.match(md, /`npm dist-tag add @frihet\/mcp-server@3\.1\.2 latest` rollback/);
     assert.ok(md.includes("Sections that show their own verification time were checked again at that time."));
     assert.doesNotMatch(md, /49725388604|0f2f7d2|68eb970|531526d/);
-    assert.match(md, /FRI-255/);
-    assert.match(md, /FRI-256/);
+    assert.match(md, /linear-agent/);
+    assert.match(md, /`nango`/);
     assert.match(md, /frihet-nango/);
-    assert.match(md, /FRI-265/);
+    assert.match(md, /`hermes`/);
     assert.match(md, /#134790/);
     assert.match(md, /`fix\/oauth-sliding-renewal` \(Draft PR, `CLEAN`, window `30d idle \/ 365d cap`, verified `2026-12-19T13:00:00Z`\)/);
     assert.match(md, /\| `#311` \|.*Verified `2026-12-19T13:00:00Z`\. \|/);

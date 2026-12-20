@@ -76,11 +76,11 @@
 
 ## Ecosystem Integrations & Decoupled Boundaries
 
-| Tracker | Surface | Status | Decoupled Boundary |
+| Track | Surface | Status | Decoupled Boundary |
 |---|---|---|---|
-| `FRI-255` | Linear Agent | `PRIVATE_CUSTOM_MCP_READ_VERIFIED` | Private Custom MCP read verified; global catalog submission separate. |
-| `FRI-256` | Nango (`frihet-nango`) | `SINGLE_API_DISTRIBUTION_PILOT` | Single API distribution pilot (`frihet-nango`); decoupled from first-party OAuth authorities. |
-| `FRI-265` | Hermes Agent (#134790) | `OPEN_UNMERGED_PENDING_ROUTING` | Hermes PR #134790 (`optional-mcps/`) still open/unmerged after upstream removal; pending owner routing decision. |
+| `linear-agent` | Linear Agent | `PRIVATE_CUSTOM_MCP_READ_VERIFIED` | Private Custom MCP read verified; global catalog submission separate. |
+| `nango` | Nango (`frihet-nango`) | `SINGLE_API_DISTRIBUTION_PILOT` | Single API distribution pilot (`frihet-nango`); decoupled from first-party OAuth authorities. |
+| `hermes` | Hermes Agent (#134790) | `OPEN_UNMERGED_PENDING_ROUTING` | Hermes PR #134790 (`optional-mcps/`) still open/unmerged after upstream removal; pending owner routing decision. |
 | `#311` | `fix/oauth-sliding-renewal` | `DRAFT_HELD` | Draft (`fix/oauth-sliding-renewal`, 30d idle / 365d cap), MERGEABLE and CLEAN at head 0295229; sliding renewal stays off on that branch (OAUTH_SLIDING_RENEWAL=false) until the owner confirms the privacy and consent text, the ERP PATCH endpoint exists, and the owner activates it in production. Verified `2026-12-19T13:00:00Z`. |
 | `#336` | `mcp.frihet.io` (`2.0.2`) | `HELD_BY_DESIGN` | HELD_BY_DESIGN (`workers/remote-mcp/full-oauth-release-contract.json` status: hold); separate full OAuth authority incomplete and decoupled from both the published `@frihet/mcp-server@3.1.2` and the candidate `@frihet/mcp-server@3.1.3`. |
 

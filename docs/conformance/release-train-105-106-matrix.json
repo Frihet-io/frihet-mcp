@@ -19,23 +19,23 @@
     "gate": "Owner confirmation on privacy/support/consent retention text + ERP oauthApiKey PATCH deploy + owner activation in production (OAUTH_SLIDING_RENEWAL=false on the branch until then)"
   },
   "ecosystemIntegrations": {
-    "fri255LinearAgent": {
-      "issue": "FRI-255",
+    "linearAgent": {
+      "label": "linear-agent",
       "surface": "Linear Agent",
       "status": "PRIVATE_CUSTOM_MCP_READ_VERIFIED",
       "decoupled": true,
       "detail": "Private Custom MCP read verified; global catalog submission separate."
     },
-    "fri256Nango": {
-      "issue": "FRI-256",
+    "nango": {
+      "label": "nango",
       "surface": "Nango",
       "pilotSlug": "frihet-nango",
       "status": "SINGLE_API_DISTRIBUTION_PILOT",
       "decoupled": true,
       "detail": "Single API distribution pilot (`frihet-nango`); decoupled from first-party OAuth authorities."
     },
-    "fri265Hermes": {
-      "issue": "FRI-265",
+    "hermes": {
+      "label": "hermes",
       "surface": "Hermes Agent",
       "upstreamPr": "#134790",
       "upstreamPath": "optional-mcps/",

@@ -1,5 +1,5 @@
 /**
- * FRI-275 — Frihet Care read-only contextual diagnostic contract.
+ * Frihet Care read-only contextual diagnostic contract.
  *
  * A REAL FrihetClient talks to a local node:http server acting as the ERP API, so
  * proofs (a) and (c) are taken on the wire, not on a mock's honour:

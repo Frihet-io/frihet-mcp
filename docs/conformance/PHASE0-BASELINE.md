@@ -1,6 +1,6 @@
 # Official MCP conformance — Phase 0 baseline
 
-Tracker: [berthelius/Frihet-ERP#1578](https://github.com/berthelius/Frihet-ERP/issues/1578) · Phase 0 only.
+Phase 0 only.
 Machine-readable artifacts: [`phase0/baseline.json`](./phase0/baseline.json) (the matrix)
 and [`phase0/evidence.json`](./phase0/evidence.json) (every check verdict and every
 relayed message, per scenario). The harness's own output tree lands in

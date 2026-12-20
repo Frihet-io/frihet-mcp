@@ -112,23 +112,23 @@ export const VERIFIED_BASELINE_SNAPSHOT = Object.freeze({
     gate: "Owner confirmation on privacy/support/consent retention text + ERP oauthApiKey PATCH deploy + owner activation in production (OAUTH_SLIDING_RENEWAL=false on the branch until then)",
   }),
   ecosystemIntegrations: Object.freeze({
-    fri255LinearAgent: Object.freeze({
-      issue: "FRI-255",
+    linearAgent: Object.freeze({
+      label: "linear-agent",
       surface: "Linear Agent",
       status: "PRIVATE_CUSTOM_MCP_READ_VERIFIED",
       decoupled: true,
       detail: "Private Custom MCP read verified; global catalog submission separate.",
     }),
-    fri256Nango: Object.freeze({
-      issue: "FRI-256",
+    nango: Object.freeze({
+      label: "nango",
       surface: "Nango",
       pilotSlug: "frihet-nango",
       status: "SINGLE_API_DISTRIBUTION_PILOT",
       decoupled: true,
       detail: "Single API distribution pilot (`frihet-nango`); decoupled from first-party OAuth authorities.",
     }),
-    fri265Hermes: Object.freeze({
-      issue: "FRI-265",
+    hermes: Object.freeze({
+      label: "hermes",
       surface: "Hermes Agent",
       upstreamPr: "#134790",
       upstreamPath: "optional-mcps/",
@@ -499,9 +499,9 @@ export function assertBaselineSnapshotConsistency(
 
   const eco = snapshot?.ecosystemIntegrations;
   if (
-    !eco?.fri255LinearAgent?.issue ||
-    !eco?.fri256Nango?.issue ||
-    !eco?.fri265Hermes?.issue ||
+    !eco?.linearAgent?.label ||
+    !eco?.nango?.label ||
+    !eco?.hermes?.label ||
     eco?.pr311OauthSlidingRenewal?.mergeStateStatus !== "CLEAN" ||
     eco?.issue336RemoteFullOauth?.status !== "HELD_BY_DESIGN"
   ) {
@@ -940,11 +940,11 @@ export function renderReleaseTrainMarkdown(matrix) {
     lines.push(
       "## Ecosystem Integrations & Decoupled Boundaries",
       "",
-      "| Tracker | Surface | Status | Decoupled Boundary |",
+      "| Track | Surface | Status | Decoupled Boundary |",
       "|---|---|---|---|",
-      `| \`${eco.fri255LinearAgent.issue}\` | ${eco.fri255LinearAgent.surface} | \`${eco.fri255LinearAgent.status}\` | ${eco.fri255LinearAgent.detail} |`,
-      `| \`${eco.fri256Nango.issue}\` | ${eco.fri256Nango.surface} (\`${eco.fri256Nango.pilotSlug}\`) | \`${eco.fri256Nango.status}\` | ${eco.fri256Nango.detail} |`,
-      `| \`${eco.fri265Hermes.issue}\` | ${eco.fri265Hermes.surface} (${eco.fri265Hermes.upstreamPr}) | \`${eco.fri265Hermes.status}\` | ${eco.fri265Hermes.detail} |`,
+      `| \`${eco.linearAgent.label}\` | ${eco.linearAgent.surface} | \`${eco.linearAgent.status}\` | ${eco.linearAgent.detail} |`,
+      `| \`${eco.nango.label}\` | ${eco.nango.surface} (\`${eco.nango.pilotSlug}\`) | \`${eco.nango.status}\` | ${eco.nango.detail} |`,
+      `| \`${eco.hermes.label}\` | ${eco.hermes.surface} (${eco.hermes.upstreamPr}) | \`${eco.hermes.status}\` | ${eco.hermes.detail} |`,
       `| \`${eco.pr311OauthSlidingRenewal.pr}\` | \`${eco.pr311OauthSlidingRenewal.branch}\` | \`${eco.pr311OauthSlidingRenewal.status}\` | ${eco.pr311OauthSlidingRenewal.detail} Verified \`${eco.pr311OauthSlidingRenewal.verifiedAtIso}\`. |`,
       `| \`${eco.issue336RemoteFullOauth.issue}\` | \`${eco.issue336RemoteFullOauth.surface}\` (\`${eco.issue336RemoteFullOauth.liveVersion}\`) | \`${eco.issue336RemoteFullOauth.status}\` | ${eco.issue336RemoteFullOauth.detail} |`,
       "",
@@ -1041,9 +1041,9 @@ export function validateMatrix(matrix) {
 
   const eco = matrix.ecosystemIntegrations;
   if (
-    !eco?.fri255LinearAgent?.issue ||
-    !eco?.fri256Nango?.issue ||
-    !eco?.fri265Hermes?.issue ||
+    !eco?.linearAgent?.label ||
+    !eco?.nango?.label ||
+    !eco?.hermes?.label ||
     eco?.pr311OauthSlidingRenewal?.mergeStateStatus !== "CLEAN" ||
     eco?.issue336RemoteFullOauth?.status !== "HELD_BY_DESIGN"
   ) {
