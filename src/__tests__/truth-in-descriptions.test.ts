@@ -832,6 +832,12 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     assert.match(estado, /Only accepted submissions are stored/);
   });
 
+  test("the ticketbai_status errors field does not promise the errors of a rejection", () => {
+    const errors = ticketbaiStatusOutput.shape.errors.description ?? "";
+    assert.doesNotMatch(errors, /if rejected/i);
+    assert.match(errors, /Rejected submissions are not stored, so this field does not show why a submission was rejected/);
+  });
+
   test("the send_einvoice workaround says face_submit files for real by default", async () => {
     const { server } = makeServer({
       sendEInvoice: async () => {

@@ -250,7 +250,10 @@ export const ticketbaiStatusOutput = z.object({
     "print it on an invoice only when a person has confirmed that this submission went to the production environment",
   ),
   submittedAt: z.string().nullable().describe("ISO 8601 timestamp the submission was recorded (null if unknown)"),
-  errors: z.array(z.string()).nullable().describe("Hacienda error messages if rejected (null if none)"),
+  errors: z.array(z.string()).nullable().describe(
+    "Error messages stored with the submission (null if none). Rejected submissions are not stored, so this field does not show " +
+    "why a submission was rejected; errors of a rejection can come only from an older record",
+  ),
 }).passthrough();
 
 export const kSeFSubmitOutput = z.object({
