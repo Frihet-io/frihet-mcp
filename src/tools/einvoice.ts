@@ -785,18 +785,19 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     {
       title: "Submit TicketBAI (Basque Country)",
       description:
-        "Requires confirm=true as a local client/agent interlock before submitting an invoice to TicketBAI. " +
-        "This flag is not server-verifiable human attestation and is never forwarded to the API. " +
-        "Territory is auto-detected from the workspace address (Bizkaia → BATUZ/LROE, Gipuzkoa → Gipuzkoa TicketBAI, Araba → Araba TicketBAI). " +
-        "Returns the submission TicketBAI ID (TBAI identifier) and QR code URL for printing on the invoice. " +
+        "Requires confirm=true, a local interlock that is never sent to the API. " +
+        "Sends the invoice to the TicketBAI service of the Hacienda Foral of the workspace's fiscal address (Bizkaia BATUZ/LROE, Gipuzkoa, Araba), " +
+        "in the environment (test or production) stored in the workspace's TicketBAI integration; this tool cannot choose it, and sandbox=true is refused. " +
+        "Frihet's settings cannot create that integration: without one, the API refuses the call and nothing is sent. " +
+        "When the Hacienda accepts, returns the TBAI identifier, CSV and QR URL, but not which environment answered: " +
+        "never report it as a tax filing or print the QR on an invoice unless a person confirms the environment is production. " +
         "\n\n" +
-        "The environment (test or production) is the one set in the workspace, and this tool cannot change it: sandbox=true is refused. " +
-        "A submission needs a valid TicketBAI certificate configured in workspace settings. " +
-        "\n\n" +
-        "/ Envía una factura al sistema TicketBAI del País Vasco. " +
-        "El territorio se detecta automáticamente (Bizkaia→BATUZ/LROE, Gipuzkoa, Álava). " +
-        "El entorno (pruebas o producción) es el configurado en el espacio de trabajo: sandbox=true se rechaza. " +
-        "Devuelve el identificador TBAI y URL del código QR para imprimir en la factura.",
+        "/ Requiere confirm=true, un bloqueo local que nunca se envía a la API. " +
+        "Envía la factura al servicio TicketBAI de la Hacienda Foral de la dirección fiscal del espacio (Bizkaia BATUZ/LROE, Gipuzkoa, Álava), " +
+        "en el entorno (pruebas o producción) guardado en su integración TicketBAI; esta herramienta no puede elegirlo y sandbox=true se rechaza. " +
+        "Los ajustes de Frihet no pueden crear esa integración: sin ella, la API rechaza la llamada y no se envía nada. " +
+        "Si la Hacienda acepta, devuelve identificador TBAI, CSV y URL del QR, pero no qué entorno respondió: " +
+        "no lo presentes como una presentación fiscal ni imprimas el QR en una factura salvo que una persona confirme que el entorno es producción.",
       annotations: CREATE_ANNOTATIONS,
       inputSchema: {
         invoiceId: z.string().describe("Frihet invoice ID to submit / ID de la factura a enviar"),
@@ -825,7 +826,8 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
             isError: true,
           };
         }
-        // The API ignores the flag: a "test" would go to the tax office of a workspace set to production.
+        // The client never sends the flag, so the API uses the environment stored in the workspace's
+        // TicketBAI integration: a "test" would go to the tax office of a workspace set to production.
         if (sandbox === true) {
           return {
             content: [{
