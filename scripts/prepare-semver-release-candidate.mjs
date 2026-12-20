@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 /**
- * Deterministic `@frihet/mcp-server@3.1.1` Release Candidate Preparer & Drift Gate.
+ * Deterministic `@frihet/mcp-server@3.1.2` Release Candidate Preparer & Drift Gate.
  *
- * - Expects `package.json` at the candidate 3.1.1; npm `latest` stays at 3.1.0 (`db45ac8`) until the
- *   owner publishes.
- * - Stages an isolated temporary copy at `version: "3.1.1"` and packs it twice with `npm pack`
- *   to check that the tarball contents are reproducible. Any change to the shipped files moves
- *   the content hash: run `--write` in the same PR.
+ * - Expects `package.json` at the released 3.1.1 (npm 3.1.1 @ `791d459`) until the release PR of 3.1.2.
+ * - Stages an isolated temporary copy at `version: "3.1.2"` and packs it twice with `npm pack`
+ *   to check that the tarball contents are reproducible. Any change to the shipped files, package.json
+ *   included, moves the content hash: run `--write` in the same PR.
  * - Comparable across environments: `contentMerkleSha256` (hash over the path, size and sha256 of
  *   every extracted file) and `entryCount`. Not comparable: `tarballSha256` and `tarballBytes`
  *   describe the compressed `.tgz` stream, which differs between environments even when the
@@ -15,9 +14,10 @@
  *   both before comparing the record.
  * - Decouples `#336` (mcp.frihet.io OAuth authority hold), `#311` (draft PR
  *   `fix/oauth-sliding-renewal`), and `#333` (Claude `preview.6` interlocks).
- * - docs/conformance/release-candidate-3.1.0.json is the record of the published 3.1.0; `--write`
- *   writes the 3.1.1 file, and the wave3 test pins the sha256 of the record, so an overwritten
- *   record fails wave3. A branch that changed the record must restore it from main.
+ * - docs/conformance/release-candidate-3.1.0.json and release-candidate-3.1.1.json are the records of
+ *   the published 3.1.0 and 3.1.1; `--write` writes the 3.1.2 file, and the wave3 test pins the sha256
+ *   of both published records, so an overwritten record fails wave3. A branch that changed one of
+ *   them must restore it from main.
  *
  * Releasing a candidate (done for 3.1.1): in the release PR, set CHECKED_IN_VERSION to CANDIDATE_SEMVER and run
  * `--write` again (checkedInVersionFrozenAt changes; the content hash does not), change the
@@ -27,7 +27,7 @@
  * FROZEN_LIVE_NPM_VERSION, PUBLISHED_NPM_GIT_HEAD, CHECKED_IN_VERSION back to the published
  * version, bumpKind, reason and this header; the default version of
  * verify-installed-tarball-e2e.mjs; the versions in the wave2 and wave3 tests and the pinned
- * record; then `--write` a new release-candidate-<next>.json.
+ * records; then `--write` a new release-candidate-<next>.json.
  *
  * Usage:
  *   node scripts/prepare-semver-release-candidate.mjs --write
@@ -47,10 +47,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyRealTarballAndCleanInstall } from "./verify-installed-tarball-e2e.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
-export const CANDIDATE_SEMVER = "3.1.1";
-export const FROZEN_LIVE_NPM_VERSION = "3.1.0";
-export const CHECKED_IN_VERSION = CANDIDATE_SEMVER;
-export const PUBLISHED_NPM_GIT_HEAD = "db45ac8";
+export const CANDIDATE_SEMVER = "3.1.2";
+export const FROZEN_LIVE_NPM_VERSION = "3.1.1";
+export const CHECKED_IN_VERSION = FROZEN_LIVE_NPM_VERSION;
+export const PUBLISHED_NPM_GIT_HEAD = "791d459";
 const OUT_NAME = `docs/conformance/release-candidate-${CANDIDATE_SEMVER}.json`;
 const OUT_PATH = new URL(`../${OUT_NAME}`, import.meta.url);
 
@@ -153,7 +153,7 @@ export async function buildReleaseCandidateReport({ runInstalledSmokes = true } 
       targetSemver: CANDIDATE_SEMVER,
       bumpKind: "patch",
       reason:
-        "Patch after 3.1.0; its changes are listed under [3.1.1] in CHANGELOG.md.",
+        "Next patch after 3.1.1; its changes are listed under [Unreleased] in CHANGELOG.md.",
       openaiV8PluginCandidateVersion: String(openai105Pkg.version ?? "1.0.5"),
       status: "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
       liveDriftSnapshotAtGeneration: gitInfo,

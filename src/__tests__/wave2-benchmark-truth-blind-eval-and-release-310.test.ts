@@ -3,7 +3,7 @@
  * 1. Anti-fake-green semantic oracle mutation test across all 24 FRI-260 cold-agent tasks
  * 2. Five-layer benchmark parity (`benchmark-cold-agent-and-journeys.mjs --check`)
  * 3. Blind external stdio evaluator (`eval-blind-external-agent.mjs --check`) + solver blindness boundary
- * 4. Reproducible 3.1.1 semver candidate (`prepare-semver-release-candidate.mjs --check`) at package.json 3.1.1 & decoupled lanes
+ * 4. Reproducible 3.1.2 semver candidate (`prepare-semver-release-candidate.mjs --check`) at package.json 3.1.1 & decoupled lanes
  */
 
 import assert from "node:assert/strict";
@@ -14,7 +14,7 @@ import { describe, test } from "node:test";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
 
-describe("Wave 2 Benchmark Truth, Blind External Stdio Eval & Semver 3.1.1 Candidate", () => {
+describe("Wave 2 Benchmark Truth, Blind External Stdio Eval & Semver 3.1.2 Candidate", () => {
   test("anti-fake-green mutation: all 24 semantic oracles reject bogus { ok: true } non-empty responses", async () => {
     const mod = await import(
       path.join(REPO_ROOT, "scripts/benchmark-cold-agent-and-journeys.mjs")
@@ -82,7 +82,7 @@ describe("Wave 2 Benchmark Truth, Blind External Stdio Eval & Semver 3.1.1 Candi
     assert.match(out, /GREEN — blind external stdio eval 10\/10/u);
   });
 
-  test("release candidate 3.1.1 is reproducible with package.json at 3.1.1 and lanes #336/#311/#333 stay decoupled", () => {
+  test("release candidate 3.1.2 is reproducible with package.json at 3.1.1 and lanes #336/#311/#333 stay decoupled", () => {
     const pkg = JSON.parse(readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
     assert.equal(pkg.version, "3.1.1");
 
@@ -91,7 +91,7 @@ describe("Wave 2 Benchmark Truth, Blind External Stdio Eval & Semver 3.1.1 Candi
       [path.join(REPO_ROOT, "scripts/prepare-semver-release-candidate.mjs"), "--check"],
       { cwd: REPO_ROOT, encoding: "utf8" },
     );
-    assert.match(rcOut, /GREEN — release candidate 3\.1\.1 verified/u);
+    assert.match(rcOut, /GREEN — release candidate 3\.1\.2 verified/u);
 
     const matrixOut = execFileSync(
       process.execPath,
