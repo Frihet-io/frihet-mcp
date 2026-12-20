@@ -825,7 +825,8 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     for (const [name, desc] of [["submit qrUrl", submitQr], ["status qrUrl", statusQr]] as const) {
       assert.doesNotMatch(desc, /to print on the invoice/i, name);
       assert.match(desc, /does not say whether the test or the production environment issued it/, name);
-      assert.match(desc, /print it on an invoice only when a person has confirmed that the workspace's TicketBAI integration is in production/, name);
+      assert.match(desc, /print it on an invoice only when a person has confirmed that this submission went to the production environment/, name);
+      assert.doesNotMatch(desc, /integration is in production/, name);
     }
     assert.doesNotMatch(estado, /'rejected'/);
     assert.match(estado, /Only accepted submissions are stored/);

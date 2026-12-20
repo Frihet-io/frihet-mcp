@@ -233,7 +233,7 @@ export const ticketbaiSubmitOutput = z.object({
   tbaiIdentifier: z.string().describe("TicketBAI identifier (TBAI-XXXXX) returned by the hacienda foral"),
   qrUrl: z.string().describe(
     "QR code URL of the accepted submission. The answer does not say whether the test or the production environment issued it: " +
-    "print it on an invoice only when a person has confirmed that the workspace's TicketBAI integration is in production",
+    "print it on an invoice only when a person has confirmed that this submission went to the production environment",
   ),
   idempotent: z.boolean().optional().describe("True if this echoes a prior already-accepted submission (no resubmission occurred)"),
 }).passthrough();
@@ -247,7 +247,7 @@ export const ticketbaiStatusOutput = z.object({
   ),
   qrUrl: z.string().nullable().describe(
     "QR code URL of the stored submission (null if not available). The record does not say whether the test or the production environment issued it: " +
-    "print it on an invoice only when a person has confirmed that the workspace's TicketBAI integration is in production",
+    "print it on an invoice only when a person has confirmed that this submission went to the production environment",
   ),
   submittedAt: z.string().nullable().describe("ISO 8601 timestamp the submission was recorded (null if unknown)"),
   errors: z.array(z.string()).nullable().describe("Hacienda error messages if rejected (null if none)"),
