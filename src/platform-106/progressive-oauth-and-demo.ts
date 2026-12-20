@@ -394,8 +394,8 @@ export const QUOTE_ATOMIC_CAS_ERP_GATE = Object.freeze({
   gated: true,
   enforcedResourcesInLiveErp: Object.freeze(["invoices"] as const),
   missingErpGuard: "assertQuotePreconditions",
-  erpSourceEvidence: "The Frihet API invoice update endpoint, as deployed",
+  erpSourceEvidence: "Frihet backend source: invoice update handler",
   preconditionParameter: "ifStatus",
   summary:
-    "The Frihet API enforces ifStatus preconditions only for invoices; update_draft_quote stays gated until the API adds assertQuotePreconditions for quotes.",
+    "The Frihet API enforces ifStatus preconditions only for invoices; update_draft_quote stays gated until it enforces them for quotes.",
 } as const);
