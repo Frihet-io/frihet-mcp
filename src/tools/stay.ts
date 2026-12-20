@@ -119,10 +119,15 @@ export function registerStayTools(server: McpServer, client: IFrihetClient): voi
     {
       title: "Create Reservation",
       description:
-        "Create a new reservation manually (not via channel sync). Requires property ID, " +
+        "NOT IMPLEMENTED: create a new reservation manually (not via channel sync). " +
+        "The Frihet backend answers HTTP 501 to POST /v1/stay/reservations: no reservation is created. " +
+        "Create it in Frihet itself. " +
+        "When implemented, it requires property ID, " +
         "check-in/check-out dates, and guest count. Optionally provide a guest ID or " +
         "inline guest data to create a new guest. " +
-        "/ Crea una nueva reserva manualmente. Requiere propiedad, fechas y numero de huespedes.",
+        "/ NO IMPLEMENTADO: crear una reserva manualmente. El backend de Frihet responde HTTP 501 a " +
+        "POST /v1/stay/reservations: no se crea la reserva. Créala en el propio Frihet. " +
+        "Cuando esté implementado, requiere propiedad, fechas y número de huéspedes.",
       annotations: CREATE_ANNOTATIONS,
       inputSchema: {
         propertyId: z.string().describe("Property ID / ID de propiedad"),
@@ -230,10 +235,14 @@ export function registerStayTools(server: McpServer, client: IFrihetClient): voi
     {
       title: "Sync Channel",
       description:
-        "Trigger a manual sync of a booking channel (Airbnb, Booking.com, etc.). " +
-        "Pulls new reservations and/or pushes calendar updates. Returns sync status and counts. " +
-        "/ Dispara sincronizacion manual de un canal de reservas. Importa reservas nuevas " +
-        "y/o envia actualizaciones de calendario.",
+        "NOT IMPLEMENTED: trigger a manual sync of a booking channel (Airbnb, Booking.com, etc.). " +
+        "The Frihet backend answers HTTP 501 to POST /v1/stay/channels/{id}/sync: nothing is synced. " +
+        "There is no on-demand sync: channels already sync on their own by scheduled iCal polling. " +
+        "When implemented, it pulls new reservations and/or pushes calendar updates and returns sync status and counts. " +
+        "/ NO IMPLEMENTADO: sincronización manual de un canal de reservas. El backend de Frihet responde HTTP 501 a " +
+        "POST /v1/stay/channels/{id}/sync: no se sincroniza nada. No hay sincronización " +
+        "bajo demanda: los canales ya se sincronizan solos mediante la consulta programada de su iCal. " +
+        "Cuando esté implementado, importa reservas nuevas y/o envía actualizaciones de calendario.",
       annotations: UPDATE_ANNOTATIONS,
       inputSchema: {
         channelId: z.string().describe("Channel ID / ID de canal"),

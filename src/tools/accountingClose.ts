@@ -77,7 +77,7 @@ export function registerAccountingCloseTools(server: McpServer, client: IFrihetC
     {
       title: "Close Accounting Period",
       description:
-        "TRUST AREA — FISCAL CLOSE. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers " +
+        "NOT IMPLEMENTED: TRUST AREA — FISCAL CLOSE. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers " +
         "HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/close, so calling this tool closes nothing. " +
         "No invoices, expenses, journal entries or bank reconciliations are frozen, and there is no " +
         "idempotent no-op to rely on. Close the period in the Frihet app instead. " +
@@ -129,7 +129,7 @@ export function registerAccountingCloseTools(server: McpServer, client: IFrihetC
     {
       title: "Reopen Accounting Period",
       description:
-        "TRUST AREA — FISCAL REOPEN. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers " +
+        "NOT IMPLEMENTED: TRUST AREA — FISCAL REOPEN. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers " +
         "HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/{id}/reopen, so calling this tool reopens nothing " +
         "and writes no audit entry. Reopen the period in the Frihet app instead. " +
         "The call is still gated behind confirm=true plus a reason, and will surface the 501 as an error. " +
