@@ -40,7 +40,7 @@ Always verify workspace fiscal configuration with `get_business_context` and `fr
 
 - **Peninsula / Mainland IVA (VeriFactu):** Frihet supports VeriFactu hash-chain issuance and status/resubmission workflows (`issue_invoice`, `verifactu_status`, `verifactu_resubmit`) for Spanish IVA workspaces.
 - **Canary Islands (IGIC):** Frihet does **not** submit VeriFactu records for Canary Islands IGIC. The IGIC Modelo tools in the catalogue (`frihet_modelo_415_summary`, `frihet_modelo_425_summary`, `frihet_modelo_418_summary`, `frihet_aiem_calculate`) have no deployed backend endpoint and return `NOT_DEPLOYED`.
-- **Basque Country (TicketBAI / BATUZ):** Frihet does **not** submit invoices through TicketBAI/BATUZ. Do not claim or attempt live TicketBAI/BATUZ tax-authority filing via Frihet.
+- **Basque Country (TicketBAI / BATUZ):** Frihet does not offer TicketBAI/BATUZ filing: its settings cannot set up the TicketBAI integration that `ticketbai_submit` needs, and without one the API sends nothing. Never present a TicketBAI result as a tax filing unless a person has confirmed that the submission went to the production environment.
 
 ### Banking Boundary
 

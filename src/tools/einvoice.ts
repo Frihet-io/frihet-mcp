@@ -3,7 +3,7 @@
  *
  * Wired to real CF endpoints at api.frihet.io/v1/invoices/:id/einvoice/*.
  *
- * The 5 per-invoice endpoints below are LIVE server-side (Frihet-ERP publicApi.ts):
+ * The 5 per-invoice routes below exist in the public API:
  * einvoice/export, face/submit, face/status, ticketbai/submit, ticketbai/status.
  * On a successful fetch the tools return the real CF response unchanged.
  *
@@ -18,7 +18,7 @@
  *
  * Trace names prefix: mcp.einvoice.*
  * Original 4 CF endpoints: https://api.frihet.io/v1/einvoice/{send,status,validate,export-datev}
- * Day 4 Wave 6 CF endpoints (PR #414 + FACe PR #411 + TicketBAI PR #356) — LIVE:
+ * Per-invoice routes of the public API:
  *   POST /v1/invoices/:id/einvoice/export  — export XML in specific format (signed Facturae etc.)
  *   POST /v1/invoices/:id/face/submit      — Spain B2G FACe portal submission
  *   GET  /v1/invoices/:id/face/status      — FACe submission status
@@ -93,6 +93,26 @@ function unavailableResult(opts: {
 
 /** A 404 of a route that exists: the API did not find the record. No data: the output schemas have no place for this. */
 function notFoundResult(en: string, es: string): { content: Array<{ type: "text"; text: string }>; isError: true } {
+  return { content: [{ type: "text", text: `Error: ${en} / ${es}` }], isError: true };
+}
+
+/** Error codes the shared handler (handleToolError in ./shared.ts) reads as "outcome unknown", whatever the status. */
+const OUTCOME_UNKNOWN_CODES: ReadonlySet<string> = new Set([
+  "request_timeout",
+  "network_error",
+  "response_timeout",
+  "invalid_response_after_success",
+]);
+
+/** The shared handler's "outcome unknown" reading (handleToolError in ./shared.ts), on typed fields only. */
+function isOutcomeUnknown(status: unknown, code: string): boolean {
+  return OUTCOME_UNKNOWN_CODES.has(code)
+    || (typeof status === "number" && status >= 500 && status <= 599)
+    || (status === 409 && code.toUpperCase() === "IDEMPOTENCY_REQUEST_IN_PROGRESS");
+}
+
+/** A refusal whose cause the answer does not carry. Text only, like notFoundResult. */
+function refusedResult(en: string, es: string): { content: Array<{ type: "text"; text: string }>; isError: true } {
   return { content: [{ type: "text", text: `Error: ${en} / ${es}` }], isError: true };
 }
 
@@ -187,8 +207,8 @@ export const exportDatevOutput = z.object({
   encoding: z.literal("cp1252").describe("File encoding — always CP1252 per DATEV EXTF spec"),
 }).passthrough();
 
-/* Day 4 Wave output schemas — fields match the LIVE CF response
- * (Frihet-ERP functions/src/publicApi.ts) exactly. No fabricated fields. */
+/* Output schemas of the per-invoice routes: fields match the API response.
+ * No fabricated fields. */
 
 export const einvoiceExportOutput = z.object({
   xml: z.string().describe("Raw e-invoice XML content (the document itself, returned inline by the CF)"),
@@ -218,7 +238,10 @@ export const ticketbaiSubmitOutput = z.object({
   accepted: z.boolean().describe("Whether the hacienda foral accepted the submission"),
   csv: z.string().describe("CSV (Código Seguro de Verificación) returned by the hacienda foral"),
   tbaiIdentifier: z.string().describe("TicketBAI identifier (TBAI-XXXXX) returned by the hacienda foral"),
-  qrUrl: z.string().describe("QR code URL to print on the invoice (TBAI compliance)"),
+  qrUrl: z.string().describe(
+    "QR code URL of the accepted submission. The answer does not say whether the test or the production environment issued it: " +
+    "print it on an invoice only when a person has confirmed that this submission went to the production environment",
+  ),
   idempotent: z.boolean().optional().describe("True if this echoes a prior already-accepted submission (no resubmission occurred)"),
 }).passthrough();
 
@@ -226,10 +249,18 @@ export const ticketbaiStatusOutput = z.object({
   accepted: z.boolean().describe("Whether the submission has been accepted by the hacienda foral"),
   csv: z.string().describe("CSV (Código Seguro de Verificación) for the submission"),
   tbaiIdentifier: z.string().describe("TicketBAI identifier"),
-  estado: z.string().describe("Current submission status stored server-side (e.g. 'accepted', 'rejected')"),
-  qrUrl: z.string().nullable().describe("QR code URL to print on the invoice (null if not yet available)"),
+  estado: z.string().describe(
+    "Status value stored with the submission. Only accepted submissions are stored, so any other value can come only from an older record",
+  ),
+  qrUrl: z.string().nullable().describe(
+    "QR code URL of the stored submission (null if not available). The record does not say whether the test or the production environment issued it: " +
+    "print it on an invoice only when a person has confirmed that this submission went to the production environment",
+  ),
   submittedAt: z.string().nullable().describe("ISO 8601 timestamp the submission was recorded (null if unknown)"),
-  errors: z.array(z.string()).nullable().describe("Hacienda error messages if rejected (null if none)"),
+  errors: z.array(z.string()).nullable().describe(
+    "Error messages stored with the submission (null if none). Rejected submissions are not stored, so this field does not show " +
+    "why a submission was rejected; errors of a rejection can come only from an older record",
+  ),
 }).passthrough();
 
 export const kSeFSubmitOutput = z.object({
@@ -322,8 +353,9 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
               plannedEndpoint,
               what: "E-invoice dispatch",
               workaround:
-                "Use einvoice_export to produce the XML, then face_submit (Spain B2G) " +
-                "or ticketbai_submit (Basque Country) — those endpoints are live.",
+                "Use einvoice_export to produce the XML, then face_submit (Spain B2G): face_submit defaults to production mode, " +
+                "which files the invoice with FACe for real when the workspace has a certificate loaded, so confirm with a person " +
+                "before calling it. ticketbai_submit sends nothing unless the workspace already has a TicketBAI integration.",
             });
           }
           throw err;
@@ -785,18 +817,21 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     {
       title: "Submit TicketBAI (Basque Country)",
       description:
-        "Requires confirm=true as a local client/agent interlock before submitting an invoice to TicketBAI. " +
-        "This flag is not server-verifiable human attestation and is never forwarded to the API. " +
-        "Territory is auto-detected from the workspace address (Bizkaia → BATUZ/LROE, Gipuzkoa → Gipuzkoa TicketBAI, Araba → Araba TicketBAI). " +
-        "Returns the submission TicketBAI ID (TBAI identifier) and QR code URL for printing on the invoice. " +
+        "Requires confirm=true, a local interlock that is never forwarded to the API, before submitting an invoice to TicketBAI. " +
+        "The invoice goes to the TicketBAI service of the Hacienda Foral of the workspace's fiscal address (Bizkaia BATUZ/LROE, Gipuzkoa, Araba), " +
+        "in the environment (test or production) stored in the workspace's TicketBAI integration; this tool cannot choose it, and sandbox=true is refused. " +
+        "Frihet's settings cannot create that integration, and without one, nothing reaches the Hacienda: the API refuses the call, " +
+        "or returns the stored answer of an invoice it had accepted. " +
+        "When the Hacienda accepts, returns the TBAI identifier, CSV and QR code URL, but not which environment answered: " +
+        "never report it as a tax filing or print the QR on an invoice unless a person confirms the environment is production. " +
         "\n\n" +
-        "The environment (test or production) is the one set in the workspace, and this tool cannot change it: sandbox=true is refused. " +
-        "A submission needs a valid TicketBAI certificate configured in workspace settings. " +
-        "\n\n" +
-        "/ Envía una factura al sistema TicketBAI del País Vasco. " +
-        "El territorio se detecta automáticamente (Bizkaia→BATUZ/LROE, Gipuzkoa, Álava). " +
-        "El entorno (pruebas o producción) es el configurado en el espacio de trabajo: sandbox=true se rechaza. " +
-        "Devuelve el identificador TBAI y URL del código QR para imprimir en la factura.",
+        "/ Requiere confirm=true, un bloqueo local que nunca se envía a la API. " +
+        "Envía la factura al servicio TicketBAI de la Hacienda Foral de la dirección fiscal del espacio (Bizkaia BATUZ/LROE, Gipuzkoa, Álava), " +
+        "en el entorno (pruebas o producción) guardado en su integración TicketBAI; esta herramienta no puede elegirlo y sandbox=true se rechaza. " +
+        "Los ajustes de Frihet no pueden crear esa integración, y sin ella, no se envía nada: la API rechaza la llamada " +
+        "o devuelve la respuesta guardada de una factura ya aceptada. " +
+        "Si la Hacienda acepta, devuelve identificador TBAI, CSV y URL del código QR, sin decir qué entorno respondió: " +
+        "no lo presentes como una presentación fiscal y no imprimas el QR en una factura salvo que alguien confirme que el entorno es producción.",
       annotations: CREATE_ANNOTATIONS,
       inputSchema: {
         invoiceId: z.string().describe("Frihet invoice ID to submit / ID de la factura a enviar"),
@@ -811,8 +846,11 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       },
       outputSchema: ticketbaiSubmitOutput,
     },
-    async ({ invoiceId, sandbox, confirm }) =>
-      withToolLogging("ticketbai_submit", async () => {
+    async ({ invoiceId, sandbox, confirm }) => {
+      // Set for an outcome-unknown answer or a 422: the error is rethrown so the wrapper logs and counts
+      // the call as failed, like any other API error, and this fixed answer replaces the shared one.
+      let fixedAnswer: ReturnType<typeof refusedResult> | undefined;
+      const answer = await withToolLogging("ticketbai_submit", async () => {
         if (!confirm) {
           return {
             content: [{
@@ -825,7 +863,8 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
             isError: true,
           };
         }
-        // The API ignores the flag: a "test" would go to the tax office of a workspace set to production.
+        // The client never sends the flag, so the API uses the environment stored in the workspace's
+        // TicketBAI integration: a "test" would go to the tax office of a workspace set to production.
         if (sandbox === true) {
           return {
             content: [{
@@ -869,9 +908,55 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
               "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a TicketBAI. Revisa el id.",
             );
           }
+          // Outcome unknown (5xx, network, timeouts, a request still in progress): the shared text says
+          // "Read the current record before deciding whether to retry", but after a failed submission there
+          // is no record (ticketbai_status answers 404) while the Hacienda Foral may have registered the
+          // invoice. Fixed text, nothing from the body.
+          const apiErr = err as { statusCode?: unknown; errorCode?: unknown } | null;
+          if (apiErr && isOutcomeUnknown(apiErr.statusCode, String(apiErr.errorCode ?? ""))) {
+            fixedAnswer = refusedResult(
+              "the outcome of this TicketBAI submission is unknown: Frihet could not confirm whether it completed, " +
+                "and the Hacienda Foral may have registered the invoice; ticketbai_status may show nothing even then. " +
+                "Do not report the invoice as filed or as not sent, and do not submit it again until a person has confirmed with the " +
+                "Hacienda Foral whether this invoice is registered.",
+              "no se sabe cómo terminó este envío TicketBAI: Frihet no pudo confirmar si se completó. " +
+                "La Hacienda Foral puede haber registrado la factura, y ticketbai_status puede no mostrar nada aunque sea así. " +
+                "No presentes la factura como presentada ni como no enviada, y no la envíes de nuevo hasta que una persona haya confirmado " +
+                "con la Hacienda Foral si esta factura está registrada.",
+            );
+            throw err;
+          }
+          // The API answers this route with 422 in several cases: some send nothing (no integration or
+          // certificate, an incomplete record of the previous invoice of the chain), one is a rejection by
+          // the Hacienda Foral, and one is a provincial service that did not answer after retries, where the
+          // invoice may be registered although nothing was stored. The answer does not say which, and this
+          // code does not read the body to guess: every such 422 gets one fixed text that asks a person to
+          // confirm with the Hacienda Foral before submitting again. The shared text ("Semantic validation
+          // failed") reads as "nothing happened". Nothing from the body is forwarded, as the shared handler
+          // does not forward it for a 422 either. A 422 with an outcome-unknown code got the answer above.
+          if (apiErr?.statusCode === 422) {
+            fixedAnswer = refusedResult(
+              "the API refused this TicketBAI submission (HTTP 422) and this answer does not say why. " +
+                "It can mean, among other causes, that the workspace has no TicketBAI integration or that the record of the previous invoice " +
+                "in the chain is incomplete, and then nothing was sent; that the Hacienda Foral received the invoice and rejected it; " +
+                "or that the Hacienda Foral could not be reached or did not answer, and then it may have registered the invoice although " +
+                "Frihet stored nothing. None of these is stored, so ticketbai_status will not show it. " +
+                "Do not report the invoice as filed or as not sent, and do not submit it again until a person has confirmed with the " +
+                "Hacienda Foral whether this invoice is registered and has checked the workspace's TicketBAI setup and the invoice.",
+              "la API rechazó este envío TicketBAI (HTTP 422) y esta respuesta no dice por qué. " +
+                "Puede significar, entre otras causas, que el espacio no tenga integración TicketBAI o que el registro de la factura anterior " +
+                "de la cadena esté incompleto, y entonces no se envió nada; que la Hacienda Foral recibiera la factura y la rechazara; " +
+                "o que no se pudiera contactar con la Hacienda Foral o no respondiera, y entonces puede haber registrado la factura aunque " +
+                "Frihet no guardó nada. Nada de esto se guarda, así que ticketbai_status no lo mostrará. " +
+                "No presentes la factura como presentada ni como no enviada, y no la envíes de nuevo hasta que una persona haya confirmado " +
+                "con la Hacienda Foral si esta factura está registrada y haya revisado la configuración TicketBAI del espacio y la factura.",
+            );
+          }
           throw err;
         }
-      }),
+      });
+      return fixedAnswer ?? answer;
+    },
   );
 
   // -- ticketbai_status --
@@ -881,10 +966,12 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     {
       title: "Get TicketBAI Submission Status",
       description:
-        "Read Frihet's internal record of the TicketBAI submission of an invoice: estado (the status value), accepted, TBAI identifier, " +
-        "CSV, QR URL, submittedAt and errors (each error of the hacienda). Only accepted submissions are stored. " +
-        "/ Lee el envío TicketBAI guardado de una factura: estado, accepted, identificador TBAI, CSV, URL del QR, " +
-        "submittedAt y errors. Un envío rechazado no se guarda.",
+        "Read Frihet's internal record of the accepted TicketBAI submission of an invoice: estado (the status value), accepted, TBAI identifier, " +
+        "CSV, QR URL, submittedAt and errors (each error stored with the record). It does not ask the Hacienda Foral, and the record does not say whether the submission " +
+        "went to the test or the production environment. A rejected or interrupted submission is not stored. " +
+        "/ Lee el registro guardado del envío TicketBAI aceptado de una factura: estado, accepted, identificador TBAI, CSV, URL del QR, " +
+        "submittedAt y errors. No consulta a la Hacienda Foral, y el registro no indica el entorno (pruebas o real) del envío. " +
+        "Un envío rechazado o interrumpido no se guarda.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         invoiceId: z.string().describe("Frihet invoice ID (same as used in ticketbai_submit) / ID de la factura"),
