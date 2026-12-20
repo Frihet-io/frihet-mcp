@@ -379,6 +379,8 @@ const REPOS = {
       'marketplace/anthropic/connector/manifest.json',
       'src/index.ts',
       'scripts/postinstall.js',
+      'assets/banner.svg',
+      'assets/banner-light.svg',
       'workers/api-proxy/worker.js',
       'workers/remote-mcp/src/index.ts',
       'workers/remote-mcp/src/auth-handler.ts',

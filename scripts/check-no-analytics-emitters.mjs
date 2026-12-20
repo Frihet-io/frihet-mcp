@@ -308,8 +308,8 @@ export const APPROVED_CONFIG_FILE_HASHES = Object.freeze({
   "workers/remote-mcp/wrangler.toml": "84501df271444774a31d02887da921d69de4d1b0ddcffbdbfa413c8b61aa69c9", // automatic invocation URL logs disabled for full and inherited OpenAI profiles
 });
 export const APPROVED_PUBLISHED_FILE_HASHES = Object.freeze({
-  "assets/banner.svg": "2b32a68014580c334f8b180d8812d842c744a9a59bd2298a586bb95bd6179ebc",
-  "assets/banner-light.svg": "4e9a087513a09a507b37578d80ef967f533b924a21dd39b14f4ec674f9d7a5b6",
+  "assets/banner.svg": "e68bf537964db0c239959eb85c0e5cc09debf466bbdd4420bb996f4a7e713d46", // tool count 157 -> 163, now read by audit:mcp-refs
+  "assets/banner-light.svg": "121b4db55614c45b14f372e96c17ca384f5dcfb9271ab566de8376739cca6295", // tool count 157 -> 163, now read by audit:mcp-refs
   "assets/logo-400.png": "5d9da4692a5f34cef61c59a40521a10c9bbe5d70a39e67f34dd49ec05b2da2dd",
   "docs/agent-onboarding.json": "0206f43c7a27ed6d9afca119e48cf6a957522199e8cbce5bf94c7a4b7dd3c993", // #330: invoice status trigger is now rule "in" sent/cancelled (was except draft); trigger data only, no new emitter
   "README.md": "45aa4fd1f8afb86a8a7332b210e8c25fd32264c23b78823ce1eab01ba900fed3", // marks the seven tools the API answers with HTTP 501 as not implemented, completes the operations list (160 -> 163 names), replaces the stale OpenAPI paragraph and corrects the create_credit_note sentence (prose and table rows only, no emitter). Earlier: adds a "Try it in Google Colab" paragraph and badge link to Quick start (prose and a badge image URL, no emitter; the badge is a static colab-badge.svg link, nothing runs on load). Earlier: adds one "Before you push: npm run verify:all" sentence to Development; prose only, no emitter. Earlier: truthful VeriFactu/IGIC/TicketBAI/payroll-prep boundaries (#4222); no runtime emitter
@@ -334,7 +334,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/__tests__/sync-openapi-retry.test.mjs": "67828e32c4fb6ad007ab0b940625f5c40edfbde22149eddf7e0de5527f78b41a",
   "scripts/analytics-tripwire.sh": "ddc434ddb44b7e7c9cb55f935d3b64c2b7e4e299fe7da1398f107e020068defd",
   "scripts/assert-publish-anchor.mjs": "2c1627b3f0703c1c62e1c4890ea3654c6b77abd7d1c155f8cc1b157c63ae5571",
-  "scripts/audit-mcp-refs.mjs": "05c6e6264087ac45aeaee9b2693fc0e5c759039582945c7fb869432f074f7ed0", // accepts opt-in 1.0.5+ workflow registrations in openai-105/openai-expansion-105.js and review_monthly_billing in mcp-apps/register.js; AST-only, no network sink
+  "scripts/audit-mcp-refs.mjs": "b20dc93f8ed25e30b150a084a05c1465eef2c8c5dad5618f4188d53526fab5d3", // audit also reads the two banner SVGs; accepts opt-in 1.0.5+ workflow registrations in openai-105/openai-expansion-105.js and review_monthly_billing in mcp-apps/register.js; AST-only, no network sink
   "scripts/canary-mcp.mjs": "fb331a9e047be5ab65bf528b2e6afca58f7cd79737ffc3172582542489305499", // --check also fails when the baseline was recorded for another server version, reports that together with any tool drift, and fails on any value thrown by the baseline comparison; it reads the same files, no network. Earlier: #393: --check lists every drifting tool, not only the first
   "scripts/check-openai-worker-topology.mjs": "7cd82f608260b2450593735aee1f3b5fa250845825472ef63b5c2a92a03cf04a",
   "scripts/check-openai-review-descriptor.mjs": "494acb06357f8ce080cb755b96d40b4959811223271b6d1419448e4fa76065cd",
