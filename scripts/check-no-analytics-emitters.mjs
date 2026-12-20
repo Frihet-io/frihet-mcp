@@ -44,7 +44,7 @@ export const APPROVED_LIFECYCLE_SCRIPTS = Object.freeze({
   postinstall: "node scripts/postinstall.js || true",
 });
 export const APPROVED_PACKAGE_SCRIPT_HASHES = Object.freeze({
-  "package.json": "f7eebbb6d7fe5a3a82c8059637408dac96ebdd0de83e8aab2f7dc54b7c2dd89a", // merge of main (#400 sync): union of test files. Earlier: merge of main (#330 sync): union of test files. Earlier: tool-answers.test added. Earlier: merge of main (#412 sync): stored-records.test added. Earlier: merge of main (#387 sync): union of test files. Earlier: merge of main (#397 sync): union of test files. Earlier: merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
+  "package.json": "2415c074ff839b476e8f0a73628eaf70856fe3903012c6c0235d54ec54dd4f9c", // published-files-no-internal-refs.test added. Earlier: merge of main (#400 sync): union of test files. Earlier: merge of main (#330 sync): union of test files. Earlier: tool-answers.test added. Earlier: merge of main (#412 sync): stored-records.test added. Earlier: merge of main (#387 sync): union of test files. Earlier: merge of main (#397 sync): union of test files. Earlier: merge of main (#388 sync): union of test files. Earlier: merge of main (#389 sync): union of test files. Earlier: adds discovery-safety-corpus.test.js to `test` (#385). Earlier: 44957f3c2b573f7bd690da8aa71c2865136f1eb2c00efb88d2e2bfb717ecc63f (#331 UP-04), 78d381a09a4f41c4e6cf54c72c7e09d2a9f69611d832b280a953735314b07491 (#383 context economy).
   "workers/remote-mcp/package.json": "0248007796a87b37d4f7060566b48d767aa4dcdc7a70b9fdb5883387997d1c72", // OAuth/OIDC review: test loader resolves production-style .js specifiers to TypeScript sources only in tests
 });
 export const APPROVED_WORKER_MAINS = Object.freeze({
@@ -358,7 +358,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/sync-openapi.mjs": "040c8d835f8a4ae35c6a638db8f3d475af3a908c6e6df3ed750b5ee705ff5bd2", // #399: two comments corrected, no code change
   "scripts/test-openai-full-compose.mjs": "24b6c922553fedcb6fe9836b768d88b1e10a93d6a6877ebbf2a67551be6b2b79", // directory-readiness: also compares the path-inserted metadata to the snapshot
   "scripts/validate-openai-submission-schema.mjs": "a3fa908a5ea83d6468f2d77345e464f1832845f45677df2627d2eebb423c548a",
-  "tsconfig.json": "fee86899bb77179611ed16b73572159d567e76a4717522e567900dbb17ac0804",
+  "tsconfig.json": "24ba778696c573483e106d9a8f621f3a7c08a6a040838ba0fb298415d9dd668e",
   "workers/remote-mcp/scripts/capture-openai-review.mjs": "155921985f9df2f9ed029691b7baf021c8737a7d9cb485dc366ab7ff9c890be2",
   "workers/remote-mcp/tsconfig.json": "b53cafb806b2071b822ce5e20b8461e960d17f2b848d278b176e104a33a8814e",
 });
