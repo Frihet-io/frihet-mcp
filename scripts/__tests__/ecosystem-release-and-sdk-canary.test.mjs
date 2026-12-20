@@ -344,6 +344,7 @@ function runCanaryCheckWithThrowingHarness(thrownSource) {
       'export async function runMcpBaseline() { return { serverInfo: { version: "1.0.0" }, tools: [], summary }; }',
       "export function serializeMcpBaseline(report) { return JSON.stringify(report); }",
       `export function assertMcpBaseline() { throw ${thrownSource}; }`,
+      "export function collectCheckDrifts() { return []; }",
     ].join("\n"),
   );
   writeFileSync(join(dir, "artifacts/mcp-v2-baseline.json"), '{"serverInfo":{"version":"1.0.0"},"tools":[]}\n');
@@ -386,6 +387,28 @@ describe("canary-mcp --check server version", () => {
     assert.match(cli.stderr, /canaryInjected/u);
     assert.match(cli.stderr, /0\.0\.0-other/u);
     assert.ok(cli.stderr.includes(packageVersion), cli.stderr);
+  });
+
+  test("a check of the baseline that is no longer exercised, or a check count that was edited, exits 1 and names the check", () => {
+    let degraded = "";
+    const cli = runStagedCanaryCheck((baseline) => {
+      const target = baseline.checkMatrix.find((c) => c.status === "NOT_EXERCISED");
+      degraded = target.id;
+      target.status = "PASS";
+      baseline.summary.checks.notExercised -= 1;
+      baseline.summary.checks.pass += 1;
+      baseline.summary.overallStatus = baseline.summary.checks.notExercised > 0 ? "PASS_WITH_GAPS" : "PASS";
+    });
+    assert.ok(degraded, "the committed baseline has a check that is not exercised");
+    assert.equal(cli.status, 1, `${cli.stdout.slice(-300)}\n${cli.stderr}`);
+    assert.ok(cli.stderr.includes(`${degraded}: PASS -> NOT_EXERCISED`), cli.stderr);
+    assert.match(cli.stderr, /All check drifts \(1\)/u);
+
+    const edited = runStagedCanaryCheck((baseline) => {
+      baseline.summary.checks.pass += 1;
+    });
+    assert.equal(edited.status, 1, `${edited.stdout.slice(-300)}\n${edited.stderr}`);
+    assert.match(edited.stderr, /Baseline inconsistent: summary\.checks\.pass/u);
   });
 
   test("a falsy value thrown by assertMcpBaseline still fails the check", () => {

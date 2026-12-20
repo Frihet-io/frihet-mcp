@@ -16,6 +16,7 @@ import {
   runMcpBaseline,
   serializeMcpBaseline,
   assertMcpBaseline,
+  collectCheckDrifts,
 } from "../dist/canary/mcp-harness.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -29,9 +30,11 @@ const SNAPSHOT_PATH = path.join(REPO_ROOT, "artifacts", "mcp-v2-baseline.json");
  * instead of only the first one assertMcpBaseline throws on, also when the
  * server version differs too. assertMcpBaseline stops at the first failing
  * comparison (contractVersion, overallStatus, counts, resource/prompt names,
- * tools), and that one message is printed; when the current run itself has
- * FAIL rows, its message lists all of them. The baseline's checkMatrix and
- * check counters are not compared with anything.
+ * tools, the baseline's own check counters, then the check matrix), and that
+ * one message is printed; when the current run itself has FAIL rows, its
+ * message lists all of them. The check matrix of the baseline is compared id by
+ * id with the current run (a status that changed, or an id on one side only),
+ * and every such difference is listed below the message.
  */
 function diffJson(expected, actual, at, out) {
   if (JSON.stringify(expected) === JSON.stringify(actual)) return;
@@ -119,7 +122,7 @@ async function main() {
 
     if (!versionMismatch && !contractFailed) {
       console.log(`[canary:mcp:check] PASS — Verified against MCP SDK golden baseline`);
-      console.log(`[canary:mcp:check] ${report.summary.totalTools} tools, ${report.summary.resources} resources, ${report.summary.prompts} prompts match the baseline (server version, tool names, inputSchema, annotations; resource and prompt names)`);
+      console.log(`[canary:mcp:check] ${report.summary.totalTools} tools, ${report.summary.resources} resources, ${report.summary.prompts} prompts match the baseline (server version, tool names, inputSchema, annotations; resource and prompt names; the status of each check)`);
       process.exit(0);
     }
 
@@ -130,6 +133,12 @@ async function main() {
       if (drifts.length > 0) {
         console.error(`[canary:mcp:check] All tool drifts (${drifts.filter((d) => !d.startsWith(" ")).length}):`);
         console.error(drifts.join("\n"));
+      }
+      // Only for a baseline whose counters are consistent: a hand-edited baseline is reported by assertMcpBaseline itself.
+      const checkDrifts = Array.isArray(baseline?.checkMatrix) ? collectCheckDrifts(report, baseline) : [];
+      if (checkDrifts.length > 0) {
+        console.error(`[canary:mcp:check] All check drifts (${checkDrifts.length}):`);
+        console.error(checkDrifts.map((d) => `  ${d}`).join("\n"));
       }
     }
 
