@@ -205,7 +205,8 @@ async function main() {
     assert.ok(existsSync(OUT_PATH), `Missing ${OUT_NAME}`);
     const existing = JSON.parse(readFileSync(OUT_PATH, "utf8"));
     const savedChecks = existing?.candidate?.realTarballPack?.cleanRoomInstalledChecks;
-    assert.ok(savedChecks && savedChecks.postinstallExitCode === 0, "Missing valid cleanRoomInstalledChecks");
+    assert.ok(savedChecks && Array.isArray(savedChecks.installLifecycleScripts), "Missing valid cleanRoomInstalledChecks");
+    assert.deepEqual(savedChecks.installLifecycleScripts, []);
     assert.equal(savedChecks.missingKeyExitCode, 1);
     assert.equal(savedChecks.demoStdioTools, 168);
     assert.equal(savedChecks.openaiV8StdioTools, 52);

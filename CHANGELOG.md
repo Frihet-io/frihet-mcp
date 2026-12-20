@@ -12,6 +12,10 @@ All notable changes to `@frihet/mcp-server` are documented here.
 - **README e-invoice rows.** The `send_einvoice` and `get_einvoice_status` rows now say that each tool returns `unavailable` when its backend is not deployed for the workspace, as the tool descriptions already state. Two table rows; no tool, schema or behaviour changes.
 - **Public tree hygiene.** An internal submission note with local paths was removed from the repository, the ChatGPT 1.0.3 eval script reads the backend checkout from `FRIHET_BACKEND_FUNCTIONS_DIR` instead of a hard-coded path, old CHANGELOG sections no longer cite a private repository, and two docs no longer give the old count of 157 (one of them now states 163 canonical operations and 171 names in the grouped profile). None of these files ship in the npm package.
 
+### Removed
+
+- **The install script.** Installing the package no longer runs `node scripts/postinstall.js` (it only printed a banner; bun blocks it, and supply-chain scanners flag install scripts), and `scripts/postinstall.js` is no longer in the package. The package declares no `preinstall`, `install`, `postinstall` or `prepare` script, and `npm run gate:analytics` fails if one is added.
+
 ## [3.1.1] — 2026-12-20
 
 Patch release over 3.1.0: no tool is added or removed, and no input or output schema changes.

@@ -143,7 +143,7 @@ describe("published files: comments and known private references", () => {
       continue;
     }
     const text = buf.toString("utf8");
-    // Comments are stripped by tsc, so only compiled output is held to it; scripts/postinstall.js is hand-written and ships as is.
+    // Comments are stripped by tsc, so only compiled output is held to it.
     const c = f.startsWith("dist/") && /\.(?:js|d\.ts)$/u.test(f) ? commentsIn(f, text) : [];
     if (c.length) comments.set(f, c);
     for (const line of text.split("\n")) {

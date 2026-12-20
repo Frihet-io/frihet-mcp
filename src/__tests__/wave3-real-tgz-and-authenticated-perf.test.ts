@@ -2,7 +2,7 @@
  * Wave 3 (Real-World Proof Wave 1) Verification Suite:
  *   1. Authentic reproducible `.tgz` packaging + byte-content Merkle hash parity
  *   2. Production tarball cleanly excludes QA sandbox, harness, journeys, and canary artifacts
- *   3. Clean-room installed binary E2E (postinstall, missing-key fail-closed, Demo 168 tools,
+ *   3. Clean-room installed binary E2E (no install-time script, missing-key fail-closed, Demo 168 tools,
  *      OpenAI v8 52 tools / 4 MCP Apps, Claude 129 tools, and real localhost HTTP compatibility)
  *   4. Authenticated 5-stage runtime telemetry (`auth_session`, `upstream_api`,
  *      `domain_fiscal_transform`, `policy_redaction`, `mcp_wire_serialize`) + Langfuse non-PII capture
@@ -38,7 +38,7 @@ describe("Wave 3 Real .tgz Release Proof & Authenticated End-to-End Performance"
     assert.equal(pack.exclusionsVerified.sourceMapsExcluded, true);
 
     const checks = pack.cleanRoomInstalledChecks;
-    assert.equal(checks.postinstallExitCode, 0);
+    assert.deepEqual(checks.installLifecycleScripts, []);
     assert.equal(checks.missingKeyExitCode, 1);
     assert.equal(checks.demoStdioTools, 168);
     assert.equal(checks.openaiV8StdioTools, 52);
