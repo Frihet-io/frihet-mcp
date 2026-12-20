@@ -77,14 +77,15 @@ const isOwnSource = (name: string): boolean => OWN_SOURCE_NAMES.has(name) || OWN
  *   because the README and the examples name files of the user.
  * - `Node.js:22` reads as file:line and `the ERP #1` as a pull request. A
  *   number after the repository name counts only behind `#`, `PR` or
- *   `pull request` (or in a `/pulls/` or `/issues/` URL), so a year does not.
+ *   `pull request` (any spaces or tabs around them, or in a `/pulls/` or
+ *   `/issues/` URL), so a year does not.
  * A legitimate match is added to the allowance map below, with its content.
  */
 const PRIVATE_REFERENCES: ReadonlyArray<readonly [string, RegExp]> = [
   ["private path", /functions\/src\/|apps\/erp\//gu],
   ["source file:line", /\.(?:[cm]?[jt]sx?|rules|py):\d+/gu],
   ["tracker id", /\b(?:FRI|fri)-\d+/gu],
-  ["private pull request", /\bERP ?(?:PR ?)?#\d+|Frihet-ERP ?(?:(?:PR|pull request) ?#?|#)\d+|Frihet-ERP\/(?:pulls?|issues)\/\d+/giu],
+  ["private pull request", /\bERP\s*(?:PR\s*)?#\d+|Frihet-ERP\s*(?:(?:PR|pull\s+request)\s*#?|#)\d+|Frihet-ERP\/(?:pulls?|issues)\/\d+/giu],
   ["foreign source file", /(?<![\w.-])[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.tsx?\b/gu],
 ];
 const DIST_ONLY: ReadonlySet<string> = new Set(["foreign source file"]);
@@ -200,6 +201,12 @@ describe("published files: comments and known private references", () => {
       ["private pull request", "frihet-erp#12"],
       ["private pull request", "Frihet-ERP/pull/12"],
       ["private pull request", "Frihet-ERP/pulls/12"],
+      ["private pull request", "Frihet-ERP  #12"],
+      ["private pull request", "Frihet-ERP\t#12"],
+      ["private pull request", "Frihet-ERP #2027"],
+      ["private pull request", "Frihet-ERP PR 2027"],
+      ["private pull request", "Frihet-ERP  PR  12"],
+      ["private pull request", "ERP  #12"],
       ["foreign source file", "see zzz-not-in-this-repo.ts for the handler"],
       ["foreign source file", "see zzz-not-in-this-repo.test.ts"],
       ["foreign source file", "see zzz-not-in-this-repo.d.ts"],
@@ -211,6 +218,8 @@ describe("published files: comments and known private references", () => {
     assert.deepEqual(labels("open Mon-Fri-9h"), [], "a weekday is not a tracker id");
     assert.deepEqual(labels("Frihet-ERP 2027"), [], "the repository name followed by a year is not a pull request");
     assert.deepEqual(labels("frihet-erp 12 tools"), [], "nor by a bare number");
+    assert.deepEqual(labels("2027"), [], "a bare year is not a pull request");
+    assert.deepEqual(labels("Frihet-ERP\t2027"), [], "nor the name, a tab and a year");
     assert.deepEqual(labels("//# sourceMappingURL=index.d.ts.map"), []);
     assert.deepEqual(labels("//# sourceMappingURL=index.js.map and functions/src/a"), ["private path"], "only the exact map line is skipped");
     assert.equal(KNOWN_RUNTIME_STRINGS.size, 0, "no private reference is allowed in the published files");
