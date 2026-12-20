@@ -29,6 +29,7 @@ import { z } from "zod/v4";
 
 import type { IFrihetClient } from "../client-interface.js";
 import { FrihetApiError } from "../client.js";
+import { ticketbaiStatusOutput, ticketbaiSubmitOutput } from "../tools/einvoice.js";
 import { registerAllTools } from "../tools/register-all.js";
 import { applyToolExposureProfile, GROUPS } from "../tool-exposure.js";
 import { buildPublicCapabilityTruth } from "../capability-truth.js";
@@ -815,6 +816,39 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     const text = result.content.map((c) => c.text).join("\n");
     assert.match(text, /could not confirm whether this request completed/);
     assert.doesNotMatch(text, /no TicketBAI integration, and then nothing was sent/);
+  });
+
+  test("the TicketBAI output schemas put the production condition on qrUrl and no unstorable estado example", () => {
+    const submitQr = ticketbaiSubmitOutput.shape.qrUrl.description ?? "";
+    const statusQr = ticketbaiStatusOutput.shape.qrUrl.description ?? "";
+    const estado = ticketbaiStatusOutput.shape.estado.description ?? "";
+    for (const [name, desc] of [["submit qrUrl", submitQr], ["status qrUrl", statusQr]] as const) {
+      assert.doesNotMatch(desc, /to print on the invoice/i, name);
+      assert.match(desc, /does not say whether the test or the production environment issued it/, name);
+      assert.match(desc, /print it on an invoice only when a person has confirmed that the workspace's TicketBAI integration is in production/, name);
+    }
+    assert.doesNotMatch(estado, /'rejected'/);
+    assert.match(estado, /Only accepted submissions are stored/);
+  });
+
+  test("the send_einvoice workaround says face_submit files for real by default", async () => {
+    const { server } = makeServer({
+      sendEInvoice: async () => {
+        throw new FrihetApiError(404, "not_found", "Not found");
+      },
+    });
+    const result = await server.tools
+      .get("send_einvoice")!
+      .handler({ invoiceId: "inv_1", format: "ubl", dispatchMode: "download" });
+    const text = result.content.map((c) => c.text).join("\n");
+    assert.match(text, /face_submit defaults to production mode, which files the invoice with FACe for real when the workspace has a certificate loaded/);
+    assert.match(text, /confirm with a person before calling it/);
+  });
+
+  test("the e-invoice tools source names no private pull request or backend file", () => {
+    const source = readRepoFile("src/tools/einvoice.ts");
+    assert.doesNotMatch(source, /PR #\d+/);
+    assert.doesNotMatch(source, /publicApi\.ts/);
   });
 });
 
