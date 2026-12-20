@@ -18,17 +18,17 @@
     "status": "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
     "liveDriftSnapshotAtGeneration": {
       "source": "git_history_snapshot_at_generation",
-      "commitsSincePublishedNpm": 8,
-      "filesChangedSincePublishedNpm": 19
+      "commitsSincePublishedNpm": 13,
+      "filesChangedSincePublishedNpm": 45
     },
     "realTarballPack": {
       "targetVersion": "3.1.2",
       "tarballFilename": "frihet-mcp-server-3.1.2.tgz",
-      "tarballBytes": 525525,
-      "tarballSha256": "6be9c5335b6c30947a940c94fede6ad7258cc589fa6c1213175f812879c79ed3",
-      "contentMerkleSha256": "b8de600cc052b0f14279d156e2cc37e6e88ca365557904ccbd03fc2b8663a3f4",
+      "tarballBytes": 523243,
+      "tarballSha256": "5414380ce7b0a90e1187762cdc4a9274aaff4fa4361d6ea6b9de6da1cbcce522",
+      "contentMerkleSha256": "2be19b09b5bd661dbe49831db82608f2b1dca0c50506d6fbcc51ced60aa681e9",
       "reproducibleAcrossTwoCleanPacks": true,
-      "entryCount": 218,
+      "entryCount": 217,
       "transitiveRuntimeModulesFromEntrypoint": 88,
       "missingTransitiveImports": 0,
       "exclusionsVerified": {
@@ -40,7 +40,7 @@
         "sourceMapsExcluded": true
       },
       "cleanRoomInstalledChecks": {
-        "postinstallExitCode": 0,
+        "installLifecycleScripts": [],
         "missingKeyExitCode": 1,
         "demoStdioTools": 168,
         "openaiV8StdioTools": 52,
