@@ -385,8 +385,14 @@ describe("GAP-04 — confirm COVERAGE over the whole registry", () => {
  * surface additionally REPLACES some descriptions via descriptionOverrides — so
  * the invariant is asserted on the composed output, not on the source string.
  */
-function assertConfirmAnnouncedOn(server: StubMcpServer, surface: string): void {
-  const gated = [...server.tools.values()].filter(declaresRequiredConfirm);
+/** Deferred or unavailable: the call answers 501 or "unavailable", so no confirmation can lead anywhere. */
+function cannotRun(t: RegisteredTool): boolean {
+  const callability = buildPublicCapabilityTruth(t.name, {}).callability;
+  return callability === "deferred" || callability === "unavailable";
+}
+
+function assertConfirmAnnouncedOn(server: StubMcpServer, surface: string, exempt: (t: RegisteredTool) => boolean = () => false): void {
+  const gated = [...server.tools.values()].filter(declaresRequiredConfirm).filter((t) => !exempt(t));
   assert.ok(gated.length > 0, `${surface}: found no confirm-gated tool — probe is broken`);
   const silent = gated
     .filter((x) => !/confirm/i.test(x.config.description))
@@ -404,7 +410,21 @@ describe("GAP-04 — every confirm-gated tool announces confirm where the agent 
     const server = makeGroupedServer();
     const n = [...server.tools.values()].filter(declaresRequiredConfirm).length;
     t.diagnostic(`scan scope: grouped surface, ${server.tools.size} tools, ${n} confirm-gated.`);
-    assertConfirmAnnouncedOn(server, "grouped surface");
+    assertConfirmAnnouncedOn(server, "grouped surface", cannotRun);
+  });
+
+  test("a confirm-gated tool that cannot run carries no confirm note on the grouped line (#447)", () => {
+    // makeGroupedServer reads the name-based truth; makeLocalSurface(true) reads the attached capability metadata.
+    for (const [surface, server] of [["grouped", makeGroupedServer()], ["composed grouped", makeLocalSurface(true)]] as const) {
+      const gated = [...server.tools.values()].filter(declaresRequiredConfirm);
+      const idle = gated.filter(cannotRun);
+      // ksef_submit gets its confirm from the effect policy, which only the composed surface applies.
+      assert.ok(idle.length >= 2, `${surface}: expected at least period_close and period_reopen, got ${idle.map((t) => t.name).join(", ")}`);
+      for (const t of idle) assert.doesNotMatch(t.config.description, /Requires confirm=true/, `${surface}: ${t.name}`);
+      const callable = gated.filter((t) => !cannotRun(t));
+      assert.ok(callable.length > 10, `${surface}: probe found ${callable.length} callable confirm-gated tools`);
+      for (const t of callable) assert.match(t.config.description, /Requires confirm=true\. — full description/, `${surface}: ${t.name}`);
+    }
   });
 
   test("describe_tool on the open surface does not drop the confirm requirement", async (t) => {

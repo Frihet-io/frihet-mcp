@@ -381,3 +381,126 @@ test("mutation: grouped discovery truth drift turns the generated gate red", asy
   delete discovery.searchTools.capability;
   assert.throws(() => assertPublicCapabilityContract(actual, EXPECTED));
 });
+
+/* The deferred set agrees with the committed OpenAPI (#447) */
+
+interface OpenApiOperation { operationId?: string; "x-frihet-availability"?: string }
+const OPENAPI = JSON.parse(
+  readFileSync(fileURLToPath(new URL("../../workers/remote-mcp/public/openapi.json", import.meta.url)), "utf8"),
+) as { paths: Record<string, Record<string, OpenApiOperation>> };
+
+/** Every operation the committed OpenAPI marks deferred, and the tool that calls it. */
+const OPENAPI_DEFERRED_TOOLS: Readonly<Record<string, string>> = {
+  createStayReservations: "create_reservation",
+  syncStayChannel: "sync_channel",
+};
+
+/**
+ * Deferred tools whose route the committed OpenAPI does not mark deferred, and why.
+ * "absent": the OpenAPI has no operation at the route the tool calls.
+ * "documented": the OpenAPI documents the route without the deferred marker.
+ */
+const DEFERRED_WITHOUT_OPENAPI_MARKER: Readonly<Record<string, "absent" | "documented">> = {
+  period_close: "absent",
+  period_reopen: "absent",
+  gestoria_message_send: "absent",
+  gestoria_messages_list: "absent",
+  gestoria_template_bulk_send: "absent",
+  // The route exists (the OpenAPI documents POST /v1/gestoria/aging as live); the tool stays
+  // deferred until its output contract matches what the API returns (public issue #440).
+  gestoria_aging_consolidated: "documented",
+};
+
+function openApiOperations(): Array<{ method: string; path: string; operation: OpenApiOperation }> {
+  const out: Array<{ method: string; path: string; operation: OpenApiOperation }> = [];
+  for (const [path, item] of Object.entries(OPENAPI.paths)) {
+    for (const [method, operation] of Object.entries(item)) {
+      if (operation && typeof operation === "object" && typeof operation.operationId === "string") {
+        out.push({ method: method.toUpperCase(), path, operation });
+      }
+    }
+  }
+  return out;
+}
+
+/** The OpenAPI operation whose method and path template match a recorded request. */
+function operationFor(request: string) {
+  const [method, pathname] = request.split(" ");
+  return openApiOperations().find((op) =>
+    op.method === method &&
+    new RegExp(`^${op.path.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\\?\{[^}]+\\?\}/g, "[^/]+")}$`).test(pathname),
+  );
+}
+
+/** Calls each tool once through the real client against a fetch that answers 501, and records its requests. */
+async function recordedRequests(names: readonly string[]): Promise<Map<string, string[]>> {
+  const { registerAllTools } = await import("../tools/register-all.js");
+  const { FrihetClient } = await import("../client.js");
+  const handlers = new Map<string, (args: Record<string, unknown>) => Promise<unknown>>();
+  registerAllTools(
+    { registerTool: (name: string, _config: unknown, handler: (args: Record<string, unknown>) => Promise<unknown>) => { handlers.set(name, handler); }, registerPrompt() {}, registerResource() {} } as never,
+    new FrihetClient("fri_synthetic_not_a_credential", "https://api.example.test/v1", { maxRetries: 0 }),
+  );
+  const args = { type: "quarterly", periodId: "p_1", reason: "r", confirm: true, workspaceId: "w_1", workspaceIds: ["w_1"], parentType: "invoice", parentId: "i_1", body: "b", templateId: "t_1", clientWorkspaceIds: ["w_1"], propertyId: "p_1", checkIn: "2027-01-01", checkOut: "2027-01-02", guestCount: 1, channelId: "c_1", direction: "push" };
+  const seen = new Map<string, string[]>();
+  const originalFetch = globalThis.fetch;
+  try {
+    for (const name of names) {
+      const requests: string[] = [];
+      globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+        requests.push(`${init?.method ?? "GET"} ${new URL(String(url)).pathname}`);
+        return new Response(JSON.stringify({ error: "NOT_IMPLEMENTED" }), { status: 501, headers: { "content-type": "application/json" } });
+      }) as typeof fetch;
+      const handler = handlers.get(name);
+      assert.ok(handler, `${name} is not registered`);
+      await handler(args);
+      seen.set(name, requests);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+  return seen;
+}
+
+const deferredTools = (contract: PublicCapabilityContract) =>
+  canonicalRemoteTools(contract).filter((tool) => tool.capability?.callability === "deferred").map((tool) => tool.name).sort();
+
+test("every operation the committed OpenAPI marks deferred is named, and only those", () => {
+  const marked = openApiOperations()
+    .filter((op) => op.operation["x-frihet-availability"] === "deferred")
+    .map((op) => op.operation.operationId!)
+    .sort();
+  assert.ok(marked.length > 0, "the OpenAPI marks no operation deferred: the probe is broken");
+  assert.deepEqual(marked, Object.keys(OPENAPI_DEFERRED_TOOLS).sort());
+});
+
+test("each OpenAPI-deferred operation is called by a tool in the deferred set, and that tool calls exactly that operation", async () => {
+  const contract = await actualPromise;
+  const deferred = new Set(deferredTools(contract));
+  const requests = await recordedRequests(Object.values(OPENAPI_DEFERRED_TOOLS));
+  for (const [operationId, tool] of Object.entries(OPENAPI_DEFERRED_TOOLS)) {
+    assert.ok(deferred.has(tool), `${tool} calls the deferred operation ${operationId} but is not labelled deferred`);
+    const calls = requests.get(tool)!;
+    assert.equal(calls.length, 1, `${tool} sent ${calls.length} requests: ${calls.join(", ")}`);
+    assert.equal(operationFor(calls[0]!)?.operation.operationId, operationId, `${tool} called ${calls[0]}`);
+  }
+});
+
+test("every deferred tool maps to an OpenAPI-deferred operation or is a named exception, and each exception still holds", async () => {
+  const contract = await actualPromise;
+  const deferred = deferredTools(contract);
+  const mapped = new Set(Object.values(OPENAPI_DEFERRED_TOOLS));
+  assert.deepEqual(
+    deferred.filter((name) => !mapped.has(name)),
+    Object.keys(DEFERRED_WITHOUT_OPENAPI_MARKER).sort(),
+    "a deferred tool is neither mapped nor a named exception, or an exception is no longer deferred",
+  );
+  const requests = await recordedRequests(Object.keys(DEFERRED_WITHOUT_OPENAPI_MARKER));
+  for (const [tool, reason] of Object.entries(DEFERRED_WITHOUT_OPENAPI_MARKER)) {
+    const calls = requests.get(tool)!;
+    assert.equal(calls.length, 1, `${tool} sent ${calls.length} requests: ${calls.join(", ")}`);
+    const operation = operationFor(calls[0]!);
+    assert.notEqual(operation?.operation["x-frihet-availability"], "deferred", `${tool}: the OpenAPI now marks ${calls[0]} deferred; map it`);
+    assert.equal(operation ? "documented" : "absent", reason, `${tool} calls ${calls[0]}`);
+  }
+});

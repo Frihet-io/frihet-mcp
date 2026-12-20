@@ -44,7 +44,7 @@
 import type { ToolAnnotations } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod/v4";
 import { READ_STAMP } from "./demo-fixtures.js";
-import { isUnavailableTool } from "./capability-truth.js";
+import { callabilityFor, isUnavailableTool } from "./capability-truth.js";
 import { FISCAL_MODELO_ALIASES } from "./fiscal-aliases.js";
 import {
   indexTool,
@@ -496,9 +496,17 @@ export function applyToolExposureProfile(
     // In OpenAI mode this is deliberately load-bearing: the reviewed schema
     // keeps `confirm` visible and required, so the collapsed tools/list line
     // tells the agent to obtain explicit authorization before invoking it.
+    //
+    // Not on a tool that cannot run (callability deferred or unavailable): its
+    // summary opens with NOT IMPLEMENTED / NOT DEPLOYED, and asking a person to
+    // confirm a call that answers 501 or "unavailable" leads nowhere (#447).
+    // describe_tool still lists `confirm` in its input fields.
+    const callability =
+      typeof capability?.callability === "string" ? capability.callability : callabilityFor(name);
+    const cannotRun = callability === "deferred" || callability === "unavailable";
     let collapsed =
       `[${group}] ${entry.summary} ` +
-      (requiresConfirm(config?.inputSchema) ? "Requires confirm=true. " : "") +
+      (requiresConfirm(config?.inputSchema) && !cannotRun ? "Requires confirm=true. " : "") +
       `— full description and input fields via describe_tool('${name}').`;
     if (allowlist) {
       const ow = config?.annotations?.openWorldHint;
