@@ -1,7 +1,7 @@
 {
   "$comment": "Normalised, byte-stable evidence for docs/conformance/PHASE0-BASELINE.md. Regenerate with `npm run conformance:phase0`. The unnormalised harness output lives in raw/ and is gitignored.",
   "versions": {
-    "serverSrcTree": "d0d7d6f1b7210ee164c292ec828a33aab8d7110c",
+    "serverSrcTree": "22356651c10c48715b28b9b524d688880cf40547",
     "conformanceVersion": "0.1.16",
     "inspectorVersion": "2.3.0"
   },
