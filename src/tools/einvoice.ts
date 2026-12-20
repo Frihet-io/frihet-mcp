@@ -927,10 +927,11 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
   );
 
   // -- ksef_submit --
-  // STUB ONLY — depends on the public api.frihet.io/v1/invoices/:id/ksef/submit endpoint,
-  // which is not yet exposed. The KSeF transport is infra-ready in Frihet-ERP (submitKsef CF,
+  // UNAVAILABLE — depends on a public api.frihet.io/v1/invoices/:id/ksef/submit endpoint,
+  // which is not exposed. The KSeF transport is infra-ready on the Frihet backend (submitKsef CF,
   // builder, encryption); production is gated on live KSeF cert issuance.
-  // When the endpoint goes live, remove the NotImplementedYet throw and wire to client.kSeFSubmit().
+  // The handler returns unavailableResult() in every mode and never calls the client; wiring it
+  // means replacing that block with client.kSeFSubmit().
 
   server.registerTool(
     "ksef_submit",
@@ -938,21 +939,21 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
       title: "Submit to KSeF (Poland)",
       description:
         "NOT DEPLOYED: KSeF (Poland) submission has no live endpoint on the Frihet backend, " +
-        "so this tool never calls the API and returns a labelled unavailable error. " +
-        "Intended use: submit an invoice to the Polish KSeF (Krajowy System e-Faktur) national e-invoicing system. " +
+        "so this tool never calls the API. " +
+        "Every call, in every mode, returns an error labelled unavailable, with guidance. " +
+        "Not available, described for reference: submit an invoice to the Polish KSeF (Krajowy System e-Faktur) national e-invoicing system. " +
         "Poland requires e-invoicing for B2B transactions (mandatory phase rolling out 2025). " +
         "\n\n" +
-        "Modes:\n" +
-        "  • mock — local simulation (no network call, safe for dev/test)\n" +
+        "Accepted `mode` values (none of them runs today; each returns the same unavailable error):\n" +
+        "  • mock — local simulation\n" +
         "  • sandbox — KSeF test environment (demo.ksef.mf.gov.pl)\n" +
         "  • production — live KSeF endpoint (ksef.mf.gov.pl)\n" +
         "\n\n" +
-        "NOTE: This tool is a forward-compatible stub. The KSeF transport is infra-ready on the Frihet backend but not yet exposed as a live public endpoint (production gated on KSeF cert issuance). " +
-        "Until activated, all calls return a NotImplementedYet error with guidance. " +
-        "/ NO DESPLEGADO: el envío a KSeF (Polonia) aún no tiene endpoint público en el backend de Frihet, " +
-        "así que esta herramienta nunca llama a la API y devuelve un error etiquetado de no disponible. " +
-        "NOTA: Este tool es un stub anticipatorio. El transporte KSeF está infra-ready en el backend de Frihet pero aún no expuesto como endpoint público (producción pendiente del certificado KSeF). " +
-        "Hasta su activación, todas las llamadas devuelven un error NotImplementedYet con instrucciones.",
+        "NOTE: The KSeF transport is infra-ready on the Frihet backend but is not exposed as a public endpoint (production gated on KSeF cert issuance). " +
+        "/ NO DESPLEGADO: el envío a KSeF (Polonia) no tiene endpoint público en el backend de Frihet, " +
+        "así que esta herramienta nunca llama a la API. Todas las llamadas, en cualquier modo, devuelven " +
+        "un error marcado como no disponible, con instrucciones. " +
+        "NOTA: el transporte KSeF está infra-ready en el backend de Frihet, pero no está expuesto como endpoint público (producción pendiente del certificado KSeF).",
       annotations: CREATE_ANNOTATIONS,
       inputSchema: {
         invoiceId: z.string().describe("Frihet invoice ID to submit to KSeF / ID de la factura a enviar a KSeF"),
@@ -965,8 +966,8 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     },
     async ({ invoiceId, mode }) =>
       withToolLogging("ksef_submit", async () => {
-        // HONEST unavailable: the public KSeF submit endpoint is not yet exposed
-        // (transport is infra-ready in Frihet-ERP; production gated on KSeF cert).
+        // HONEST unavailable: the public KSeF submit endpoint is not exposed
+        // (transport is infra-ready on the Frihet backend; production gated on KSeF cert).
         // Returns isError:true + _unavailable so an AI agent treats this as a
         // failure, NOT as a (successful) tool result it can act on. When the endpoint
         // goes live (api.frihet.io/v1/invoices/:id/ksef/submit), replace this

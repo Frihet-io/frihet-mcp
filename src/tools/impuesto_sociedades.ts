@@ -30,8 +30,9 @@ export function registerImpuestoSociedadesTools(server: McpServer, _client: IFri
     {
       title: "Get Modelo 200 Summary (Corporate Tax — Annual IS)",
       description:
-        "NOT DEPLOYED: Modelo 200 (annual corporate income tax return, Impuesto sobre Sociedades) has no Frihet backend yet; " +
+        "NOT DEPLOYED: Modelo 200 has no Frihet backend yet; " +
         "calling this tool returns a NOT_DEPLOYED error and never data. " +
+        "Modelo 200 is the annual corporate income tax return (Impuesto sobre Sociedades). " +
         "/ NO DESPLEGADO: el Modelo 200 (declaracion anual del Impuesto sobre Sociedades) aun no tiene backend en Frihet; " +
         "devuelve un error NOT_DEPLOYED y nunca datos.",
       annotations: READ_ONLY_ANNOTATIONS,
@@ -54,8 +55,9 @@ export function registerImpuestoSociedadesTools(server: McpServer, _client: IFri
     {
       title: "Get Modelo 202 Summary (Corporate Tax — Installment Payments)",
       description:
-        "NOT DEPLOYED: Modelo 202 (Impuesto sobre Sociedades installment payments, 1P/2P/3P) has no Frihet backend yet; " +
+        "NOT DEPLOYED: Modelo 202 has no Frihet backend yet; " +
         "calling this tool returns a NOT_DEPLOYED error and never data. " +
+        "Modelo 202 covers the Impuesto sobre Sociedades installment payments (1P/2P/3P). " +
         "/ NO DESPLEGADO: el Modelo 202 (pagos fraccionados del Impuesto sobre Sociedades) aun no tiene backend en Frihet; " +
         "devuelve un error NOT_DEPLOYED y nunca datos.",
       annotations: READ_ONLY_ANNOTATIONS,

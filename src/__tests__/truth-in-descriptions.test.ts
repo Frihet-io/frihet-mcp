@@ -805,6 +805,22 @@ describe("not-available tools say so in their first sentence", () => {
     assert.deepEqual(offenders, [], `collapsed line hides that the action is not available:\n${offenders.join("\n")}`);
   });
 
+  test("the first sentence of a deferred/unavailable tool is not cut by the 160-character cap, on either surface", () => {
+    // firstSentence() cuts past 160 characters and appends "…"; what is lost first is the
+    // end of the sentence, i.e. what the tool does instead. The marker alone is not enough.
+    const generalCut = notAvailableTools(makeLocalSurface(false))
+      .filter((t) => firstSentenceMirror(t.config.description).endsWith("…"))
+      .map((t) => `${t.name}: ${firstSentenceMirror(t.config.description)}`);
+    const groupedCut = notAvailableTools(makeLocalSurface(true))
+      .filter((t) => t.config.description
+        .replace(/^\[[a-z_]+\] /, "")
+        .split(" — full description and input fields via describe_tool(")[0]
+        .replace(/ Requires confirm=true\.$/, "")
+        .endsWith("…"))
+      .map((t) => `${t.name}: ${t.config.description}`);
+    assert.deepEqual([...generalCut, ...groupedCut], [], "first sentence truncated");
+  });
+
   test("every named exception is still in the deferred/unavailable set (#440 not yet fixed)", () => {
     const names = new Set(notAvailableTools(makeLocalSurface(false)).map((t) => t.name));
     for (const name of NOT_AVAILABLE_MARKER_EXCEPTIONS) {
