@@ -322,8 +322,8 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
               plannedEndpoint,
               what: "E-invoice dispatch",
               workaround:
-                "Use einvoice_export to produce the XML, then face_submit (Spain B2G) " +
-                "or ticketbai_submit (Basque Country) — those endpoints are live.",
+                "Use einvoice_export to produce the XML, then face_submit (Spain B2G). " +
+                "ticketbai_submit is refused unless the workspace already has a TicketBAI integration.",
             });
           }
           throw err;
