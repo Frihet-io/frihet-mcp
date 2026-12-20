@@ -107,7 +107,7 @@ const OUTCOME_UNKNOWN_CODES: ReadonlySet<string> = new Set([
 /** The shared handler's "outcome unknown" reading (handleToolError in ./shared.ts), on typed fields only. */
 function isOutcomeUnknown(status: unknown, code: string): boolean {
   return OUTCOME_UNKNOWN_CODES.has(code)
-    || (typeof status === "number" && status >= 500 && status <= 599)
+    || (typeof status === "number" && status >= 500 && status <= 599 && status !== 501)
     || (status === 409 && code.toUpperCase() === "IDEMPOTENCY_REQUEST_IN_PROGRESS");
 }
 
@@ -908,7 +908,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
               "La API no ha encontrado esta factura, así que esta llamada no ha enviado nada a TicketBAI. Revisa el id.",
             );
           }
-          // Outcome unknown (5xx, network, timeouts, a request still in progress): the shared text says
+          // Outcome unknown (5xx other than 501, network, timeouts, a request still in progress): the shared text says
           // "Read the current record before deciding whether to retry", but after a failed submission there
           // is no record (ticketbai_status answers 404) while the Hacienda Foral may have registered the
           // invoice. Fixed text, nothing from the body.

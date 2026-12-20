@@ -694,6 +694,34 @@ describe("GAP-13 — period tools describe what the code does today", () => {
     assert.doesNotMatch(desc, /Reopening allows backdated edits to invoices\/expenses/i);
   });
 
+  test("period_close surfaces the 501 to the agent as a definite answer, through the real client", async () => {
+    const originalFetch = globalThis.fetch;
+    let requests = 0;
+    globalThis.fetch = async () => {
+      requests++;
+      return new Response(JSON.stringify({ error: "NOT_IMPLEMENTED", message: "PRIVATE_server_message" }), {
+        status: 501,
+        headers: { "content-type": "application/json" },
+      });
+    };
+    try {
+      const server = new StubMcpServer();
+      registerAllTools(asMcp(server), new FrihetClient("fri_synthetic_not_a_credential", "https://api.example.test/v1", { maxRetries: 0 }));
+      const result = await server.tools.get("period_close")!.handler({ type: "quarterly", confirm: true });
+      assert.equal(requests, 1);
+      assert.equal(result.isError, true);
+      const text = result.content.map((c) => c.text).join("\n");
+      assert.match(text, /HTTP 501/, "the description promises that the call surfaces the 501");
+      assert.match(text, /so nothing was done/);
+      assert.match(text, /Retrying will not help/);
+      assert.doesNotMatch(text, /could not confirm|PRIVATE_/);
+      const meta = (result as { _meta?: Record<string, unknown> })._meta ?? {};
+      assert.equal(meta["io.frihet/operationOutcomeUnknown"], undefined);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
   test("the confirm guards on both period tools survive the rewrite", async () => {
     const { server, calls } = makeServer();
     for (const name of ["period_close", "period_reopen"]) {
@@ -940,6 +968,27 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
       }
     });
   }
+
+  test("a 501 from ticketbai_submit is a definite answer, not the TicketBAI outcome-unknown one", async () => {
+    const { server } = makeServer({
+      ticketbaiSubmit: async () => {
+        throw new FrihetApiError(501, "NOT_IMPLEMENTED", "PRIVATE_server_message");
+      },
+    });
+    const before = getMetrics().tools.ticketbai_submit ?? { calls: 0, errors: 0 };
+    const result = await server.tools
+      .get("ticketbai_submit")!
+      .handler({ invoiceId: "inv_1", confirm: true });
+    const after = getMetrics().tools.ticketbai_submit;
+    assert.equal(result.isError, true);
+    const text = result.content.map((c) => c.text).join("\n");
+    assert.doesNotMatch(text, /outcome of this TicketBAI submission is unknown|among other causes|PRIVATE_/);
+    assert.match(text, /HTTP 501/);
+    assert.match(text, /so nothing was done/);
+    const meta = (result as { _meta?: Record<string, unknown> })._meta ?? {};
+    assert.equal(meta["io.frihet/operationOutcomeUnknown"], undefined);
+    assert.equal(after.errors, before.errors + 1);
+  });
 
   for (const [status, code] of [[400, "bad_request"], [403, "forbidden"], [409, "conflict"], [429, "rate_limited"]] as const) {
     test(`a ${status} from ticketbai_submit stays on the shared answer`, async () => {
