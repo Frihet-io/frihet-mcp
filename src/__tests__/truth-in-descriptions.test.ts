@@ -28,7 +28,8 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod/v4";
 
 import type { IFrihetClient } from "../client-interface.js";
-import { FrihetApiError } from "../client.js";
+import { FrihetApiError, FrihetClient } from "../client.js";
+import { handleToolError } from "../tools/shared.js";
 import { ticketbaiStatusOutput, ticketbaiSubmitOutput } from "../tools/einvoice.js";
 import { registerAllTools } from "../tools/register-all.js";
 import { applyToolExposureProfile, GROUPS } from "../tool-exposure.js";
@@ -723,11 +724,11 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     const desc = server.tools.get("ticketbai_submit")!.config.description;
     assert.match(desc, /environment \(test or production\) stored in the workspace's TicketBAI integration/);
     assert.match(desc, /Frihet's settings cannot create that integration/);
-    assert.match(desc, /without one, the API refuses the call and nothing reaches the Hacienda/);
+    assert.match(desc, /without one, nothing reaches the Hacienda: the API refuses the call, or returns the stored answer of an invoice it had accepted/);
     assert.match(desc, /sandbox=true is refused/);
     assert.doesNotMatch(desc, /certificate configured in workspace settings/i);
     assert.match(desc, /entorno \(pruebas o producción\) guardado en su integración TicketBAI/);
-    assert.match(desc, /sin ella, la API rechaza la llamada y no se envía nada/);
+    assert.match(desc, /sin ella, no se envía nada: la API rechaza la llamada o devuelve la respuesta guardada de una factura ya aceptada/);
   });
 
   test("ticketbai_submit never tells the reader to print the QR without the production caveat", () => {
@@ -746,6 +747,7 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     assert.match(desc, /does not ask the Hacienda Foral/);
     assert.match(desc, /does not say whether the submission went to the test or the production environment/);
     assert.match(desc, /No consulta a la Hacienda Foral/);
+    assert.doesNotMatch(desc, /each error of the hacienda/);
   });
 
   test("the send_einvoice workaround no longer calls the TicketBAI route live", async () => {
@@ -760,7 +762,7 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     assert.equal(result.isError, true);
     const text = result.content.map((c) => c.text).join("\n");
     assert.doesNotMatch(text, /those endpoints are live/);
-    assert.match(text, /ticketbai_submit is refused unless the workspace already has a TicketBAI integration/);
+    assert.match(text, /ticketbai_submit sends nothing unless the workspace already has a TicketBAI integration/);
   });
 
   test("README, context7.json and the compliance guide no longer say Frihet does not submit through TicketBAI", () => {
@@ -771,7 +773,7 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     }
     assert.match(
       readRepoFile("README.md"),
-      /\| `ticketbai_submit` \| Sends an invoice to the Basque TicketBAI service in the environment \(test or production\) stored in the workspace's TicketBAI integration\. Frihet's settings cannot create that integration; without it the call is refused and nothing is sent \|/,
+      /\| `ticketbai_submit` \| Sends an invoice to the Basque TicketBAI service in the environment \(test or production\) stored in the workspace's TicketBAI integration\. Frihet's settings cannot create that integration; without it nothing is sent and a new submission is refused \|/,
     );
     assert.match(
       readRepoFile("README.md"),
@@ -780,43 +782,93 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     for (const rel of ["context7.json", "docs/error-handling-and-compliance.md"]) {
       const text = readRepoFile(rel);
       assert.match(text, /Frihet does not offer TicketBAI\/BATUZ filing/, rel);
-      assert.match(text, /Never present a TicketBAI result as a tax filing/, rel);
+      assert.match(text, /Never present a TicketBAI result as a tax filing unless a person has confirmed that the submission went to the production environment/, rel);
     }
   });
+
+  /** What every 422 of ticketbai_submit must say, whatever the body: no closed list, no invitation to retry blindly. */
+  const assertFixed422 = (result: { content: Array<{ text: string }>; isError?: boolean; structuredContent?: unknown; _meta?: unknown }) => {
+    assert.equal(result.isError, true);
+    assert.equal(result.structuredContent, undefined);
+    assert.equal(result._meta, undefined, "no recovery claim such as not_started");
+    const text = result.content.map((c) => c.text).join("\n");
+    assert.doesNotMatch(text, /Semantic validation failed|Unprocessable/);
+    assert.match(text, /among other causes/);
+    assert.match(text, /no TicketBAI integration or that the record of the previous invoice in the chain is incomplete, and then nothing was sent/);
+    assert.match(text, /the Hacienda Foral received the invoice and rejected it/);
+    assert.match(text, /could not be reached or did not answer, and then it may have registered the invoice although Frihet stored nothing/);
+    assert.match(text, /ticketbai_status will not show it/);
+    assert.match(text, /do not submit it again until a person has confirmed with the Hacienda Foral whether this invoice is registered/);
+    assert.match(text, /confirmado con la Hacienda Foral si esta factura está registrada/);
+    assert.doesNotMatch(text, /before trying again\.?$/);
+    return text;
+  };
 
   test("a 422 from ticketbai_submit does not read as a plain validation failure", async () => {
     const { server, calls } = makeServer({
       ticketbaiSubmit: async () => {
-        throw new FrihetApiError(422, "unprocessable", "Unprocessable");
+        throw new FrihetApiError(422, "unprocessable", "PRIVATE_server_message", "PRIVATE_server_detail");
       },
     });
     const result = await server.tools
       .get("ticketbai_submit")!
       .handler({ invoiceId: "inv_1", confirm: true });
     assert.deepEqual(calls, ["ticketbaiSubmit"]);
-    assert.equal(result.isError, true);
-    const text = result.content.map((c) => c.text).join("\n");
-    assert.doesNotMatch(text, /Semantic validation failed/);
-    assert.match(text, /no TicketBAI integration, and then nothing was sent/);
-    assert.match(text, /the Hacienda Foral received the invoice and rejected it/);
-    assert.match(text, /does not say which/);
-    assert.match(text, /ticketbai_status will not show it/);
+    assert.doesNotMatch(assertFixed422(result), /PRIVATE_/);
   });
 
-  test("a 422 whose code reads as outcome unknown keeps the outcome-unknown answer", async () => {
-    const { server } = makeServer({
-      ticketbaiSubmit: async () => {
-        throw new FrihetApiError(422, "network_error", "Network error");
-      },
+  // Bodies the API can send with a 422 on this route (and one it should not), through the real client.
+  const BODIES_422: Array<[string, string, string]> = [
+    ["no integration or certificate", "application/json",
+      JSON.stringify({ error: "TicketBAI certificate required", detail: "PRIVATE_detail_certificate" })],
+    ["previous invoice of the chain incomplete", "application/json",
+      JSON.stringify({ error: "TicketBAI chain broken", detail: "PRIVATE_detail_chain", previousInvoiceId: "PRIVATE_previous_invoice" })],
+    ["rejected by the Hacienda Foral", "application/json",
+      JSON.stringify({ error: "TicketBAI submission error", errors: [{ codigo: "B4_2000003", descripcion: "PRIVATE_rejection_reason" }] })],
+    ["no answer from the Hacienda Foral after retries (errors[] code TIMEOUT)", "application/json",
+      JSON.stringify({ error: "TicketBAI submission error", errors: [{ codigo: "TIMEOUT", descripcion: "PRIVATE_timeout_detail" }, "TIMEOUT: PRIVATE_timeout_text"] })],
+    ["an unexpected body", "text/html", "<html>PRIVATE_unexpected_body</html>"],
+  ];
+  for (const [label, contentType, body] of BODIES_422) {
+    test(`a 422 from ticketbai_submit gives the same fixed answer and nothing from the body: ${label}`, async () => {
+      const originalFetch = globalThis.fetch;
+      let requests = 0;
+      globalThis.fetch = async () => {
+        requests++;
+        return new Response(body, { status: 422, headers: { "content-type": contentType } });
+      };
+      try {
+        const server = new StubMcpServer();
+        registerAllTools(asMcp(server), new FrihetClient("fri_synthetic_not_a_credential", "https://api.example.test/v1"));
+        const result = await server.tools.get("ticketbai_submit")!.handler({ invoiceId: "inv_1", confirm: true });
+        const text = assertFixed422(result);
+        assert.doesNotMatch(JSON.stringify(result), /PRIVATE_|TIMEOUT|B4_2000003|chain broken|certificate required/);
+        assert.match(text, /^Error: the API refused this TicketBAI submission \(HTTP 422\)/);
+        assert.equal(requests, 1, "a 422 is not retried by the client");
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
     });
-    const result = await server.tools
-      .get("ticketbai_submit")!
-      .handler({ invoiceId: "inv_1", confirm: true });
-    assert.equal(result.isError, true);
-    const text = result.content.map((c) => c.text).join("\n");
-    assert.match(text, /could not confirm whether this request completed/);
-    assert.doesNotMatch(text, /no TicketBAI integration, and then nothing was sent/);
-  });
+  }
+
+  for (const code of ["request_timeout", "network_error", "response_timeout", "invalid_response_after_success"]) {
+    test(`a 422 whose code the shared handler reads as outcome unknown keeps that answer: ${code}`, async () => {
+      const shared = handleToolError(new FrihetApiError(422, code, "x"), "ticketbai_submit");
+      assert.equal(shared._meta?.["io.frihet/operationOutcomeUnknown"], true, "the shared handler no longer reads this code as outcome unknown");
+      const { server } = makeServer({
+        ticketbaiSubmit: async () => {
+          throw new FrihetApiError(422, code, "PRIVATE_server_message");
+        },
+      });
+      const result = await server.tools
+        .get("ticketbai_submit")!
+        .handler({ invoiceId: "inv_1", confirm: true });
+      assert.equal(result.isError, true);
+      const text = result.content.map((c) => c.text).join("\n");
+      assert.match(text, /could not confirm whether this request completed/);
+      assert.doesNotMatch(text, /among other causes/);
+    });
+  }
 
   test("the TicketBAI output schemas put the production condition on qrUrl and no unstorable estado example", () => {
     const submitQr = ticketbaiSubmitOutput.shape.qrUrl.description ?? "";
@@ -855,7 +907,7 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
   test("the e-invoice tools source names no private pull request or backend file", () => {
     const source = readRepoFile("src/tools/einvoice.ts");
     assert.doesNotMatch(source, /PR #\d+/);
-    assert.doesNotMatch(source, /publicApi\.ts/);
+    assert.doesNotMatch(source, /functions\/src\/|Day \d+ Wave/);
   });
 });
 
