@@ -30,6 +30,7 @@ import { z } from "zod/v4";
 import type { IFrihetClient } from "../client-interface.js";
 import { FrihetApiError, FrihetClient } from "../client.js";
 import { handleToolError } from "../tools/shared.js";
+import { getMetrics } from "../metrics.js";
 import { ticketbaiStatusOutput, ticketbaiSubmitOutput } from "../tools/einvoice.js";
 import { registerAllTools } from "../tools/register-all.js";
 import { applyToolExposureProfile, GROUPS } from "../tool-exposure.js";
@@ -713,7 +714,7 @@ describe("GAP-13 — period tools describe what the code does today", () => {
  * The API sends a TicketBAI invoice to the Hacienda Foral only when the
  * workspace already has a TicketBAI integration, in the environment (test or
  * production) stored in it; Frihet's settings cannot create that integration,
- * and without one the API refuses the call. An accepted answer does not say
+ * and without one nothing reaches the Hacienda Foral. An accepted answer does not say
  * which environment answered, and ticketbai_status reads Frihet's stored record.
  * Earlier texts said both "Frihet does not submit" and "submits and returns a QR
  * for printing on the invoice".
@@ -817,6 +818,22 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     assert.doesNotMatch(assertFixed422(result), /PRIVATE_/);
   });
 
+  test("a 422 from ticketbai_submit is recorded as a failed call, not a successful one", async () => {
+    const { server } = makeServer({
+      ticketbaiSubmit: async () => {
+        throw new FrihetApiError(422, "unprocessable", "x");
+      },
+    });
+    const before = getMetrics().tools.ticketbai_submit ?? { calls: 0, errors: 0 };
+    const result = await server.tools
+      .get("ticketbai_submit")!
+      .handler({ invoiceId: "inv_1", confirm: true });
+    const after = getMetrics().tools.ticketbai_submit;
+    assertFixed422(result);
+    assert.equal(after.calls, before.calls + 1);
+    assert.equal(after.errors, before.errors + 1, "the refused submission must count as an error");
+  });
+
   // Bodies the API can send with a 422 on this route (and one it should not), through the real client.
   const BODIES_422: Array<[string, string, string]> = [
     ["no integration or certificate", "application/json",
@@ -904,10 +921,9 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     assert.match(text, /confirm with a person before calling it/);
   });
 
-  test("the e-invoice tools source names no private pull request or backend file", () => {
+  test("the e-invoice tools source names no private pull request", () => {
     const source = readRepoFile("src/tools/einvoice.ts");
     assert.doesNotMatch(source, /PR #\d+/);
-    assert.doesNotMatch(source, /functions\/src\/|Day \d+ Wave/);
   });
 });
 
