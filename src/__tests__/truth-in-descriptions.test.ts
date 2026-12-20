@@ -801,6 +801,21 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     assert.match(text, /does not say which/);
     assert.match(text, /ticketbai_status will not show it/);
   });
+
+  test("a 422 whose code reads as outcome unknown keeps the outcome-unknown answer", async () => {
+    const { server } = makeServer({
+      ticketbaiSubmit: async () => {
+        throw new FrihetApiError(422, "network_error", "Network error");
+      },
+    });
+    const result = await server.tools
+      .get("ticketbai_submit")!
+      .handler({ invoiceId: "inv_1", confirm: true });
+    assert.equal(result.isError, true);
+    const text = result.content.map((c) => c.text).join("\n");
+    assert.match(text, /could not confirm whether this request completed/);
+    assert.doesNotMatch(text, /no TicketBAI integration, and then nothing was sent/);
+  });
 });
 
 /* ------------------------------------------------------------------ */

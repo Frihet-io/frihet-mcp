@@ -96,6 +96,14 @@ function notFoundResult(en: string, es: string): { content: Array<{ type: "text"
   return { content: [{ type: "text", text: `Error: ${en} / ${es}` }], isError: true };
 }
 
+/** Error codes the shared handler (handleToolError in ./shared.ts) reads as "outcome unknown", whatever the status. */
+const OUTCOME_UNKNOWN_CODES: ReadonlySet<string> = new Set([
+  "request_timeout",
+  "network_error",
+  "response_timeout",
+  "invalid_response_after_success",
+]);
+
 /** A refusal whose cause the answer does not carry. Text only, like notFoundResult. */
 function refusedResult(en: string, es: string): { content: Array<{ type: "text"; text: string }>; isError: true } {
   return { content: [{ type: "text", text: `Error: ${en} / ${es}` }], isError: true };
@@ -879,8 +887,10 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           // A 422 here is either "no TicketBAI integration" (nothing sent) or a rejection by the
           // Hacienda Foral (sent, not stored). The shared text reads "Semantic validation failed",
           // which an agent takes for "nothing happened". The API's own text is not forwarded here,
-          // as the shared handler does not forward it for a 422 either.
-          if ((err as { statusCode?: unknown } | null)?.statusCode === 422) {
+          // as the shared handler does not forward it for a 422 either. A 422 whose code is one the
+          // shared handler reads as "outcome unknown" keeps that reading.
+          const apiErr = err as { statusCode?: unknown; errorCode?: unknown } | null;
+          if (apiErr?.statusCode === 422 && !OUTCOME_UNKNOWN_CODES.has(String(apiErr.errorCode ?? ""))) {
             return refusedResult(
               "the API refused this TicketBAI submission (HTTP 422) and this answer does not say which cause. " +
                 "It can mean the workspace has no TicketBAI integration, and then nothing was sent, " +
