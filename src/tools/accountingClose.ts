@@ -8,11 +8,10 @@
  *
  * REST surface: /v1/periods/current, /v1/periods/{id}, /v1/periods/close, /v1/periods/{id}/reopen
  *
- * STATE OF THE WORLD (verified against erp-main functions/src/publicApi/families/
- * periods.ts): only the READ route is implemented. Both WRITE routes answer
- * HTTP 501 NOT_IMPLEMENTED — "deferred to the upcoming fiscal-write wave (Trust,
- * serialized). Use year-end closing in the app for now." Nothing is frozen, and
- * there is no idempotent no-op to rely on, because there is no handler at all.
+ * STATE OF THE WORLD (the backend's periods routes): only the READ route is
+ * implemented. Both WRITE routes answer HTTP 501 NOT_IMPLEMENTED and point the
+ * user to year-end closing in the app. Nothing is frozen, and there is no
+ * idempotent no-op to rely on, because there is no handler at all.
  *
  * The descriptions below therefore state the 501 in the present tense. Do not
  * restore aspirational prose about freezing or idempotency until a handler exists
