@@ -722,7 +722,7 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     const desc = server.tools.get("ticketbai_submit")!.config.description;
     assert.match(desc, /environment \(test or production\) stored in the workspace's TicketBAI integration/);
     assert.match(desc, /Frihet's settings cannot create that integration/);
-    assert.match(desc, /without one, the API refuses the call and nothing is sent/);
+    assert.match(desc, /without one, the API refuses the call and nothing reaches the Hacienda/);
     assert.match(desc, /sandbox=true is refused/);
     assert.doesNotMatch(desc, /certificate configured in workspace settings/i);
     assert.match(desc, /entorno \(pruebas o producción\) guardado en su integración TicketBAI/);
@@ -736,7 +736,7 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     assert.doesNotMatch(desc, /código QR para imprimir en la factura/i);
     assert.match(desc, /but not which environment answered/);
     assert.match(desc, /never report it as a tax filing or print the QR on an invoice unless a person confirms the environment is production/);
-    assert.match(desc, /ni imprimas el QR en una factura salvo que una persona confirme que el entorno es producción/);
+    assert.match(desc, /no imprimas el QR en una factura salvo que alguien confirme que el entorno es producción/);
   });
 
   test("ticketbai_status says it does not ask the Hacienda Foral or know the environment", () => {

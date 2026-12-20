@@ -790,19 +790,19 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     {
       title: "Submit TicketBAI (Basque Country)",
       description:
-        "Requires confirm=true, a local interlock that is never sent to the API. " +
-        "Sends the invoice to the TicketBAI service of the Hacienda Foral of the workspace's fiscal address (Bizkaia BATUZ/LROE, Gipuzkoa, Araba), " +
+        "Requires confirm=true, a local interlock that is never forwarded to the API, before submitting an invoice to TicketBAI. " +
+        "The invoice goes to the TicketBAI service of the Hacienda Foral of the workspace's fiscal address (Bizkaia BATUZ/LROE, Gipuzkoa, Araba), " +
         "in the environment (test or production) stored in the workspace's TicketBAI integration; this tool cannot choose it, and sandbox=true is refused. " +
-        "Frihet's settings cannot create that integration: without one, the API refuses the call and nothing is sent. " +
-        "When the Hacienda accepts, returns the TBAI identifier, CSV and QR URL, but not which environment answered: " +
+        "Frihet's settings cannot create that integration: without one, the API refuses the call and nothing reaches the Hacienda. " +
+        "When the Hacienda accepts, returns the TBAI identifier, CSV and QR code URL, but not which environment answered: " +
         "never report it as a tax filing or print the QR on an invoice unless a person confirms the environment is production. " +
         "\n\n" +
         "/ Requiere confirm=true, un bloqueo local que nunca se envía a la API. " +
         "Envía la factura al servicio TicketBAI de la Hacienda Foral de la dirección fiscal del espacio (Bizkaia BATUZ/LROE, Gipuzkoa, Álava), " +
         "en el entorno (pruebas o producción) guardado en su integración TicketBAI; esta herramienta no puede elegirlo y sandbox=true se rechaza. " +
         "Los ajustes de Frihet no pueden crear esa integración: sin ella, la API rechaza la llamada y no se envía nada. " +
-        "Si la Hacienda acepta, devuelve identificador TBAI, CSV y URL del QR, pero no qué entorno respondió: " +
-        "no lo presentes como una presentación fiscal ni imprimas el QR en una factura salvo que una persona confirme que el entorno es producción.",
+        "Si la Hacienda acepta, devuelve identificador TBAI, CSV y URL del código QR, sin decir qué entorno respondió: " +
+        "no lo presentes como una presentación fiscal y no imprimas el QR en una factura salvo que alguien confirme que el entorno es producción.",
       annotations: CREATE_ANNOTATIONS,
       inputSchema: {
         invoiceId: z.string().describe("Frihet invoice ID to submit / ID de la factura a enviar"),
@@ -908,11 +908,11 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     {
       title: "Get TicketBAI Submission Status",
       description:
-        "Read Frihet's stored record of the accepted TicketBAI submission of an invoice: estado, accepted, TBAI identifier, " +
-        "CSV, QR URL, submittedAt and errors. It does not ask the Hacienda Foral, and the record does not say whether the submission " +
+        "Read Frihet's internal record of the accepted TicketBAI submission of an invoice: estado (the status value), accepted, TBAI identifier, " +
+        "CSV, QR URL, submittedAt and errors (each error of the hacienda). It does not ask the Hacienda Foral, and the record does not say whether the submission " +
         "went to the test or the production environment. A rejected or interrupted submission is not stored. " +
         "/ Lee el registro guardado del envío TicketBAI aceptado de una factura: estado, accepted, identificador TBAI, CSV, URL del QR, " +
-        "submittedAt y errors. No consulta a la Hacienda Foral y el registro no dice si el envío fue al entorno de pruebas o al real. " +
+        "submittedAt y errors. No consulta a la Hacienda Foral, y el registro no indica el entorno (pruebas o real) del envío. " +
         "Un envío rechazado o interrumpido no se guarda.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
