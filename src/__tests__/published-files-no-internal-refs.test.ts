@@ -1,6 +1,11 @@
 /**
- * Gate: the files that npm would publish carry no source comments and no
- * references to private source files, trackers or pull requests.
+ * Gate: the compiled files that npm would publish carry no comments, and the
+ * published files carry none of the references to private source files,
+ * trackers or pull requests that the patterns below know how to spell, beyond
+ * one allowance pinned by content.
+ *
+ * It is a tripwire for those spellings, not a proof that nothing internal
+ * ships: a reference written another way passes.
  *
  * It scans what `npm pack` would ship (the `files` globs of package.json applied
  * to the built `dist/`), not a hand-kept list, so a new shipped file is covered
@@ -8,8 +13,8 @@
  * read for references; comments are checked in the compiled `.js` and `.d.ts`
  * under `dist/`. Run after `npm run build`.
  *
- * `tsc` keeps `/*!` comments even with `removeComments`; one of those would
- * fail here on purpose.
+ * `tsc` keeps a `/*!` comment at the top of a file even with `removeComments`;
+ * it fails here on purpose (remove it from the source).
  */
 
 import { describe, test } from "node:test";
@@ -57,29 +62,38 @@ function commentsIn(file: string, text: string): string[] {
   return found;
 }
 
-/** File names of this repository's own sources: public, so naming them is allowed. */
+/** Base names of this repository's own sources under `src/`: public, so naming them is allowed. */
 const OWN_SOURCE_NAMES: ReadonlySet<string> = new Set(
   (readdirSync(join(ROOT, "src"), { recursive: true }) as string[]).map((f) => basename(String(f))).filter((n) => /\.tsx?$/u.test(n)),
 );
+/** `x.ts` of this repository, or the `x.d.ts` compiled from it. */
+const isOwnSource = (name: string): boolean => OWN_SOURCE_NAMES.has(name) || OWN_SOURCE_NAMES.has(name.replace(/\.d\.ts$/u, ".ts"));
 
 /**
- * Private references, found line by line. A source file name is private unless
- * it is a file of this repository's `src/`.
+ * Private references, found line by line. Known limits, on purpose:
+ * - A foreign source file is a `.ts` or `.tsx` name (dotted names and `.d.ts`
+ *   included) that is not a base name of `src/`. A private file that shares its
+ *   base name with one of ours passes. The check applies to `dist/` only,
+ *   because the README and the examples name files of the user.
+ * - `Node.js:22` reads as file:line and `the ERP #1` as a pull request.
+ * A legitimate match is added to the allowance map below, with its content.
  */
 const PRIVATE_REFERENCES: ReadonlyArray<readonly [string, RegExp]> = [
   ["private path", /functions\/src\/|apps\/erp\//gu],
-  ["source file:line", /\.(?:tsx?|jsx?|mjs):\d+/gu],
-  ["tracker id", /\bFRI-\d+/giu],
-  ["private pull request", /\bERP ?#\d+|Frihet-ERP ?(?:PR ?)?#?\d+|Frihet-ERP\/(?:pull|issues)\/\d+/gu],
-  ["foreign source file", /(?<![\w.-])[A-Za-z0-9_-]+\.tsx?\b/gu],
+  ["source file:line", /\.(?:[cm]?[jt]sx?|rules|py):\d+/gu],
+  ["tracker id", /\b(?:FRI|fri)-\d+/gu],
+  ["private pull request", /\bERP ?(?:PR ?)?#\d+|Frihet-ERP ?(?:PR|pull request)? ?#?\d+|Frihet-ERP\/(?:pulls?|issues)\/\d+/giu],
+  ["foreign source file", /(?<![\w.-])[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.tsx?\b/gu],
 ];
+const DIST_ONLY: ReadonlySet<string> = new Set(["foreign source file"]);
 
-function referencesIn(line: string): Array<readonly [string, string]> {
-  if (line.startsWith("//# sourceMappingURL=")) return [];
+function referencesIn(line: string, inDist = true): Array<readonly [string, string]> {
+  if (/^\/\/# sourceMappingURL=\S+$/u.test(line)) return [];
   const found: Array<readonly [string, string]> = [];
   for (const [label, re] of PRIVATE_REFERENCES) {
+    if (!inDist && DIST_ONLY.has(label)) continue;
     for (const m of line.matchAll(re)) {
-      if (label === "foreign source file" && OWN_SOURCE_NAMES.has(m[0])) continue;
+      if (label === "foreign source file" && isOwnSource(m[0])) continue;
       found.push([label, m[0]]);
     }
   }
@@ -117,7 +131,7 @@ function offences(found: ReadonlyMap<string, string[]>, allowances = KNOWN_RUNTI
   return out;
 }
 
-describe("published files carry no internal references", () => {
+describe("published files: comments and known private references", () => {
   const files = shippedText();
   const comments = new Map<string, string[]>();
   const found = new Map<string, string[]>();
@@ -133,7 +147,7 @@ describe("published files carry no internal references", () => {
     const c = f.startsWith("dist/") && /\.(?:js|d\.ts)$/u.test(f) ? commentsIn(f, text) : [];
     if (c.length) comments.set(f, c);
     for (const line of text.split("\n")) {
-      for (const [label, match] of referencesIn(line)) found.set(`${f}|${label}`, [...(found.get(`${f}|${label}`) ?? []), match]);
+      for (const [label, match] of referencesIn(line, f.startsWith("dist/"))) found.set(`${f}|${label}`, [...(found.get(`${f}|${label}`) ?? []), match]);
     }
   }
 
@@ -143,13 +157,17 @@ describe("published files carry no internal references", () => {
     assert.ok(binary.every((f) => /\.(?:png|jpe?g|gif|ico|webp|woff2?)$/u.test(f)), `unexpected binary files: ${binary.join(", ")}`);
   });
 
-  test("no source comment ships in any .js or .d.ts", () => {
+  test("no source comment ships in any compiled .js or .d.ts", () => {
     const total = [...comments.values()].reduce((n, c) => n + c.length, 0);
     const sample = [...comments].slice(0, 5).map(([f, c]) => `${f} ${c[0]}`).join("\n  ");
-    assert.equal(total, 0, `${total} comments in ${comments.size} shipped files (set removeComments in tsconfig.json). First:\n  ${sample}`);
+    assert.equal(
+      total,
+      0,
+      `${total} comments in ${comments.size} shipped files (removeComments in tsconfig.json strips them; a /*! comment at the top of a source file survives it and has to go from the source). First:\n  ${sample}`,
+    );
   });
 
-  test("no private path, source file, file:line, tracker id or private pull request ships", () => {
+  test("no known private reference ships beyond the pinned allowance", () => {
     const bad = offences(found);
     assert.deepEqual(bad, [], `internal references in shipped files:\n  ${bad.join("\n  ")}`);
   });
@@ -158,24 +176,38 @@ describe("published files carry no internal references", () => {
     assert.equal(commentsIn("x.js", "#!/usr/bin/env node\nconst a = 'http://x//y'; // note\n/* b */ let c;\n//# sourceMappingURL=x.js.map\n").length, 2);
     assert.equal(commentsIn("x.d.ts", "/** doc */\nexport declare const a: number;\n").length, 1);
     assert.equal(commentsIn("x.js", "#!/usr/bin/env node\nconst re = /\\/\\//; const t = `a // b`;\n").length, 0);
-    const labels = (line: string): string[] => referencesIn(line).map(([l]) => l);
-    const ownName = [...OWN_SOURCE_NAMES][0];
+    const labels = (line: string, inDist = true): string[] => referencesIn(line, inDist).map(([l]) => l);
+    const ownName = [...OWN_SOURCE_NAMES].find((n) => !n.includes(".test.") && !n.endsWith(".tsx"))!;
     for (const [label, sample] of [
       ["private path", "see functions/src/a"],
       ["source file:line", "a.ts:5"],
       ["source file:line", "handler.js:1234"],
+      ["source file:line", "worker.cjs:12"],
+      ["source file:line", "handler.mts:7"],
+      ["source file:line", "zzz.rules:120"],
       ["tracker id", "FRI-12"],
       ["tracker id", "fri-12"],
       ["private pull request", "ERP #12"],
       ["private pull request", "ERP#12"],
+      ["private pull request", "erp #12"],
+      ["private pull request", "ERP PR #12"],
       ["private pull request", "Frihet-ERP PR 12"],
+      ["private pull request", "Frihet-ERP pull request 12"],
       ["private pull request", "Frihet-ERP #12"],
+      ["private pull request", "frihet-erp#12"],
       ["private pull request", "Frihet-ERP/pull/12"],
+      ["private pull request", "Frihet-ERP/pulls/12"],
       ["foreign source file", "see zzz-not-in-this-repo.ts for the handler"],
+      ["foreign source file", "see zzz-not-in-this-repo.test.ts"],
+      ["foreign source file", "see zzz-not-in-this-repo.d.ts"],
     ] as const) assert.ok(labels(sample).includes(label), `${label}: ${sample}`);
     assert.deepEqual(labels(`see ${ownName} for the helper`), [], "a file of this repository is not private");
+    assert.deepEqual(labels(`see ${ownName.replace(/\.ts$/u, ".d.ts")}`), [], "nor is the declaration file compiled from it");
+    assert.deepEqual(labels("create zzz-your-server.ts in your project", false), [], "outside dist a file name is the user's");
+    assert.deepEqual(labels("see functions/src/a", false), ["private path"], "outside dist the other patterns still apply");
+    assert.deepEqual(labels("open Mon-Fri-9h"), [], "a weekday is not a tracker id");
     assert.deepEqual(labels("//# sourceMappingURL=index.d.ts.map"), []);
-    assert.deepEqual(labels("export declare const a: number; // index.d.ts"), []);
+    assert.deepEqual(labels("//# sourceMappingURL=index.js.map and functions/src/a"), ["private path"], "only the exact map line is skipped");
     // The allowance is pinned by content.
     const key = [...KNOWN_RUNTIME_STRINGS.keys()][0];
     const { count, sha256 } = KNOWN_RUNTIME_STRINGS.get(key)!;
