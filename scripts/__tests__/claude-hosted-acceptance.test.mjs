@@ -14,6 +14,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerProductTools } from "../../dist/tools/products.js";
 import { CONSULTATION_LISTS, CONSULTATION_DENIED, ORIGIN, RESOURCE, SCOPES, FIREBASE_PROJECT, boundedTransport, parseArguments, privateReceiptWriter, runAcceptance, validateFirebaseInput } from "../claude-hosted-acceptance.mjs";
+import { ACCEPTANCE_PATH, FIXTURE_PATH, fixturePinDrift, readFixturePin, writeFixturePin } from "../generate-claude-candidate-contract.mjs";
 
 const NOW = Date.parse("2026-10-19T12:00:00Z");
 const UID = "offline-only-synthetic-qa";
@@ -687,4 +688,30 @@ test("actual CLI defaults to zero-network dry-run and emits only sanitized non-r
   const run = spawnSync(process.execPath, [new URL("../claude-hosted-acceptance.mjs", import.meta.url).pathname], { encoding: "utf8" });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(JSON.parse(run.stdout), { status: "dry_run", hostedAcceptanceVerified: false, submissionReady: false, privateReceiptWritten: false });
+});
+
+test("the fixture digest pin is in step with the committed Claude candidate fixture", () => {
+  assert.equal(fixturePinDrift(readFileSync(FIXTURE_PATH), readFileSync(ACCEPTANCE_PATH, "utf8")), null);
+});
+
+test("a stale fixture digest pin is reported with both digests, and the generator's writer puts it back in step", () => {
+  const fixture = readFileSync(FIXTURE_PATH);
+  const source = readFileSync(ACCEPTANCE_PATH, "utf8");
+  const stale = writeFixturePin(source, "0".repeat(64));
+  const drift = fixturePinDrift(fixture, stale);
+  assert.ok(drift, "a stale pin must be reported");
+  assert.match(drift, new RegExp(`is ${"0".repeat(64)}, but the fixture hashes to ${hash(fixture)}`));
+  const restored = writeFixturePin(stale, hash(fixture));
+  assert.equal(restored, source, "only the pin line changes");
+  assert.equal(fixturePinDrift(fixture, restored), null);
+});
+
+test("the fixture digest pin reader and writer fail closed on a missing or doubled pin line or a non-digest", () => {
+  const source = readFileSync(ACCEPTANCE_PATH, "utf8");
+  const line = `const FIXTURE_SHA256 = "${readFixturePin(source)}";`;
+  assert.throws(() => readFixturePin(source.replace(line, "")), /found 0/);
+  assert.throws(() => readFixturePin(source.replace(line, `${line}\n${line}`)), /found 2/);
+  assert.throws(() => writeFixturePin(source, "abc"), /not a sha256 hex digest/);
+  assert.throws(() => writeFixturePin(source, "A".repeat(64)), /not a sha256 hex digest/);
+  assert.throws(() => fixturePinDrift(Buffer.from("{}"), source.replace(line, "")), /found 0/);
 });
