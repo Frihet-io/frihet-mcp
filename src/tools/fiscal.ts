@@ -1,5 +1,5 @@
 /**
- * Fiscal tools for the Frihet MCP server — Wave 6 (7 tools).
+ * Fiscal tools for the Frihet MCP server (7 tools).
  *
  * Tools:
  *   1. get_modelo_303_summary   — IVA quarterly Spain
@@ -12,7 +12,7 @@
  *
  * NOTE: ticketbai_status is registered by einvoice.ts (canonical, more complete impl).
  *
- * REST surface: Frihet-ERP functions/src/publicApi.ts serves READ-ONLY
+ * REST surface: the Frihet API serves READ-ONLY
  * GET /v1/fiscal/modelo/{303,130,390,347}. Modelo 180 has no route; its tool
  * returns NOT_DEPLOYED without calling. Period params: src/fiscal-period.ts.
  */
@@ -84,7 +84,7 @@ async function fiscalModeloSummary(
   }
   const result = await client.getFiscalModeloSummary(modeloCode, period);
   // The backend names the modelo in `modeloCode` and/or legacy `model`
-  // (Frihet-ERP publicApi.ts). Every key present must name the requested
+  // (the Frihet API). Every key present must name the requested
   // modelo, and at least one must be present; otherwise another modelo's
   // figures would be shown under this one's label.
   const returnedModelos = [result["modeloCode"], result["model"]].filter((v) => v !== undefined);

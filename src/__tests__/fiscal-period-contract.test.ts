@@ -1,21 +1,21 @@
 /**
  * Fiscal period wiring + contract-drift regression (fix/fiscal-period-wiring).
  *
- * Every fixture below is copied from the REAL Frihet-ERP backend source
- * (Frihet-ERP origin/main 1024c4f05), not from what the MCP assumes:
+ * Every fixture below reproduces the contract the live backend serves, not what
+ * the MCP assumes:
  *
- *   - functions/src/publicApi.ts:3136-3183  GET /fiscal/modelo/347 reads `?year=YYYY`
- *   - functions/src/publicApi.ts:3200-3334  GET /fiscal/modelo/{303,130,390}
- *       303/130 read `?quarter=YYYY-Q[1-4]` (default current quarter, :3235)
- *       390     reads `?year=YYYY`          (default current year,    :3222)
- *       any other code (e.g. 180)           → 404 "Unknown fiscal model" (:3204)
- *   - functions/src/publicApi.ts:3333       success envelope `{ data, meta: { requestId, timestamp } }`
- *   - functions/src/publicApi.ts:4240-4269  team listing emits status expired/invalid and role null
- *   - apps/erp/modules/pos/schema/collections.ts:104  terminal status enum active|paused|retired
- *   - functions/src/publicApi.ts:1952       every response carries `X-Request-Id`
- *   - no `/igic/*` route exists anywhere in functions/src (git grep, 2026-09-15)
+ *   - GET /fiscal/modelo/347 reads `?year=YYYY`
+ *   - GET /fiscal/modelo/{303,130,390}
+ *       303/130 read `?quarter=YYYY-Q[1-4]` (default current quarter)
+ *       390     reads `?year=YYYY`          (default current year)
+ *       any other code (e.g. 180)           → 404 "Unknown fiscal model"
+ *   - success envelope `{ data, meta: { requestId, timestamp } }`
+ *   - team listing emits status expired/invalid and role null
+ *   - terminal status enum active|paused|retired
+ *   - every response carries `X-Request-Id`
+ *   - no `/igic/*` route exists in the backend (checked 2026-09-15)
  *
- * The fake backend below parses the query EXACTLY like publicApi.ts does, so a
+ * The fake backend below parses the query EXACTLY like the backend does, so a
  * client that sends the wrong param name silently receives the CURRENT period —
  * which is the production bug these tests pin.
  */
@@ -258,7 +258,7 @@ describe("fiscal tools without a backend are honest NOT_DEPLOYED errors", () => 
     ["frihet_modelo_415_summary", { year: "2025" }],
     ["frihet_modelo_418_summary", { period: "2026-04" }],
     ["frihet_modelo_425_summary", { year: "2025" }],
-    // Frihet-ERP origin/main publicApi.ts: no /igic/aiem and no /is/modelo route.
+    // The backend serves no /igic/aiem and no /is/modelo route.
     ["frihet_aiem_calculate", { ncCode: "8471", amount: 1000 }],
     ["frihet_modelo_200_summary", { year: "2025" }],
     ["frihet_modelo_202_summary", { year: "2026", installment: "1P" }],

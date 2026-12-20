@@ -8,7 +8,7 @@
  * `{ after }` unchanged — it's a naming alias only), but the wire query
  * built for `requestPaginated` always sends it under the `cursor` key
  * (`cursor: apiCursor(params?.after)`) — the query param the backend actually reads
- * (`req.query.cursor`, functions/src/publicApi.ts in Frihet-ERP). `after`
+ * (`req.query.cursor`, in the Frihet API. `after`
  * is never sent on the wire. Eight more tools declare `after` although their
  * routes read no cursor: they refuse it (`cursorUnsupportedResult`), and their
  * methods here take none. See src/__tests__/pagination-cursor-param.test.ts.
@@ -231,7 +231,7 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
  * Origin marker sent on every request so the backend can tell an MCP-driven
  * create apart from a direct-API one.
  *
- * The backend classifier (`detectApiInvoiceSource`, Frihet-ERP
+ * The backend classifier (`detectApiInvoiceSource`, the backend repository
  * functions/src/publicApi.ts) matches `mcp` / `frihet-mcp` / `@frihet/mcp`
  * across three headers: `x-frihet-source`, `x-frihet-client` and `user-agent`.
  * We send TWO markers because they survive different network paths:
@@ -457,7 +457,7 @@ function normalizeApiError(
   const record = typeof value === "object" && value !== null
     ? value as Record<string, unknown>
     : undefined;
-  // publicApi error envelopes carry `meta: { requestId }` (Frihet-ERP
+  // API error envelopes carry `meta: { requestId }` (the backend repository
   // functions/src/publicApi.ts, e.g. the 401/404 branches).
   const meta = typeof record?.meta === "object" && record.meta !== null
     ? record.meta as Record<string, unknown>
@@ -1808,7 +1808,7 @@ export class FrihetClient {
     return this.requestUnwrapped("POST", "/einvoice/export-datev", params);
   }
 
-  // ---------------------------------------------------------------- E-Invoice Day 4 (PR #414 + FACe PR #411 + TicketBAI PR #356)
+  // ---------------------------------------------------------------- E-Invoice
   // ----------------------------------------------------------------
   // New per-invoice endpoints: /v1/invoices/:id/einvoice/export, /face/*, /ticketbai/*
   // A 404 propagates to the tool, which says what was not found.
@@ -1856,11 +1856,11 @@ export class FrihetClient {
     return this.requestUnwrapped("GET", `/invoices/${pathSegment(params.invoiceId)}/ticketbai/status`);
   }
 
-  // kSeFSubmit intentionally omitted — ksef_submit tool is always-stub (public KSeF endpoint not yet exposed; transport infra-ready in Frihet-ERP).
+  // kSeFSubmit intentionally omitted — ksef_submit tool is always-stub (public KSeF endpoint not yet exposed; transport infra-ready in the backend repository).
 
   // ---------------------------------------------------------------- Stay (Vacation Rental)
   // ----------------------------------------------------------------
-  // NOTE: ERP backend endpoints /v1/stay/* land in Frihet-ERP S2 sprint.
+  // NOTE: ERP backend endpoints /v1/stay/* land in a later backend release.
   // These methods target the documented v1 surface; 404 responses will
   // propagate as FrihetApiError(404) to tool handlers.
 
@@ -1904,7 +1904,7 @@ export class FrihetClient {
 
   // ---------------------------------------------------------------- POS (Point of Sale)
   // ----------------------------------------------------------------
-  // NOTE: ERP backend endpoints /v1/pos/* land in Frihet-ERP S2 sprint.
+  // NOTE: ERP backend endpoints /v1/pos/* land in a later backend release.
 
   async listTerminals(
     params?: { locationId?: string; limit?: number; offset?: number },
@@ -2003,7 +2003,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Banking
-  // /v1/banking/* endpoints are LIVE in Frihet-ERP (#848): accounts list/get,
+  // /v1/banking/* endpoints are live in the Frihet API: accounts list/get,
   // transactions list/suggestions/categorize/match. Paths below match the shipped server
   // actions verbatim. Client contract smoke: src/__tests__/banking-client-contract.test.ts.
 
@@ -2057,7 +2057,7 @@ export class FrihetClient {
   // ---------------------------------------------------------------- Fiscal
   // RESOLVED (was: "planned — 404 propagates until backend ships"). The
   // /v1/fiscal/modelo/:code summary backend (Modelo 303/130/390 READ-ONLY)
-  // has SHIPPED in Frihet-ERP (publicApi.ts). The CF wraps the single-object
+  // has shipped in the Frihet API. The CF wraps the single-object
   // summary in a `{ data, meta }` envelope, so this read MUST unwrap to
   // `body.data` — otherwise the tool's structuredContent is the envelope, not
   // the modelo summary. See requestUnwrapped().
@@ -2092,7 +2092,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Time Tracking
-  // Backend: /v1/time/* endpoints live as of Wave 4-A (Frihet-ERP functions/src/publicApi.ts).
+  // Backend: /v1/time/* endpoints are live in the Frihet API.
 
   async listTimeEntries(
     params?: { userId?: string; projectId?: string; from?: string; to?: string; billable?: boolean; limit?: number; offset?: number },
@@ -2137,7 +2137,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Recurring Invoices
-  // Backend: /v1/recurring/* endpoints live as of Wave 4-A (Frihet-ERP functions/src/publicApi.ts).
+  // Backend: /v1/recurring/* endpoints are live in the Frihet API.
 
   async listRecurringInvoices(
     params?: { status?: string; limit?: number; offset?: number },
@@ -2183,7 +2183,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Team Management
-  // Backend: /v1/team/* endpoints live as of Wave 4-A (Frihet-ERP functions/src/publicApi.ts).
+  // Backend: /v1/team/* endpoints are live in the Frihet API.
 
   async listTeamMembers(
     params?: { role?: string; status?: string; limit?: number; offset?: number },
@@ -2208,11 +2208,10 @@ export class FrihetClient {
     return this.request("DELETE", `/team/members/${pathSegment(memberId)}`);
   }
 
-  // ---------------------------------------------------------------- Gestoria (Wave Fase 1)
-  // Backend: /v1/gestoria/* endpoints land with Frihet-ERP Wave Fase 1 closure.
-  // PRs: #383 gestoriaBulkSendRequests callable (live), #384 aging consolidated,
-  // #385 contextual messaging. REST shell proxies the callables + Firestore reads.
-  // Tools surface 404 until backend ships.
+  // ---------------------------------------------------------------- Gestoria
+  // Backend: /v1/gestoria/* endpoints land with a later backend release.
+  // Bulk send, consolidated aging and contextual messaging are proxied through
+  // callables and Firestore reads. Tools surface 404 until the backend ships them.
 
   async sendGestoriaMessage(data: {
     workspaceId: string;
@@ -2267,7 +2266,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Audit GL
-  // NOTE: /v1/gl/* endpoints proxy Firebase callables (PR #395). 404 until REST shell ships.
+  // NOTE: /v1/gl/* endpoints proxy Firebase callables. 404 until REST shell ships.
 
   async approveGLEntry(entryId: string, notes?: string): Promise<Record<string, unknown>> {
     return this.requestUnwrapped("POST", `/gl/entries/${pathSegment(entryId)}/approve`, { notes });
@@ -2282,7 +2281,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- White-label Portal Domain
-  // NOTE: /v1/portal/domain/* endpoints proxy Firebase callables (PR #397). 404 until REST shell ships.
+  // NOTE: /v1/portal/domain/* endpoints proxy Firebase callables. 404 until REST shell ships.
 
   async addCustomPortalDomain(data: { domain: string; workspaceId?: string }): Promise<Record<string, unknown>> {
     return this.requestUnwrapped("POST", "/portal/domain", data);
@@ -2297,7 +2296,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Self-onboard + VIES
-  // NOTE: /v1/portal/onboard/* endpoints proxy Firebase callables (PR #398). 404 until REST shell ships.
+  // NOTE: /v1/portal/onboard/* endpoints proxy Firebase callables. 404 until REST shell ships.
 
   async generatePortalOnboardLink(data: { email: string; name?: string; expiresInHours?: number; workspaceId?: string }): Promise<Record<string, unknown>> {
     return this.requestUnwrapped("POST", "/portal/onboard/link", data);
@@ -2311,7 +2310,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- IGIC (Canary Islands)
-  // NOTE: /v1/igic/* endpoints (PR #390). 404 until REST shell ships.
+  // NOTE: /v1/igic/* endpoints. 404 until REST shell ships.
 
   async getIgicModeloSummary(modeloCode: string, params?: { year?: string; period?: string }): Promise<Record<string, unknown>> {
     return this.request("GET", `/igic/modelo/${pathSegment(modeloCode)}`, undefined, {
@@ -2325,7 +2324,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Impuesto Sociedades (IS)
-  // NOTE: /v1/is/* endpoints (PR #392). 404 until REST shell ships.
+  // NOTE: /v1/is/* endpoints. 404 until REST shell ships.
 
   async getISSummary(modeloCode: string, params?: { year?: string; installment?: string }): Promise<Record<string, unknown>> {
     return this.request("GET", `/is/modelo/${pathSegment(modeloCode)}`, undefined, {
@@ -2335,7 +2334,7 @@ export class FrihetClient {
   }
 
   // ---------------------------------------------------------------- Bank Rules
-  // NOTE: /v1/banking/rules Q3-flagged (PR #394). 404 until callable wrapper ships.
+  // NOTE: /v1/banking/rules Q3-flagged. 404 until callable wrapper ships.
 
   async listBankRules(params?: { isActive?: boolean; limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>> {
     return this.requestPaginated("GET", "/banking/rules", undefined, {

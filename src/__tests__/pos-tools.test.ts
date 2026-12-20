@@ -1,5 +1,5 @@
 /**
- * Tests for POS MCP tools — Wave 5 (4 tools).
+ * Tests for POS MCP tools (4 tools).
  *
  * Uses Node.js built-in test runner (node:test + node:assert).
  * Run: npm test (after build)
@@ -53,7 +53,7 @@ const MOCK_TERMINAL = {
   label: "Front Desk",
   deviceType: "bbpos_wisepos_e",
   locationId: "loc_tenerife",
-  // Real stored enum: Frihet-ERP apps/erp/modules/pos/schema/collections.ts (posTerminals.status).
+  // Real stored enum: the backend's posTerminals.status.
   status: "active",
   stripeReaderId: "tmr_xxxx",
   createdAt: "2026-01-01T00:00:00Z",

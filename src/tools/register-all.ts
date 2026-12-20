@@ -54,16 +54,16 @@ import { registerSearchTools } from "./search.js";
  *
  * traceMCPTool is fail-open: any Langfuse error → warn log, tool proceeds.
  *
- * Day 4 Wave (v1.11.0-beta.1): 6 new e-invoicing tools added to registerEInvoiceTools:
+ * v1.11.0-beta.1: 6 new e-invoicing tools added to registerEInvoiceTools:
  *   einvoice_export, face_submit, face_status, ticketbai_submit, ticketbai_status, ksef_submit
  *
- * D4-B megasprint (v1.12.0-beta.1): 19 new tools across 5 new files + 1 webhook test:
+ * v1.12.0-beta.1: 19 new tools across 5 new files + 1 webhook test:
  *   HR (9): leave_request_create, leave_approve, leave_reject, leave_cancel, leave_list,
  *           attendance_clock_in, attendance_clock_out, overtime_report, anomaly_list
  *   Webhook trust (1): test_webhook (added to registerWebhookTools)
  *   Payroll (2): payroll_export, payroll_checklist
  *   (Onboarding tools onboarding_status / onboarding_persona_set withdrawn
- *    via #124 — Frihet-ERP /v1/onboarding/* family absent; tools were deleted,
+ *    via #124 — the API's /v1/onboarding/* family absent; tools were deleted,
  *    not stubbed, to keep the catalogue honest. See src/tools/igic.ts for the
  *    precedent of an inline NOT_DEPLOYED stub where the tool is retained.)
  *   Permissions (2): permissions_matrix, permissions_me

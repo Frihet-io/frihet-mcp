@@ -1,5 +1,5 @@
 /**
- * Audit GL tools for the Frihet MCP server — Day 1 Megasprint (3 tools).
+ * Audit GL tools for the Frihet MCP server (3 tools).
  *
  * Tools:
  *   1. frihet_gl_entry_approve    — approve a GL journal entry (TRUST AREA)
@@ -9,8 +9,8 @@
  * REST surface: /v1/gl/* proxies Firebase callables:
  *   approveGLEntry, rejectGLEntry, getGLEntryAuditLog (eu-west1)
  *
- * Backend status (post-Day 1 Megasprint, May 2026):
- *   Frihet-ERP PR #395 — Audit GL approval workflow MERGED.
+ * Backend status (May 2026):
+ *   Audit GL approval workflow MERGED.
  *   Tools will surface 404 errors until backend REST shell ships.
  */
 

@@ -1,11 +1,11 @@
 /**
  * Stay tools for the Frihet MCP server.
  *
- * Wave 4 — 5 tools for vacation rental management:
+ * 5 tools for vacation rental management:
  *   list_reservations, get_reservation, create_reservation,
  *   list_properties, sync_channel
  *
- * ERP backend endpoints land separately (Frihet-ERP S2 sprint).
+ * ERP backend endpoints land separately (a later backend release).
  * Tools target /v1/stay/reservations, /v1/stay/properties, /v1/stay/channels.
  */
 

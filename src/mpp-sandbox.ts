@@ -1,5 +1,5 @@
 /**
- * Machine Payments Protocol (MPP) Sell-Side Sandbox Proof (#269 / Frihet-ERP #3127).
+ * Machine Payments Protocol (MPP) Sell-Side Sandbox Proof (#269).
  *
  * Implements M0–M4 sandbox eligibility, HTTP 402 challenge/credential/receipt
  * state machine (`challenged` -> `pending` -> `verified` -> `delivered` |

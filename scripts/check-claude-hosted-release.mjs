@@ -132,7 +132,7 @@ function stable(value) {
   return value;
 }
 
-/** The method + route templates listed in Frihet-ERP functions/src/publicApi/claudeWriteRoutes.ts. */
+/** The method + route templates listed in the backend's Claude write-route list. */
 export function erpCeilingRoutes(source) {
   const list = source.match(/export const CLAUDE_WRITE_ROUTES\b[^=]*=\s*Object\.freeze\(\[([\s\S]*?)\]\)/u);
   assert.ok(list, "claudeWriteRoutes.ts has no CLAUDE_WRITE_ROUTES list");
@@ -141,9 +141,9 @@ export function erpCeilingRoutes(source) {
 
 /**
  * Deploy prerequisite: the ERP write-route ceiling for keys stored with
- * accessProfile "claude" was deployed. `receipt` is the Frihet-ERP Firebase
+ * accessProfile "claude" was deployed. `receipt` is the backend Firebase
  * production release receipt that deployed `publicApi`; `erpRoot` is a local
- * Frihet-ERP checkout holding its source commit. The receipt must be a finalized
+ * checkout of the backend repository holding its source commit. The receipt must be a finalized
  * direct-source deploy whose digest verifies, whose functions tree is the tree
  * of its source commit, and which records a post-verified publicApi deploy in
  * the exact production project/region. Restricted releases with a runtimeSource

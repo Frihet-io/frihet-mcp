@@ -1,5 +1,5 @@
 /**
- * HR (Human Resources) tools for the Frihet MCP server — D4-B megasprint (9 tools).
+ * HR (Human Resources) tools for the Frihet MCP server (9 tools).
  *
  * Tools:
  *   1. leave_request_create — create a leave/PTO request
