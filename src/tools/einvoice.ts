@@ -878,8 +878,8 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
           }
           // A 422 here is either "no TicketBAI integration" (nothing sent) or a rejection by the
           // Hacienda Foral (sent, not stored). The shared text reads "Semantic validation failed",
-          // which an agent takes for "nothing happened". The API's own text is not forwarded:
-          // only allow-listed server texts reach tool answers (sanitizeServerRemediation).
+          // which an agent takes for "nothing happened". The API's own text is not forwarded here,
+          // as the shared handler does not forward it for a 422 either.
           if ((err as { statusCode?: unknown } | null)?.statusCode === 422) {
             return refusedResult(
               "the API refused this TicketBAI submission (HTTP 422) and this answer does not say which cause. " +
