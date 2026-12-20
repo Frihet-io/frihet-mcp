@@ -160,6 +160,14 @@ describe("published files: comments and known private references", () => {
     );
   });
 
+  test("no compiled file points to a source map", () => {
+    // The maps are not in the package, so a sourceMappingURL line points to nothing.
+    const pointing = files.filter((f) => f.startsWith("dist/") && /\.(?:js|d\.ts)$/u.test(f)
+      && /^\/\/# sourceMappingURL=/mu.test(readFileSync(join(ROOT, f), "utf8")));
+    assert.deepEqual(pointing.slice(0, 5), [], `${pointing.length} shipped files end with a sourceMappingURL line (sourceMap and declarationMap are off in tsconfig.json)`);
+    assert.equal(files.some((f) => f.endsWith(".map")), false, "no source map ships");
+  });
+
   test("no known private reference ships beyond the pinned allowance", () => {
     const bad = offences(found);
     assert.deepEqual(bad, [], `internal references in shipped files:\n  ${bad.join("\n  ")}`);

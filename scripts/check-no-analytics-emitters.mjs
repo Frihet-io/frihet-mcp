@@ -355,7 +355,7 @@ export const APPROVED_OPERATIONAL_FILE_HASHES = Object.freeze({
   "scripts/sync-openapi.mjs": "040c8d835f8a4ae35c6a638db8f3d475af3a908c6e6df3ed750b5ee705ff5bd2", // #399: two comments corrected, no code change
   "scripts/test-openai-full-compose.mjs": "24b6c922553fedcb6fe9836b768d88b1e10a93d6a6877ebbf2a67551be6b2b79", // directory-readiness: also compares the path-inserted metadata to the snapshot
   "scripts/validate-openai-submission-schema.mjs": "a3fa908a5ea83d6468f2d77345e464f1832845f45677df2627d2eebb423c548a",
-  "tsconfig.json": "24ba778696c573483e106d9a8f621f3a7c08a6a040838ba0fb298415d9dd668e",
+  "tsconfig.json": "0de8b26494b472c68fb25187f328428583f271981af6a5aee5ad67c03a0695da", // sourceMap and declarationMap off: the package ships no map and no sourceMappingURL line
   "workers/remote-mcp/scripts/capture-openai-review.mjs": "155921985f9df2f9ed029691b7baf021c8737a7d9cb485dc366ab7ff9c890be2",
   "workers/remote-mcp/tsconfig.json": "b53cafb806b2071b822ce5e20b8461e960d17f2b848d278b176e104a33a8814e",
 });
