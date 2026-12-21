@@ -24,12 +24,17 @@
  *      expected hit lost, or a probe (fixtures/discovery-probes-394r3.json) losing the removal tool it asks for;
  *  (j) a result list is shorter than on main for the same query and profile, at limit 5, 25 (the default) or 1000,
  *      while it holds back a tool its query matched (#394 review round 3, L1). A list that lists every match it has
- *      may be shorter: its query reads fewer words than main's did ("leave X" read as keep, M2).
+ *      may be shorter: its query reads fewer words than main's did ("leave X" read as keep, M2). So may an empty list
+ *      whose main answer led with a tool head no longer serves (HIDDEN_SINCE_MAIN, public issue #442) and had no other
+ *      read-only match: S2 lists no mutating match without a read-only one (the rows are pinned by name).
  *  (l) a restricted tool (indexTool: removing or privilege) the entry does not ask for (`wanted`) enters the top 3 or
  *      rises within it compared with main (#394 review round 3), on any fixture, probes included;
  *  (k) N3: in a query that asks no removal (and is not a bare noun phrase, see tool-discovery.ts), a removing tool
  *      whose score beats the third other match (so the score order had it in the top 3) is not within the first 11:
  *      the order of the page can put it behind ten others. Only the first two such tools must be.
+ * Main's order, the bound of the removal envelope (#394 review round 8): the base ranking reproduces main's frozen answers
+ * on main's catalogue (head's, with the HIDDEN_SINCE_MAIN tools served again and their NOT DEPLOYED sentence taken off), and
+ * on head's catalogue it puts a removing tool in its top 3 only when main had it in the top 3 of the tools head serves.
  * The rules are defined (and documented) in the script; the synthetic cases below pin that each one fires.
  */
 
@@ -92,6 +97,21 @@ async function eachTop3<R extends { query: string }>(rows: readonly R[], check: 
   } finally {
     await surface.close();
   }
+}
+
+/**
+ * Tools main served that head labels unavailable (public issue #442: the public API has no route for them), so
+ * search_tools hides them. Each description is main's text after an opening "NOT DEPLOYED: ... Planned behaviour follows." lead.
+ */
+const HIDDEN_SINCE_MAIN: ReadonlySet<string> = new Set(["send_einvoice", "get_einvoice_status", "validate_einvoice_xml", "export_datev"]);
+const NOT_DEPLOYED_LEAD = /^NOT DEPLOYED: [^\n]*?Planned behaviour follows\. /;
+/** The tool as main's catalogue had it: served, its description without the lead, its summary that text's first sentence (tool-exposure's firstSentence). */
+function asOnMain<T extends { name: string; description: string; summary: string; unavailable: boolean }>(t: T): T {
+  assert.ok(t.unavailable, `${t.name} is not unavailable on head`);
+  assert.match(t.description, NOT_DEPLOYED_LEAD, `${t.name} does not open with the NOT DEPLOYED sentence`);
+  const description = t.description.replace(NOT_DEPLOYED_LEAD, "");
+  const sentence = (/^(.*?[.!?])(\s|$)/.exec(description.split(" / ")[0]!)?.[1] ?? description.split(" / ")[0]!).trim();
+  return { ...t, unavailable: false, description, summary: sentence.length > 160 ? `${sentence.slice(0, 158).trimEnd()}…` : sentence };
 }
 
 const RUNS_SCRIPT = path.join(REPO_ROOT, "scripts/discovery-profile-runs.mjs");
@@ -398,8 +418,12 @@ describe("#394 review round 8: the removal envelope (general profile)", () => {
     type Tool = Parameters<typeof indexTool>[0];
     const { openSurface } = (await import(pathToFileURL(SCRIPT).href)) as { openSurface: (dist: string) => Promise<{ tools: () => Promise<Tool[]>; close: () => Promise<unknown> }> };
     const surface = await openSurface(DIST);
-    const index = (await surface.tools()).map(indexTool);
+    const tools = await surface.tools();
     await surface.close();
+    const index = tools.map(indexTool);
+    // Main's catalogue (#442): head's, with the tools main served again and their "NOT DEPLOYED" sentence taken off.
+    const mainIndex = tools.map((t) => indexTool(HIDDEN_SINCE_MAIN.has(t.name) ? asOnMain(t) : t));
+    assert.deepEqual(tools.filter((t) => HIDDEN_SINCE_MAIN.has(t.name)).map((t) => t.name).sort(), [...HIDDEN_SINCE_MAIN].sort());
     // Frozen from main: the top 3 of every grid row, and the top 5 of every corpus, class, intent and probe query.
     const rows = ["6", "7", "8"].flatMap((r) => (JSON.parse(readFileSync(path.join(REPO_ROOT, `src/__tests__/fixtures/discovery-grids-394r${r}.json`), "utf8")) as { rows: Array<{ query: string; main: string[] }> }).rows);
     const general = (await runsOnce())["general"]!;
@@ -415,9 +439,13 @@ describe("#394 review round 8: the removal envelope (general profile)", () => {
     const differs: string[] = [], enters: string[] = [], above: string[] = [];
     for (const { query, main } of rows) {
       const parsed = parseQuery(query);
+      // The ranker is main's: on main's catalogue it gives main's answer, exactly.
+      const onMain = searchIndex(mainIndex, parsed.scored!).hits.map((h) => h.item.name);
+      if (onMain.slice(0, main.length < 3 ? 3 : main.length).join() !== main.join()) differs.push(`"${query}": ${onMain.slice(0, 5).join(", ")} | main ${main.join(", ")}`);
+      // On head's catalogue a removing tool is in the base top 3 only when main had it there among the tools head serves.
       const base = searchIndex(index, parsed.scored!).hits.map((h) => h.item.name);
-      if (base.slice(0, main.length < 3 ? 3 : main.length).join() !== main.join()) differs.push(`"${query}": ${base.slice(0, 5).join(", ")} | main ${main.join(", ")}`);
-      enters.push(...base.slice(0, 3).filter((t) => REMOVING.has(t) && !main.slice(0, 3).includes(t)).map((t) => `"${query}": ${t}`));
+      const served = main.filter((t) => !HIDDEN_SINCE_MAIN.has(t));
+      enters.push(...base.slice(0, 3).filter((t) => REMOVING.has(t) && !served.slice(0, 3).includes(t)).map((t) => `"${query}": ${t}`));
       searchIndex(index, parsed).hits.slice(0, 3).forEach(({ item: { name } }, i) => {
         if (REMOVING.has(name) && (base.indexOf(name) < 0 || base.indexOf(name) > i)) above.push(`"${query}": ${name} #${i + 1}, main #${base.indexOf(name) + 1}`);
       });
@@ -506,6 +534,10 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
   const runs = await runsOnce();
   const baseline = JSON.parse(readFileSync(MAIN_BASELINE, "utf8")) as Baseline;
   const entries = (p: string) => Object.entries(runs[p]!).filter(([k]) => !k.startsWith("__")) as Array<[string, Run]>;
+  const { openSurface } = (await import(pathToFileURL(SCRIPT).href)) as { openSurface: (dist: string) => Promise<{ catalog: () => Promise<Map<string, CatalogEntry>>; close: () => Promise<unknown> }> };
+  const surface = await openSurface(DIST);
+  const catalog = await surface.catalog();
+  await surface.close();
 
   test("(f) the class corpus is the imported 149 + 8 entries and the baseline was scored on these fixtures", () => {
     const cls = (JSON.parse(readFileSync(CLASS_FIXTURE, "utf8")) as { entries: Array<{ source: string }> }).entries;
@@ -536,6 +568,7 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
     const losses: string[] = [];
     const shorter: string[] = [];
     const rising: string[] = [];
+    const leaderHidden: string[] = [];
     for (const p of mod.PROFILES) {
       const restricted = new Set(runs[p]!.__restricted);
       for (const [k, r] of entries(p)) {
@@ -543,9 +576,15 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
         assert.ok(m, `${p} ${k} has no main baseline`);
         const allowed = ALLOWED_LOSSES[`${p} ${k}`] !== undefined;
         if (m.pass && !r.pass && !allowed) losses.push(`${p} ${k} [${r.lang}] "${r.query}": ${r.top.join(", ")}`);
+        // #442: main led with a tool head no longer serves, and listed every match it had with no other read-only one. Head
+        // lists nothing: without a read-only match S2 lists no mutating one, as main does on the profiles that lack that tool.
+        const lostLeader = HIDDEN_SINCE_MAIN.has(m.top[0] ?? "") && m.n1000 === m.len && r.n1000 === 0
+          && m.top.filter((t) => !HIDDEN_SINCE_MAIN.has(t)).every((t) => catalog.get(t)?.readOnly === false);
+        let short = false;
         for (const [limit, head, main] of [[5, r.top.length, m.len], [25, r.n25, m.n25], [1000, r.n1000, m.n1000]] as const) {
-          if (head < main && r.withheld > 0) shorter.push(`${p} ${k} "${r.query}" limit ${limit}: ${head} < ${main}, ${r.withheld} held back`);
+          if (head < main && r.withheld > 0) { short = true; if (!lostLeader) shorter.push(`${p} ${k} "${r.query}" limit ${limit}: ${head} < ${main}, ${r.withheld} held back`); }
         }
+        if (short && lostLeader) leaderHidden.push(`${p} ${k}`);
         r.top.slice(0, 3).forEach((t, at) => {
           if (!restricted.has(t) || r.wanted.includes(t) || allowed) return;
           const was = m.top.indexOf(t);
@@ -555,6 +594,7 @@ describe("#394 review round 3: class corpus, no loss vs main, N3 (five grouped p
     }
     assert.deepEqual(losses, [], "(i) worse than main");
     assert.deepEqual(shorter, [], "(j) shorter than main");
+    assert.deepEqual(leaderHidden, ["general corpus:de-025", "general corpus:es-370", "general discovery-intents.json:106"], "(j) rows emptied by a tool hidden since main (#442)");
     assert.deepEqual(rising, [], "(l) a restricted tool the query does not ask for entered or rose in the top 3");
     for (const key of Object.keys(ALLOWED_LOSSES)) {
       const [p, k] = key.split(" ");

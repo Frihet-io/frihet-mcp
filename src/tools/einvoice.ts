@@ -9,7 +9,8 @@
  *
  * A 404 of those five means that the API did not find something it needs, usually the
  * invoice or its submission, and the tool says so. The four tools whose routes the API does not have (send, status,
- * validate, export-datev) answer "unavailable" to a 404. Any other failure (4xx, 5xx,
+ * validate, export-datev) answer "unavailable" to a 404; capability truth labels them unavailable and their
+ * descriptions open with "NOT DEPLOYED" (public issue #442). Any other failure (4xx, 5xx,
  * network) is re-thrown and surfaced as a tool error: a real signature or submission
  * failure MUST NEVER look like a success.
  *
@@ -289,6 +290,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     {
       title: "Send E-Invoice",
       description:
+        "NOT DEPLOYED: the public API has no e-invoice dispatch route, so this tool sends nothing; use einvoice_export for the XML. Planned behaviour follows. " +
         "Dispatch an e-invoice to the recipient via the selected transport channel. " +
         "Returns immediately with a workflowRunId — use get_einvoice_status to poll until completion. " +
         "\n\n" +
@@ -376,6 +378,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     {
       title: "Get E-Invoice Status",
       description:
+        "NOT DEPLOYED: the public API has no e-invoice dispatch status route, so this tool returns no status. Planned behaviour follows. " +
         "Poll the status of an e-invoice dispatch workflow. " +
         "Returns current step, ack ID (network confirmation), and download URLs once complete. " +
         "Poll every 5–10 seconds until status is 'succeeded', 'failed', or 'cancelled'. " +
@@ -429,6 +432,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     {
       title: "Validate E-Invoice XML",
       description:
+        "NOT DEPLOYED: the public API has no e-invoice XML validation route and this server validates nothing locally, so this tool returns no verdict. Planned behaviour follows. " +
         "Validate an e-invoice XML document against the specified format's schema and schematron rules. " +
         "Returns a list of errors with severity, XPath location, message, and rule ID. " +
         "Runs KOSIT validator (XRechnung), Mustang (EN16931), XSD, or Schematron depending on format. " +
@@ -490,6 +494,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
     {
       title: "Export DATEV",
       description:
+        "NOT DEPLOYED: the public API has no DATEV export route, so this tool returns no file. Planned behaviour follows. " +
         "Export accounting data in DATEV EXTF format for import into DATEV Kanzlei-Rechnungswesen or compatible systems. " +
         "Returns a signed download URL valid for 24 hours. " +
         "\n\n" +

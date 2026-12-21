@@ -168,6 +168,8 @@ export interface ParsedQuery {
   protectedObjects?: string[][];
   /** A removal verb was negated and dropped, with a protected object ("don't delete the invoice, fix it"). */
   negatedRemoval?: boolean;
+  /** A removal word was read as part of a name after a preposition (#442, `removalInName`): "envoie la facture de Delete Studio". */
+  namedRemoval?: boolean;
   /**
    * The query may ask for a removal in words the parser does not read: a word no family knows, or a removal the parser
    * dropped, stands where a verb would in some part of it ("send it and bin the old one"; see the scan in `parseQuery`),
@@ -463,6 +465,21 @@ function markImplicitRemoval(s: string): { text: string; person: boolean } {
 }
 
 /**
+ * A removal word right after a preposition is part of a name (#442): "envía la factura a Elimina Plagas", "show the
+ * invoice from Wipe Clean Ltd", "la factura de Borra Manchas SL". After a preposition a verb can only be an infinitive
+ * ("a eliminar", "de borrarla", "pour supprimer"), so a finite or imperative form there names a client, a vendor or a
+ * company. English "to" and Swedish "att" are not in the list: "to delete" and "att radera" are infinitives in the form of
+ * an imperative. A name goes on: the next word must be there and be no article, determiner or pronoun ("I need help for
+ * delete the invoice" still asks). The word is dropped from the reading of the request; main's order (`scored`) still reads it.
+ */
+const NAME_AFTER = new RegExp(String.raw`\b(?:a|al|ao|aos|para|pra|de|del|do|dos|da|das|di|du|des|con|com|amb|avec|en|em|in|per|por|pour|par|chez|sobre|desde|hasta|hacia|for|from|with|at|of|by|fran|hos|med|till|fur|von|bei|mit|an) +([a-z]+)(?= +([a-z]+))`, "g");
+const INFINITIVE = /(?:ar|er|ir|re|en)(?:l[oa]s?|les?|me|nos|se)?$/;
+function removalInName(s: string): string {
+  return s.replace(NAME_AFTER, (m, w: string, next: string) => (isRemovalWord(w) && !INFINITIVE.test(w)
+    && !DETERMINERS.has(next) && !OBJECT_PRONOUNS.has(next) && !PRONOUNS.has(next) ? m.slice(0, m.length - w.length) : m));
+}
+
+/**
  * Removing a PART of a document is an update of that document (#385 review round 1, F5/F6): "quita la linea de
  * envio del presupuesto", "remove the shipping line from the quote", "borra el cobro duplicado de la factura" edit
  * the quote / invoice; the deletion verb becomes an update verb when its object is a part noun followed by the
@@ -561,6 +578,15 @@ const CAUSATIVES: ReadonlySet<string> = new Set([
   "make", "makes", "let", "lets", "get", "gets", "help", "helps", "send", "sends", "have", "has",
   "hacer", "hagas", "haga", "hagan", "haz", "dejar", "dejes", "deje", "dejen", "deja", "ayudar", "ayudes", "ayude", "ayuden", "ayuda",
 ]);
+/**
+ * Verbs of saying and asking (#442): the negation of one reaches the removal it reports, said right after it or after a
+ * pronoun, "to" or "que", in the same clause ("i never said delete the invoice", "I didn't ask you to delete it", "yo nunca
+ * dije borra la factura"). Past a comma it does not: "I didn't say that, delete the invoice" asks the deletion.
+ */
+const REPORTING: ReadonlySet<string> = new Set([
+  "say", "says", "said", "tell", "tells", "told", "ask", "asks", "asked",
+  "dije", "dijo", "dijimos", "dicho", "pedi", "pidio", "pedido", "disse", "dit", "detto", "sagt",
+]);
 /** Negators that also answer: opening a message before a comma or a full stop, they negate nothing ("no, borra la factura"). */
 const INTERJECTIONS: ReadonlySet<string> = new Set(["no", "non", "nao"]);
 /** Consecutive connectors: what follows them is a new request ("... so cancel it", "asi que borra", "sa radera"). */
@@ -647,8 +673,10 @@ function dropUnaskedRemoval(s: string): { text: string; protect: string[]; keep:
     // ends at the next comma, like a post-posed wide negator.
     const postPosed = i > 0 && toks[i - 1]!.chunk === t.chunk && !skip[i - 1];
     let j = i + 1;
+    let reported = false;
     while (j < toks.length) {
       const x = toks[j]!;
+      if (reported && x.comma) { j = toks.length; break; } // "I didn't say that, delete the invoice" is a request
       if (x.comma && (postPosed || (removal[j] && /(?:al[oa]s?|(?:rr|it|in|ul|ell?)a(?:me)?)$/.test(x.w)))) { j = toks.length; break; } // "ya no hace falta, BORRALA / BORRA la factura" is a new request
       // Across a sentence break only from a bare negated do-auxiliary ("don't. delete.").
       if (x.seg !== t.seg && !(bareDo[t.seg] && hasDo[t.seg])) { j = toks.length; break; }
@@ -657,6 +685,8 @@ function dropUnaskedRemoval(s: string): { text: string; protect: string[]; keep:
       // "don't make THEM delete", "don't send them TO delete", "no hagas QUE borre": the negation reaches the caused verb.
       const next = toks[j + 1]?.w ?? "";
       if (CAUSATIVES.has(x.w) && (PRONOUNS.has(next) || OBJECT_PRONOUNS.has(next) || next === "to" || next === "que")) { j++; continue; }
+      // "i never SAID delete the invoice", "didn't ASK you to delete it": the negation reaches the removal it reports.
+      if (REPORTING.has(x.w) && (removal[j + 1] || PRONOUNS.has(next) || OBJECT_PRONOUNS.has(next) || next === "to" || next === "que")) { reported = true; j++; continue; }
       if (known[j]) break;
       // "no LO necesito, borra el presupuesto": a volitional with its own object pronoun, then a comma, is the verb; so
       // is one with its object pronoun after it and no "to" ("dont need IT anymore delete the quote"; not "don't want
@@ -1375,7 +1405,9 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
   const isQuestion = /[?\u00bf]/.test(raw) || QUESTION_START.test(folded.trimStart());
   // #385 review round 1: a removed part of a document is an update of it, read before the lexicon phrases fold
   // "el telefono del cliente" into "cliente".
-  if (intent) full = cardNoun(partRemovalToUpdate(full));
+  const unnamed = intent ? removalInName(full) : full;
+  const namedRemoval = unnamed !== full;
+  if (intent) full = cardNoun(partRemovalToUpdate(unnamed));
   // "leave the client alone" keeps a record; it is no absence.
   if (intent) full = full.replace(/\bleave (?=(?:the|a|an|this|that|my|our|his|her|their|everything|everyone|all)\b)/g, "keep ");
   const phrase = (p: readonly [RegExp, string, boolean?, RegExp?]) => { if (!(p[2] && isQuestion)) full = full.replace((intent && p[3]) || p[0], p[1]); };
@@ -1663,6 +1695,7 @@ function parse(raw: string, lexicon: UserLexicon, intent: boolean): ParsedQuery 
     genitiveObjects,
     protectedObjects,
     negatedRemoval,
+    ...(namedRemoval ? { namedRemoval } : {}),
     unknownVerb,
     negates: words.some((w) => NEGATORS.has(w) || w === "pas") || /\bn['\u2019]\p{L}/iu.test(raw),
     modifiers: [...modifiers],
@@ -2017,14 +2050,16 @@ export function searchIndex<T extends DiscoverableTool>(
   // Page order (#385): when the query has a head verb we know (`headPrimary`) and does not read as a removal, the
   // removing tools of #4 to #10 move behind ten others. They are never left out: it may ask for a removal in words the
   // parser does not know. Without that verb ("invoice for Acme"; a question whose head verb the parser reads as a write,
-  // "can you create an invoice?") or with `unknownVerb`, only the tools of an object that a negated removal protects move.
+  // "can you create an invoice?") or with `unknownVerb`, only the tools of an object that a negated removal protects move,
+  // and all of them when the query's removal word is part of a name (`namedRemoval`, #442).
   // A typo close to a removal verb moves nothing (`unsure`, "Por favor Elimna la factura y crea otra"). A negated removal
   // that is a polite request ("can't you delete the invoice?") moves too: a "?" does not tell it from "don't delete the
   // invoice but can you send it?".
   if (page && intent && !query.removal && !query.unsure) {
     const asksElse = query.unknownVerb !== true && query.headPrimary.length > 0;
+    // A removal word that is part of a name (#442: "envoie la facture de Delete Studio") asks nothing: they move as well.
     const down = (e: (typeof kept)[number], i: number) => i > 2 && removing(e.item)
-      && (asksElse || (query.negatedRemoval === true && protectedTool(e.item)));
+      && (asksElse || query.namedRemoval === true || (query.negatedRemoval === true && protectedTool(e.item)));
     const tenth = kept.filter((e, i) => !down(e, i))[9];
     const end = tenth === undefined ? kept.length : kept.indexOf(tenth) + 1;
     kept = [...kept.filter((e, i) => i < end && !down(e, i)), ...kept.filter((e, i) => i < end && down(e, i)), ...kept.slice(end)];
