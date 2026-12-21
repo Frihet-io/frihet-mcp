@@ -923,6 +923,12 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     assert.match(proxy, /TicketBAI submission only through a TicketBAI integration the workspace already has/);
   });
 
+  test("the grouped catalogue's fiscal group text does not list TicketBAI as a capability without its condition", () => {
+    // The group text is served on tools/list; the condition lives in the ticketbai_* tool descriptions, so the group text drops the name.
+    assert.doesNotMatch(GROUPS.fiscal.blurb, /ticketbai/i);
+    assert.match(GROUPS.fiscal.blurb, /VeriFactu/);
+  });
+
   test("README, context7.json and the compliance guide no longer say Frihet does not submit through TicketBAI", () => {
     for (const rel of ["README.md", "context7.json", "docs/error-handling-and-compliance.md"]) {
       const text = readRepoFile(rel);
