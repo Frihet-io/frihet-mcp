@@ -830,8 +830,9 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
       assert.match(description, /does not say which environment/, request.name);
     }
     const submit = tbai.find((r) => r.request.url.raw.endsWith("/submit"))!;
-    // The body keeps `sandbox: true`, so the name says it is an override whose effect is not guaranteed.
-    assert.equal(submit.name, "Submit to TicketBAI (sandbox override; environment not guaranteed)");
+    // The request cannot choose the environment: no body, and the name says the workspace sets it.
+    assert.equal(submit.name, "Submit to TicketBAI (environment set by the workspace)");
+    assert.equal((submit.request as { body?: unknown }).body, undefined, "the API refuses a test-mode flag, so the request sends no body");
     assert.match(submit.request.description ?? "", /Frihet's settings cannot create that integration, and without one nothing reaches the Hacienda Foral/);
     assert.match(submit.request.description ?? "", /print the QR on an invoice only when a person has confirmed that the environment is production/);
     assert.match(submit.request.description ?? "", /do not take this request for a test/);
@@ -853,6 +854,32 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     assert.doesNotMatch(worker, /E-invoicing \(VeriFactu, TicketBAI,/);
     assert.match(worker, new RegExp(`E-invoicing \\(VeriFactu, Facturae, Factur-X, XRechnung, UBL, Peppol; ${CONDITION.source}\\)`));
     assert.doesNotMatch(worker, /fiscal compliance: VeriFactu, TicketBAI/);
+  });
+
+  test("no MCP-owned surface puts sandbox or preview next to TicketBAI, or states TicketBAI compliance without the condition", () => {
+    const surfaces = [
+      "marketplace/postman/README.md",
+      "marketplace/postman/frihet-erp.postman_collection.json",
+      "marketplace/antigravity/plugin.json",
+      "marketplace/antigravity/README.md",
+      "marketplace/antigravity/rules/AGENTS.md",
+      ".antigravity-plugin/plugin.json",
+      ".antigravity-plugin/README.md",
+      "marketplace/dify/provider.yaml",
+      "workers/remote-mcp/src/index.ts",
+      "workers/remote-mcp/src/login-page.ts",
+    ];
+    for (const rel of surfaces) {
+      for (const line of readRepoFile(rel).split("\n")) {
+        if (!/ticketbai/i.test(line)) continue;
+        assert.doesNotMatch(line, /sandbox|preview/i, `${rel}: ${line.slice(0, 80)}`);
+        if (/only through a TicketBAI integration the workspace already has/.test(line)) continue; // the conditioned form
+        assert.doesNotMatch(line, /ticketbai[^.\n]{0,40}\bcompliant\b|compliance[^.\n]{0,40}ticketbai/i, `${rel}: ${line.slice(0, 80)}`);
+      }
+    }
+    const rules = readRepoFile("marketplace/antigravity/rules/AGENTS.md");
+    assert.match(rules, /TicketBAI integration the workspace already has, in the environment \(test or production\) stored in it/);
+    assert.doesNotMatch(rules, /Fiscal Compliance \(VeriFactu, TicketBAI/);
   });
 
   test("README, context7.json and the compliance guide no longer say Frihet does not submit through TicketBAI", () => {
