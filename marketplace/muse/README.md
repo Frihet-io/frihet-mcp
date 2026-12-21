@@ -4,7 +4,7 @@
 inventory for the local Frihet MCP Muse profile. It does not establish submission,
 partner approval, an official Meta connector, or an enabled remote Muse service.
 
-This profile is tracked in the private backend repository; there is no public issue to link.
+This profile is tracked outside this repository.
 
 ## Verified local scope
 

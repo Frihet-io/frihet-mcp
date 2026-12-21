@@ -4,7 +4,7 @@ This package provides the declarative schema definitions (`definition.json`) for
 
 > **Status:** Zapier Platform Schema & Action Definition (`CONTRACT_TESTED`). Frihet's public Zapier app is live in the [Zapier App Directory](https://zapier.com/apps/frihet/integrations).
 > **Relationship to the backend Zapier integration:**
-> Server-side webhook delivery and HMAC-SHA256 event signing are implemented in the Frihet ERP backend services (private repository, no public link). This package provides the complementary client-facing Zapier CLI schema declaring those triggers and governed draft actions for the Zapier partner portal.
+> Server-side webhook delivery and HMAC-SHA256 event signing are implemented in the Frihet API backend services. This package provides the complementary client-facing Zapier CLI schema declaring those triggers and governed draft actions for the Zapier partner portal.
 
 ---
 
