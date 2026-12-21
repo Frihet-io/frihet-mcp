@@ -54,7 +54,7 @@
       "toolNamesCount": 171,
       "resourcesCount": 7,
       "promptsCount": 10,
-      "notes": "Patch release over 3.1.2. send_einvoice, get_einvoice_status, validate_einvoice_xml and export_datev are labelled unavailable (the public API has no route for them) and search_tools hides them. gestoria_aging_consolidated returns the API's aging report instead of failing every call: workspaceIds is required (1 to 200 ids), bustCache is gone, and the output is the API's report plus partial. A 501 from the API is a definite answer, not an unknown outcome. E-invoice refusals are logged and counted as failed calls. The grouped catalogue no longer asks for confirm=true on tools that cannot run. Canonical operations, tool counts and tool names are unchanged; the package has 217 files and packs to 528,032 bytes, where 3.1.2 is 524,964."
+      "notes": "Patch release over 3.1.2. send_einvoice, get_einvoice_status, validate_einvoice_xml and export_datev are labelled unavailable (the public API has no route for them) and search_tools hides them. gestoria_aging_consolidated returns the API's aging report instead of failing every call: workspaceIds is required (1 to 200 ids), bustCache is gone, and the output is the API's report plus partial. A 501 from the API is a definite answer, not an unknown outcome, except for ticketbai_submit (which stays fail-closed) and a 501 with an unknown-outcome error code. E-invoice refusals are logged and counted as failed calls. The grouped catalogue no longer asks for confirm=true on tools that cannot run. Canonical operations, tool counts and tool names are unchanged; the package has 217 files and unpacks to 2,330,063 bytes, where 3.1.2 is 2,315,611."
     },
     {
       "version": "3.1.2",
