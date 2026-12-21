@@ -441,8 +441,8 @@ async function runInProcessFiveStageBreakdown() {
 function buildErpCoordinationArtifact(beforeAuth, afterAuth) {
   return {
     schemaVersion: "2027-erp-latency-coordination-v1",
-    targetRepo: "berthelius/Frihet-ERP",
-    targetSurface: "functions/src/publicApi.ts (GET /api/v1/context)",
+    targetRepo: "the backend repository",
+    targetSurface: "the backend API (GET /api/v1/context)",
     editedByMcpAgent: false,
     measuredPreOptimizationBaseline: {
       coldAuthSessions: beforeAuth.coldSampleCount,
@@ -470,7 +470,7 @@ function buildErpCoordinationArtifact(beforeAuth, afterAuth) {
       },
       {
         id: "split-gen1-publicapi-cold-start",
-        change: "Lazy-load heavy non-read modules in Frihet-ERP/functions/src/publicApi.ts",
+        change: "Lazy-load heavy non-read modules in the backend API entry point",
         invariant: "Zero API contract changes; preserves OpenAPI + cross-surface authority",
       },
     ],
