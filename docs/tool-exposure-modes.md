@@ -7,7 +7,7 @@
 ## The problem
 
 The Frihet MCP server ships a wide surface: full ES/EU fiscal coverage plus
-native compliance (VeriFactu, TicketBAI, Facturae/FACe/KSeF), banking, CRM,
+e-invoicing tools (VeriFactu, Facturae/FACe/KSeF; TicketBAI submission only through a TicketBAI integration the workspace already has), banking, CRM,
 HR/payroll, stay/PMS and POS. That depth is the core differentiator — it's what makes an agent
 able to actually run a Spanish business end to end.
 
@@ -114,8 +114,8 @@ tools that say "invoice" but belong to fiscal/compliance) are pinned via a small
 
 ## Positioning
 
-Lead with the capability, not the count: *full ES/EU fiscal + native compliance
-(VeriFactu / TicketBAI / Facturae) served on demand* — grouped mode is how that
+Lead with the capability, not the count: *full ES/EU fiscal + e-invoicing tools
+(VeriFactu / Facturae; TicketBAI only through an existing integration) served on demand* — grouped mode is how that
 depth stays usable inside an agent's context budget as the surface grows.
 
 ## Tests

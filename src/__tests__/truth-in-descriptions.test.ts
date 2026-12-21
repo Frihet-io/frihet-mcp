@@ -866,6 +866,9 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
       ".antigravity-plugin/plugin.json",
       ".antigravity-plugin/README.md",
       "marketplace/dify/provider.yaml",
+      "rules/AGENTS.md",
+      "docs/tool-exposure-modes.md",
+      "plugins/frihet-erp/.cursor-plugin/plugin.json",
       "workers/remote-mcp/src/index.ts",
       "workers/remote-mcp/src/login-page.ts",
     ];
@@ -880,6 +883,8 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     const rules = readRepoFile("marketplace/antigravity/rules/AGENTS.md");
     assert.match(rules, /TicketBAI integration the workspace already has, in the environment \(test or production\) stored in it/);
     assert.doesNotMatch(rules, /Fiscal Compliance \(VeriFactu, TicketBAI/);
+    assert.match(readRepoFile("rules/AGENTS.md"), /TicketBAI integration the workspace already has, in the environment \(test or production\) stored in it/);
+    assert.doesNotMatch(readRepoFile("docs/tool-exposure-modes.md"), /native\s+compliance\s*\(VeriFactu[^)]*TicketBAI/);
   });
 
   test("README, context7.json and the compliance guide no longer say Frihet does not submit through TicketBAI", () => {
