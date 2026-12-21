@@ -59,8 +59,9 @@ async function main() {
     if (drift) throw new Error(drift);
     console.log(`Claude candidate matches: ${captured.catalogue.canonicalOperations} operations, ${Object.keys(captured.catalogue.aliases).length} aliases, ${captured.resources.local.length}/${captured.resources.remote.length} local/remote resources, ${captured.prompts.length} prompts; fixture digest pin in step`);
   } else {
-    await writeFile(FIXTURE_PATH, serialized);
+    // Validate the pin line before touching anything: a bad acceptance script writes nothing.
     const pinned = writeFixturePin(acceptance, sha256(Buffer.from(serialized, "utf8")));
+    await writeFile(FIXTURE_PATH, serialized);
     if (pinned !== acceptance) await writeFile(ACCEPTANCE_PATH, pinned);
     console.log(`Wrote ${fileURLToPath(FIXTURE_PATH)} and its digest pin`);
   }
