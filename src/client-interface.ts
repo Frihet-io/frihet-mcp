@@ -281,7 +281,7 @@ export interface IFrihetClient {
     clientWorkspaceIds: string[];
     periodOverrides?: { quarter?: string | number; year?: string | number; month?: string | number };
   }): Promise<Record<string, unknown>>;
-  getGestoriaAgingConsolidated(params?: { workspaceIds?: string[]; asOf?: string; bustCache?: boolean }): Promise<Record<string, unknown>>;
+  getGestoriaAgingConsolidated(params: { workspaceIds: string[]; asOf?: string }): Promise<Record<string, unknown>>;
 
   // Live HR endpoints (/v1/leaves, /v1/time-entries, /v1/anomalies).
   listLeaves(params?: { employeeId?: string; status?: string; from?: string; to?: string; limit?: number; offset?: number }): Promise<PaginatedResponse<Record<string, unknown>>>;

@@ -303,42 +303,106 @@ export function registerGestoriaTools(server: McpServer, client: IFrihetClient):
     {
       title: "Consolidated AR Aging (Gestoria)",
       description:
-        "Get a cross-client AR aging report for a gestor — totals bucketed by current / 30-60 / " +
-        "60-90 / 90+ days overdue, a per-workspace breakdown, and the top overdue invoices. " +
-        "The ERP requires POST /v1/gestoria/aging with a body listing the workspaces to include " +
-        "(defaults to the authenticated gestor when `workspaceIds` is omitted). " +
+        "Get a cross-client AR aging report for a gestor — totals bucketed by current / 1-30 / 31-60 / 61-90 / 90+ days " +
+        "overdue, a per-workspace breakdown and the top debtors (not single invoices), per currency. " +
+        "The ERP requires POST /v1/gestoria/aging with a body listing the 1 to 200 workspaces to include " +
+        "(`workspaceIds` is required: no default when omitted). " +
+        "Amounts in different currencies are not added up: with several, the consolidated totals are null. " +
+        "Rejected or failed workspaces make the report partial and no total includes them. " +
         "Useful for dunning prioritisation and end-of-month chase lists. " +
         "/ Obtiene un informe de antiguedad de saldos cruzando los clientes del gestor — " +
-        "totales por tramo (al dia / 30-60 / 60-90 / 90+ dias), desglose por espacio y top vencidas. " +
+        "totales por tramo (al dia / 1-30 / 31-60 / 61-90 / 90+ dias), desglose por espacio y top deudores por moneda, sin facturas vencidas sueltas. " +
         "Util para priorizar reclamaciones y listas de cobro de fin de mes.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
         workspaceIds: z
           .array(z.string().min(1))
-          .optional()
-          .describe(
-            "Workspace IDs to include (defaults to the authenticated gestor when omitted) / IDs de espacios a incluir (por defecto los del gestor)",
-          ),
-        asOf: z
-          .string()
+          .min(1)
+          .max(200)
+          .describe("Workspace IDs to include, 1 to 200 (required, no default when omitted) / IDs de espacios a incluir (de 1 a 200)"),
+        asOf: z.iso
+          .date()
           .optional()
           .describe("Reference date in ISO 8601 (YYYY-MM-DD). Defaults to today / Fecha de referencia"),
-        bustCache: z
-          .boolean()
-          .optional()
-          .describe("Force-refresh server cache (default false) / Forzar refresco de cache del servidor"),
       },
       outputSchema: gestoriaAgingConsolidatedOutput,
     },
-    async ({ workspaceIds, asOf, bustCache }) =>
+    async ({ workspaceIds, asOf }) =>
       withToolLogging("gestoria_aging_consolidated", () =>
         withBackendGuard("gestoria_aging_consolidated", "/v1/gestoria/aging", async () => {
-          const result = await client.getGestoriaAgingConsolidated({ workspaceIds, asOf, bustCache });
+          const result = await client.getGestoriaAgingConsolidated({ workspaceIds, asOf });
+          const rejected = Array.isArray(result.rejectedWorkspaceIds) ? result.rejectedWorkspaceIds : undefined;
+          const failed = Array.isArray(result.failedWorkspaceIds) ? result.failedWorkspaceIds : undefined;
+          // Without both id lists the report cannot be told complete: call it
+          // partial; the output schema then rejects the answer as malformed.
+          const partial = rejected === undefined || failed === undefined || rejected.length > 0 || failed.length > 0;
+          const report = { ...result, partial };
           return {
-            content: [getContent(formatRecord("Aging consolidated", result))],
-            structuredContent: result as unknown as Record<string, unknown>,
+            content: [getContent(`${agingSummary(report, workspaceIds.length)}\n\n${formatRecord("Aging report", report)}`)],
+            structuredContent: report as unknown as Record<string, unknown>,
           };
         }),
       ),
   );
+}
+
+const AGING_ID_LIST_LIMIT = 10;
+
+function idList(ids: unknown[], field: string): string {
+  const shown = ids.slice(0, AGING_ID_LIST_LIMIT).map(String).join(", ");
+  const more = ids.length - AGING_ID_LIST_LIMIT;
+  return more > 0 ? `${shown} and ${more} more in ${field}` : shown;
+}
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+/**
+ * Plain-language header for the aging report. States partiality and the
+ * currency rule first; it never sums currencies and never fills a null total.
+ */
+function agingSummary(report: Record<string, unknown>, requested: number): string {
+  const workspaces = Array.isArray(report.workspaces) ? report.workspaces : [];
+  const rejected = Array.isArray(report.rejectedWorkspaceIds) ? report.rejectedWorkspaceIds : [];
+  const failed = Array.isArray(report.failedWorkspaceIds) ? report.failedWorkspaceIds : [];
+  const summaries = (Array.isArray(report.currencySummaries) ? report.currencySummaries : []) as Array<Record<string, unknown>>;
+  const asOf = typeof report.asOf === "string" ? report.asOf : "the reference date";
+  const lines = [
+    `Consolidated AR aging as of ${asOf}: ${workspaces.length} of ${plural(requested, "requested workspace")} reported.`,
+  ];
+  if (report.partial === true) {
+    const parts: string[] = [];
+    if (rejected.length > 0) parts.push(`${rejected.length} rejected (caller is not an authorised member): ${idList(rejected, "rejectedWorkspaceIds")}`);
+    if (failed.length > 0) parts.push(`${failed.length} failed (could not be checked or computed in this request): ${idList(failed, "failedWorkspaceIds")}`);
+    lines.push(
+      `PARTIAL REPORT: ${parts.length > 0 ? parts.join("; ") : "the answer does not say which workspaces were rejected or failed"}. ` +
+        "No data is returned for them and every total below excludes them; they are not zero balances.",
+    );
+  }
+  if (summaries.length === 0) {
+    lines.push(`No open balance in the ${plural(workspaces.length, "reported workspace")}.`);
+    return lines.join("\n");
+  }
+  lines.push("Open balance by currency (never summed across currencies):");
+  for (const s of summaries) {
+    const b = (s.buckets ?? {}) as Record<string, unknown>;
+    lines.push(
+      `- ${String(s.currency)}: total ${String(s.grandTotal)}, overdue ${String(s.totalOverdue)} ` +
+        `(current ${String(b.current)} · 1-30 ${String(b.days1_30)} · 31-60 ${String(b.days31_60)} · ` +
+        `61-90 ${String(b.days61_90)} · 90+ ${String(b.days90plus)})`,
+    );
+  }
+  if (summaries.length === 1 && typeof report.consolidatedTotal === "number") {
+    const currency = String(summaries[0].currency);
+    lines.push(`Consolidated total: ${report.consolidatedTotal} ${currency}, overdue ${String(report.consolidatedOverdue)} ${currency}.`);
+  } else if (summaries.length > 1) {
+    lines.push(
+      `No single consolidated total: open balances span ${summaries.length} currencies ` +
+        `(${summaries.map((s) => String(s.currency)).join(", ")}), so consolidatedBuckets, consolidatedTotal and consolidatedOverdue are null.`,
+    );
+  } else {
+    lines.push("The API returned no consolidated total for this currency; use the per-currency line above.");
+  }
+  return lines.join("\n");
 }

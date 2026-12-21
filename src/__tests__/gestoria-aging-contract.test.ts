@@ -214,7 +214,7 @@ describe("gestoria_aging_consolidated output follows the published 200 body", ()
       const t = text(result);
       assert.match(t, /1 of 1 requested workspace/);
       assert.match(t, /Consolidated total: 120 EUR, overdue 120 EUR/);
-      assert.doesNotMatch(t, /partial/i);
+      assert.doesNotMatch(t, /PARTIAL REPORT/);
       for (const legacy of ["totals", "byWorkspace", "topOverdue"]) assert.ok(!(legacy in s), legacy);
     });
   });
@@ -363,7 +363,7 @@ describe("gestoria_aging_consolidated description matches the API", () => {
       assert.doesNotMatch(d, /cache/i);
       assert.doesNotMatch(d, /top overdue invoices/i);
       assert.doesNotMatch(d, /defaults to the authenticated/i);
-      assert.match(d, /never summed across currencies/i);
+      assert.match(d, /different currencies are not added up/i);
       assert.match(d, /partial/i);
     });
   });

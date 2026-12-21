@@ -1378,35 +1378,64 @@ export const gestoriaBulkSendResultOutput = z.object({
   totalDuration: z.number().int().nonnegative().optional().describe("Wall-clock duration in ms"),
 }).passthrough();
 
+const agingBucketsOutput = z.object({
+  current: z.number(),
+  days1_30: z.number(),
+  days31_60: z.number(),
+  days61_90: z.number(),
+  days90plus: z.number(),
+}).passthrough();
+
+const agingDebtorOutput = z.object({
+  clientId: z.string().optional(),
+  clientName: z.string().optional(),
+  currency: z.string().optional(),
+  totalOutstanding: z.number(),
+  daysOldestInvoice: z.number().optional(),
+  invoiceCount: z.number().optional(),
+}).passthrough();
+
+const agingCurrencySummaryOutput = z.object({
+  currency: z.string(),
+  buckets: agingBucketsOutput,
+  grandTotal: z.number(),
+  totalOverdue: z.number(),
+}).passthrough();
+
 /**
- * Cross-client aging report — totals per overdue bucket + per-workspace
- * breakdown + top-N overdue invoices. Returned by `gestoria_aging_consolidated`.
+ * Consolidated AR aging across client workspaces, returned by
+ * `gestoria_aging_consolidated`. Mirrors the `data` object of the 200 answer
+ * of POST /v1/gestoria/aging in workers/remote-mcp/public/openapi.json.
+ * Amounts are never summed across currencies: `currencySummaries` is
+ * authoritative, and the single-number fields are null when open balances
+ * span more than one currency. Fields are passed through unchanged; the
+ * only addition is `partial`, derived from the two id lists. The id lists
+ * are required: without them a report cannot be told complete, so an answer
+ * that omits them fails validation instead of reading as complete.
  */
 export const gestoriaAgingConsolidatedOutput = z.object({
-  totals: z.object({
-    current: z.number().nonnegative(),
-    "30_60": z.number().nonnegative(),
-    "60_90": z.number().nonnegative(),
-    "90_plus": z.number().nonnegative(),
-  }).passthrough(),
-  byWorkspace: z.array(z.object({
+  workspaces: z.array(z.object({
     workspaceId: z.string(),
-    workspaceName: z.string().optional(),
-    current: z.number().nonnegative().optional(),
-    "30_60": z.number().nonnegative().optional(),
-    "60_90": z.number().nonnegative().optional(),
-    "90_plus": z.number().nonnegative().optional(),
-    total: z.number().nonnegative().optional(),
+    ownerName: z.string().optional(),
+    currencySummaries: z.array(agingCurrencySummaryOutput.extend({
+      topDebtors: z.array(agingDebtorOutput).optional(),
+    })),
+    buckets: agingBucketsOutput.nullable(),
+    grandTotal: z.number().nullable(),
+    totalOverdue: z.number().nullable(),
+    asOf: z.string().optional(),
+    currency: z.string().nullable(),
+    topDebtors: z.array(agingDebtorOutput).nullable(),
   }).passthrough()),
-  topOverdue: z.array(z.object({
-    invoiceId: z.string(),
-    workspaceId: z.string().optional(),
-    clientName: z.string().optional(),
-    amountDue: z.number().optional(),
-    daysOverdue: z.number().int().optional(),
-    dueDate: z.string().optional(),
-  }).passthrough()),
+  rejectedWorkspaceIds: z.array(z.string()).describe("Not an authorised member: no data, excluded from totals"),
+  failedWorkspaceIds: z.array(z.string()).describe("Could not be computed: no data, excluded from totals"),
+  currencySummaries: z.array(agingCurrencySummaryOutput),
+  consolidatedBuckets: agingBucketsOutput.nullable(),
+  consolidatedTotal: z.number().nullable().describe("Null when more than one currency; then read currencySummaries"),
+  consolidatedOverdue: z.number().nullable(),
+  asOf: z.string(),
   generatedAt: z.string().optional(),
+  partial: z.boolean().describe("True when any workspace was rejected or failed"),
 }).passthrough();
 
 /* --- HR / Webhook test / Payroll / Permissions / Period close ---
