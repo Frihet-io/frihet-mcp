@@ -118,12 +118,15 @@ describe('tool-count detector — qualifier words', () => {
     });
   }
 
-  test('the banner SVG count is detected and its files are audited', () => {
+  test('an SVG text node with a tools count is detected', () => {
     const svg = `<text x="24" y="64" font-size="13">&#x2713; 157 tools registered</text>`;
     assert.equal(matches(svg), true, 'an SVG text node with a count evades');
     assert.equal(captured(svg), '157');
+  });
+
+  test('the banners are checked by their own test, not by this audit', () => {
     for (const f of ['assets/banner.svg', 'assets/banner-light.svg']) {
-      assert.ok(REPOS['frihet-mcp'].files.includes(f), `${f} is not in the audited file list`);
+      assert.ok(!REPOS['frihet-mcp'].files.includes(f), `${f} is read by this audit, which no longer sees its text`);
     }
   });
 

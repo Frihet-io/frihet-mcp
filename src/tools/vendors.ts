@@ -326,7 +326,7 @@ export function registerVendorTools(server: McpServer, client: IFrihetClient): v
       description:
         "Create a new vendor/supplier. Requires at minimum a name. " +
         "Vendors are used when tracking expenses and purchase orders. " +
-        "Example: name='Office Supplies Ltd', email='billing@office.com', taxId='B87654321', address={street:'Gran Via 1', city:'Madrid', country:'ES'} " +
+        "Example: name='Office Supplies Ltd', email='billing@office.example.com', taxId='B87654321', address={street:'Gran Via 1', city:'Madrid', country:'ES'} " +
         "/ Crea un nuevo proveedor. Requiere como minimo un nombre. " +
         "Los proveedores se usan al registrar gastos y pedidos de compra.",
       annotations: CREATE_ANNOTATIONS,
@@ -357,7 +357,7 @@ export function registerVendorTools(server: McpServer, client: IFrihetClient): v
       title: "Update Vendor",
       description:
         "Update an existing vendor using PATCH semantics. Only the provided fields will be changed. " +
-        "Example: id='abc123', email='new@supplier.com', phone='+34600123456' " +
+        "Example: id='abc123', email='new@supplier.example.com', phone='+34600123456' " +
         "/ Actualiza un proveedor existente. Solo se modifican los campos proporcionados.",
       annotations: UPDATE_ANNOTATIONS,
       inputSchema: {

@@ -378,8 +378,8 @@ const REPOS = {
       'skills/frihet-mcp/SKILL.md',
       'marketplace/anthropic/connector/manifest.json',
       'src/index.ts',
-      'assets/banner.svg',
-      'assets/banner-light.svg',
+      // assets/banner*.svg state "N canonical operations", compared with the README badge by
+      // src/__tests__/readme-banner-count.test.ts; this audit reads "N tools" and would see nothing there.
       'workers/api-proxy/worker.js',
       'workers/remote-mcp/src/index.ts',
       'workers/remote-mcp/src/auth-handler.ts',
