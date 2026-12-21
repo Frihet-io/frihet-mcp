@@ -55,8 +55,9 @@ lists exceptions, not the whole tool surface.
 `gestoria_aging_consolidated` was seeded here as a 404 when this note was
 written. Its route, POST /v1/gestoria/aging, is live in the public OpenAPI;
 since #440 the tool follows that contract (1 to 200 `workspaceIds`, the
-per-currency answer, `partial` when a workspace is rejected or failed) and its
-capability label is `runtime_checked`, so it does not belong in the table.
+per-currency answer, `partial` when a workspace failed, rejected ones listed as
+excluded) and its capability label is `runtime_checked`, so it does not belong
+in the table.
 
 ### 2. Fields, and who consumes each one
 

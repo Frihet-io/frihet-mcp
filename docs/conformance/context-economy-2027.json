@@ -13,16 +13,16 @@
       "label": "Full local npm stdio (FRIHET_TOOL_MODE unset = full)",
       "host": "npm @frihet/mcp-server default",
       "toolCount": 168,
-      "toolsListBytes": 370361,
-      "toolsListTokensEst": 92591,
+      "toolsListBytes": 372783,
+      "toolsListTokensEst": 93196,
       "bytesByField": {
         "name": 3246,
         "title": 3902,
-        "description": 79935,
-        "inputSchema": 95573,
-        "outputSchema": 124559,
+        "description": 80356,
+        "inputSchema": 95719,
+        "outputSchema": 126407,
         "annotations": 14984,
-        "_meta": 33199,
+        "_meta": 33206,
         "execution": 0,
         "other": 0,
         "structure": 14784
@@ -62,6 +62,13 @@
           "description": 501,
           "inputSchema": 3476,
           "outputSchema": 716
+        },
+        {
+          "name": "gestoria_aging_consolidated",
+          "bytes": 4997,
+          "description": 1057,
+          "inputSchema": 652,
+          "outputSchema": 2847
         },
         {
           "name": "update_quote",
@@ -125,35 +132,28 @@
           "description": 381,
           "inputSchema": 137,
           "outputSchema": 2404
-        },
-        {
-          "name": "frihet_modelo_347_summary",
-          "bytes": 3350,
-          "description": 349,
-          "inputSchema": 137,
-          "outputSchema": 2404
         }
       ],
       "initializeInstructionsBytes": 3154,
       "progressiveDiscovery": false,
-      "coldStartBytes": 373515,
-      "coldStartTokensEst": 93379
+      "coldStartBytes": 375937,
+      "coldStartTokensEst": 93985
     },
     {
       "id": "remote_grouped",
       "label": "Remote grouped discovery remoteMcpSurfaceComposition(false,true,false)",
       "host": "mcp.frihet.io default Worker ([vars] FRIHET_TOOL_MODE=grouped)",
       "toolCount": 171,
-      "toolsListBytes": 321113,
-      "toolsListTokensEst": 80279,
+      "toolsListBytes": 323114,
+      "toolsListTokensEst": 80779,
       "bytesByField": {
         "name": 3293,
         "title": 3949,
         "description": 28219,
-        "inputSchema": 96391,
-        "outputSchema": 125048,
+        "inputSchema": 96537,
+        "outputSchema": 126896,
         "annotations": 15251,
-        "_meta": 33732,
+        "_meta": 33739,
         "execution": 0,
         "other": 0,
         "structure": 15048
@@ -200,6 +200,13 @@
           "description": 134,
           "inputSchema": 3010,
           "outputSchema": 747
+        },
+        {
+          "name": "gestoria_aging_consolidated",
+          "bytes": 4123,
+          "description": 183,
+          "inputSchema": 652,
+          "outputSchema": 2847
         },
         {
           "name": "get_business_context",
@@ -253,13 +260,6 @@
         {
           "name": "frihet_modelo_180_summary",
           "bytes": 3191,
-          "description": 208,
-          "inputSchema": 137,
-          "outputSchema": 2404
-        },
-        {
-          "name": "get_modelo_180_summary",
-          "bytes": 3188,
           "description": 208,
           "inputSchema": 137,
           "outputSchema": 2404
@@ -360,8 +360,8 @@
         "meanTaskBytes": 7906,
         "meanTaskTokensEst": 1977
       },
-      "coldStartBytes": 321113,
-      "coldStartTokensEst": 80279
+      "coldStartBytes": 323114,
+      "coldStartTokensEst": 80779
     },
     {
       "id": "claude_grouped_remote",
@@ -1026,12 +1026,12 @@
   "current": {
     "full_local": {
       "toolCount": 168,
-      "toolsListBytes": 370361,
+      "toolsListBytes": 372783,
       "initializeInstructionsBytes": 3154
     },
     "remote_grouped": {
       "toolCount": 171,
-      "toolsListBytes": 321113,
+      "toolsListBytes": 323114,
       "initializeInstructionsBytes": 0,
       "meanTaskBytes": 7906,
       "meanSearchDefaultLimitBytes": 27035,

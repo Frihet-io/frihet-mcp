@@ -198,7 +198,7 @@ describe("anti-defang contract", () => {
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],
       // the gestoria_aging_consolidated row describes the per-currency report of #440 (one table row, no emitter). Earlier: the ticketbai_submit row says that without an integration nothing is sent and a new submission is refused (one table row, no emitter). Earlier: the two TicketBAI table rows say when the API sends and what Frihet's settings cannot do (table rows only, no emitter). Earlier: says that send_einvoice and get_einvoice_status return unavailable when their backend is not deployed (two table rows, no emitter). Earlier: marks the 501 tools as not implemented, completes the operations list and fixes two stale sentences (prose and table rows only, no emitter)
-      "714161030ba4db4ba735bf9b14060c00ba7fab017a6389f4d498ae2fd7d0a117",
+      "5dc187dbfbe2042ae98307e19c8aa1cc98d6955be169488e9d47fd1c3bebcd0c",
     );
     assert.deepEqual(APPROVED_PLATFORM_TELEMETRY, {
       "workers/remote-mcp/wrangler.toml|cloudflare-observability": "enabled",
