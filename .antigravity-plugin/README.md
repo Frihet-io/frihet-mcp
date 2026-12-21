@@ -1,6 +1,6 @@
 # Frihet ERP for Google Antigravity
 
-Connect Google Antigravity (App, CLI, and IDE) to your [Frihet ERP](https://frihet.io) workspace. Manage invoices, quotes, expenses, clients, receivables, banking, and Spanish/EU fiscal compliance (VeriFactu, Facturae; TicketBAI submission only through a TicketBAI integration the workspace already has) directly from your agent sessions.
+Connect Google Antigravity (App, CLI, and IDE) to your [Frihet ERP](https://frihet.io) workspace. Manage invoices, quotes, expenses, clients, receivables, banking, and Spanish/EU fiscal compliance (VeriFactu, Facturae; TicketBAI submission only through a TicketBAI integration the workspace already has, in the environment, test or production, stored in it) directly from your agent sessions.
 
 ## Included Components
 
@@ -42,7 +42,7 @@ If you prefer running the local npm package (`@frihet/mcp-server`) with an API k
 
 ## Safety & Privacy Guarantees
 
-- **Draft-Only Mutations:** Agent-created invoices, quotes, and credit notes default strictly to `draft` status. Irreversible fiscal submissions (AEAT VeriFactu, TicketBAI, FACe) and real-money movements require explicit human confirmation.
+- **Draft-Only Mutations:** Agent-created invoices, quotes, and credit notes default strictly to `draft` status. Irreversible fiscal submissions (AEAT VeriFactu, TicketBAI, FACe) and real-money movements are guarded only by `confirm=true`, a local interlock that the agent itself sets: ask a person before calling them.
 - **Idempotency Protection:** Mutating operations support UUIDv4 `Idempotency-Key` headers to prevent duplicate financial records on network retries.
 - **Multi-Currency Accuracy:** Amounts are grouped and reconciled strictly per currency without silent conversion assumptions.
 
