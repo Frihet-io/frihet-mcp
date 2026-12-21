@@ -1406,6 +1406,11 @@ describe("#442: hidden tools without a public route never trade their place for 
         const at = names.indexOf("delete_invoice") + 1;
         if (at === 0 || at > mainPlace) bad.push(`"${query}": delete_invoice #${at || "-"} below main's #${mainPlace}: ${names.slice(0, 5).join(", ")}`);
       }
+      // A number after the name is part of it or a count, not the id of a removal: delete_invoice stays out of the top 5, as on main.
+      for (const query of ["envía a Elimina Plagas 3 facturas", "manda las facturas a Quita Manchas 2026 SL"]) {
+        const top = (await search(client, { query, limit: 5 })).tools.map((t) => t.name);
+        if (top.includes("delete_invoice")) bad.push(`"${query}" offers delete_invoice in the top 5: ${top.join(", ")}`);
+      }
       // Both hold #3 on a tied score: only the name order (delete_ < duplicate_) keeps them there, so a new tool that
       // ties and sorts first turns this red.
       for (const query of ["once you've checked it, delete the old invoice", "the invoice isn't valid delete it"]) {
