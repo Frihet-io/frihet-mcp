@@ -13,14 +13,14 @@
       "label": "Full local npm stdio (FRIHET_TOOL_MODE unset = full)",
       "host": "npm @frihet/mcp-server default",
       "toolCount": 168,
-      "toolsListBytes": 372783,
-      "toolsListTokensEst": 93196,
+      "toolsListBytes": 372803,
+      "toolsListTokensEst": 93201,
       "bytesByField": {
         "name": 3246,
         "title": 3902,
         "description": 80356,
         "inputSchema": 95719,
-        "outputSchema": 126407,
+        "outputSchema": 126427,
         "annotations": 14984,
         "_meta": 33206,
         "execution": 0,
@@ -65,10 +65,10 @@
         },
         {
           "name": "gestoria_aging_consolidated",
-          "bytes": 4997,
+          "bytes": 5017,
           "description": 1057,
           "inputSchema": 652,
-          "outputSchema": 2847
+          "outputSchema": 2867
         },
         {
           "name": "update_quote",
@@ -136,22 +136,22 @@
       ],
       "initializeInstructionsBytes": 3154,
       "progressiveDiscovery": false,
-      "coldStartBytes": 375937,
-      "coldStartTokensEst": 93985
+      "coldStartBytes": 375957,
+      "coldStartTokensEst": 93990
     },
     {
       "id": "remote_grouped",
       "label": "Remote grouped discovery remoteMcpSurfaceComposition(false,true,false)",
       "host": "mcp.frihet.io default Worker ([vars] FRIHET_TOOL_MODE=grouped)",
       "toolCount": 171,
-      "toolsListBytes": 323114,
-      "toolsListTokensEst": 80779,
+      "toolsListBytes": 323134,
+      "toolsListTokensEst": 80784,
       "bytesByField": {
         "name": 3293,
         "title": 3949,
         "description": 28219,
         "inputSchema": 96537,
-        "outputSchema": 126896,
+        "outputSchema": 126916,
         "annotations": 15251,
         "_meta": 33739,
         "execution": 0,
@@ -203,10 +203,10 @@
         },
         {
           "name": "gestoria_aging_consolidated",
-          "bytes": 4123,
+          "bytes": 4143,
           "description": 183,
           "inputSchema": 652,
-          "outputSchema": 2847
+          "outputSchema": 2867
         },
         {
           "name": "get_business_context",
@@ -360,8 +360,8 @@
         "meanTaskBytes": 7906,
         "meanTaskTokensEst": 1977
       },
-      "coldStartBytes": 323114,
-      "coldStartTokensEst": 80779
+      "coldStartBytes": 323134,
+      "coldStartTokensEst": 80784
     },
     {
       "id": "claude_grouped_remote",
@@ -1026,12 +1026,12 @@
   "current": {
     "full_local": {
       "toolCount": 168,
-      "toolsListBytes": 372783,
+      "toolsListBytes": 372803,
       "initializeInstructionsBytes": 3154
     },
     "remote_grouped": {
       "toolCount": 171,
-      "toolsListBytes": 323114,
+      "toolsListBytes": 323134,
       "initializeInstructionsBytes": 0,
       "meanTaskBytes": 7906,
       "meanSearchDefaultLimitBytes": 27035,

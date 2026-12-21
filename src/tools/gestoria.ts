@@ -330,33 +330,33 @@ export function registerGestoriaTools(server: McpServer, client: IFrihetClient):
       outputSchema: gestoriaAgingConsolidatedOutput,
     },
     async ({ workspaceIds, asOf }) => {
-      // Set when the answer lacks an id list: an error is thrown so the wrapper
+      // Set when the answer lacks a required list: an error is thrown so the wrapper
       // logs and counts the call as failed, and this plain answer replaces the
       // shared one.
       let incomplete: { content: ReturnType<typeof getContent>[]; isError: true } | undefined;
       const answer = await withToolLogging("gestoria_aging_consolidated", () =>
         withBackendGuard("gestoria_aging_consolidated", "/v1/gestoria/aging", async () => {
           const result = await client.getGestoriaAgingConsolidated({ workspaceIds, asOf });
-          const rejected = result.rejectedWorkspaceIds;
-          const failed = result.failedWorkspaceIds;
-          if (!Array.isArray(rejected) || !Array.isArray(failed)) {
+          const missing = AGING_REQUIRED_LISTS.filter((field) => !Array.isArray(result[field]));
+          if (missing.length > 0) {
             incomplete = {
               content: [{
                 ...getContent(
-                  "Error: the aging answer did not say which workspaces were rejected or failed " +
-                    "(rejectedWorkspaceIds or failedWorkspaceIds is missing), so it cannot be shown as complete or partial. " +
-                    "No report is returned. / La respuesta no indica qué espacios se rechazaron o fallaron; no se devuelve informe.",
+                  `Error: the aging answer is incomplete (missing or not a list: ${missing.join(", ")}), ` +
+                    "so it cannot be shown as a complete or partial report. No report is returned. " +
+                    "/ La respuesta de antigüedad de saldos está incompleta; no se devuelve informe.",
                 ),
                 annotations: ERROR_CONTENT_ANNOTATIONS,
               }],
               isError: true,
             };
-            throw new Error("gestoria aging answer without rejectedWorkspaceIds or failedWorkspaceIds");
+            throw new Error(`gestoria aging answer without ${missing.join(", ")}`);
           }
+          const failed = result.failedWorkspaceIds as unknown[];
           // `partial` means what the OpenAPI says: some requested workspace failed.
-          // Rejected ones are excluded (not authorised), not partial. A `partial`
-          // the API sends itself is kept as it is.
-          const report = { ...result, partial: typeof result.partial === "boolean" ? result.partial : failed.length > 0 };
+          // Rejected ones are excluded (not authorised), not partial. The API can
+          // mark a report partial, but never hide a failed workspace.
+          const report = { ...result, partial: result.partial === true || failed.length > 0 };
           return {
             content: [getContent(`${agingSummary(report, new Set(workspaceIds).size)}\n\n${formatRecord("Aging report", report)}`)],
             structuredContent: report as unknown as Record<string, unknown>,
@@ -369,6 +369,9 @@ export function registerGestoriaTools(server: McpServer, client: IFrihetClient):
 }
 
 const AGING_ID_LIST_LIMIT = 10;
+
+/** Lists the report cannot be shown without; the output schema requires the same ones. */
+const AGING_REQUIRED_LISTS = ["workspaces", "rejectedWorkspaceIds", "failedWorkspaceIds", "currencySummaries"] as const;
 
 function idList(ids: unknown[], field: string): string {
   const shown = ids.slice(0, AGING_ID_LIST_LIMIT).map(String).join(", ");
@@ -403,13 +406,12 @@ function agingSummary(report: Record<string, unknown>, requested: number): strin
   const lines = [
     `Consolidated AR aging as of ${asOf}: ${workspaces.length} of ${plural(requested, "requested workspace")} reported.`,
   ];
-  if (failed.length > 0 || report.partial === true) {
-    const label = report.partial === true ? "PARTIAL REPORT" : "NOT COMPUTED";
+  if (report.partial === true) {
     lines.push(
       failed.length > 0
-        ? `${label}: ${failed.length} failed (could not be checked or computed in this request): ${idList(failed, "failedWorkspaceIds")}. ` +
+        ? `PARTIAL REPORT: ${failed.length} failed (could not be checked or computed in this request): ${idList(failed, "failedWorkspaceIds")}. ` +
           "No data is returned for them and every total below excludes them; they are not zero balances."
-        : `${label}: the API marks this report partial.`,
+        : "PARTIAL REPORT: the API marks this report partial.",
     );
   }
   if (rejected.length > 0) {

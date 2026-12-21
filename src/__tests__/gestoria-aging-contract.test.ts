@@ -295,7 +295,7 @@ describe("gestoria_aging_consolidated output follows the published 200 body", ()
     });
   });
 
-  test("an API partial:true is kept, and an API partial:false never hides a failed workspace", async () => {
+  test("the API can raise partial, never clear it: an API partial:false never hides a failed workspace", async () => {
     const cases: Array<[boolean, string[], boolean]> = [
       [true, [], true],
       [false, ["ws-failed"], true],

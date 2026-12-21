@@ -1410,11 +1410,12 @@ const agingCurrencySummaryOutput = z.object({
  * `currencySummaries` is authoritative, and the single-number fields are null
  * when open balances span more than one currency. Fields are passed through
  * unchanged; the only addition is `partial` (failedWorkspaceIds non-empty,
- * as the OpenAPI defines it; a `partial` the API sends is kept). Required here is only what
- * decides whether the report is complete and what it covers: the two id
+ * as the OpenAPI defines it, or an API `partial: true`). Required here is only
+ * what decides whether the report is complete and what it covers: the two id
  * lists, `currencySummaries` (without it an answer would read as "no open
- * balance") and each workspace's `workspaceId`. The handler refuses an answer
- * without the id lists before this schema sees it.
+ * balance"), `workspaces` (the "N of M reported" count) and each workspace's
+ * `workspaceId`. The handler refuses an answer without one of the four lists
+ * before this schema sees it.
  */
 export const gestoriaAgingConsolidatedOutput = z.object({
   workspaces: z.array(z.object({
@@ -1438,7 +1439,7 @@ export const gestoriaAgingConsolidatedOutput = z.object({
   consolidatedOverdue: z.number().nullable().optional(),
   asOf: z.string().optional(),
   generatedAt: z.string().optional(),
-  partial: z.boolean().describe("True when a workspace failed (failedWorkspaceIds non-empty), or as the API sends it; rejected ones are excluded, not partial"),
+  partial: z.boolean().describe("True when a workspace failed (failedWorkspaceIds non-empty) or the API says so; the API cannot clear it. Rejected ones are excluded, not partial"),
 }).passthrough();
 
 /* --- HR / Webhook test / Payroll / Permissions / Period close ---
