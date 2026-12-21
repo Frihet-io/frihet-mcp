@@ -23,6 +23,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerGestoriaTools } from "../tools/gestoria.js";
 import { DemoFrihetClient } from "../demo-client.js";
+import { FrihetClient } from "../client.js";
 import type { IFrihetClient } from "../client-interface.js";
 
 const TOOL = "gestoria_aging_consolidated";
@@ -251,7 +252,7 @@ describe("gestoria_aging_consolidated output follows the published 200 body", ()
     });
   });
 
-  test("a rejected workspace makes the report partial and is not counted as a zero balance", async () => {
+  test("a rejected workspace is excluded, not partial (partial follows failedWorkspaceIds, as the OpenAPI says), and never a zero balance", async () => {
     const data = report({
       workspaces: [singleCurrencyWorkspace("ws-0", "EUR", 120)],
       rejectedWorkspaceIds: ["ws-denied"],
@@ -263,11 +264,12 @@ describe("gestoria_aging_consolidated output follows the published 200 body", ()
     await withApi(() => data, async (h) => {
       const result = await call(h, { workspaceIds: ["ws-0", "ws-denied"] });
       assert.ok(!result.isError, text(result));
-      assert.equal(result.structuredContent!.partial, true);
+      assert.equal(result.structuredContent!.partial, false);
       assert.deepEqual(result.structuredContent!.rejectedWorkspaceIds, ["ws-denied"]);
       const t = text(result);
-      assert.match(t, /PARTIAL REPORT/);
-      assert.match(t, /1 rejected \(caller is not an authorised member\): ws-denied/);
+      assert.doesNotMatch(t, /PARTIAL REPORT/);
+      assert.match(t, /EXCLUDED: 1 rejected \(caller is not an authorised member\): ws-denied/);
+      assert.match(t, /in no total/);
       assert.match(t, /not zero balances/);
       assert.match(t, /1 of 2 requested workspaces reported/);
     });
@@ -293,6 +295,19 @@ describe("gestoria_aging_consolidated output follows the published 200 body", ()
     });
   });
 
+  test("a partial flag the API sends is kept as the API's, never overwritten", async () => {
+    for (const [apiPartial, failed] of [[true, []], [false, ["ws-failed"]]] as Array<[boolean, string[]]>) {
+      const data = report({ failedWorkspaceIds: failed, partial: apiPartial });
+      await withApi(() => data, async (h) => {
+        const result = await call(h, { workspaceIds: ["ws-0", ...failed] });
+        assert.ok(!result.isError, text(result));
+        assert.equal(result.structuredContent!.partial, apiPartial, `API partial ${apiPartial} with ${failed.length} failed`);
+        if (apiPartial) assert.match(text(result), /PARTIAL REPORT/);
+        if (failed.length > 0) assert.match(text(result), /ws-failed/);
+      });
+    }
+  });
+
   test("two currencies with a rejected and a failed id: both reasons are stated", async () => {
     await withApi(() => mixedPartialReport(), async (h) => {
       const result = await call(h, { workspaceIds: ["ws-eur", "ws-sek", "ws-denied", "ws-failed"] });
@@ -300,18 +315,70 @@ describe("gestoria_aging_consolidated output follows the published 200 body", ()
       assert.equal(result.structuredContent!.partial, true);
       const t = text(result);
       assert.match(t, /2 of 4 requested workspaces reported/);
-      assert.match(t, /ws-denied/);
-      assert.match(t, /ws-failed/);
+      assert.match(t, /EXCLUDED: 1 rejected \(caller is not an authorised member\): ws-denied/);
+      assert.match(t, /PARTIAL REPORT: 1 failed \(could not be checked or computed in this request\): ws-failed/);
     });
   });
 
-  test("an answer without failedWorkspaceIds is an error, never a complete report", async () => {
-    const data = report();
-    delete data.failedWorkspaceIds;
+  test("an answer without failedWorkspaceIds is a plain tool error, never a complete report", async () => {
+    for (const missing of ["failedWorkspaceIds", "rejectedWorkspaceIds"]) {
+      const data = report();
+      delete data[missing];
+      await withApi(() => data, async (h) => {
+        const result = await call(h, { workspaceIds: ["ws-0"] });
+        assert.equal(result.isError, true, text(result));
+        assert.equal(h.calls.length, 1);
+        const t = text(result);
+        assert.match(t, /did not say which workspaces were rejected or failed/, `${missing}: ${t}`);
+        assert.doesNotMatch(t, /-32602|Output validation|unexpected error/i, `${missing}: ${t}`);
+        assert.equal(result.structuredContent, undefined, "no report is returned");
+      });
+    }
+  });
+
+  test("only the completeness fields are required: missing per-workspace and consolidated fields validate and are said as missing, not 0", async () => {
+    const data: Rec = {
+      workspaces: [{ workspaceId: "ws-0", ownerName: "Synthetic company 0" }],
+      rejectedWorkspaceIds: [],
+      failedWorkspaceIds: [],
+      currencySummaries: [{ currency: "EUR", buckets: { current: 0, days31_60: 120 }, grandTotal: 120 }],
+    };
     await withApi(() => data, async (h) => {
       const result = await call(h, { workspaceIds: ["ws-0"] });
-      assert.equal(result.isError, true, text(result));
-      assert.equal(h.calls.length, 1);
+      assert.ok(!result.isError, text(result));
+      const s = result.structuredContent!;
+      for (const key of Object.keys(data)) assert.deepEqual(s[key], data[key], key);
+      for (const absent of ["consolidatedBuckets", "consolidatedTotal", "consolidatedOverdue", "asOf"]) assert.ok(!(absent in s), `${absent} was invented`);
+      assert.equal(s.partial, false);
+      const t = text(result);
+      assert.match(t, /as of \(date not given\)/);
+      assert.match(t, /- EUR: total 120, overdue not given \(current 0 · 1-30 not given · 31-60 120 · 61-90 not given · 90\+ not given\)/);
+      assert.match(t, /The API returned no consolidated total/);
+      assert.doesNotMatch(t, /overdue 0|Consolidated total|undefined/);
+    });
+  });
+
+  test("a body without currencySummaries, or a workspace without workspaceId, is an error", async () => {
+    const noSummaries = report();
+    delete noSummaries.currencySummaries;
+    const noId = report({ workspaces: [{ ownerName: "Synthetic company 0", currencySummaries: [] }] });
+    for (const data of [noSummaries, noId]) {
+      await withApi(() => data, async (h) => {
+        const result = await call(h, { workspaceIds: ["ws-0"] });
+        assert.equal(result.isError, true, text(result));
+        assert.doesNotMatch(text(result), /No open balance/);
+      });
+    }
+  });
+
+  test("repeated ids count once: [A, A] is 1 of 1 requested workspace, not a missing one", async () => {
+    const data = report({ workspaces: [singleCurrencyWorkspace("A", "EUR", 120)], currencySummaries: [summary("EUR", "days31_60", 120)], consolidatedTotal: 120, consolidatedOverdue: 120, consolidatedBuckets: { ...ZERO, days31_60: 120 } });
+    await withApi(() => data, async (h) => {
+      const result = await call(h, { workspaceIds: ["A", "A"] });
+      assert.ok(!result.isError, text(result));
+      const t = text(result);
+      assert.match(t, /1 of 1 requested workspace reported/);
+      assert.doesNotMatch(t, /PARTIAL REPORT/);
     });
   });
 
@@ -323,6 +390,30 @@ describe("gestoria_aging_consolidated output follows the published 200 body", ()
         assert.equal(result.isError, true, text(result));
       },
     );
+  });
+});
+
+describe("gestoria_aging_consolidated over the HTTP client", () => {
+  test("FrihetClient posts exactly {workspaceIds, asOf} to /gestoria/aging and unwraps the {data, meta} answer", async () => {
+    const originalFetch = globalThis.fetch;
+    const seen: Array<{ url: string; method?: string; body: unknown }> = [];
+    const data = mixedPartialReport();
+    globalThis.fetch = async (input, init) => {
+      seen.push({ url: String(input), method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
+      return new Response(JSON.stringify({ data, meta: { requestId: "req-synthetic" } }), { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    try {
+      const client = new FrihetClient("fri_test_key", "http://127.0.0.1:9/v1");
+      const result = await client.getGestoriaAgingConsolidated({ workspaceIds: ["ws-eur", "ws-sek"], asOf: AS_OF });
+      assert.equal(seen.length, 1);
+      assert.equal(seen[0].method, "POST");
+      assert.match(seen[0].url, /\/v1\/gestoria\/aging$/);
+      assert.deepEqual(seen[0].body, { workspaceIds: ["ws-eur", "ws-sek"], asOf: AS_OF });
+      assert.deepEqual(result, data);
+      assert.ok(!("meta" in result) && !("data" in result), "the envelope leaked into the result");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });
 
