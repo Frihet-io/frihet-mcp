@@ -197,8 +197,8 @@ describe("anti-defang contract", () => {
     );
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],
-      // the ticketbai_submit row says that without an integration nothing is sent and a new submission is refused (one table row, no emitter). Earlier: the two TicketBAI table rows say when the API sends and what Frihet's settings cannot do (table rows only, no emitter). Earlier: says that send_einvoice and get_einvoice_status return unavailable when their backend is not deployed (two table rows, no emitter). Earlier: marks the 501 tools as not implemented, completes the operations list and fixes two stale sentences (prose and table rows only, no emitter)
-      "a2eddb20ba20efb06add56fc37f28939b9c6c0db7ae223cf8802464591f93db5",
+      // the gestoria_aging_consolidated row describes the per-currency report of #440 (one table row, no emitter). Earlier: the ticketbai_submit row says that without an integration nothing is sent and a new submission is refused (one table row, no emitter). Earlier: the two TicketBAI table rows say when the API sends and what Frihet's settings cannot do (table rows only, no emitter). Earlier: says that send_einvoice and get_einvoice_status return unavailable when their backend is not deployed (two table rows, no emitter). Earlier: marks the 501 tools as not implemented, completes the operations list and fixes two stale sentences (prose and table rows only, no emitter)
+      "714161030ba4db4ba735bf9b14060c00ba7fab017a6389f4d498ae2fd7d0a117",
     );
     assert.deepEqual(APPROVED_PLATFORM_TELEMETRY, {
       "workers/remote-mcp/wrangler.toml|cloudflare-observability": "enabled",

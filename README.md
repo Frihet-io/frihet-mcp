@@ -386,7 +386,7 @@ The committed OpenAPI projection, `workers/remote-mcp/public/openapi.json` (91 p
 | `gestoria_messages_list` | List messages in a thread, newest first; paginate backwards with `before` — not implemented server-side (HTTP 501) |
 | `gestoria_template_create` | Create a reusable document request template with variables + due-date offset |
 | `gestoria_template_bulk_send` | Bulk send a template to up to 500 client workspaces in one call — not implemented server-side (HTTP 501) |
-| `gestoria_aging_consolidated` | Cross-client AR aging report (buckets, per-workspace breakdown, top overdue) |
+| `gestoria_aging_consolidated` | AR aging for 1 to 200 client workspaces, per currency (buckets, totals, top debtors), never summed across currencies; `partial` when a workspace is rejected or failed |
 
 ### Audit GL (3)
 
