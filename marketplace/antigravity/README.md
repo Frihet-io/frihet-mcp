@@ -43,7 +43,7 @@ If you prefer running the local npm package (`@frihet/mcp-server`) with an API k
 
 ## Safety & Privacy Guarantees
 
-- **Draft-Only Mutations:** Agent-created invoices, quotes, and credit notes default strictly to `draft` status. Irreversible fiscal submissions (AEAT VeriFactu, TicketBAI, FACe) and real-money movements are guarded only by `confirm=true`, a local interlock that the agent itself sets: ask a person before calling them.
+- **Draft-Only Mutations:** Agent-created invoices, quotes, and credit notes default strictly to `draft` status. Irreversible fiscal submissions (AEAT VeriFactu, TicketBAI, FACe) and real-money movements are guarded by the server's own `confirm=true`, a local interlock that the agent itself sets (on the remote host, e-invoicing submission also needs its own permission): ask a person before calling them.
 - **Idempotency Protection:** Mutating operations support UUIDv4 `Idempotency-Key` headers to prevent duplicate financial records on network retries.
 - **Multi-Currency Accuracy:** Amounts are grouped and reconciled strictly per currency without silent conversion assumptions.
 

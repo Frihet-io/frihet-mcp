@@ -875,7 +875,7 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
       "plugins/frihet-erp/.cursor-plugin/plugin.json",
     ];
     const CONDITIONED = /TicketBAI submission only through a TicketBAI integration the workspace already has/g;
-    const TBAI = /\bTicketBAI\b/i;
+    const TBAI = /ticketbai/i; // also tool names such as ticketbai_submit
     const NEVER_NEXT_TO_TBAI = [
       /sandbox|preview/i,
       /compliant|compliance/i,

@@ -10,7 +10,7 @@ This directory contains public listing copy, official manifests, SDK toolkits, a
 - **Canonical Catalogue:** 163 operations
 - **Local Full Surface:** 168 tool names, 11 resources, 10 prompts
 - **Grouped Remote Surface:** 166 tool names, 7 resources, 10 prompts
-- **Safety Invariant:** All agent-triggered document creations are non-destructive and strictly in **`draft`** status; irreversible fiscal submissions (AEAT, VeriFactu, TicketBAI) and real-money movements are guarded only by `confirm=true`, a local interlock that the agent itself sets: ask a person before calling them.
+- **Safety Invariant:** All agent-triggered document creations are non-destructive and strictly in **`draft`** status; irreversible fiscal submissions (AEAT, VeriFactu, TicketBAI) and real-money movements are guarded by the server's own `confirm=true`, a local interlock that the agent itself sets (on the remote host, e-invoicing submission also needs its own permission): ask a person before calling them.
 
 ---
 
