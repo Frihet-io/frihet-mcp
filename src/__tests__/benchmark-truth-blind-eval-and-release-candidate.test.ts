@@ -3,7 +3,7 @@
  * 1. Anti-fake-green semantic oracle mutation test across all 24 cold-agent tasks
  * 2. Five-layer benchmark parity (`benchmark-cold-agent-and-journeys.mjs --check`)
  * 3. Blind external stdio evaluator (`eval-blind-external-agent.mjs --check`) + solver blindness boundary
- * 4. Reproducible 3.1.3 semver candidate (`prepare-semver-release-candidate.mjs --check`) at package.json 3.1.2 & decoupled tracks
+ * 4. Reproducible 3.1.3 semver candidate (`prepare-semver-release-candidate.mjs --check`) at package.json 3.1.3 & decoupled tracks
  */
 
 import assert from "node:assert/strict";
@@ -82,9 +82,9 @@ describe("Benchmark Truth, Blind External Stdio Eval & Semver Release Candidate"
     assert.match(out, /GREEN — blind external stdio eval 10\/10/u);
   });
 
-  test("release candidate 3.1.3 is reproducible with package.json at 3.1.2 and issues #336/#311/#333 stay decoupled", () => {
+  test("release candidate 3.1.3 is reproducible with package.json at 3.1.3 and issues #336/#311/#333 stay decoupled", () => {
     const pkg = JSON.parse(readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
-    assert.equal(pkg.version, "3.1.2");
+    assert.equal(pkg.version, "3.1.3");
 
     const rcOut = execFileSync(
       process.execPath,

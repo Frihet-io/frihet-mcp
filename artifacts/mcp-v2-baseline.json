@@ -5,7 +5,7 @@
   "protocolVersion": null,
   "serverInfo": {
     "name": "frihet-erp",
-    "version": "3.1.2",
+    "version": "3.1.3",
     "description": "AI-native MCP server for Frihet ERP"
   },
   "summary": {

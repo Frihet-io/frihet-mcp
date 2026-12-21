@@ -183,13 +183,13 @@ describe("anti-defang contract", () => {
       );
     }
     assert.deepEqual(APPROVED_LOCKFILE_HASHES, {
-      "package-lock.json": "2868f406ae8f91cc7b144d7e5a3c988687526c3a2b55d580efa4e27c5cd8925f",
+      "package-lock.json": "0b18aa7806b30ecd971221b30b7c619d43c087de02cb71cd200469cdd0fa9aa5",
       "workers/remote-mcp/package-lock.json": "13d47e01b431c8dff83e31486b7f9ba90dd05f7ab3c183484239f3f06bda855c",
     });
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES[".github/workflows/ci.yml"],
-      // A step before the build checks the Claude candidate fixture digest pin (#462). Earlier: Comment-only: the private repository name removed from the drift-audit comment (no code change). Earlier: the canary comment of the MCP golden baseline step now says the check matrix is compared. Earlier: 3.1.2 release: the pre-install lockfile pin follows the 3.1.2 root version. Earlier: comment of the Install step only: the package declares no install-time script. Earlier: 3.1.1 release: the pre-install lockfile pin follows the 3.1.1 root version. Earlier: comment lines only: the comment of the canary step says what --check compares with the baseline and what it does not, and that a server version change also needs a new snapshot. Earlier: adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
-      "644a0ce76d565ecfb330ac549e66fe440fc3918bc22456ec6b8c242ee3485515",
+      // 3.1.3 release: the pre-install lockfile pin follows the 3.1.3 root version. Earlier: A step before the build checks the Claude candidate fixture digest pin (#462). Earlier: Comment-only: the private repository name removed from the drift-audit comment (no code change). Earlier: the canary comment of the MCP golden baseline step now says the check matrix is compared. Earlier: 3.1.2 release: the pre-install lockfile pin follows the 3.1.2 root version. Earlier: comment of the Install step only: the package declares no install-time script. Earlier: 3.1.1 release: the pre-install lockfile pin follows the 3.1.1 root version. Earlier: comment lines only: the comment of the canary step says what --check compares with the baseline and what it does not, and that a server version change also needs a new snapshot. Earlier: adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
+      "c56fd0893543ea7f5bb2de8d43bccb764520c4e995f1abe0bea657279be2f828",
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],

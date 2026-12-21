@@ -94,7 +94,7 @@ describe("prepare-release-train-matrix", () => {
 
     const byId = Object.fromEntries(matrix.tracks.map((t) => [t.id, t]));
 
-    assert.equal(byId.npm_and_mcp_registry.states.MAIN.version, "3.1.2");
+    assert.equal(byId.npm_and_mcp_registry.states.MAIN.version, "3.1.3");
     assert.equal(byId.npm_and_mcp_registry.states.LIVE.version, "3.1.2");
     assert.equal(byId.npm_and_mcp_registry.states.CANDIDATE.version, "3.1.3");
     // One release carries the package and the worker: both candidates are the same version.
@@ -134,7 +134,7 @@ describe("prepare-release-train-matrix", () => {
     });
     assert.equal(
       byId.npm_and_mcp_registry.states.MAIN.detail,
-      "@frihet/mcp-server@3.1.2 (163 canonical operations); npm latest is 3.1.2 @ b36d0d7, which was main when it was published (release-prep b36d0d7). Drift run 50637283274 on b36d0d7 (taken 2026-12-20T14:26:22Z) reported only UNPUBLISHED_VERSION, REMOTE_VERSION_DRIFT (mcp.frihet.io serves 2.0.2).",
+      "@frihet/mcp-server@3.1.3 (163 canonical operations); npm latest is 3.1.2 @ b36d0d7, which was main when it was published (release-prep b36d0d7). Drift run 50637283274 on b36d0d7 (taken 2026-12-20T14:26:22Z) reported only UNPUBLISHED_VERSION, REMOTE_VERSION_DRIFT (mcp.frihet.io serves 2.0.2).",
     );
     assert.equal(
       byId.npm_and_mcp_registry.states.LIVE.detail,
