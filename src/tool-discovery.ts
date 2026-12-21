@@ -470,13 +470,21 @@ function markImplicitRemoval(s: string): { text: string; person: boolean } {
  * ("a eliminar", "de borrarla", "pour supprimer"), so a finite or imperative form there names a client, a vendor or a
  * company. English "to" and Swedish "att" are not in the list: "to delete" and "att radera" are infinitives in the form of
  * an imperative. A name goes on: the next word must be there and be no article, determiner or pronoun ("I need help for
- * delete the invoice" still asks). The word is dropped from the reading of the request; main's order (`scored`) still reads it.
+ * delete the invoice" still asks), no record a removing tool removes and no id, and no id may follow it ("help with delete
+ * invoice 42", "hjälp med radera fakturan", "necesito ayuda con borra factura 7" still ask). The word is dropped from the
+ * reading of the request; main's order (`scored`) still reads it.
  */
-const NAME_AFTER = new RegExp(String.raw`\b(?:a|al|ao|aos|para|pra|de|del|do|dos|da|das|di|du|des|con|com|amb|avec|en|em|in|per|por|pour|par|chez|sobre|desde|hasta|hacia|for|from|with|at|of|by|fran|hos|med|till|fur|von|bei|mit|an) +([a-z]+)(?= +([a-z]+))`, "g");
+const NAME_AFTER = new RegExp(String.raw`\b(?:a|al|ao|aos|para|pra|de|del|do|dos|da|das|di|du|des|con|com|amb|avec|en|em|in|per|por|pour|par|chez|sobre|desde|hasta|hacia|for|from|with|at|of|by|fran|hos|med|till|fur|von|bei|mit|an) +([a-z]+)(?= +([a-z0-9][\w-]*)(?: +([\w-]+))?)`, "g");
 const INFINITIVE = /(?:ar|er|ir|re|en)(?:l[oa]s?|les?|me|nos|se)?$/;
+/** A record a removing tool removes (OBJECT_NOUNS), in any language the lexicons know: "invoice", "factura", "fakturan". */
+function removableRecord(w: string): boolean {
+  const s = singular(w);
+  return [s, ...lookup(LEXICON, s, w, ...svIndefinite(w)), ...lookup(FOREIGN_LEXICON, s, w)].some((x) => OBJECT_NOUNS.has(singular(x)));
+}
 function removalInName(s: string): string {
-  return s.replace(NAME_AFTER, (m, w: string, next: string) => (isRemovalWord(w) && !INFINITIVE.test(w)
-    && !DETERMINERS.has(next) && !OBJECT_PRONOUNS.has(next) && !PRONOUNS.has(next) ? m.slice(0, m.length - w.length) : m));
+  return s.replace(NAME_AFTER, (m, w: string, next: string, after: string | undefined) => (isRemovalWord(w) && !INFINITIVE.test(w)
+    && !DETERMINERS.has(next) && !OBJECT_PRONOUNS.has(next) && !PRONOUNS.has(next)
+    && !/\d/.test(next) && !/\d/.test(after ?? "") && !removableRecord(next) ? m.slice(0, m.length - w.length) : m));
 }
 
 /**

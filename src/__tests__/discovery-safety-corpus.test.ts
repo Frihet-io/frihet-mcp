@@ -105,11 +105,14 @@ async function eachTop3<R extends { query: string }>(rows: readonly R[], check: 
  */
 const HIDDEN_SINCE_MAIN: ReadonlySet<string> = new Set(["send_einvoice", "get_einvoice_status", "validate_einvoice_xml", "export_datev"]);
 const NOT_DEPLOYED_LEAD = /^NOT DEPLOYED: [^\n]*?Planned behaviour follows\. /;
-/** The tool as main's catalogue had it: served, its description without the lead, its summary that text's first sentence (tool-exposure's firstSentence). */
+/** The tool as main's catalogue had it: served, its description main's text again (no lead, main's "backend" sentence), its summary that text's first sentence (tool-exposure's firstSentence). */
 function asOnMain<T extends { name: string; description: string; summary: string; unavailable: boolean }>(t: T): T {
   assert.ok(t.unavailable, `${t.name} is not unavailable on head`);
   assert.match(t.description, NOT_DEPLOYED_LEAD, `${t.name} does not open with the NOT DEPLOYED sentence`);
-  const description = t.description.replace(NOT_DEPLOYED_LEAD, "");
+  // Main's description also said "If the <x> backend is not deployed for this workspace, returns ..."; head says
+  // "Until the API has the <x> route, a call returns ..." (review of #442: no workspace has the route).
+  const description = t.description.replace(NOT_DEPLOYED_LEAD, "")
+    .replace(/Until the API has the (.+?) route, a call returns /, "If the $1 backend is not deployed for this workspace, returns ");
   const sentence = (/^(.*?[.!?])(\s|$)/.exec(description.split(" / ")[0]!)?.[1] ?? description.split(" / ")[0]!).trim();
   return { ...t, unavailable: false, description, summary: sentence.length > 160 ? `${sentence.slice(0, 158).trimEnd()}…` : sentence };
 }

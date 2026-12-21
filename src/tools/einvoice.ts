@@ -314,7 +314,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         "  • peppol — transmit via PEPPOL access point (peppol-bis-3 only)\n" +
         "  • download — generate and return a signed download URL only\n" +
         "\n" +
-        "If the dispatch backend is not deployed for this workspace, returns an honest 'unavailable' response — never fabricated workflow data. " +
+        "Until the API has the dispatch route, a call returns an honest 'unavailable' response — never fabricated workflow data. " +
         "/ Envia una factura electronica al destinatario mediante el canal de transporte seleccionado. " +
         "Devuelve de forma asincrona — consultar get_einvoice_status para seguimiento.",
       annotations: CREATE_ANNOTATIONS,
@@ -383,7 +383,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         "Returns current step, ack ID (network confirmation), and download URLs once complete. " +
         "Poll every 5–10 seconds until status is 'succeeded', 'failed', or 'cancelled'. " +
         "\n\n" +
-        "If the status backend is not deployed for this workspace, returns an honest 'unavailable' response — never a fabricated status. " +
+        "Until the API has the status route, a call returns an honest 'unavailable' response — never a fabricated status. " +
         "/ Consulta el estado de un flujo de envio de factura electronica.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
@@ -440,7 +440,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         "Use before dispatch to catch errors early without incurring network transmission costs. " +
         "A valid=true response means the document passes all schema + business rule checks. " +
         "\n\n" +
-        "If the validation backend is not deployed for this workspace, returns an honest 'unavailable' response — never a fabricated valid=true. " +
+        "Until the API has the validation route, a call returns an honest 'unavailable' response — never a fabricated valid=true. " +
         "/ Valida un documento XML de factura electronica contra el esquema y reglas schematron del formato especificado.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {
@@ -506,7 +506,7 @@ export function registerEInvoiceTools(server: McpServer, _client: IFrihetClient)
         "Output encoding is always CP1252 per DATEV EXTF specification. " +
         "Date range: both periodStart and periodEnd must be ISO 8601 dates (YYYY-MM-DD). " +
         "\n\n" +
-        "If the DATEV export backend is not deployed for this workspace, returns an honest 'unavailable' response — never a fabricated file URL. " +
+        "Until the API has the DATEV export route, a call returns an honest 'unavailable' response — never a fabricated file URL. " +
         "/ Exporta datos contables en formato DATEV EXTF para importacion en DATEV o sistemas compatibles.",
       annotations: READ_ONLY_ANNOTATIONS,
       inputSchema: {

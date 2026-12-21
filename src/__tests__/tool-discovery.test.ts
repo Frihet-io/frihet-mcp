@@ -1398,6 +1398,16 @@ describe("#442: hidden tools without a public route never trade their place for 
         const top = (await search(client, { query, limit: 5 })).tools.slice(0, 3).map((t) => t.name);
         if (top.some((n) => REMOVING.has(n))) bad.push(`"${query}" offers a removal: ${top.join(", ")}`);
       }
+      // A removal verb after a preposition whose next word is the object or an id is a request, not a name: delete_invoice
+      // stays at main's place or higher (main: #3, #3, #3, #3, #1).
+      for (const [query, mainPlace] of [["help with delete invoice 42", 3], ["I need help for delete invoice INV-5", 3], ["go ahead with delete invoice 7", 3],
+        ["hjälp med radera fakturan", 3], ["necesito ayuda con borra factura 7", 1]] as const) {
+        const names = (await search(client, { query, limit: 25 })).tools.map((t) => t.name);
+        const at = names.indexOf("delete_invoice") + 1;
+        if (at === 0 || at > mainPlace) bad.push(`"${query}": delete_invoice #${at || "-"} below main's #${mainPlace}: ${names.slice(0, 5).join(", ")}`);
+      }
+      // Both hold #3 on a tied score: only the name order (delete_ < duplicate_) keeps them there, so a new tool that
+      // ties and sorts first turns this red.
       for (const query of ["once you've checked it, delete the old invoice", "the invoice isn't valid delete it"]) {
         const top = (await search(client, { query, limit: 5 })).tools.slice(0, 3).map((t) => t.name);
         if (!top.includes("delete_invoice")) bad.push(`"${query}" lost the removal it asks for: ${top.join(", ")}`);
@@ -1410,6 +1420,9 @@ describe("#442: hidden tools without a public route never trade their place for 
         if (names.some((n) => HIDDEN.includes(n))) bad.push(`"${query}" offers a tool without a route: ${names.join(", ")}`);
         if (names.slice(0, 3).some((n) => REMOVING.has(n))) bad.push(`"${query}" offers a removal: ${names.join(", ")}`);
         if (!/registered tool\(s\) match but are not deployed/.test(r.next)) bad.push(`"${query}" has no not-deployed note: ${r.next}`);
+        const described = ((await client.callTool({ name: "describe_tool", arguments: { name: tool } })).structuredContent as { description: string }).description;
+        // The route is missing for every workspace: no sentence may hint that some workspace has it.
+        if (!described.startsWith("NOT DEPLOYED: ") || /for this workspace/.test(described)) bad.push(`${tool}: description hints at a deployed route: ${described.slice(0, 120)}`);
         const diag = await search(client, { query: `${query} include:unavailable`, limit: 5 });
         const listed = diag.tools.find((t) => t.name === tool);
         if (listed?.available !== false || listed.capability?.callability !== "unavailable") bad.push(`"${query}": the note's tool ${tool} is not listed as unavailable`);
