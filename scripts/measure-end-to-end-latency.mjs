@@ -544,7 +544,7 @@ async function runMeasurement({ coldSessions = 30, warmCalls = 75 } = {}) {
         id: "erp-gen1-monolith-cold-start",
         tramo: "erp_function",
         classification: "source_verified_production_hypothesis",
-        evidence: "Frihet-ERP/functions/src/publicApi.ts imports full monolithic function tree at Gen1 cold start",
+        evidence: "the backend API imports its whole function tree at cold start",
       },
       {
         id: "worker-oauth-do-roundtrips",

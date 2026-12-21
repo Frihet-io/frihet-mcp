@@ -4,7 +4,7 @@
 inventory for the local Frihet MCP Muse profile. It does not establish submission,
 partner approval, an official Meta connector, or an enabled remote Muse service.
 
-Tracking issue: [berthelius/Frihet-ERP#2291](https://github.com/berthelius/Frihet-ERP/issues/2291).
+This profile is tracked in the private backend repository; there is no public issue to link.
 
 ## Verified local scope
 

@@ -150,8 +150,8 @@ jobs:
         run: npm run gate:agent-onboarding
 
       # Version/tool-count drift gate. Scoped to this repo: sister repos
-      # (Frihet-ERP/Saas/docs) aren't checked out in CI, so we only assert the
-      # package's OWN refs (server.json, README, index.ts, CHANGELOG) match the
+      # (the backend, website and docs repositories) aren't checked out in CI, so we
+      # only assert the package's OWN refs (server.json, README, index.ts, CHANGELOG) match the
       # package.json SoT. Cross-repo drift is caught by the local pre-publish run.
       - name: Drift audit (self)
         run: npm run audit:mcp-refs -- --repo frihet-mcp
