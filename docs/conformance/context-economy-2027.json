@@ -13,16 +13,16 @@
       "label": "Full local npm stdio (FRIHET_TOOL_MODE unset = full)",
       "host": "npm @frihet/mcp-server default",
       "toolCount": 168,
-      "toolsListBytes": 372803,
-      "toolsListTokensEst": 93201,
+      "toolsListBytes": 373288,
+      "toolsListTokensEst": 93322,
       "bytesByField": {
         "name": 3246,
         "title": 3902,
-        "description": 80356,
+        "description": 80857,
         "inputSchema": 95719,
         "outputSchema": 126427,
         "annotations": 14984,
-        "_meta": 33206,
+        "_meta": 33190,
         "execution": 0,
         "other": 0,
         "structure": 14784
@@ -86,8 +86,8 @@
         },
         {
           "name": "send_einvoice",
-          "bytes": 3857,
-          "description": 1848,
+          "bytes": 3988,
+          "description": 1983,
           "inputSchema": 1196,
           "outputSchema": 389
         },
@@ -136,24 +136,24 @@
       ],
       "initializeInstructionsBytes": 3154,
       "progressiveDiscovery": false,
-      "coldStartBytes": 375957,
-      "coldStartTokensEst": 93990
+      "coldStartBytes": 376442,
+      "coldStartTokensEst": 94111
     },
     {
       "id": "remote_grouped",
       "label": "Remote grouped discovery remoteMcpSurfaceComposition(false,true,false)",
       "host": "mcp.frihet.io default Worker ([vars] FRIHET_TOOL_MODE=grouped)",
       "toolCount": 171,
-      "toolsListBytes": 323134,
-      "toolsListTokensEst": 80784,
+      "toolsListBytes": 323215,
+      "toolsListTokensEst": 80804,
       "bytesByField": {
         "name": 3293,
         "title": 3949,
-        "description": 28219,
+        "description": 28316,
         "inputSchema": 96537,
         "outputSchema": 126916,
         "annotations": 15251,
-        "_meta": 33739,
+        "_meta": 33723,
         "execution": 0,
         "other": 0,
         "structure": 15048
@@ -268,8 +268,8 @@
       "initializeInstructionsBytes": 0,
       "progressiveDiscovery": true,
       "discovery": {
-        "listToolGroupsBytes": 4128,
-        "meanSearchDefaultLimitBytes": 27035,
+        "listToolGroupsBytes": 4132,
+        "meanSearchDefaultLimitBytes": 27068,
         "tasks": [
           {
             "id": "T1",
@@ -293,17 +293,17 @@
             "query": "crea un cliente nuevo",
             "topHit": "create_client",
             "searchBytes": {
-              "total": 5550,
-              "content": 2924,
-              "structuredContent": 2593
+              "total": 5750,
+              "content": 3024,
+              "structuredContent": 2693
             },
             "describeBytes": {
               "total": 1750,
               "content": 902,
               "structuredContent": 815
             },
-            "taskBytes": 7300,
-            "searchDefaultLimitBytes": 28804
+            "taskBytes": 7500,
+            "searchDefaultLimitBytes": 29004
           },
           {
             "id": "T3",
@@ -354,14 +354,14 @@
               "structuredContent": 982
             },
             "taskBytes": 8458,
-            "searchDefaultLimitBytes": 29270
+            "searchDefaultLimitBytes": 29236
           }
         ],
-        "meanTaskBytes": 7906,
-        "meanTaskTokensEst": 1977
+        "meanTaskBytes": 7946,
+        "meanTaskTokensEst": 1987
       },
-      "coldStartBytes": 323134,
-      "coldStartTokensEst": 80784
+      "coldStartBytes": 323215,
+      "coldStartTokensEst": 80804
     },
     {
       "id": "claude_grouped_remote",
@@ -1026,16 +1026,16 @@
   "current": {
     "full_local": {
       "toolCount": 168,
-      "toolsListBytes": 372803,
+      "toolsListBytes": 373288,
       "initializeInstructionsBytes": 3154
     },
     "remote_grouped": {
       "toolCount": 171,
-      "toolsListBytes": 323134,
+      "toolsListBytes": 323215,
       "initializeInstructionsBytes": 0,
-      "meanTaskBytes": 7906,
-      "meanSearchDefaultLimitBytes": 27035,
-      "listToolGroupsBytes": 4128
+      "meanTaskBytes": 7946,
+      "meanSearchDefaultLimitBytes": 27068,
+      "listToolGroupsBytes": 4132
     },
     "claude_grouped_remote": {
       "toolCount": 132,
