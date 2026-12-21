@@ -1378,35 +1378,68 @@ export const gestoriaBulkSendResultOutput = z.object({
   totalDuration: z.number().int().nonnegative().optional().describe("Wall-clock duration in ms"),
 }).passthrough();
 
+const agingBucketsOutput = z.object({
+  current: z.number().optional(),
+  days1_30: z.number().optional(),
+  days31_60: z.number().optional(),
+  days61_90: z.number().optional(),
+  days90plus: z.number().optional(),
+}).passthrough();
+
+const agingDebtorOutput = z.object({
+  clientId: z.string().optional(),
+  clientName: z.string().optional(),
+  currency: z.string().optional(),
+  totalOutstanding: z.number().optional(),
+  daysOldestInvoice: z.number().optional(),
+  invoiceCount: z.number().optional(),
+}).passthrough();
+
+const agingCurrencySummaryOutput = z.object({
+  currency: z.string().optional(),
+  buckets: agingBucketsOutput.optional(),
+  grandTotal: z.number().optional(),
+  totalOverdue: z.number().optional(),
+}).passthrough();
+
 /**
- * Cross-client aging report — totals per overdue bucket + per-workspace
- * breakdown + top-N overdue invoices. Returned by `gestoria_aging_consolidated`.
+ * Consolidated AR aging across client workspaces, returned by
+ * `gestoria_aging_consolidated`. Mirrors the `data` object of the 200 answer
+ * of POST /v1/gestoria/aging in workers/remote-mcp/public/openapi.json, whose
+ * schema marks no field required. Amounts are never summed across currencies:
+ * `currencySummaries` is authoritative, and the single-number fields are null
+ * when open balances span more than one currency. Fields are passed through
+ * unchanged; the only addition is `partial` (failedWorkspaceIds non-empty,
+ * as the OpenAPI defines it, or an API `partial: true`). Required here is only
+ * what decides whether the report is complete and what it covers: the two id
+ * lists, `currencySummaries` (without it an answer would read as "no open
+ * balance"), `workspaces` (the "N of M reported" count) and each workspace's
+ * `workspaceId`. The handler refuses an answer without one of the four lists
+ * before this schema sees it.
  */
 export const gestoriaAgingConsolidatedOutput = z.object({
-  totals: z.object({
-    current: z.number().nonnegative(),
-    "30_60": z.number().nonnegative(),
-    "60_90": z.number().nonnegative(),
-    "90_plus": z.number().nonnegative(),
-  }).passthrough(),
-  byWorkspace: z.array(z.object({
+  workspaces: z.array(z.object({
     workspaceId: z.string(),
-    workspaceName: z.string().optional(),
-    current: z.number().nonnegative().optional(),
-    "30_60": z.number().nonnegative().optional(),
-    "60_90": z.number().nonnegative().optional(),
-    "90_plus": z.number().nonnegative().optional(),
-    total: z.number().nonnegative().optional(),
+    ownerName: z.string().optional(),
+    currencySummaries: z.array(agingCurrencySummaryOutput.extend({
+      topDebtors: z.array(agingDebtorOutput).optional(),
+    })).optional(),
+    buckets: agingBucketsOutput.nullable().optional(),
+    grandTotal: z.number().nullable().optional(),
+    totalOverdue: z.number().nullable().optional(),
+    asOf: z.string().optional(),
+    currency: z.string().nullable().optional(),
+    topDebtors: z.array(agingDebtorOutput).nullable().optional(),
   }).passthrough()),
-  topOverdue: z.array(z.object({
-    invoiceId: z.string(),
-    workspaceId: z.string().optional(),
-    clientName: z.string().optional(),
-    amountDue: z.number().optional(),
-    daysOverdue: z.number().int().optional(),
-    dueDate: z.string().optional(),
-  }).passthrough()),
+  rejectedWorkspaceIds: z.array(z.string()).describe("Not an authorised member: no data, excluded from totals"),
+  failedWorkspaceIds: z.array(z.string()).describe("Could not be computed: no data, excluded from totals"),
+  currencySummaries: z.array(agingCurrencySummaryOutput),
+  consolidatedBuckets: agingBucketsOutput.nullable().optional(),
+  consolidatedTotal: z.number().nullable().optional().describe("Null when more than one currency; then read currencySummaries"),
+  consolidatedOverdue: z.number().nullable().optional(),
+  asOf: z.string().optional(),
   generatedAt: z.string().optional(),
+  partial: z.boolean().describe("True when a workspace failed (failedWorkspaceIds non-empty) or the API says so; the API cannot clear it. Rejected ones are excluded, not partial"),
 }).passthrough();
 
 /* --- HR / Webhook test / Payroll / Permissions / Period close ---

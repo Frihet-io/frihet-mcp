@@ -1166,13 +1166,12 @@ function firstSentenceMirror(desc: string): string {
 const NOT_AVAILABLE_MARKER = /^NOT (?:IMPLEMENTED|DEPLOYED)\b/;
 
 /**
- * The single named exception. Its route, POST /v1/gestoria/aging, is
- * documented as live in the public OpenAPI (workers/remote-mcp/public/
- * openapi.json) and answers; only its `deferred` capability label is stale,
- * tracked in public issue #440. The test below fails once the label is fixed,
- * so this exception cannot outlive it.
+ * Named exceptions: none. The last one, gestoria_aging_consolidated, carried a
+ * stale `deferred` label while its route, POST /v1/gestoria/aging, is live in
+ * the public OpenAPI; #440 relabelled it `runtime_checked`. A new entry needs
+ * the same kind of reason, and the test below fails once its label is fixed.
  */
-const NOT_AVAILABLE_MARKER_EXCEPTIONS = new Set(["gestoria_aging_consolidated"]);
+const NOT_AVAILABLE_MARKER_EXCEPTIONS = new Set<string>();
 
 function makeLocalSurface(grouped: boolean): StubMcpServer {
   const { client } = makeRecordingClient();
@@ -1255,7 +1254,7 @@ describe("not-available tools say so in their first sentence", () => {
     assert.deepEqual([...generalCut, ...groupedCut], [], "first sentence truncated");
   });
 
-  test("every named exception is still in the deferred/unavailable set (#440 not yet fixed)", () => {
+  test("every named exception is still in the deferred/unavailable set; gestoria_aging_consolidated no longer is (#440)", () => {
     const names = new Set(notAvailableTools(makeLocalSurface(false)).map((t) => t.name));
     for (const name of NOT_AVAILABLE_MARKER_EXCEPTIONS) {
       assert.ok(
@@ -1263,6 +1262,7 @@ describe("not-available tools say so in their first sentence", () => {
         `${name} is no longer deferred/unavailable: remove it from NOT_AVAILABLE_MARKER_EXCEPTIONS`,
       );
     }
+    assert.ok(!names.has("gestoria_aging_consolidated"), "its route is live and its contract is tested: runtime_checked, not deferred");
   });
 });
 

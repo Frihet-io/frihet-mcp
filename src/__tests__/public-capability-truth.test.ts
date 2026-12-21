@@ -64,7 +64,6 @@ const DEFERRED_NAMES = new Set([
   "gestoria_message_send",
   "gestoria_messages_list",
   "gestoria_template_bulk_send",
-  "gestoria_aging_consolidated",
   "create_reservation",
   "sync_channel",
 ]);
@@ -292,10 +291,12 @@ test("canonical callability classes remain conservative and exhaustive", async (
   // list_purchase_orders / get_purchase_order (ADR 0027 S2, read-only GET routes) are
   // api_dependent: +2 over the 100 above. W4 adds five API-dependent operations:
   // payment link, headless issuance, invoice series, quote PDF and bank suggestions.
+  // #440: gestoria_aging_consolidated moves from deferred to runtime_checked
+  // (live route, contract tested in gestoria-aging-contract.test.ts).
   assert.deepEqual(counts, {
     api_dependent: 107,
-    runtime_checked: 40,
-    deferred: 8,
+    runtime_checked: 41,
+    deferred: 7,
     unavailable: 8,
   });
   const deferred = canonicalRemoteTools(contract)
@@ -406,9 +407,9 @@ const DEFERRED_WITHOUT_OPENAPI_MARKER: Readonly<Record<string, "absent" | "docum
   gestoria_message_send: "absent",
   gestoria_messages_list: "absent",
   gestoria_template_bulk_send: "absent",
-  // The route exists (the OpenAPI documents POST /v1/gestoria/aging as live); the tool stays
-  // deferred until its output contract matches what the API returns (public issue #440).
-  gestoria_aging_consolidated: "documented",
+  // gestoria_aging_consolidated was the "documented" exception: its route, POST /v1/gestoria/aging,
+  // is live in the OpenAPI. Since #440 it follows that contract and is runtime_checked, so it is
+  // no longer deferred and no longer an exception.
 };
 
 function openApiOperations(): Array<{ method: string; path: string; operation: OpenApiOperation }> {

@@ -49,9 +49,15 @@ export const TOOL_AVAILABILITY: Record<string, AvailabilityEntry> = { /* … */ 
 Seeded from what the audit actually verified: the IGIC 415/425/418 family, AIEM,
 Modelo 200/202/180, `onboarding_status` (404s), plus `period_close` /
 `period_reopen` and the gestoría template / bulk-send / messages write routes
-(501s). `gestoria_aging_consolidated` is not a 404: its route exists, and the
-tool stays deferred until its contract matches the API (#440). Anything absent from the table defaults to
-`"available"` — the table lists exceptions, not the whole tool surface.
+(501s). Anything absent from the table defaults to `"available"` — the table
+lists exceptions, not the whole tool surface.
+
+`gestoria_aging_consolidated` was seeded here as a 404 when this note was
+written. Its route, POST /v1/gestoria/aging, is live in the public OpenAPI;
+since #440 the tool follows that contract (1 to 200 `workspaceIds`, the
+per-currency answer, `partial` when a workspace failed, rejected ones listed as
+excluded) and its capability label is `runtime_checked`, so it does not belong
+in the table.
 
 ### 2. Fields, and who consumes each one
 

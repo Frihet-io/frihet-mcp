@@ -53,6 +53,7 @@ const RUNTIME_CHECKED = new Set([
   "frihet_portal_domain_verify",
   "frihet_portal_onboard_link_generate",
   "frihet_tax_id_vies_lookup",
+  "gestoria_aging_consolidated",
   "gestoria_template_create",
   "get_modelo_130_summary",
   "get_modelo_303_summary",
@@ -88,7 +89,6 @@ const DEFERRED = new Set([
   "gestoria_message_send",
   "gestoria_messages_list",
   "gestoria_template_bulk_send",
-  "gestoria_aging_consolidated",
   "create_reservation",
   "sync_channel",
 ]);

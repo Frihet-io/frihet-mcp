@@ -187,7 +187,7 @@ describe("P0-4 — gestoria_aging_consolidated uses POST + body, not GET", () =>
     assert.ok("ownerUid" in oldInput);
   });
 
-  test("NEW: inputSchema declares workspaceIds[], asOf?, bustCache?", async () => {
+  test("NEW: inputSchema declares workspaceIds[] and asOf?, and no bustCache (the REST route computes fresh, #440)", async () => {
     const { registerGestoriaTools } = await import("../tools/gestoria.js");
     const server = new StubMcpServer();
     registerGestoriaTools(asMcp(server), makeRecordingClient().client);
@@ -195,7 +195,7 @@ describe("P0-4 — gestoria_aging_consolidated uses POST + body, not GET", () =>
     const schema = server.tools.get("gestoria_aging_consolidated")!.config.inputSchema ?? {};
     assert.ok("workspaceIds" in schema, "must declare workspaceIds[]");
     assert.ok("asOf" in schema, "must declare asOf");
-    assert.ok("bustCache" in schema, "must declare bustCache");
+    assert.ok(!("bustCache" in schema), "must not promise a cache control the REST route does not have");
     assert.ok(!("ownerUid" in schema), "must not expose the legacy ownerUid query field");
   });
 
@@ -216,7 +216,6 @@ describe("P0-4 — gestoria_aging_consolidated uses POST + body, not GET", () =>
     assert.deepEqual(call!.args[0], {
       workspaceIds: ["ws_a", "ws_b"],
       asOf: "2026-08-31",
-      bustCache: true,
     });
   });
 });

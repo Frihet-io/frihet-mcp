@@ -2257,11 +2257,11 @@ export class FrihetClient {
     return this.requestUnwrapped("POST", "/gestoria/templates/bulk-send", data);
   }
 
-  async getGestoriaAgingConsolidated(params?: { workspaceIds?: string[]; asOf?: string; bustCache?: boolean }): Promise<Record<string, unknown>> {
+  async getGestoriaAgingConsolidated(params: { workspaceIds: string[]; asOf?: string }): Promise<Record<string, unknown>> {
+    // The REST route computes the report on every call; it has no cache to bust.
     return this.requestUnwrapped("POST", "/gestoria/aging", {
-      workspaceIds: params?.workspaceIds,
-      asOf: params?.asOf,
-      bustCache: params?.bustCache,
+      workspaceIds: params.workspaceIds,
+      asOf: params.asOf,
     });
   }
 

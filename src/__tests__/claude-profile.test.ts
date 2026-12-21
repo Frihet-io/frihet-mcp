@@ -321,9 +321,11 @@ test("the exclusion reasons of the deferred tools say what their handlers do: th
   for (const name of answering501) {
     assert.equal(CLAUDE_EXCLUDED_TOOLS[name], "The backing public API route answers HTTP 501 (deferred); capability truth marks this deferred.", name);
   }
-  const aging = CLAUDE_EXCLUDED_TOOLS["gestoria_aging_consolidated"];
-  assert.doesNotMatch(aging, /501/, "the public OpenAPI documents POST /v1/gestoria/aging as live");
-  assert.match(aging, /capability truth marks this deferred/i);
+  assert.equal(
+    CLAUDE_EXCLUDED_TOOLS["gestoria_aging_consolidated"],
+    "Its API route is live; adding it to this reviewed profile is a separate decision that has not been made.",
+    "gestoria_aging_consolidated stays out of the Claude profile (#440); admitting it is a separate decision",
+  );
   for (const [name, reason] of Object.entries(CLAUDE_EXCLUDED_TOOLS)) {
     assert.doesNotMatch(reason, /defers? execution/i, name);
   }
