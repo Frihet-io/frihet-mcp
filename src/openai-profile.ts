@@ -276,12 +276,12 @@ const PROFILE: OpenAIProfile = {
     create_client:
       "Create a new client/customer. Requires at minimum a name. " +
       "Clients are used when creating invoices and quotes. " +
-      "Example: name='Acme Corp', email='billing@acme.com'. " +
+      "Example: name='Acme Corp', email='billing@acme.example.com'. " +
       "/ Crea un nuevo cliente. Requiere como minimo un nombre.",
 
     update_client:
       "Update an existing client using PATCH semantics. Only the provided fields will be changed. " +
-      "Example: id='abc123', email='new@acme.com', phone='+34600123456' " +
+      "Example: id='abc123', email='new@acme.example.com', phone='+34600123456' " +
       "/ Actualiza un cliente existente. Solo se modifican los campos proporcionados.",
 
     log_client_activity:
@@ -301,12 +301,12 @@ const PROFILE: OpenAIProfile = {
     create_vendor:
       "Create a new vendor/supplier. Requires at minimum a name. " +
       "Vendors are used when tracking expenses and purchase orders. " +
-      "Example: name='Office Supplies Ltd', email='billing@office.com'. " +
+      "Example: name='Office Supplies Ltd', email='billing@office.example.com'. " +
       "/ Crea un nuevo proveedor. Requiere como minimo un nombre.",
 
     update_vendor:
       "Update an existing vendor using PATCH semantics. Only the provided fields will be changed. " +
-      "Example: id='abc123', email='new@supplier.com', phone='+34600123456' " +
+      "Example: id='abc123', email='new@supplier.example.com', phone='+34600123456' " +
       "/ Actualiza un proveedor existente. Solo se modifican los campos proporcionados.",
 
     delete_quote:

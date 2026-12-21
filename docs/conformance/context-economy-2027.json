@@ -13,12 +13,12 @@
       "label": "Full local npm stdio (FRIHET_TOOL_MODE unset = full)",
       "host": "npm @frihet/mcp-server default",
       "toolCount": 168,
-      "toolsListBytes": 373288,
-      "toolsListTokensEst": 93322,
+      "toolsListBytes": 373336,
+      "toolsListTokensEst": 93334,
       "bytesByField": {
         "name": 3246,
         "title": 3902,
-        "description": 80857,
+        "description": 80905,
         "inputSchema": 95719,
         "outputSchema": 126427,
         "annotations": 14984,
@@ -136,8 +136,8 @@
       ],
       "initializeInstructionsBytes": 3154,
       "progressiveDiscovery": false,
-      "coldStartBytes": 376442,
-      "coldStartTokensEst": 94111
+      "coldStartBytes": 376490,
+      "coldStartTokensEst": 94123
     },
     {
       "id": "remote_grouped",
@@ -298,11 +298,11 @@
               "structuredContent": 2693
             },
             "describeBytes": {
-              "total": 1750,
-              "content": 902,
-              "structuredContent": 815
+              "total": 1766,
+              "content": 910,
+              "structuredContent": 823
             },
-            "taskBytes": 7500,
+            "taskBytes": 7516,
             "searchDefaultLimitBytes": 29004
           },
           {
@@ -357,8 +357,8 @@
             "searchDefaultLimitBytes": 29236
           }
         ],
-        "meanTaskBytes": 7946,
-        "meanTaskTokensEst": 1987
+        "meanTaskBytes": 7949,
+        "meanTaskTokensEst": 1988
       },
       "coldStartBytes": 323215,
       "coldStartTokensEst": 80804
@@ -522,11 +522,11 @@
               "structuredContent": 2591
             },
             "describeBytes": {
-              "total": 1894,
-              "content": 974,
-              "structuredContent": 887
+              "total": 1910,
+              "content": 982,
+              "structuredContent": 895
             },
-            "taskBytes": 7440,
+            "taskBytes": 7456,
             "searchDefaultLimitBytes": 28886
           },
           {
@@ -581,8 +581,8 @@
             "searchDefaultLimitBytes": 28850
           }
         ],
-        "meanTaskBytes": 7918,
-        "meanTaskTokensEst": 1980
+        "meanTaskBytes": 7921,
+        "meanTaskTokensEst": 1981
       },
       "coldStartBytes": 294942,
       "coldStartTokensEst": 73736
@@ -592,12 +592,12 @@
       "label": "Claude profile full mode localMcpSurfaceComposition(false,false,true)",
       "host": "npm FRIHET_CLAUDE_MODE=1 (benchmark claudeSet)",
       "toolCount": 129,
-      "toolsListBytes": 309925,
-      "toolsListTokensEst": 77482,
+      "toolsListBytes": 309973,
+      "toolsListTokensEst": 77494,
       "bytesByField": {
         "name": 2461,
         "title": 2774,
-        "description": 56488,
+        "description": 56536,
         "inputSchema": 77865,
         "outputSchema": 112717,
         "annotations": 15428,
@@ -715,20 +715,20 @@
       ],
       "initializeInstructionsBytes": 2473,
       "progressiveDiscovery": false,
-      "coldStartBytes": 312398,
-      "coldStartTokensEst": 78100
+      "coldStartBytes": 312446,
+      "coldStartTokensEst": 78112
     },
     {
       "id": "openai_v8",
       "label": "OpenAI candidate v8 localMcpSurfaceComposition(true,…,{openaiCandidateV8})",
       "host": "OpenAI v8 candidate (frozen reviewed descriptors)",
       "toolCount": 52,
-      "toolsListBytes": 263111,
-      "toolsListTokensEst": 65778,
+      "toolsListBytes": 263144,
+      "toolsListTokensEst": 65786,
       "bytesByField": {
         "name": 997,
         "title": 1188,
-        "description": 28750,
+        "description": 28783,
         "inputSchema": 55275,
         "outputSchema": 160372,
         "annotations": 4631,
@@ -838,28 +838,28 @@
         },
         {
           "name": "clone_invoice_to_draft",
-          "bytes": 5336,
-          "description": 616,
+          "bytes": 5329,
+          "description": 609,
           "inputSchema": 1438,
           "outputSchema": 2916
         }
       ],
       "initializeInstructionsBytes": 3154,
       "progressiveDiscovery": false,
-      "coldStartBytes": 266265,
-      "coldStartTokensEst": 66567
+      "coldStartBytes": 266298,
+      "coldStartTokensEst": 66575
     },
     {
       "id": "openai_v7",
       "label": "OpenAI candidate v7 localMcpSurfaceComposition(true,…,{openaiCandidateV7})",
       "host": "OpenAI v7 candidate (frozen reviewed descriptors)",
       "toolCount": 37,
-      "toolsListBytes": 176643,
-      "toolsListTokensEst": 44161,
+      "toolsListBytes": 176683,
+      "toolsListTokensEst": 44171,
       "bytesByField": {
         "name": 629,
         "title": 645,
-        "description": 20882,
+        "description": 20922,
         "inputSchema": 37649,
         "outputSchema": 105313,
         "annotations": 3300,
@@ -961,24 +961,24 @@
           "outputSchema": 345
         },
         {
+          "name": "create_client_contact",
+          "bytes": 2635,
+          "description": 395,
+          "inputSchema": 1588,
+          "outputSchema": 294
+        },
+        {
           "name": "create_product",
           "bytes": 2635,
           "description": 574,
           "inputSchema": 1352,
           "outputSchema": 367
-        },
-        {
-          "name": "create_client_contact",
-          "bytes": 2627,
-          "description": 387,
-          "inputSchema": 1588,
-          "outputSchema": 294
         }
       ],
       "initializeInstructionsBytes": 3154,
       "progressiveDiscovery": false,
-      "coldStartBytes": 179797,
-      "coldStartTokensEst": 44950
+      "coldStartBytes": 179837,
+      "coldStartTokensEst": 44960
     }
   ],
   "baseline": {
@@ -1026,14 +1026,14 @@
   "current": {
     "full_local": {
       "toolCount": 168,
-      "toolsListBytes": 373288,
+      "toolsListBytes": 373336,
       "initializeInstructionsBytes": 3154
     },
     "remote_grouped": {
       "toolCount": 171,
       "toolsListBytes": 323215,
       "initializeInstructionsBytes": 0,
-      "meanTaskBytes": 7946,
+      "meanTaskBytes": 7949,
       "meanSearchDefaultLimitBytes": 27068,
       "listToolGroupsBytes": 4110
     },
@@ -1041,23 +1041,23 @@
       "toolCount": 132,
       "toolsListBytes": 292469,
       "initializeInstructionsBytes": 2473,
-      "meanTaskBytes": 7918,
+      "meanTaskBytes": 7921,
       "meanSearchDefaultLimitBytes": 24567,
       "listToolGroupsBytes": 4016
     },
     "claude_full_local": {
       "toolCount": 129,
-      "toolsListBytes": 309925,
+      "toolsListBytes": 309973,
       "initializeInstructionsBytes": 2473
     },
     "openai_v8": {
       "toolCount": 52,
-      "toolsListBytes": 263111,
+      "toolsListBytes": 263144,
       "initializeInstructionsBytes": 3154
     },
     "openai_v7": {
       "toolCount": 37,
-      "toolsListBytes": 176643,
+      "toolsListBytes": 176683,
       "initializeInstructionsBytes": 3154
     }
   }

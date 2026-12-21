@@ -65,7 +65,7 @@ export function registerCrmTools(server: McpServer, client: IFrihetClient): void
       title: "Create Client Contact",
       description:
         "Add a new contact person to a client. Requires a name at minimum. " +
-        "Example: clientId='abc123', name='Ana Garcia', email='ana@acme.com', role='CTO', isPrimary=true " +
+        "Example: clientId='abc123', name='Ana Garcia', email='ana@acme.example.com', role='CTO', isPrimary=true " +
         "/ Anade un nuevo contacto a un cliente. Requiere al menos un nombre.",
       annotations: CREATE_ANNOTATIONS,
       inputSchema: {
