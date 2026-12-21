@@ -81,7 +81,7 @@
       "kind": "issue",
       "title": "OpenAPI drift: a published spec no longer matches the API",
       "bucket": "implemented_in_main_pending_deploy",
-      "evidenceInMain": "workers/remote-mcp/public/openapi.json on 05029ad already holds 94 synced OpenAPI paths, while live mcp.frihet.io still serves 2.0.2-hotfix.1 (87 paths) because full-worker deploy is held by #336 and app.frihet.io/openapi.json awaits a Frihet-ERP frontend deploy.",
+      "evidenceInMain": "workers/remote-mcp/public/openapi.json on 05029ad already holds 94 synced OpenAPI paths, while live mcp.frihet.io still serves 2.0.2-hotfix.1 (87 paths) because full-worker deploy is held by #336 and app.frihet.io/openapi.json awaits a backend frontend deploy.",
       "waveTarget": "post_336_full_worker_deploy",
       "ownerGateRequired": true,
       "recommendedAction": "Keep open until mcp.frihet.io is unblocked (#336) and redeployed with the 91-path spec (ERP f89a5c973, #387) alongside the backend app.frihet.io/openapi.json."
@@ -151,7 +151,7 @@
       "kind": "issue",
       "title": "effect-policy: calibrate interlocks with backend evidence (draft numbering, rejected statuses, recurring run)",
       "bucket": "external_or_owner_gate",
-      "evidenceInMain": "Partially landed on 05029ad: src/effect-policy.ts relaxes partial/paid/overdue via issuesOrCancels (pinned in src/__tests__/effect-policy.test.ts) and src/tools/invoices.ts + src/tools/intelligence.ts:438 default to provisionalDraft: true. Remaining items in docs/effect-policy.md:34-36 (whether quote status='sent' emails clients, run_recurring_now draftOnly calibration, sync_channel, create_recurring_invoice, resume_recurring_invoice) await Frihet-ERP backend confirmation.",
+      "evidenceInMain": "Partially landed on 05029ad: src/effect-policy.ts relaxes partial/paid/overdue via issuesOrCancels (pinned in src/__tests__/effect-policy.test.ts) and src/tools/invoices.ts + src/tools/intelligence.ts:438 default to provisionalDraft: true. Remaining items in docs/effect-policy.md:34-36 (whether quote status='sent' emails clients, run_recurring_now draftOnly calibration, sync_channel, create_recurring_invoice, resume_recurring_invoice) await backend confirmation.",
       "waveTarget": "post_erp_verification",
       "ownerGateRequired": true,
       "recommendedAction": "Confirm the backend repository email/schedule behavior for quote status='sent', run_recurring_now, sync_channel, create_recurring_invoice, and resume_recurring_invoice, then update src/effect-policy.ts and close #330."
