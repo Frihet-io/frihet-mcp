@@ -1041,7 +1041,7 @@
           },
           "capability": {
             "registered": true,
-            "callability": "deferred",
+            "callability": "runtime_checked",
             "canonicalOperation": "gestoria_aging_consolidated",
             "writesFrihet": false,
             "externalInteraction": false,
@@ -4029,7 +4029,7 @@
           },
           "capability": {
             "registered": true,
-            "callability": "deferred",
+            "callability": "runtime_checked",
             "canonicalOperation": "gestoria_aging_consolidated",
             "writesFrihet": false,
             "externalInteraction": false,

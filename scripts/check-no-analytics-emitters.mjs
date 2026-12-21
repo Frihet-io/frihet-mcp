@@ -367,7 +367,7 @@ export const APPROVED_REVIEW_FILE_HASHES = Object.freeze({
   "marketplace/openai/frihet-composer.png": "3f2260512beeb70b248f515f43ea669015f060ef6427dba6ed89128649c12f51",
   "marketplace/openai/frihet-directory-dark.png": "7e96f15a8b06125964ccee51d2314835fb7c62968766a8625f7be204fe9b15ab",
   "src/__tests__/fixtures/openai-review-descriptor.snapshot.json": "1de63853800484cfdd3f150f1baa6dd20f0dafb7c25762ec5945634cd80698e8", // create_invoice bilingual consent copy only; OAuth and 33-tool inventory unchanged
-  "src/__tests__/fixtures/public-capability-contract.json": "0318b9cece723d71ba1d901a918413de0a1b9ee1f43559f385ee59f1781cf659", // W4 ERP parity tools; reviewed OpenAI surface unchanged
+  "src/__tests__/fixtures/public-capability-contract.json": "083f66a0f5644db30f85aa5215b2d707245187a0522f1498c2f23851855305ab", // #440: gestoria_aging_consolidated callability deferred -> runtime_checked on the full and grouped surfaces; reviewed OpenAI surface unchanged. Earlier: W4 ERP parity tools; reviewed OpenAI surface unchanged
   "workers/remote-mcp/public-openai/releases.json": "83d3a24a90dac747e0e7a0bd28c76f13c9a84d86e48a6900f077d45d3e59e8a7",
 });
 

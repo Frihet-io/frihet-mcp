@@ -167,7 +167,7 @@ export const CLAUDE_EXCLUDED_TOOLS: Readonly<Record<string, string>> = {
   "frihet_modelo_415_summary": "No deployed backing ERP route; capability truth marks this unavailable.",
   "frihet_modelo_418_summary": "No deployed backing ERP route; capability truth marks this unavailable.",
   "frihet_modelo_425_summary": "No deployed backing ERP route; capability truth marks this unavailable.",
-  "gestoria_aging_consolidated": "Capability truth marks this deferred, so it stays out of this profile; the handler calls POST /v1/gestoria/aging, which the public OpenAPI documents as live (public issue #440).",
+  "gestoria_aging_consolidated": "Its API route is live; adding it to this reviewed profile is a separate decision that has not been made.",
   "gestoria_message_send": "The backing public API route answers HTTP 501 (deferred); capability truth marks this deferred.",
   "gestoria_messages_list": "The backing public API route answers HTTP 501 (deferred); capability truth marks this deferred.",
   "gestoria_template_bulk_send": "The backing public API route answers HTTP 501 (deferred); capability truth marks this deferred.",

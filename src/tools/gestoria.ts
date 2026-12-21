@@ -11,14 +11,15 @@
  * REST surface: /v1/gestoria/*
  *
  * Backend status: capability truth (src/capability-truth.ts) labels
- * gestoria_template_create runtime_checked, and gestoria_message_send,
- * gestoria_messages_list, gestoria_template_bulk_send and
- * gestoria_aging_consolidated deferred.
+ * gestoria_template_create and gestoria_aging_consolidated runtime_checked,
+ * and gestoria_message_send, gestoria_messages_list and
+ * gestoria_template_bulk_send deferred.
  *
  * The MCP layer talks REST (`api.frihet.io/v1/gestoria/*`). The API answers
  * HTTP 501 to the message and bulk-send routes, and their tools say so. The
- * aging route exists, but its response does not match this tool's output
- * schema yet (public issue #440). An HTTP 404 from any of these routes goes
+ * aging tool follows the published contract of POST /v1/gestoria/aging
+ * (public issue #440): 1 to 200 workspaceIds in, the per-currency report out,
+ * tested in gestoria-aging-contract.test.ts. An HTTP 404 from any of these routes goes
  * through withBackendGuard: an explicit error that infers neither missing data
  * nor a deployment.
  *
