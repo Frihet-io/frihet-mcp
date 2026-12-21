@@ -93,7 +93,7 @@ const DEFERRED = new Set([
   "sync_channel",
 ]);
 
-// No Frihet-ERP route exists: publicApi.ts serves /fiscal/modelo/{303,130,390,347}
+// The public API has no route for these: it serves /fiscal/modelo/{303,130,390,347}
 // only, and has no /igic/* (modelo or AIEM) and no /is/modelo/* route. These
 // handlers return NOT_DEPLOYED without a call (ksef_submit: labelled unavailable).
 const UNAVAILABLE = new Set([
@@ -238,7 +238,8 @@ const EXTERNAL_SIDE_EFFECTS: Readonly<Record<string, readonly ExternalSideEffect
   sync_channel: ["channel_sync"],
 };
 
-function callabilityFor(name: string): CapabilityCallability {
+/** Name-based callability, the same value the capability metadata publishes. */
+export function callabilityFor(name: string): CapabilityCallability {
   if (UNAVAILABLE.has(name)) return "unavailable";
   if (DEFERRED.has(name)) return "deferred";
   if (RUNTIME_CHECKED.has(name)) return "runtime_checked";

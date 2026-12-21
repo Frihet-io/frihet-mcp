@@ -144,12 +144,12 @@
       "label": "Remote grouped discovery remoteMcpSurfaceComposition(false,true,false)",
       "host": "mcp.frihet.io default Worker ([vars] FRIHET_TOOL_MODE=grouped)",
       "toolCount": 171,
-      "toolsListBytes": 321228,
-      "toolsListTokensEst": 80307,
+      "toolsListBytes": 321113,
+      "toolsListTokensEst": 80279,
       "bytesByField": {
         "name": 3293,
         "title": 3949,
-        "description": 28334,
+        "description": 28219,
         "inputSchema": 96391,
         "outputSchema": 125048,
         "annotations": 15251,
@@ -360,8 +360,8 @@
         "meanTaskBytes": 7906,
         "meanTaskTokensEst": 1977
       },
-      "coldStartBytes": 321228,
-      "coldStartTokensEst": 80307
+      "coldStartBytes": 321113,
+      "coldStartTokensEst": 80279
     },
     {
       "id": "claude_grouped_remote",
@@ -1031,7 +1031,7 @@
     },
     "remote_grouped": {
       "toolCount": 171,
-      "toolsListBytes": 321228,
+      "toolsListBytes": 321113,
       "initializeInstructionsBytes": 0,
       "meanTaskBytes": 7906,
       "meanSearchDefaultLimitBytes": 27035,

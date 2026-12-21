@@ -1,5 +1,5 @@
 /**
- * Gestoria (accountant) tools for the Frihet MCP server — Wave Fase 1 (5 tools).
+ * Gestoria (accountant) tools for the Frihet MCP server (5 tools).
  *
  * Tools:
  *   1. gestoria_message_send          — send a message in a contextual thread
@@ -10,14 +10,17 @@
  *
  * REST surface: /v1/gestoria/*
  *
- * Backend status (post-Wave Fase 1, May 2026):
- *   - Frihet-ERP PR #383 — `gestoriaBulkSendRequests` callable (eu-west1) MERGED.
- *   - Frihet-ERP PR #384 — consolidated AR aging tab (branch live, await merge).
- *   - Frihet-ERP PR #385 — contextual messaging (branch live, await merge).
+ * Backend status: capability truth (src/capability-truth.ts) labels
+ * gestoria_template_create runtime_checked, and gestoria_message_send,
+ * gestoria_messages_list, gestoria_template_bulk_send and
+ * gestoria_aging_consolidated deferred.
  *
- * The MCP layer talks REST (`api.frihet.io/v1/gestoria/*`). The REST shell
- * proxies to Firebase callables + Firestore reads. Until the REST shell ships,
- * tools will surface 404 errors with clear messages — clients can retry post-deploy.
+ * The MCP layer talks REST (`api.frihet.io/v1/gestoria/*`). The API answers
+ * HTTP 501 to the message and bulk-send routes, and their tools say so. The
+ * aging route exists, but its response does not match this tool's output
+ * schema yet (public issue #440). An HTTP 404 from any of these routes goes
+ * through withBackendGuard: an explicit error that infers neither missing data
+ * nor a deployment.
  *
  * App Check: mcp.frihet.io worker is App Check enforced. Region: callables
  * auto-resolve eu-west1 via existing client routing.
