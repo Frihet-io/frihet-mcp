@@ -432,8 +432,11 @@ function operationFor(request: string) {
   );
 }
 
-/** Calls each tool once through the real client against a fetch that answers 501, and records its requests. */
-async function recordedRequests(names: readonly string[]): Promise<Map<string, string[]>> {
+/**
+ * Calls each tool once through the real client against a fetch that answers 501, and records its
+ * requests. `names` null calls every registered tool.
+ */
+async function recordedRequests(names: readonly string[] | null): Promise<Map<string, string[]>> {
   const { registerAllTools } = await import("../tools/register-all.js");
   const { FrihetClient } = await import("../client.js");
   const handlers = new Map<string, (args: Record<string, unknown>) => Promise<unknown>>();
@@ -445,7 +448,7 @@ async function recordedRequests(names: readonly string[]): Promise<Map<string, s
   const seen = new Map<string, string[]>();
   const originalFetch = globalThis.fetch;
   try {
-    for (const name of names) {
+    for (const name of names ?? [...handlers.keys()]) {
       const requests: string[] = [];
       globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
         requests.push(`${init?.method ?? "GET"} ${new URL(String(url)).pathname}`);
@@ -484,6 +487,29 @@ test("each OpenAPI-deferred operation is called by a tool in the deferred set, a
     assert.equal(calls.length, 1, `${tool} sent ${calls.length} requests: ${calls.join(", ")}`);
     assert.equal(operationFor(calls[0]!)?.operation.operationId, operationId, `${tool} called ${calls[0]}`);
   }
+});
+
+test("no tool outside the deferred set calls an operation the OpenAPI marks deferred", async () => {
+  const contract = await actualPromise;
+  const deferred = new Set(deferredTools(contract));
+  const requests = await recordedRequests(null);
+  const callers = new Map<string, string[]>();
+  for (const [tool, calls] of requests) {
+    for (const call of calls) {
+      const operation = operationFor(call);
+      if (operation?.operation["x-frihet-availability"] !== "deferred") continue;
+      const id = operation.operation.operationId!;
+      callers.set(id, [...(callers.get(id) ?? []), tool]);
+    }
+  }
+  // Every handler ran, and the probe saw the mapped callers: an empty or partial probe is not a pass.
+  assert.ok(requests.size > 100, `only ${requests.size} handlers were called`);
+  assert.deepEqual(
+    Object.fromEntries([...callers].map(([id, tools]) => [id, [...new Set(tools)].sort()]).sort()),
+    Object.fromEntries(Object.entries(OPENAPI_DEFERRED_TOOLS).map(([id, tool]) => [id, [tool]]).sort()),
+    "each operation the OpenAPI marks deferred is called only by its mapped deferred tool",
+  );
+  for (const tools of callers.values()) for (const tool of tools) assert.ok(deferred.has(tool), `${tool} is not labelled deferred`);
 });
 
 test("every deferred tool maps to an OpenAPI-deferred operation or is a named exception, and each exception still holds", async () => {
