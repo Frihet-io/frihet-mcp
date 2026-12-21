@@ -15,9 +15,12 @@
  * gestoria_messages_list, gestoria_template_bulk_send and
  * gestoria_aging_consolidated deferred.
  *
- * The MCP layer talks REST (`api.frihet.io/v1/gestoria/*`). The REST shell
- * proxies to Firebase callables + Firestore reads. Until the REST shell ships,
- * tools will surface 404 errors with clear messages — clients can retry post-deploy.
+ * The MCP layer talks REST (`api.frihet.io/v1/gestoria/*`). The API answers
+ * HTTP 501 to the message and bulk-send routes, and their tools say so. The
+ * aging route exists, but its response does not match this tool's output
+ * schema yet (public issue #440). An HTTP 404 from any of these routes goes
+ * through withBackendGuard: an explicit error that infers neither missing data
+ * nor a deployment.
  *
  * App Check: mcp.frihet.io worker is App Check enforced. Region: callables
  * auto-resolve eu-west1 via existing client routing.
