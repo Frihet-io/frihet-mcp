@@ -24,7 +24,7 @@
       "evidenceInMain": "Inspected src/tools/: no SEPA remesas tools, no stock/inventory quantity-on-hand tools (products.ts is catalog CRUD only), no CRM opportunity pipeline beyond clients.ts stage enum, and no modelos 111/115/190/349 tools on 05029ad.",
       "waveTarget": "backlog",
       "ownerGateRequired": false,
-      "recommendedAction": "Keep open as demand-gated backlog until corresponding Frihet-ERP public API endpoints and customer demand exist."
+      "recommendedAction": "Keep open as demand-gated backlog until corresponding backend public API endpoints and customer demand exist."
     },
     {
       "number": 91,
@@ -81,10 +81,10 @@
       "kind": "issue",
       "title": "OpenAPI drift: a published spec no longer matches the API",
       "bucket": "implemented_in_main_pending_deploy",
-      "evidenceInMain": "workers/remote-mcp/public/openapi.json on 05029ad already holds 94 synced OpenAPI paths, while live mcp.frihet.io still serves 2.0.2-hotfix.1 (87 paths) because full-worker deploy is held by #336 and app.frihet.io/openapi.json awaits a Frihet-ERP frontend deploy.",
+      "evidenceInMain": "workers/remote-mcp/public/openapi.json on 05029ad already holds 94 synced OpenAPI paths, while live mcp.frihet.io still serves 2.0.2-hotfix.1 (87 paths) because full-worker deploy is held by #336 and app.frihet.io/openapi.json awaits a backend frontend deploy.",
       "waveTarget": "post_336_full_worker_deploy",
       "ownerGateRequired": true,
-      "recommendedAction": "Keep open until mcp.frihet.io is unblocked (#336) and redeployed with the 91-path spec (ERP f89a5c973, #387) alongside Frihet-ERP app.frihet.io/openapi.json."
+      "recommendedAction": "Keep open until mcp.frihet.io is unblocked (#336) and redeployed with the 91-path spec (ERP f89a5c973, #387) alongside the backend app.frihet.io/openapi.json."
     },
     {
       "number": 273,
@@ -124,7 +124,7 @@
       "evidenceInMain": "Branch fix/oauth-sliding-renewal (Draft PR #311, 30d idle / 365d cap) is open as draft and not merged on 05029ad.",
       "waveTarget": "post_owner_gate_oauth_renewal",
       "ownerGateRequired": true,
-      "recommendedAction": "Obtain owner confirmation on privacy/support/consent retention text and deploy Frihet-ERP oauthApiKey PATCH support before undrafting and merging PR #311."
+      "recommendedAction": "Obtain owner confirmation on privacy/support/consent retention text and deploy the backend repository oauthApiKey PATCH support before undrafting and merging PR #311."
     },
     {
       "number": 319,
@@ -151,10 +151,10 @@
       "kind": "issue",
       "title": "effect-policy: calibrate interlocks with backend evidence (draft numbering, rejected statuses, recurring run)",
       "bucket": "external_or_owner_gate",
-      "evidenceInMain": "Partially landed on 05029ad: src/effect-policy.ts relaxes partial/paid/overdue via issuesOrCancels (pinned in src/__tests__/effect-policy.test.ts) and src/tools/invoices.ts + src/tools/intelligence.ts:438 default to provisionalDraft: true. Remaining items in docs/effect-policy.md:34-36 (whether quote status='sent' emails clients, run_recurring_now draftOnly calibration, sync_channel, create_recurring_invoice, resume_recurring_invoice) await Frihet-ERP backend confirmation.",
+      "evidenceInMain": "Partially landed on 05029ad: src/effect-policy.ts relaxes partial/paid/overdue via issuesOrCancels (pinned in src/__tests__/effect-policy.test.ts) and src/tools/invoices.ts + src/tools/intelligence.ts:438 default to provisionalDraft: true. Remaining items in docs/effect-policy.md:34-36 (whether quote status='sent' emails clients, run_recurring_now draftOnly calibration, sync_channel, create_recurring_invoice, resume_recurring_invoice) await backend confirmation.",
       "waveTarget": "post_erp_verification",
       "ownerGateRequired": true,
-      "recommendedAction": "Confirm Frihet-ERP backend email/schedule behavior for quote status='sent', run_recurring_now, sync_channel, create_recurring_invoice, and resume_recurring_invoice, then update src/effect-policy.ts and close #330."
+      "recommendedAction": "Confirm the backend repository email/schedule behavior for quote status='sent', run_recurring_now, sync_channel, create_recurring_invoice, and resume_recurring_invoice, then update src/effect-policy.ts and close #330."
     },
     {
       "number": 331,
@@ -184,7 +184,7 @@
       "evidenceInMain": "workers/remote-mcp/full-oauth-release-contract.json sets status='hold', reason='separate-full-oauth-authority-not-implemented', authorityUrl=null, sharedOpenAiCredentialAllowed=false; enforced fail-closed by release-mcp-npm.yml and prepare-release-train-matrix.mjs.",
       "waveTarget": "dedicated_full_oauth_authority",
       "ownerGateRequired": true,
-      "recommendedAction": "Implement dedicated OAuth authority for mcp.frihet.io in Frihet-ERP and workers/remote-mcp, lift full-oauth-release-contract.json hold, and redeploy frihet-remote-mcp."
+      "recommendedAction": "Implement dedicated OAuth authority for mcp.frihet.io in the backend repository and workers/remote-mcp, lift full-oauth-release-contract.json hold, and redeploy frihet-remote-mcp."
     },
     {
       "number": 344,

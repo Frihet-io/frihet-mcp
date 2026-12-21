@@ -825,7 +825,7 @@ describe("ticketbai_status — live client", () => {
 
 // ── Compliance smoke: live CF wiring + real-failure-never-masked-as-success ───
 //
-// These 5 tools have a LIVE Cloud Function server-side (Frihet-ERP publicApi.ts).
+// These 5 tools have a LIVE API route server-side.
 // 1. On a live success the tool must return the REAL CF payload (no _stub flag),
 //    proving the client method (correct /invoices/:id/{...} path) was hit, not a stub.
 // 2. On a 500 (genuine FACe/TicketBAI signature/submission failure) the tool must

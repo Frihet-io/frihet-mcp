@@ -5,7 +5,7 @@
  * 3. Canonical SVG StatusCircle geometry + visible status text + aria-label for all 6 invoice states
  * 4. Grouping always enforced (`2.238,50 €`, `1.000,00 €`, `1.238,50 €`)
  * 5. Two-sided Estudio Norte <-> Cafetería Lumen (`F-2026-0153`) continuity & partial-payment edge cases
- * 6. Parity check against `docs/conformance/la-muda-mcp-views-and-continuity.json`
+ * 6. Parity check against `docs/conformance/agent-views-and-invoice-continuity.json`
  */
 
 import assert from "node:assert/strict";
@@ -281,7 +281,7 @@ describe("Two-sided invoice continuity & partial payment edge cases (Estudio Nor
     const repoRoot = path.resolve(import.meta.dirname, "..", "..");
     execFileSync(
       process.execPath,
-      [path.join(repoRoot, "scripts/verify-la-muda-agents-and-invoice-continuity.mjs"), "--check"],
+      [path.join(repoRoot, "scripts/verify-agent-views-and-invoice-continuity.mjs"), "--check"],
       { cwd: repoRoot, encoding: "utf8" },
     );
   });
