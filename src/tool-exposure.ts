@@ -102,7 +102,7 @@ export const GROUPS: Record<ToolGroupId, GroupMeta> = {
   fiscal: {
     label: "Fiscal & compliance / Fiscal y cumplimiento",
     blurb:
-      "Spanish/EU fiscal depth served on demand: Modelo 303/130/390/347, VeriFactu, TicketBAI, " +
+      "Spanish/EU fiscal depth served on demand: Modelo 303/130/390/347, VeriFactu, " +
       "Facturae/FACe e-invoicing, GL audit, period close, VIES. " +
       "Registered-but-undeployed models are hidden from search_tools.",
   },

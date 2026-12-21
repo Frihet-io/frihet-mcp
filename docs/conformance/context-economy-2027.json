@@ -268,7 +268,7 @@
       "initializeInstructionsBytes": 0,
       "progressiveDiscovery": true,
       "discovery": {
-        "listToolGroupsBytes": 4132,
+        "listToolGroupsBytes": 4110,
         "meanSearchDefaultLimitBytes": 27068,
         "tasks": [
           {
@@ -1035,7 +1035,7 @@
       "initializeInstructionsBytes": 0,
       "meanTaskBytes": 7946,
       "meanSearchDefaultLimitBytes": 27068,
-      "listToolGroupsBytes": 4132
+      "listToolGroupsBytes": 4110
     },
     "claude_grouped_remote": {
       "toolCount": 132,

@@ -830,8 +830,9 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
       assert.match(description, /does not say which environment/, request.name);
     }
     const submit = tbai.find((r) => r.request.url.raw.endsWith("/submit"))!;
-    // The body keeps `sandbox: true`, so the name says it is an override whose effect is not guaranteed.
-    assert.equal(submit.name, "Submit to TicketBAI (sandbox override; environment not guaranteed)");
+    // The request cannot choose the environment: no body, and the name says the workspace sets it.
+    assert.equal(submit.name, "Submit to TicketBAI (environment set by the workspace)");
+    assert.equal((submit.request as { body?: unknown }).body, undefined, "the API does not honour a test-mode flag, so the request sends no body");
     assert.match(submit.request.description ?? "", /Frihet's settings cannot create that integration, and without one nothing reaches the Hacienda Foral/);
     assert.match(submit.request.description ?? "", /print the QR on an invoice only when a person has confirmed that the environment is production/);
     assert.match(submit.request.description ?? "", /do not take this request for a test/);
@@ -853,6 +854,79 @@ describe("TicketBAI texts say what the code does, under which condition", () => 
     assert.doesNotMatch(worker, /E-invoicing \(VeriFactu, TicketBAI,/);
     assert.match(worker, new RegExp(`E-invoicing \\(VeriFactu, Facturae, Factur-X, XRechnung, UBL, Peppol; ${CONDITION.source}\\)`));
     assert.doesNotMatch(worker, /fiscal compliance: VeriFactu, TicketBAI/);
+  });
+
+  test("no MCP-owned surface puts sandbox, preview, compliance, a confirmed submission or a safe retry next to TicketBAI", () => {
+    const surfaces = [
+      "marketplace/postman/README.md",
+      "marketplace/postman/frihet-erp.postman_collection.json",
+      "marketplace/antigravity/plugin.json",
+      "marketplace/antigravity/README.md",
+      "marketplace/antigravity/rules/AGENTS.md",
+      ".antigravity-plugin/plugin.json",
+      ".antigravity-plugin/README.md",
+      "marketplace/dify/provider.yaml",
+      "marketplace/README.md",
+      "workers/remote-mcp/src/index.ts",
+      "workers/remote-mcp/src/login-page.ts",
+      "workers/api-proxy/worker.js",
+      "rules/AGENTS.md",
+      "docs/tool-exposure-modes.md",
+      "plugins/frihet-erp/.cursor-plugin/plugin.json",
+    ];
+    const CONDITIONED = /TicketBAI submission only through a TicketBAI integration the workspace already has/g;
+    const TBAI = /ticketbai/i; // also tool names such as ticketbai_submit
+    const NEVER_NEXT_TO_TBAI = [
+      /sandbox|preview/i,
+      /compliant|compliance/i,
+      /\b(?:is|are|was|were|been) confirmed\b/i,
+      /safe(?:ly)? (?:to )?(?:re-?)?(?:try|send|submit)|retry is safe/i,
+      /human confirmation/i,
+    ];
+    /** Paragraphs (blank-line separated, or one string of a JSON file) split into sentences and list items; plain line breaks do not split a claim. */
+    const sentencesOf = (rel: string): string[] => {
+      const text = readRepoFile(rel);
+      const strings: string[] = [];
+      if (rel.endsWith(".json")) {
+        const walk = (v: unknown): void => {
+          if (typeof v === "string") strings.push(v);
+          else if (Array.isArray(v)) v.forEach(walk);
+          else if (v && typeof v === "object") Object.values(v).forEach(walk);
+        };
+        walk(JSON.parse(text));
+      } else {
+        strings.push(...text.split(/\n\s*\n/));
+      }
+      return strings
+        .flatMap((paragraph) => paragraph.split(/\n(?=\s*(?:[-*]|\d+\.)\s)/))
+        .flatMap((item) => item.replace(/\s*\n\s*/g, " ").split(/(?<=[.!?])\s+(?=[A-Z"`*(])/));
+    };
+    for (const rel of surfaces) {
+      for (const sentence of sentencesOf(rel)) {
+        if (!TBAI.test(sentence)) continue;
+        // Sandbox/preview is refused anywhere in a TicketBAI sentence; the others only outside the conditioned phrase.
+        assert.doesNotMatch(sentence, NEVER_NEXT_TO_TBAI[0], `${rel}: ${sentence.slice(0, 90)}`);
+        const rest = sentence.replace(CONDITIONED, "");
+        if (!TBAI.test(rest)) continue;
+        for (const pattern of NEVER_NEXT_TO_TBAI.slice(1)) assert.doesNotMatch(rest, pattern, `${rel}: ${sentence.slice(0, 90)}`);
+      }
+    }
+    for (const rel of ["marketplace/antigravity/rules/AGENTS.md", "rules/AGENTS.md"]) {
+      const rules = readRepoFile(rel);
+      assert.match(rules, /TicketBAI integration the workspace already has, in the environment \(test or production\) stored in it/, rel);
+      assert.match(rules, /never print its QR on an invoice unless a person confirms the environment is production/, rel);
+      assert.doesNotMatch(rules, /Fiscal Compliance \(VeriFactu, TicketBAI/, rel);
+    }
+    assert.doesNotMatch(readRepoFile("docs/tool-exposure-modes.md"), /native\s+compliance\s*\(VeriFactu[^)]*TicketBAI/);
+    const proxy = readRepoFile("workers/api-proxy/worker.js");
+    assert.doesNotMatch(proxy, /E-invoicing \(VeriFactu, TicketBAI,/);
+    assert.match(proxy, /TicketBAI submission only through a TicketBAI integration the workspace already has/);
+  });
+
+  test("the grouped catalogue's fiscal group text does not list TicketBAI as a capability without its condition", () => {
+    // The group text is served on tools/list; the condition lives in the ticketbai_* tool descriptions, so the group text drops the name.
+    assert.doesNotMatch(GROUPS.fiscal.blurb, /ticketbai/i);
+    assert.match(GROUPS.fiscal.blurb, /VeriFactu/);
   });
 
   test("README, context7.json and the compliance guide no longer say Frihet does not submit through TicketBAI", () => {

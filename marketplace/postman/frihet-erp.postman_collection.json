@@ -350,18 +350,13 @@
           }
         },
         {
-          "name": "Submit to TicketBAI (sandbox override; environment not guaranteed)",
+          "name": "Submit to TicketBAI (environment set by the workspace)",
           "request": {
-            "description": "Sends the invoice to the TicketBAI service of the Hacienda Foral of the workspace's fiscal address, in the environment (test or production) stored in the workspace's TicketBAI integration. Frihet's settings cannot create that integration, and without one nothing reaches the Hacienda Foral. An accepted answer returns the TBAI identifier, CSV and QR URL but does not say which environment answered: do not report it as a tax filing, and print the QR on an invoice only when a person has confirmed that the environment is production. The body sends `sandbox: true`, which the public OpenAPI describes as an override to the test environment; Frihet's MCP tools never send it, so do not take this request for a test unless a person has confirmed the workspace's environment. A 422 can mean that nothing was sent, that the Hacienda Foral rejected the invoice, or that it could not be reached and may have registered it: confirm with the Hacienda Foral before sending again.",
+            "description": "Sends the invoice to the TicketBAI service of the Hacienda Foral of the workspace's fiscal address, in the environment (test or production) stored in the workspace's TicketBAI integration. Frihet's settings cannot create that integration, and without one nothing reaches the Hacienda Foral. An accepted answer returns the TBAI identifier, CSV and QR URL but does not say which environment answered: do not report it as a tax filing, and print the QR on an invoice only when a person has confirmed that the environment is production. The request has no body and cannot choose the environment: the API does not honour a test-mode flag, it uses the environment stored in the workspace's TicketBAI integration, and Frihet's MCP tools never send one, so do not take this request for a test unless a person has confirmed the workspace's environment. A 422 can mean that nothing was sent, that the Hacienda Foral rejected the invoice, or that it could not be reached and may have registered it: confirm with the Hacienda Foral before sending again.",
             "method": "POST",
             "header": [
-              { "key": "Content-Type", "value": "application/json" },
               { "key": "Idempotency-Key", "value": "{{$guid}}" }
             ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"sandbox\": true\n}"
-            },
             "url": {
               "raw": "{{baseUrl}}/invoices/{{invoiceId}}/ticketbai/submit",
               "host": ["{{baseUrl}}"],
