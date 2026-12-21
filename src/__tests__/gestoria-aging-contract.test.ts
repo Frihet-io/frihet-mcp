@@ -295,15 +295,22 @@ describe("gestoria_aging_consolidated output follows the published 200 body", ()
     });
   });
 
-  test("a partial flag the API sends is kept as the API's, never overwritten", async () => {
-    for (const [apiPartial, failed] of [[true, []], [false, ["ws-failed"]]] as Array<[boolean, string[]]>) {
+  test("an API partial:true is kept, and an API partial:false never hides a failed workspace", async () => {
+    const cases: Array<[boolean, string[], boolean]> = [
+      [true, [], true],
+      [false, ["ws-failed"], true],
+      [false, [], false],
+    ];
+    for (const [apiPartial, failed, expected] of cases) {
       const data = report({ failedWorkspaceIds: failed, partial: apiPartial });
       await withApi(() => data, async (h) => {
         const result = await call(h, { workspaceIds: ["ws-0", ...failed] });
         assert.ok(!result.isError, text(result));
-        assert.equal(result.structuredContent!.partial, apiPartial, `API partial ${apiPartial} with ${failed.length} failed`);
-        if (apiPartial) assert.match(text(result), /PARTIAL REPORT/);
-        if (failed.length > 0) assert.match(text(result), /ws-failed/);
+        const label = `API partial ${apiPartial} with ${failed.length} failed`;
+        assert.equal(result.structuredContent!.partial, expected, label);
+        if (expected) assert.match(text(result), /PARTIAL REPORT/, label);
+        else assert.doesNotMatch(text(result), /PARTIAL REPORT|NOT COMPUTED/, label);
+        if (failed.length > 0) assert.match(text(result), /PARTIAL REPORT: 1 failed .*ws-failed/, label);
       });
     }
   });
@@ -329,7 +336,7 @@ describe("gestoria_aging_consolidated output follows the published 200 body", ()
         assert.equal(result.isError, true, text(result));
         assert.equal(h.calls.length, 1);
         const t = text(result);
-        assert.match(t, /did not say which workspaces were rejected or failed/, `${missing}: ${t}`);
+        assert.match(t, new RegExp(`missing or not a list: ${missing}\\b`), `${missing}: ${t}`);
         assert.doesNotMatch(t, /-32602|Output validation|unexpected error/i, `${missing}: ${t}`);
         assert.equal(result.structuredContent, undefined, "no report is returned");
       });
@@ -358,17 +365,28 @@ describe("gestoria_aging_consolidated output follows the published 200 body", ()
     });
   });
 
-  test("a body without currencySummaries, or a workspace without workspaceId, is an error", async () => {
-    const noSummaries = report();
-    delete noSummaries.currencySummaries;
-    const noId = report({ workspaces: [{ ownerName: "Synthetic company 0", currencySummaries: [] }] });
-    for (const data of [noSummaries, noId]) {
+  test("a body without currencySummaries or workspaces is the same plain tool error, never a complete report", async () => {
+    for (const missing of ["currencySummaries", "workspaces"]) {
+      const data = report();
+      delete data[missing];
       await withApi(() => data, async (h) => {
         const result = await call(h, { workspaceIds: ["ws-0"] });
         assert.equal(result.isError, true, text(result));
-        assert.doesNotMatch(text(result), /No open balance/);
+        const t = text(result);
+        assert.match(t, new RegExp(`missing or not a list: ${missing}\\b`), `${missing}: ${t}`);
+        assert.doesNotMatch(t, /-32602|Output validation|unexpected error|No open balance/i, `${missing}: ${t}`);
+        assert.equal(result.structuredContent, undefined, "no report is returned");
       });
     }
+  });
+
+  test("a workspace without workspaceId is an error", async () => {
+    const noId = report({ workspaces: [{ ownerName: "Synthetic company 0", currencySummaries: [] }] });
+    await withApi(() => noId, async (h) => {
+      const result = await call(h, { workspaceIds: ["ws-0"] });
+      assert.equal(result.isError, true, text(result));
+      assert.doesNotMatch(text(result), /No open balance/);
+    });
   });
 
   test("repeated ids count once: [A, A] is 1 of 1 requested workspace, not a missing one", async () => {
