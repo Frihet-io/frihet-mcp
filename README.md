@@ -334,10 +334,10 @@ The committed OpenAPI projection, `workers/remote-mcp/public/openapi.json` (91 p
 
 | Tool | What it does |
 |------|-------------|
-| `send_einvoice` | Dispatch an invoice in 11 formats (XRechnung, Factur-X, FatturaPA, PEPPOL, Facturae, UBL, CII) via email / Chorus Pro / SDI / PEPPOL / download; returns `unavailable` when the dispatch backend is not deployed for the workspace |
-| `get_einvoice_status` | Poll an e-invoice dispatch until it succeeds or fails; returns ackId, XML URL and PDF/A-3 URL; returns `unavailable` when the status backend is not deployed for the workspace |
-| `validate_einvoice_xml` | Validate raw XML against format schema + schematron rules (KOSIT / Mustang / XSD / Schematron) |
-| `export_datev` | Export accounting data as DATEV EXTF (Buchungsstapel / Debitoren / Kreditoren) in CP1252 encoding |
+| `send_einvoice` | **NOT_DEPLOYED**: the public API has no e-invoice dispatch route, so a call returns a labeled "unavailable" result and sends nothing; `search_tools` hides it. Use `einvoice_export` for the XML |
+| `get_einvoice_status` | **NOT_DEPLOYED**: the public API has no e-invoice dispatch status route, so a call returns a labeled "unavailable" result and never a status; `search_tools` hides it |
+| `validate_einvoice_xml` | **NOT_DEPLOYED**: the public API has no e-invoice XML validation route and nothing is validated locally, so a call returns a labeled "unavailable" result and never a verdict; `search_tools` hides it |
+| `export_datev` | **NOT_DEPLOYED**: the public API has no DATEV export route, so a call returns a labeled "unavailable" result and never a file; `search_tools` hides it |
 | `einvoice_export` | Export e-invoice data in machine-readable formats (JSON/XML) for archival or integration |
 | `face_submit` | Submit invoice to FACe (Spain B2G government e-invoicing platform) |
 | `face_status` | Poll submission status from FACe for a submitted invoice |

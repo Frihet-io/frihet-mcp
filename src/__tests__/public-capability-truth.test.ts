@@ -58,6 +58,15 @@ const DISCOVERY_NAMES = new Set([
   "search_tools",
   "describe_tool",
 ]);
+// Labelled unavailable (public issue #442: the public API has no route for them) while their
+// handlers keep the 404 fallback, so a call still answers "unavailable" and never a false success.
+const UNAVAILABLE_WITH_FALLBACK = new Set([
+  "send_einvoice",
+  "get_einvoice_status",
+  "validate_einvoice_xml",
+  "export_datev",
+]);
+
 const DEFERRED_NAMES = new Set([
   "period_close",
   "period_reopen",
@@ -113,8 +122,15 @@ function assertCallabilityMatchesRuntimeGuards(
   const expected = new Set(
     [...guarded].filter((name) => !DEFERRED_NAMES.has(name)),
   );
-  for (const name of strictFallbacks) expected.add(name);
+  for (const name of strictFallbacks) if (!UNAVAILABLE_WITH_FALLBACK.has(name)) expected.add(name);
   assert.deepEqual([...runtimeChecked].sort(), [...expected].sort());
+  for (const name of UNAVAILABLE_WITH_FALLBACK) {
+    assert.ok(strictFallbacks.has(name), `${name} lost its 404 fallback`);
+    assert.equal(
+      canonicalRemoteTools(contract).find((tool) => tool.name === name)?.capability?.callability,
+      "unavailable",
+    );
+  }
 }
 
 const actualPromise = capturePublicCapabilityContract();
@@ -293,11 +309,13 @@ test("canonical callability classes remain conservative and exhaustive", async (
   // payment link, headless issuance, invoice series, quote PDF and bank suggestions.
   // #440: gestoria_aging_consolidated moves from deferred to runtime_checked
   // (live route, contract tested in gestoria-aging-contract.test.ts).
+  // send_einvoice, get_einvoice_status, validate_einvoice_xml and export_datev moved
+  // runtime_checked → unavailable (public issue #442): the public API has no route for them.
   assert.deepEqual(counts, {
     api_dependent: 107,
-    runtime_checked: 41,
+    runtime_checked: 37,
     deferred: 7,
-    unavailable: 8,
+    unavailable: 12,
   });
   const deferred = canonicalRemoteTools(contract)
     .filter((tool) => tool.capability?.callability === "deferred")

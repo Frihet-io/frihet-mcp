@@ -72,10 +72,6 @@ const RUNTIME_CHECKED = new Set([
   "permissions_me",
   "verifactu_resubmit",
   "verifactu_status",
-  "send_einvoice",
-  "get_einvoice_status",
-  "validate_einvoice_xml",
-  "export_datev",
   "einvoice_export",
   "face_submit",
   "face_status",
@@ -96,6 +92,9 @@ const DEFERRED = new Set([
 // The public API has no route for these: it serves /fiscal/modelo/{303,130,390,347}
 // only, and has no /igic/* (modelo or AIEM) and no /is/modelo/* route. These
 // handlers return NOT_DEPLOYED without a call (ksef_submit: labelled unavailable).
+// The public API has no /einvoice/send, /einvoice/status/{id}, /einvoice/validate or
+// /einvoice/export-datev route either (public issue #442): those four handlers answer
+// unavailable when the API returns its 404.
 const UNAVAILABLE = new Set([
   "ksef_submit",
   "get_modelo_180_summary",
@@ -105,6 +104,10 @@ const UNAVAILABLE = new Set([
   "frihet_aiem_calculate",
   "frihet_modelo_200_summary",
   "frihet_modelo_202_summary",
+  "send_einvoice",
+  "get_einvoice_status",
+  "validate_einvoice_xml",
+  "export_datev",
 ]);
 
 const DESTRUCTIVE_UPDATES = new Set([

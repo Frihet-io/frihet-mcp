@@ -1491,6 +1491,9 @@ describe("UNAVAILABLE tools — README and group blurbs do not claim they work",
     if (modelo) return new RegExp(`(?<!\\d)${modelo[1]}(?!\\d)`);
     if (tool.includes("aiem")) return /AIEM/i;
     if (tool.includes("ksef")) return /KSeF/i;
+    if (tool === "export_datev") return /DATEV/i;
+    if (tool === "validate_einvoice_xml") return /validat/i;
+    if (tool === "send_einvoice" || tool === "get_einvoice_status") return /dispatch/i;
     throw new Error(`No blurb token mapping for unavailable tool ${tool}; extend blurbToken`);
   }
 

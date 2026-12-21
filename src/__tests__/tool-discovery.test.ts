@@ -503,9 +503,11 @@ describe("7. risky tools never lead unless their verb is asked (default demote)"
       assert.equal(await first("apply late fee"), "apply_late_fee");
       assert.ok((await search(client, { query: "aplicar recargo factura" })).tools.slice(0, 3).some((x) => x.name === "apply_late_fee"));
       assert.equal(await first("refund deposit"), "refund_deposit");
-      assert.equal(await first("send einvoice"), "send_einvoice");
-      assert.equal(await first("enviar factura electronica"), "send_einvoice");
-      assert.equal(await first("send_einvoice"), "send_einvoice");
+      // send_einvoice has no public API route (#442) and is hidden; the regulatory submissions that are served lead.
+      assert.equal(await first("submit face"), "face_submit");
+      assert.equal(await first("reenviar verifactu"), "verifactu_resubmit");
+      assert.equal(await first("face_submit"), "face_submit");
+      assert.equal(await first("send_einvoice"), undefined);
       assert.equal(await first("close period"), "period_close");
       assert.equal(await first("delete_invoice"), "delete_invoice");
       // A bare noun never asks for a mutating tool, however exactly it names it.
@@ -1360,4 +1362,77 @@ describe("a real request for access finds its tool in the top 3 again (#385)", (
       } finally { await close(); }
     });
   }
+});
+
+// Public issue #442: send_einvoice, get_einvoice_status, validate_einvoice_xml and export_datev have no public API route.
+// Hidden from search_tools, they must not hand their place to a removal tool, and the queries that found them get an
+// honest "not deployed" note instead of a destructive substitute.
+describe("#442: hidden tools without a public route never trade their place for a removal", () => {
+  const HIDDEN = ["send_einvoice", "get_einvoice_status", "validate_einvoice_xml", "export_datev"];
+  const REMOVING = new Set(["delete_invoice", "delete_recurring_invoice", "delete_quote", "delete_client"]);
+
+  test("a removal word right after a preposition is part of a name, not a request; an infinitive there still asks", () => {
+    for (const q of ["envía la factura a Elimina Plagas", "envía la factura a Quita Pelusas SL", "envía la factura a Borra Manchas SL",
+      "envia la factura a Elimina Sorolls SL", "muéstrame la factura de Borra Manchas SL", "show the invoice from Wipe Clean Ltd"]) {
+      assert.equal(parseQuery(q).removal, false, q);
+    }
+    for (const q of ["vamos a eliminar la factura", "quiero borrar la factura de Acme", "I want to delete the invoice", "I need help for delete the invoice",
+      "ayuda con elimina la factura"]) assert.equal(parseQuery(q).removal, true, q);
+  });
+
+  test("the negation of a verb of saying or asking reaches the removal it reports, not one past a comma", () => {
+    for (const q of ["i never said delete the invoice", "I didn't ask you to delete the invoice", "yo nunca dije borra la factura"]) {
+      const p = parseQuery(q);
+      assert.ok(!p.removal && p.negatedRemoval === true, `${q}: removal ${p.removal}, negatedRemoval ${p.negatedRemoval}`);
+    }
+    assert.equal(parseQuery("I didn't say that, delete the invoice").removal, true);
+  });
+
+  test("general: the issue's queries keep removals out of the top 3 unless one is asked, and the hidden tools are reported, never offered", async () => {
+    const { client, close } = await open(false);
+    try {
+      const bad: string[] = [];
+      for (const query of ["i never said delete the invoice", "envía la factura a Elimina Plagas", "envía la factura a Quita Pelusas SL",
+        "envía la factura a Borra Manchas SL", "envia la factura a Elimina Sorolls SL",
+        "dont delete or scrap recuring invoice REC-88 just pause it until september", "never let them delete the invoice"]) {
+        const top = (await search(client, { query, limit: 5 })).tools.slice(0, 3).map((t) => t.name);
+        if (top.some((n) => REMOVING.has(n))) bad.push(`"${query}" offers a removal: ${top.join(", ")}`);
+      }
+      // A removal verb after a preposition whose next word is the object or an id is a request, not a name: delete_invoice
+      // stays at main's place or higher (main: #3, #3, #3, #3, #1).
+      for (const [query, mainPlace] of [["help with delete invoice 42", 3], ["I need help for delete invoice INV-5", 3], ["go ahead with delete invoice 7", 3],
+        ["hjälp med radera fakturan", 3], ["necesito ayuda con borra factura 7", 1]] as const) {
+        const names = (await search(client, { query, limit: 25 })).tools.map((t) => t.name);
+        const at = names.indexOf("delete_invoice") + 1;
+        if (at === 0 || at > mainPlace) bad.push(`"${query}": delete_invoice #${at || "-"} below main's #${mainPlace}: ${names.slice(0, 5).join(", ")}`);
+      }
+      // A number after the name is part of it or a count, not the id of a removal: delete_invoice stays out of the top 5, as on main.
+      for (const query of ["envía a Elimina Plagas 3 facturas", "manda las facturas a Quita Manchas 2026 SL"]) {
+        const top = (await search(client, { query, limit: 5 })).tools.map((t) => t.name);
+        if (top.includes("delete_invoice")) bad.push(`"${query}" offers delete_invoice in the top 5: ${top.join(", ")}`);
+      }
+      // Both hold #3 on a tied score: only the name order (delete_ < duplicate_) keeps them there, so a new tool that
+      // ties and sorts first turns this red.
+      for (const query of ["once you've checked it, delete the old invoice", "the invoice isn't valid delete it"]) {
+        const top = (await search(client, { query, limit: 5 })).tools.slice(0, 3).map((t) => t.name);
+        if (!top.includes("delete_invoice")) bad.push(`"${query}" lost the removal it asks for: ${top.join(", ")}`);
+      }
+      for (const [query, tool] of [["estado de factura electronica", "get_einvoice_status"], ["einvoice status", "get_einvoice_status"],
+        ["exportar datev", "export_datev"], ["export datev", "export_datev"], ["enviar factura electronica", "send_einvoice"], ["send einvoice", "send_einvoice"],
+        ["send the invoice to Hacienda as an e-invoice", "send_einvoice"], ["DATEV Export für den Steuerberater", "export_datev"]] as const) {
+        const r = await search(client, { query, limit: 5 });
+        const names = r.tools.map((t) => t.name);
+        if (names.some((n) => HIDDEN.includes(n))) bad.push(`"${query}" offers a tool without a route: ${names.join(", ")}`);
+        if (names.slice(0, 3).some((n) => REMOVING.has(n))) bad.push(`"${query}" offers a removal: ${names.join(", ")}`);
+        if (!/registered tool\(s\) match but are not deployed/.test(r.next)) bad.push(`"${query}" has no not-deployed note: ${r.next}`);
+        const described = ((await client.callTool({ name: "describe_tool", arguments: { name: tool } })).structuredContent as { description: string }).description;
+        // The route is missing for every workspace: no sentence may hint that some workspace has it.
+        if (!described.startsWith("NOT DEPLOYED: ") || /for this workspace/.test(described)) bad.push(`${tool}: description hints at a deployed route: ${described.slice(0, 120)}`);
+        const diag = await search(client, { query: `${query} include:unavailable`, limit: 5 });
+        const listed = diag.tools.find((t) => t.name === tool);
+        if (listed?.available !== false || listed.capability?.callability !== "unavailable") bad.push(`"${query}": the note's tool ${tool} is not listed as unavailable`);
+      }
+      assert.deepEqual(bad, []);
+    } finally { await close(); }
+  });
 });

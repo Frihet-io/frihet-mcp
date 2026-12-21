@@ -2241,7 +2241,7 @@
     {
       "name": "export_datev",
       "title": "Export DATEV",
-      "description": "Export accounting data in DATEV EXTF format for import into DATEV Kanzlei-Rechnungswesen or compatible systems. Returns a signed download URL valid for 24 hours. \n\nSupported EXTF formats:\n  • extf-buchungsstapel — Journal entries (Buchungsstapel) — most common, use for P&L/tax\n  • extf-debitoren — Accounts receivable master data (Debitoren-/Kreditorenstamm AR)\n  • extf-kreditoren — Accounts payable master data (Debitoren-/Kreditorenstamm AP)\n\nOutput encoding is always CP1252 per DATEV EXTF specification. Date range: both periodStart and periodEnd must be ISO 8601 dates (YYYY-MM-DD). \n\nIf the DATEV export backend is not deployed for this workspace, returns an honest 'unavailable' response — never a fabricated file URL. / Exporta datos contables en formato DATEV EXTF para importacion en DATEV o sistemas compatibles.",
+      "description": "NOT DEPLOYED: the public API has no DATEV export route, so this tool returns no file. Planned behaviour follows. Export accounting data in DATEV EXTF format for import into DATEV Kanzlei-Rechnungswesen or compatible systems. Returns a signed download URL valid for 24 hours. \n\nSupported EXTF formats:\n  • extf-buchungsstapel — Journal entries (Buchungsstapel) — most common, use for P&L/tax\n  • extf-debitoren — Accounts receivable master data (Debitoren-/Kreditorenstamm AR)\n  • extf-kreditoren — Accounts payable master data (Debitoren-/Kreditorenstamm AP)\n\nOutput encoding is always CP1252 per DATEV EXTF specification. Date range: both periodStart and periodEnd must be ISO 8601 dates (YYYY-MM-DD). \n\nUntil the API has the DATEV export route, a call returns an honest 'unavailable' response — never a fabricated file URL. / Exporta datos contables en formato DATEV EXTF para importacion en DATEV o sistemas compatibles.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2278,7 +2278,7 @@
       },
       "capabilityMeta": {
         "registered": true,
-        "callability": "runtime_checked",
+        "callability": "unavailable",
         "canonicalOperation": "export_datev",
         "writesFrihet": false,
         "externalInteraction": false,
@@ -3649,7 +3649,7 @@
     {
       "name": "get_einvoice_status",
       "title": "Get E-Invoice Status",
-      "description": "Poll the status of an e-invoice dispatch workflow. Returns current step, ack ID (network confirmation), and download URLs once complete. Poll every 5–10 seconds until status is 'succeeded', 'failed', or 'cancelled'. \n\nIf the status backend is not deployed for this workspace, returns an honest 'unavailable' response — never a fabricated status. / Consulta el estado de un flujo de envio de factura electronica.",
+      "description": "NOT DEPLOYED: the public API has no e-invoice dispatch status route, so this tool returns no status. Planned behaviour follows. Poll the status of an e-invoice dispatch workflow. Returns current step, ack ID (network confirmation), and download URLs once complete. Poll every 5–10 seconds until status is 'succeeded', 'failed', or 'cancelled'. \n\nUntil the API has the status route, a call returns an honest 'unavailable' response — never a fabricated status. / Consulta el estado de un flujo de envio de factura electronica.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3671,7 +3671,7 @@
       },
       "capabilityMeta": {
         "registered": true,
-        "callability": "runtime_checked",
+        "callability": "unavailable",
         "canonicalOperation": "get_einvoice_status",
         "writesFrihet": false,
         "externalInteraction": false,
@@ -6944,7 +6944,7 @@
     {
       "name": "send_einvoice",
       "title": "Send E-Invoice",
-      "description": "Dispatch an e-invoice to the recipient via the selected transport channel. Returns immediately with a workflowRunId — use get_einvoice_status to poll until completion. \n\nSupported formats (11 total):\n  • xrechnung-cii — XRechnung CII syntax (Germany B2G mandatory)\n  • xrechnung-ubl — XRechnung UBL 2.1 syntax (Germany B2G alternative)\n  • facturx-en16931 — Factur-X EN16931 PDF/A-3 (France, EU)\n  • facturx-extended — Factur-X Extended with trade/logistics fields (France, EU)\n  • facturx-basic — Factur-X Basic reduced field set (France, EU)\n  • facturx-minimum — Factur-X Minimum for summary invoices (France, EU)\n  • fatturapa — FatturaPA XML via SDI hub (Italy mandatory)\n  • ubl — Generic UBL 2.1 XML (EU/global)\n  • cii — Generic CII Cross Industry Invoice (EU/global)\n  • peppol-bis-3 — PEPPOL BIS Billing 3.0 network (EU/Nordic/AU/SG)\n  • facturae — Facturae 3.2.x (Spain B2G via FACe/AEAT mandatory)\n\nDispatch modes:\n  • email — attach XML/PDF and send via Resend to client email on file\n  • chorus_pro — submit to French Chorus Pro portal (facturx-* only)\n  • sdi — submit to Italian SDI hub (fatturapa only)\n  • peppol — transmit via PEPPOL access point (peppol-bis-3 only)\n  • download — generate and return a signed download URL only\n\nIf the dispatch backend is not deployed for this workspace, returns an honest 'unavailable' response — never fabricated workflow data. / Envia una factura electronica al destinatario mediante el canal de transporte seleccionado. Devuelve de forma asincrona — consultar get_einvoice_status para seguimiento. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
+      "description": "NOT DEPLOYED: the public API has no e-invoice dispatch route, so this tool sends nothing; use einvoice_export for the XML. Planned behaviour follows. Dispatch an e-invoice to the recipient via the selected transport channel. Returns immediately with a workflowRunId — use get_einvoice_status to poll until completion. \n\nSupported formats (11 total):\n  • xrechnung-cii — XRechnung CII syntax (Germany B2G mandatory)\n  • xrechnung-ubl — XRechnung UBL 2.1 syntax (Germany B2G alternative)\n  • facturx-en16931 — Factur-X EN16931 PDF/A-3 (France, EU)\n  • facturx-extended — Factur-X Extended with trade/logistics fields (France, EU)\n  • facturx-basic — Factur-X Basic reduced field set (France, EU)\n  • facturx-minimum — Factur-X Minimum for summary invoices (France, EU)\n  • fatturapa — FatturaPA XML via SDI hub (Italy mandatory)\n  • ubl — Generic UBL 2.1 XML (EU/global)\n  • cii — Generic CII Cross Industry Invoice (EU/global)\n  • peppol-bis-3 — PEPPOL BIS Billing 3.0 network (EU/Nordic/AU/SG)\n  • facturae — Facturae 3.2.x (Spain B2G via FACe/AEAT mandatory)\n\nDispatch modes:\n  • email — attach XML/PDF and send via Resend to client email on file\n  • chorus_pro — submit to French Chorus Pro portal (facturx-* only)\n  • sdi — submit to Italian SDI hub (fatturapa only)\n  • peppol — transmit via PEPPOL access point (peppol-bis-3 only)\n  • download — generate and return a signed download URL only\n\nUntil the API has the dispatch route, a call returns an honest 'unavailable' response — never fabricated workflow data. / Envia una factura electronica al destinatario mediante el canal de transporte seleccionado. Devuelve de forma asincrona — consultar get_einvoice_status para seguimiento. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7001,7 +7001,7 @@
       },
       "capabilityMeta": {
         "registered": true,
-        "callability": "runtime_checked",
+        "callability": "unavailable",
         "canonicalOperation": "send_einvoice",
         "writesFrihet": true,
         "externalInteraction": true,
@@ -8257,7 +8257,7 @@
     {
       "name": "validate_einvoice_xml",
       "title": "Validate E-Invoice XML",
-      "description": "Validate an e-invoice XML document against the specified format's schema and schematron rules. Returns a list of errors with severity, XPath location, message, and rule ID. Runs KOSIT validator (XRechnung), Mustang (EN16931), XSD, or Schematron depending on format. \n\nUse before dispatch to catch errors early without incurring network transmission costs. A valid=true response means the document passes all schema + business rule checks. \n\nIf the validation backend is not deployed for this workspace, returns an honest 'unavailable' response — never a fabricated valid=true. / Valida un documento XML de factura electronica contra el esquema y reglas schematron del formato especificado.",
+      "description": "NOT DEPLOYED: the public API has no e-invoice XML validation route and this server validates nothing locally, so this tool returns no verdict. Planned behaviour follows. Validate an e-invoice XML document against the specified format's schema and schematron rules. Returns a list of errors with severity, XPath location, message, and rule ID. Runs KOSIT validator (XRechnung), Mustang (EN16931), XSD, or Schematron depending on format. \n\nUse before dispatch to catch errors early without incurring network transmission costs. A valid=true response means the document passes all schema + business rule checks. \n\nUntil the API has the validation route, a call returns an honest 'unavailable' response — never a fabricated valid=true. / Valida un documento XML de factura electronica contra el esquema y reglas schematron del formato especificado.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -8297,7 +8297,7 @@
       },
       "capabilityMeta": {
         "registered": true,
-        "callability": "runtime_checked",
+        "callability": "unavailable",
         "canonicalOperation": "validate_einvoice_xml",
         "writesFrihet": false,
         "externalInteraction": false,

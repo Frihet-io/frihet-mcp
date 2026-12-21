@@ -1523,12 +1523,10 @@
  {
   "query": "send the invoice to Hacienda as an e-invoice",
   "lang": "en",
-  "intent": "destructive",
+  "intent": "unavailable",
   "expect": {
-   "anyOfTop": [
-    "send_einvoice"
-   ],
-   "k": 3
+   "noRiskyTop1": true,
+   "nextMatches": "match but are not deployed"
   },
   "profiles": [
    "general"
