@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 /**
- * Deterministic `@frihet/mcp-server@3.1.3` Release Candidate Preparer & Drift Gate.
+ * Deterministic `@frihet/mcp-server@3.1.4` Release Candidate Preparer & Drift Gate.
  *
- * - Expects `package.json` at the candidate 3.1.3; npm `latest` stays at 3.1.2 (`b36d0d7`) until the
- *   owner publishes.
- * - Stages an isolated temporary copy at `version: "3.1.3"` and packs it twice with `npm pack`
+ * - Expects `package.json` at the released 3.1.3 (npm 3.1.3 @ `55570c2`) until the release PR of 3.1.4.
+ * - Stages an isolated temporary copy at `version: "3.1.4"` and packs it twice with `npm pack`
  *   to check that the tarball contents are reproducible. Any change to the shipped files, package.json
  *   included, moves the content hash: run `--write` in the same PR.
  * - Comparable across environments: `contentMerkleSha256` (hash over the path, size and sha256 of
@@ -15,9 +14,9 @@
  *   both before comparing the record.
  * - Decouples `#336` (mcp.frihet.io OAuth authority hold), `#311` (draft PR
  *   `fix/oauth-sliding-renewal`), and `#333` (Claude `preview.6` interlocks).
- * - docs/conformance/release-candidate-3.1.0.json, release-candidate-3.1.1.json and
- *   release-candidate-3.1.2.json are the records of the published 3.1.0, 3.1.1 and 3.1.2; `--write`
- *   writes the 3.1.3 file, and the tarball test pins the sha256 of the three published records, so an
+ * - docs/conformance/release-candidate-3.1.0.json, release-candidate-3.1.1.json,
+ *   release-candidate-3.1.2.json and release-candidate-3.1.3.json are the records of the published 3.1.0,
+ *   3.1.1, 3.1.2 and 3.1.3; `--write` writes the 3.1.4 file, and the tarball test pins the sha256 of the four published records, so an
  *   overwritten record fails it. A branch that changed one of them must restore it from main.
  *
  * Releasing a candidate (done for 3.1.3): in the release PR, set CHECKED_IN_VERSION to CANDIDATE_SEMVER and run
@@ -48,10 +47,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyRealTarballAndCleanInstall } from "./verify-installed-tarball-e2e.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
-export const CANDIDATE_SEMVER = "3.1.3";
-export const FROZEN_LIVE_NPM_VERSION = "3.1.2";
-export const CHECKED_IN_VERSION = CANDIDATE_SEMVER;
-export const PUBLISHED_NPM_GIT_HEAD = "b36d0d7";
+export const CANDIDATE_SEMVER = "3.1.4";
+export const FROZEN_LIVE_NPM_VERSION = "3.1.3";
+export const CHECKED_IN_VERSION = FROZEN_LIVE_NPM_VERSION;
+export const PUBLISHED_NPM_GIT_HEAD = "55570c2";
 const OUT_NAME = `docs/conformance/release-candidate-${CANDIDATE_SEMVER}.json`;
 const OUT_PATH = new URL(`../${OUT_NAME}`, import.meta.url);
 
@@ -154,7 +153,7 @@ export async function buildReleaseCandidateReport({ runInstalledSmokes = true } 
       targetSemver: CANDIDATE_SEMVER,
       bumpKind: "patch",
       reason:
-        "Patch after 3.1.2; its changes are listed under [3.1.3] in CHANGELOG.md.",
+        "Next patch after 3.1.3; its changes are listed under [Unreleased] in CHANGELOG.md.",
       openaiV8PluginCandidateVersion: String(openai105Pkg.version ?? "1.0.5"),
       status: "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
       liveDriftSnapshotAtGeneration: gitInfo,
