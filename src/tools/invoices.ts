@@ -86,7 +86,7 @@ const invoiceFiscalFields = {
     .string()
     .max(50)
     .optional()
-    .describe("Externally-issued number for import (honored verbatim) / Numero externo para importacion"),
+    .describe("Own number for an invoice issued now, kept as given; not to copy ones issued elsewhere / Numero propio para una factura que se emite ahora, no para copiar ya emitidas"),
   poNumber: z
     .string()
     .optional()

@@ -140,7 +140,7 @@
         "type": "string"
       },
       "documentNumber": {
-        "description": "Externally-issued number for import (honored verbatim) / Numero externo para importacion",
+        "description": "Own number for an invoice issued now, kept as given; not to copy ones issued elsewhere / Numero propio para una factura que se emite ahora, no para copiar ya emitidas",
         "type": "string",
         "maxLength": 50
       },
