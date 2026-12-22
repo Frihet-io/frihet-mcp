@@ -1492,7 +1492,7 @@
               "type": "string"
             },
             "documentNumber": {
-              "description": "Own number for an invoice issued now, kept as given; not to copy ones issued elsewhere / Numero propio para una factura que se emite ahora, no para copiar ya emitidas",
+              "description": "Own number, kept as given, for an invoice issued now; not to copy ones issued in another program / Numero propio, tal cual, para una factura que se emite ahora; no para copiar las ya emitidas en otro programa",
               "type": "string",
               "maxLength": 50
             },
@@ -16119,7 +16119,7 @@
               "type": "string"
             },
             "documentNumber": {
-              "description": "Own number for an invoice issued now, kept as given; not to copy ones issued elsewhere / Numero propio para una factura que se emite ahora, no para copiar ya emitidas",
+              "description": "Cannot be set or changed here; supply it on create_invoice / No se puede poner ni cambiar aqui; indicalo en create_invoice",
               "type": "string",
               "maxLength": 50
             },
@@ -18923,7 +18923,7 @@
               "type": "string"
             },
             "documentNumber": {
-              "description": "Own number for an invoice issued now, kept as given; not to copy ones issued elsewhere / Numero propio para una factura que se emite ahora, no para copiar ya emitidas",
+              "description": "Own number, kept as given, for an invoice issued now; not to copy ones issued in another program / Numero propio, tal cual, para una factura que se emite ahora; no para copiar las ya emitidas en otro programa",
               "type": "string",
               "maxLength": 50
             },
@@ -33697,7 +33697,7 @@
               "type": "string"
             },
             "documentNumber": {
-              "description": "Own number for an invoice issued now, kept as given; not to copy ones issued elsewhere / Numero propio para una factura que se emite ahora, no para copiar ya emitidas",
+              "description": "Cannot be set or changed here; supply it on create_invoice / No se puede poner ni cambiar aqui; indicalo en create_invoice",
               "type": "string",
               "maxLength": 50
             },

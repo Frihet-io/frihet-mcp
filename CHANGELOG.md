@@ -4,7 +4,7 @@ All notable changes to `@frihet/mcp-server` are documented here.
 
 ## [Unreleased]
 
-- **`documentNumber` no longer reads as an import field.** Its description said "Externally-issued number for import". An agent that followed it to copy invoices already issued in another program, and then sent them, issued them a second time. The text now says the number is for an invoice Frihet issues now. Description only: the input is validated as before.
+- **`documentNumber` no longer reads as an import field.** Its description said "Externally-issued number for import". An agent that followed it to copy invoices already issued in another program, and then sent them, would issue them a second time. In `create_invoice` the text now says the number is for an invoice Frihet issues now; in `update_invoice`, that it cannot be set or changed there, which is what the API answers. Description only: the input is validated as before.
 
 ## [3.1.3] — 2026-12-21
 
