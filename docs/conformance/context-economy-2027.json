@@ -13,13 +13,13 @@
       "label": "Full local npm stdio (FRIHET_TOOL_MODE unset = full)",
       "host": "npm @frihet/mcp-server default",
       "toolCount": 168,
-      "toolsListBytes": 373336,
-      "toolsListTokensEst": 93334,
+      "toolsListBytes": 373492,
+      "toolsListTokensEst": 93373,
       "bytesByField": {
         "name": 3246,
         "title": 3902,
         "description": 80905,
-        "inputSchema": 95719,
+        "inputSchema": 95875,
         "outputSchema": 126427,
         "annotations": 14984,
         "_meta": 33190,
@@ -37,9 +37,9 @@
         },
         {
           "name": "create_invoice",
-          "bytes": 7838,
+          "bytes": 7916,
           "description": 2019,
-          "inputSchema": 4643,
+          "inputSchema": 4721,
           "outputSchema": 716
         },
         {
@@ -58,9 +58,9 @@
         },
         {
           "name": "update_invoice",
-          "bytes": 5153,
+          "bytes": 5231,
           "description": 501,
-          "inputSchema": 3476,
+          "inputSchema": 3554,
           "outputSchema": 716
         },
         {
@@ -136,21 +136,21 @@
       ],
       "initializeInstructionsBytes": 3154,
       "progressiveDiscovery": false,
-      "coldStartBytes": 376490,
-      "coldStartTokensEst": 94123
+      "coldStartBytes": 376646,
+      "coldStartTokensEst": 94162
     },
     {
       "id": "remote_grouped",
       "label": "Remote grouped discovery remoteMcpSurfaceComposition(false,true,false)",
       "host": "mcp.frihet.io default Worker ([vars] FRIHET_TOOL_MODE=grouped)",
       "toolCount": 171,
-      "toolsListBytes": 323215,
-      "toolsListTokensEst": 80804,
+      "toolsListBytes": 323371,
+      "toolsListTokensEst": 80843,
       "bytesByField": {
         "name": 3293,
         "title": 3949,
         "description": 28316,
-        "inputSchema": 96537,
+        "inputSchema": 96693,
         "outputSchema": 126916,
         "annotations": 15251,
         "_meta": 33723,
@@ -175,9 +175,9 @@
         },
         {
           "name": "create_invoice",
-          "bytes": 5929,
+          "bytes": 6007,
           "description": 110,
-          "inputSchema": 4643,
+          "inputSchema": 4721,
           "outputSchema": 716
         },
         {
@@ -189,9 +189,9 @@
         },
         {
           "name": "update_invoice",
-          "bytes": 4790,
+          "bytes": 4868,
           "description": 138,
-          "inputSchema": 3476,
+          "inputSchema": 3554,
           "outputSchema": 716
         },
         {
@@ -360,21 +360,21 @@
         "meanTaskBytes": 7949,
         "meanTaskTokensEst": 1988
       },
-      "coldStartBytes": 323215,
-      "coldStartTokensEst": 80804
+      "coldStartBytes": 323371,
+      "coldStartTokensEst": 80843
     },
     {
       "id": "claude_grouped_remote",
       "label": "Claude Worker remoteMcpSurfaceComposition(false,true,true)",
       "host": "Claude connector Worker (wrangler.claude.toml FRIHET_TOOL_MODE=grouped)",
       "toolCount": 132,
-      "toolsListBytes": 292469,
-      "toolsListTokensEst": 73118,
+      "toolsListBytes": 292625,
+      "toolsListTokensEst": 73157,
       "bytesByField": {
         "name": 2508,
         "title": 2821,
         "description": 35954,
-        "inputSchema": 78865,
+        "inputSchema": 79021,
         "outputSchema": 113440,
         "annotations": 15769,
         "_meta": 26073,
@@ -399,16 +399,16 @@
         },
         {
           "name": "create_invoice",
-          "bytes": 5816,
+          "bytes": 5894,
           "description": 203,
-          "inputSchema": 4294,
+          "inputSchema": 4372,
           "outputSchema": 794
         },
         {
           "name": "update_invoice",
-          "bytes": 4677,
+          "bytes": 4755,
           "description": 231,
-          "inputSchema": 3127,
+          "inputSchema": 3205,
           "outputSchema": 794
         },
         {
@@ -584,21 +584,21 @@
         "meanTaskBytes": 7921,
         "meanTaskTokensEst": 1981
       },
-      "coldStartBytes": 294942,
-      "coldStartTokensEst": 73736
+      "coldStartBytes": 295098,
+      "coldStartTokensEst": 73775
     },
     {
       "id": "claude_full_local",
       "label": "Claude profile full mode localMcpSurfaceComposition(false,false,true)",
       "host": "npm FRIHET_CLAUDE_MODE=1 (benchmark claudeSet)",
       "toolCount": 129,
-      "toolsListBytes": 309973,
-      "toolsListTokensEst": 77494,
+      "toolsListBytes": 310129,
+      "toolsListTokensEst": 77533,
       "bytesByField": {
         "name": 2461,
         "title": 2774,
         "description": 56536,
-        "inputSchema": 77865,
+        "inputSchema": 78021,
         "outputSchema": 112717,
         "annotations": 15428,
         "_meta": 25540,
@@ -616,9 +616,9 @@
         },
         {
           "name": "create_invoice",
-          "bytes": 7440,
+          "bytes": 7518,
           "description": 1827,
-          "inputSchema": 4294,
+          "inputSchema": 4372,
           "outputSchema": 794
         },
         {
@@ -637,9 +637,9 @@
         },
         {
           "name": "update_invoice",
-          "bytes": 4755,
+          "bytes": 4833,
           "description": 309,
-          "inputSchema": 3127,
+          "inputSchema": 3205,
           "outputSchema": 794
         },
         {
@@ -715,8 +715,8 @@
       ],
       "initializeInstructionsBytes": 2473,
       "progressiveDiscovery": false,
-      "coldStartBytes": 312446,
-      "coldStartTokensEst": 78112
+      "coldStartBytes": 312602,
+      "coldStartTokensEst": 78151
     },
     {
       "id": "openai_v8",
@@ -1026,12 +1026,12 @@
   "current": {
     "full_local": {
       "toolCount": 168,
-      "toolsListBytes": 373336,
+      "toolsListBytes": 373492,
       "initializeInstructionsBytes": 3154
     },
     "remote_grouped": {
       "toolCount": 171,
-      "toolsListBytes": 323215,
+      "toolsListBytes": 323371,
       "initializeInstructionsBytes": 0,
       "meanTaskBytes": 7949,
       "meanSearchDefaultLimitBytes": 27068,
@@ -1039,7 +1039,7 @@
     },
     "claude_grouped_remote": {
       "toolCount": 132,
-      "toolsListBytes": 292469,
+      "toolsListBytes": 292625,
       "initializeInstructionsBytes": 2473,
       "meanTaskBytes": 7921,
       "meanSearchDefaultLimitBytes": 24567,
@@ -1047,7 +1047,7 @@
     },
     "claude_full_local": {
       "toolCount": 129,
-      "toolsListBytes": 309973,
+      "toolsListBytes": 310129,
       "initializeInstructionsBytes": 2473
     },
     "openai_v8": {

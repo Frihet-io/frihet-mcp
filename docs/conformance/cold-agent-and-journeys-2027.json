@@ -301,12 +301,12 @@
             "errorCount": 0,
             "coldCount": 1,
             "warmCount": 23,
-            "p50Ms": 0.7297080000000733,
-            "p95Ms": 7.000957999999855,
-            "coldP95Ms": 7.407292000000098,
-            "warmP95Ms": 2.1563340000000153,
-            "totalMs": 31.78308200000015,
-            "maxMs": 7.407292000000098
+            "p50Ms": 0.39991699999995944,
+            "p95Ms": 5.395083,
+            "coldP95Ms": 6.228624999999965,
+            "warmP95Ms": 1.4818330000000515,
+            "totalMs": 24.213208000000122,
+            "maxMs": 6.228624999999965
           },
           "domain_fiscal_transform": {
             "count": 0,
@@ -337,12 +337,12 @@
             "errorCount": 0,
             "coldCount": 1,
             "warmCount": 23,
-            "p50Ms": 0.00708400000007714,
-            "p95Ms": 0.024916999999959444,
-            "coldP95Ms": 0.019249999999829015,
-            "warmP95Ms": 0.024916999999959444,
-            "totalMs": 0.24362700000006043,
-            "maxMs": 0.029250000000047294
+            "p50Ms": 0.004042000000026746,
+            "p95Ms": 0.019499999999993634,
+            "coldP95Ms": 0.01712499999996453,
+            "warmP95Ms": 0.019499999999993634,
+            "totalMs": 0.163876999999502,
+            "maxMs": 0.022499999999922693
           }
         },
         "dominantStage": "upstream_api"
@@ -366,7 +366,7 @@
       "stepsSucceeded": 5,
       "passed": true,
       "payloadBytesTotal": 22231,
-      "coldProcessSessionMs": 404.337,
+      "coldProcessSessionMs": 288.137,
       "steps": [
         {
           "toolName": "get_business_context",
@@ -1248,8 +1248,8 @@
   "toolSchemaFootprint": {
     "fullCatalog": {
       "toolCount": 168,
-      "schemaBytes": 373326,
-      "estimatedTokens": 93332
+      "schemaBytes": 373482,
+      "estimatedTokens": 93371
     },
     "openaiV8": {
       "toolCount": 52,
@@ -1266,8 +1266,8 @@
     },
     "groupedDiscovery": {
       "toolCount": 171,
-      "schemaBytes": 323205,
-      "estimatedTokens": 80802,
+      "schemaBytes": 323361,
+      "estimatedTokens": 80841,
       "reductionVsFullPct": 13.4
     }
   },
@@ -1294,8 +1294,8 @@
       "maxStepBytes": 4514,
       "estimatedTokens": 2714,
       "estimatedCostUsd": 0.008142,
-      "p50Ms": 10.737,
-      "p95Ms": 15.623
+      "p50Ms": 4.974,
+      "p95Ms": 9.143
     },
     {
       "id": "J2",
@@ -1309,8 +1309,8 @@
       "maxStepBytes": 1571,
       "estimatedTokens": 775,
       "estimatedCostUsd": 0.002325,
-      "p50Ms": 1.909,
-      "p95Ms": 2.068
+      "p50Ms": 1.245,
+      "p95Ms": 1.431
     },
     {
       "id": "J3",
@@ -1324,8 +1324,8 @@
       "maxStepBytes": 1163,
       "estimatedTokens": 802,
       "estimatedCostUsd": 0.002406,
-      "p50Ms": 1.774,
-      "p95Ms": 1.983
+      "p50Ms": 1.219,
+      "p95Ms": 1.236
     },
     {
       "id": "J4",
@@ -1339,8 +1339,8 @@
       "maxStepBytes": 2596,
       "estimatedTokens": 1257,
       "estimatedCostUsd": 0.003771,
-      "p50Ms": 4.16,
-      "p95Ms": 7.084
+      "p50Ms": 2.816,
+      "p95Ms": 3.973
     },
     {
       "id": "J5",
@@ -1354,8 +1354,8 @@
       "maxStepBytes": 3179,
       "estimatedTokens": 1353,
       "estimatedCostUsd": 0.004059,
-      "p50Ms": 3.195,
-      "p95Ms": 4.543
+      "p50Ms": 2.439,
+      "p95Ms": 3.037
     },
     {
       "id": "J6",
@@ -1369,8 +1369,8 @@
       "maxStepBytes": 1020,
       "estimatedTokens": 435,
       "estimatedCostUsd": 0.001305,
-      "p50Ms": 1.167,
-      "p95Ms": 1.65
+      "p50Ms": 1.184,
+      "p95Ms": 1.374
     },
     {
       "id": "J7",
@@ -1384,8 +1384,8 @@
       "maxStepBytes": 2971,
       "estimatedTokens": 849,
       "estimatedCostUsd": 0.002547,
-      "p50Ms": 0.966,
-      "p95Ms": 1.294
+      "p50Ms": 0.915,
+      "p95Ms": 0.947
     },
     {
       "id": "J8",
@@ -1399,8 +1399,8 @@
       "maxStepBytes": 5274,
       "estimatedTokens": 1602,
       "estimatedCostUsd": 0.004806,
-      "p50Ms": 2.689,
-      "p95Ms": 3.675
+      "p50Ms": 2.265,
+      "p95Ms": 2.979
     }
   ]
 }

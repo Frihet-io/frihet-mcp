@@ -1,0 +1,88 @@
+{
+  "schemaVersion": "2027-release-candidate-v2",
+  "packageName": "@frihet/mcp-server",
+  "checkedInVersionFrozenAt": "3.1.3",
+  "publishedBaseline": {
+    "npmLatest": "3.1.3",
+    "npmGitHead": "55570c2",
+    "remoteWorkerLiveVersion": "2.0.2",
+    "openaiLivePlugin": "1.0.4",
+    "claudePluginLive": "v1.18.0-preview.5",
+    "claudeConnectorStatus": "PUBLISHED (#214)"
+  },
+  "candidate": {
+    "targetSemver": "3.1.4",
+    "bumpKind": "patch",
+    "reason": "Next patch after 3.1.3; its changes are listed under [Unreleased] in CHANGELOG.md.",
+    "openaiV8PluginCandidateVersion": "1.0.5",
+    "status": "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
+    "liveDriftSnapshotAtGeneration": {
+      "source": "git_history_snapshot_at_generation",
+      "commitsSincePublishedNpm": 2,
+      "filesChangedSincePublishedNpm": 14
+    },
+    "realTarballPack": {
+      "targetVersion": "3.1.4",
+      "tarballFilename": "frihet-mcp-server-3.1.4.tgz",
+      "tarballBytes": 528081,
+      "tarballSha256": "5b48ec4787b3437cbf15245369d25845733e68bd253f2475de8863b974d5f2fc",
+      "contentMerkleSha256": "5c5e03475a201b6cfc314502043933d1056058e6d0af3bee61272be0b59f68a6",
+      "reproducibleAcrossTwoCleanPacks": true,
+      "entryCount": 217,
+      "transitiveRuntimeModulesFromEntrypoint": 88,
+      "missingTransitiveImports": 0,
+      "exclusionsVerified": {
+        "qaSandboxRuntimeExcluded": true,
+        "lumenJourneysExcluded": true,
+        "qaHarnessExcluded": true,
+        "canaryExcluded": true,
+        "testsExcluded": true,
+        "sourceMapsExcluded": true
+      },
+      "cleanRoomInstalledChecks": {
+        "installLifecycleScripts": [],
+        "missingKeyExitCode": 1,
+        "demoStdioTools": 168,
+        "openaiV8StdioTools": 52,
+        "openaiV8McpAppTools": [
+          "review_expenses",
+          "review_invoices",
+          "review_monthly_billing",
+          "review_today"
+        ],
+        "claudeStdioTools": 129,
+        "installedHttpCompatPassed": true
+      },
+      "includesEntrypoint": true,
+      "includesQaSandboxRuntime": false,
+      "includesLumenFixture": false,
+      "includesQaHarness": false,
+      "includesCanary": false
+    }
+  },
+  "decoupledLanes": {
+    "issue336": {
+      "surface": "mcp.frihet.io (full-profile Cloudflare Worker)",
+      "liveVersion": "2.0.2",
+      "status": "HELD_BY_DESIGN",
+      "reason": "Dedicated OAuth authority contract incomplete (#336); npm candidates do not wait for the full-profile Worker."
+    },
+    "pr311": {
+      "branch": "fix/oauth-sliding-renewal",
+      "status": "DRAFT_HELD",
+      "reason": "Draft kept in step with main; on that branch sliding renewal stays off (OAUTH_SLIDING_RENEWAL=false) until the owner confirms the privacy and consent text, the ERP PATCH endpoint exists, and the owner activates it in production."
+    },
+    "issue333": {
+      "surface": "Claude plugin preview.6 write interlocks",
+      "livePublished": "v1.18.0-preview.5 + connector #214",
+      "status": "DECOUPLED_CANDIDATE",
+      "reason": "Preserves published preview.5 and live Claude connector while maturing next interlocks."
+    }
+  },
+  "rollbackRunbook": [
+    "npm: run `npm dist-tag add @frihet/mcp-server@3.1.3 latest` if 3.1.4 exhibits post-publish regressions.",
+    "OpenAI ChatGPT: keep v7/v8 schema parity while 1.0.4 remains live; rollback Worker deployment via Cloudflare Worker version promote.",
+    "Claude: leave preview.5 + connector #214 untouched while iterating preview.6 (#333).",
+    "mcp.frihet.io: kept at 2.0.2 until #336 OAuth authority gate is cleared."
+  ]
+}
