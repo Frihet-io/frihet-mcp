@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Verification & conformance generator for La Muda cross-surface continuity:
+ * Verification & conformance generator for agent-view and invoice cross-surface continuity:
  * 1. Reconciles the 4 Entrega-2 agent UI views vs the 5 SEP-1865 MCP Apps views
  *    across OpenAI v7 LIVE (1.0.4), OpenAI v8 candidate (1.0.5+), Claude connector/plugin,
  *    and full local stdio (`FRIHET_MCP_APPS=true`), keeping the 4 verification levels strictly separated.
  * 2. Executes the two-sided invoice continuity fixture (`Estudio Norte <-> Cafetería Lumen S.L.`,
  *    `F-2026-0153`, `2.238,50 €` -> network cut retry -> `+1.000,00 €` partial payment -> unknown partial).
- * 3. Audits shared La Muda visual contract adoption in `src/mcp-apps/html-shell.ts` (2nd consumer).
+ * 3. Audits shared visual contract adoption in `src/mcp-apps/html-shell.ts` (2nd consumer).
  */
 
 import assert from "node:assert/strict";
@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const ARTIFACT_PATH = path.join(ROOT, "docs/conformance/la-muda-mcp-views-and-continuity.json");
+const ARTIFACT_PATH = path.join(ROOT, "docs/conformance/agent-views-and-invoice-continuity.json");
 const MODE = process.argv.includes("--check") ? "check" : "write";
 
 function hexToRgb(hex) {
@@ -231,7 +231,7 @@ async function run() {
   assert.ok(partialUnknownModel.data.detail?.fields.some((f) => f.label === "Qué falta" && f.value.includes("importe cobrado")));
 
   const artifact = {
-    artifactVersion: "la-muda-2026-12-16",
+    artifactVersion: "agent-views-2026-12-16",
     brandInvariants: {
       publicProductName: "Frihet",
       internalCodenameExclusionEnforced: true,
@@ -345,8 +345,8 @@ async function run() {
   if (MODE === "check") {
     assert.ok(existsSync(ARTIFACT_PATH), `Missing conformance file: ${ARTIFACT_PATH}`);
     const existing = readFileSync(ARTIFACT_PATH, "utf8");
-    assert.equal(existing, rendered, "docs/conformance/la-muda-mcp-views-and-continuity.json is stale — run with --write");
-    console.log("PASS la-muda-mcp-views-and-continuity (--check): 5/5 views, WCAG AA, 4->5 matrix, and 4/4 continuity stages verified.");
+    assert.equal(existing, rendered, "docs/conformance/agent-views-and-invoice-continuity.json is stale — run with --write");
+    console.log("PASS agent-views-and-invoice-continuity (--check): 5/5 views, WCAG AA, 4->5 matrix, and 4/4 continuity stages verified.");
     return;
   }
 

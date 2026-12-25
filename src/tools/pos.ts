@@ -1,10 +1,10 @@
 /**
  * POS (Point of Sale) tools for the Frihet MCP server.
  *
- * Wave 5 — 4 tools for point-of-sale management:
+ * 4 tools for point-of-sale management:
  *   list_terminals, get_sale, list_sales, refund_sale
  *
- * ERP backend endpoints land separately (Frihet-ERP S2 sprint).
+ * ERP backend endpoints land separately (a later backend release).
  * Tools target /v1/pos/terminals and /v1/pos/sales.
  *
  * Trust Area: refund_sale requires explicit confirmation (destructive).

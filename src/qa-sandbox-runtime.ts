@@ -1,5 +1,5 @@
 /**
- * Integrated Sandbox Runtime Composition for Wave 1 Vertical Slices.
+ * Integrated Sandbox Runtime Composition for the vertical slices.
  *
  * Keeps `src/index.ts` and `src/server-composition.ts` untouched so
  * `scripts/check-mcp-sdk-protocol-canary.mjs` and frozen public profiles stay

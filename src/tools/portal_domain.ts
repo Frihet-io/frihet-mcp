@@ -1,5 +1,5 @@
 /**
- * White-label portal domain tools for the Frihet MCP server — Day 1 Megasprint (3 tools).
+ * White-label portal domain tools for the Frihet MCP server (3 tools).
  *
  * Tools:
  *   1. frihet_portal_domain_add    — add a custom domain to the client portal
@@ -9,8 +9,8 @@
  * REST surface: /v1/portal/domain/* proxies Firebase callables:
  *   addCustomPortalDomain, verifyCustomPortalDomain, removeCustomPortalDomain (eu-west1)
  *
- * Backend status (post-Day 1 Megasprint, May 2026):
- *   Frihet-ERP PR #397 — White-label portal domain MERGED.
+ * Backend status (May 2026):
+ *   White-label portal domain MERGED.
  *   Tools will surface 404 errors until backend REST shell ships.
  */
 

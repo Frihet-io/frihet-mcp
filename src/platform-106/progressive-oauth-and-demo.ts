@@ -385,7 +385,7 @@ export function validateOpenAiFileDescriptor(raw: unknown): OpenAiFileDescriptor
  * 1.0.6 ERP gate descriptor for quote atomic Compare-And-Swap (CAS).
  * Live ERP `publicApi.ts:11397` enforces `ifStatus` preconditions ONLY for
  * `resource === 'invoices'` today, so `update_draft_quote` stays gated until
- * `Frihet-ERP` implements `assertQuotePreconditions`.
+ * the backend repository implements `assertQuotePreconditions`.
  */
 export const QUOTE_ATOMIC_CAS_ERP_GATE = Object.freeze({
   toolName: "update_draft_quote",
@@ -394,8 +394,8 @@ export const QUOTE_ATOMIC_CAS_ERP_GATE = Object.freeze({
   gated: true,
   enforcedResourcesInLiveErp: Object.freeze(["invoices"] as const),
   missingErpGuard: "assertQuotePreconditions",
-  erpSourceEvidence: "publicApi.ts:11397",
+  erpSourceEvidence: "Frihet backend source: invoice update handler",
   preconditionParameter: "ifStatus",
   summary:
-    "Live ERP publicApi.ts:11397 enforces ifStatus preconditions only for resource === 'invoices'; update_draft_quote stays gated until Frihet-ERP adds assertQuotePreconditions.",
+    "The Frihet API enforces ifStatus preconditions only for invoices; update_draft_quote stays gated until it enforces them for quotes.",
 } as const);

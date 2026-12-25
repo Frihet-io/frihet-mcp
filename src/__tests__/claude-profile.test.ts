@@ -315,3 +315,20 @@ test("M2: the Claude pilot credential has no einvoice scope, so no einvoice/face
   }
   assert.doesNotMatch(readFixture("claude-candidate-contract.json"), /einvoice:write/u);
 });
+
+test("the exclusion reasons of the deferred tools say what their handlers do: they call the API", () => {
+  const answering501 = ["period_close", "period_reopen", "gestoria_message_send", "gestoria_messages_list", "gestoria_template_bulk_send", "create_reservation", "sync_channel"];
+  for (const name of answering501) {
+    assert.equal(CLAUDE_EXCLUDED_TOOLS[name], "The backing public API route answers HTTP 501 (deferred); capability truth marks this deferred.", name);
+  }
+  assert.equal(
+    CLAUDE_EXCLUDED_TOOLS["gestoria_aging_consolidated"],
+    "Its API route is live; adding it to this reviewed profile is a separate decision that has not been made.",
+    "gestoria_aging_consolidated stays out of the Claude profile (#440); admitting it is a separate decision",
+  );
+  for (const [name, reason] of Object.entries(CLAUDE_EXCLUDED_TOOLS)) {
+    assert.doesNotMatch(reason, /defers? execution/i, name);
+  }
+  const submission = readFileSync(new URL("../../marketplace/anthropic/SUBMISSION.md", import.meta.url), "utf8");
+  assert.doesNotMatch(submission, /defers? execution/i);
+});

@@ -67,17 +67,24 @@ function temporaryRoot(prefix = "frihet-analytics-gate-") {
 describe("anti-defang contract", () => {
   test("pins scan roots, runtime entrypoints, package contracts, and alternatives", () => {
     assert.deepEqual(SCAN_ROOTS, ["src", "workers"]);
-    assert.deepEqual(EXTRA_RUNTIME_FILES, ["scripts/postinstall.js"]);
+    assert.deepEqual(EXTRA_RUNTIME_FILES, []);
     assert.deepEqual(EXCLUDED_DIRECTORIES, [".git", ".wrangler", "__tests__", "dist", "node_modules"]);
     assert.deepEqual(CODE_EXTENSIONS, [".cjs", ".cts", ".js", ".jsx", ".mjs", ".mts", ".ts", ".tsx"]);
-    assert.deepEqual(APPROVED_LIFECYCLE_SCRIPTS, { postinstall: "node scripts/postinstall.js || true" });
+    assert.deepEqual(APPROVED_LIFECYCLE_SCRIPTS, {});
+    for (const name of ["preinstall", "install", "postinstall", "prepare"]) {
+      assert.ok(
+        analyzeManifest("package.json", JSON.stringify({ scripts: { [name]: "node scripts/postinstall.js || true" } }))
+          .some((finding) => finding.code === "LIFECYCLE_SCRIPT_DRIFT"),
+        `${name} must be rejected: the package runs nothing at install time`,
+      );
+    }
     assert.deepEqual(APPROVED_WORKER_MAINS, {
       "workers/api-proxy/wrangler.toml": "worker.js",
       "workers/remote-mcp/wrangler.toml": "src/index.ts",
       "workers/remote-mcp/wrangler.claude.toml": "src/index.ts",
     });
     assert.equal(APPROVED_PACKAGE_RUNTIME_METADATA["package.json"].type, "module");
-    assert.equal(APPROVED_PACKAGE_RUNTIME_METADATA["package.json"].files.includes("scripts/postinstall.js"), true);
+    assert.equal(APPROVED_PACKAGE_RUNTIME_METADATA["package.json"].files.some((entry) => entry.startsWith("scripts/")), false);
     assert.deepEqual(Object.keys(APPROVED_PACKAGE_DEPENDENCIES["package.json"].dependencies), [
       "@modelcontextprotocol/sdk",
     ]);
@@ -176,22 +183,22 @@ describe("anti-defang contract", () => {
       );
     }
     assert.deepEqual(APPROVED_LOCKFILE_HASHES, {
-      "package-lock.json": "906f1e221ded325c3ea0f22bde8590f39b59e9386ecef6220921ed4e1c92d7f2",
+      "package-lock.json": "0b18aa7806b30ecd971221b30b7c619d43c087de02cb71cd200469cdd0fa9aa5",
       "workers/remote-mcp/package-lock.json": "13d47e01b431c8dff83e31486b7f9ba90dd05f7ab3c183484239f3f06bda855c",
     });
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES[".github/workflows/ci.yml"],
-      // adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
-      "d0cdaa9d785b220fc891a1b695f0931a57567b8e77db9ee1d98e18032423f765",
+      // 3.1.3 release: the pre-install lockfile pin follows the 3.1.3 root version. Earlier: A step before the build checks the Claude candidate fixture digest pin (#462). Earlier: Comment-only: the private repository name removed from the drift-audit comment (no code change). Earlier: the canary comment of the MCP golden baseline step now says the check matrix is compared. Earlier: 3.1.2 release: the pre-install lockfile pin follows the 3.1.2 root version. Earlier: comment of the Install step only: the package declares no install-time script. Earlier: 3.1.1 release: the pre-install lockfile pin follows the 3.1.1 root version. Earlier: comment lines only: the comment of the canary step says what --check compares with the baseline and what it does not, and that a server version change also needs a new snapshot. Earlier: adds one local step running the Colab notebook gates (static check + headless execution of notebook 01 against the local build); #393 adds the offline canary:mcp:check step; no analytics sink, no new action
+      "c56fd0893543ea7f5bb2de8d43bccb764520c4e995f1abe0bea657279be2f828",
     );
     assert.equal(
       APPROVED_OPERATIONAL_FILE_HASHES["scripts/audit-mcp-refs.mjs"],
-      "05c6e6264087ac45aeaee9b2693fc0e5c759039582945c7fb869432f074f7ed0", // opt-in 1.0.5+ workflows + review_monthly_billing + 3.0.0 wrappers; AST-only, no network sink
+      "78be078cb7a52e6d0897f1717a7d501c9a08dbe593d8eb8423936cd3186c92e3", // banners removed from the audited list, covered by readme-banner-count test. Earlier: comment-only: the private repository name removed from a comment (no code change). Earlier: stops reading the removed install script. Earlier: reads the two banner SVGs; opt-in 1.0.5+ workflows + review_monthly_billing + 3.0.0 wrappers; AST-only, no network sink
     );
     assert.equal(
       APPROVED_PUBLISHED_FILE_HASHES["README.md"],
-      // adds a "Try it in Google Colab" paragraph with a static badge link (prose only, no emitter)
-      "888505f121a85686d6ce4cf76dbf48cf8a20c8189aaccec6a0901840faa63116",
+      // the send_einvoice, get_einvoice_status, validate_einvoice_xml and export_datev rows say NOT_DEPLOYED and that search_tools hides them (four table rows, no emitter, public issue #442). Earlier: the gestoria_aging_consolidated row describes the per-currency report of #440 (one table row, no emitter). Earlier: the ticketbai_submit row says that without an integration nothing is sent and a new submission is refused (one table row, no emitter). Earlier: the two TicketBAI table rows say when the API sends and what Frihet's settings cannot do (table rows only, no emitter). Earlier: says that send_einvoice and get_einvoice_status return unavailable when their backend is not deployed (two table rows, no emitter). Earlier: marks the 501 tools as not implemented, completes the operations list and fixes two stale sentences (prose and table rows only, no emitter)
+      "21f1974bb0a48ca633957bc7ff756393e2378efa1ffb42b2b4ec2c09f1b96e82",
     );
     assert.deepEqual(APPROVED_PLATFORM_TELEMETRY, {
       "workers/remote-mcp/wrangler.toml|cloudflare-observability": "enabled",
@@ -527,8 +534,7 @@ describe("executable analytics shapes fail closed", () => {
     const root = temporaryRoot();
     mkdirSync(join(root, "src"));
     mkdirSync(join(root, "workers"));
-    mkdirSync(join(root, "scripts"));
-    writeFileSync(join(root, "scripts", "postinstall.js"), 'import "posthog-node";\n');
+    writeFileSync(join(root, "src", "emitter.js"), 'import "posthog-node";\n');
     writeFileSync(join(root, "package.json"), '{}\n');
     writeFileSync(join(root, "package-lock.json"), '{}\n');
     const executable = join(root, "workers", "payload.bin");

@@ -7,7 +7,7 @@
 ## The problem
 
 The Frihet MCP server ships a wide surface: full ES/EU fiscal coverage plus
-native compliance (VeriFactu, TicketBAI, Facturae/FACe/KSeF), banking, CRM,
+e-invoicing tools (VeriFactu, Facturae/FACe/KSeF; TicketBAI submission only through a TicketBAI integration the workspace already has), banking, CRM,
 HR/payroll, stay/PMS and POS. That depth is the core differentiator — it's what makes an agent
 able to actually run a Spanish business end to end.
 
@@ -61,9 +61,9 @@ Discovery rules (deterministic lexical index; no embeddings, no network):
 - `describe_tool` also describes the three meta-tools, and a fiscal alias that `tools/list` shows (`frihet_modelo_303_summary`) answers with its canonical tool. An unknown name, or a zero-hit search, returns close-name suggestions.
 - `search_tools` with no query, no group and no explicit `limit` returns a compact orientation instead of an alphabetical slice.
 
-The grouped remote profile serves three meta-tool descriptions plus 162 terse
-business names (157 canonical operations + 5 fiscal aliases), for 165 names in
-total. It pulls full depth only for the handful of tools it actually needs.
+The grouped remote profile serves three meta-tool descriptions plus 168 terse
+business names (163 canonical operations + 5 fiscal aliases), for 171 names in
+total (counts pinned by `src/__tests__/fixtures/public-capability-contract.json`). It pulls full depth only for the handful of tools it actually needs.
 
 ```
 agent → list_tool_groups()          # "what domains exist?"
@@ -105,8 +105,8 @@ tools that say "invoice" but belong to fiscal/compliance) are pinned via a small
   descriptor truth, not new backend capability.
 - **Grouped mode changes description density.** The description string loaded up
   front is collapsed; real tools remain directly invocable.
-- **Audited tool count stays 157.** The exposure layer lives in `src/`, not
-  `src/tools/*.ts`, so `npm run audit:mcp-refs` still counts 157 canonical catalogue operations. The
+- **Audited tool count stays 163.** The exposure layer lives in `src/`, not
+  `src/tools/*.ts`, so `npm run audit:mcp-refs` still counts 163 canonical catalogue operations. The
   three meta-tools are discovery helpers, not ERP tools, and are added only in
   grouped mode.
 - **Composes with `FRIHET_OPENAI_MODE`.** If both are set, the OpenAI allowlist
@@ -114,16 +114,16 @@ tools that say "invoice" but belong to fiscal/compliance) are pinned via a small
 
 ## Positioning
 
-Lead with the capability, not the count: *full ES/EU fiscal + native compliance
-(VeriFactu / TicketBAI / Facturae) served on demand* — grouped mode is how that
+Lead with the capability, not the count: *full ES/EU fiscal + e-invoicing tools
+(VeriFactu / Facturae; TicketBAI only through an existing integration) served on demand* — grouped mode is how that
 depth stays usable inside an agent's context budget as the surface grows.
 
 ## Tests
 
 `src/__tests__/tool-exposure.test.ts` covers mode resolution and the exposure
 interceptor in isolation: full mode adds no meta-tools; grouped mode adds 3
-discovery names + a 157-entry catalogue and collapses descriptions; names,
+discovery names + a 163-entry catalogue and collapses descriptions; names,
 schemas and handler behavior are preserved; `groupForTool`
-reproduces `FILE_TO_GROUP` for all 157 canonical operations; and each discovery tool's runtime
+reproduces `FILE_TO_GROUP` for all 163 canonical operations; and each discovery tool's runtime
 behavior (`list_tool_groups`, `search_tools` with group filter, `describe_tool`
 including the unknown-name error path).

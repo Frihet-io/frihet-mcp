@@ -359,7 +359,7 @@ describe("BUG-2 — output schemas tolerate projections, drafts, and action shap
 
 describe("Frihet ERP Backend Contract Compliance — createInvoice and sendInvoice strict schema validation", () => {
   // Verbatim Zod schemas transcribed directly from Frihet ERP backend
-  // Source: berthelius/Frihet-ERP functions/src/publicApi.ts:835-960 and 6201-6213
+  // Source: the backend's invoice resource schema and send-invoice schema.
   const erpSendSchema = z.object({
     recipientEmail: z.string().email().max(255),
     recipientName: z.string().max(200).optional(),
@@ -410,7 +410,7 @@ describe("Frihet ERP Backend Contract Compliance — createInvoice and sendInvoi
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Use ISO date format YYYY-MM-DD")
     .refine((s) => isRealCalendarDate(s), { message: "Not a valid calendar date" });
 
-  // Verbatim resourceSchemas.invoices from publicApi.ts:910-960
+  // Verbatim resourceSchemas.invoices from the backend
   const erpInvoiceCreateSchema = z.object({
     clientName: z.string().max(10000),
     clientId: z.string().max(10000).optional(),

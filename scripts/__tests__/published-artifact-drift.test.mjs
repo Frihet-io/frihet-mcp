@@ -72,7 +72,6 @@ describe("surface list is pinned", () => {
         "tsconfig.json",
         "README.md",
         "LICENSE",
-        "scripts/postinstall.js",
         "docs/agent-onboarding.json",
       ],
     );
@@ -91,7 +90,6 @@ describe("surface list is pinned", () => {
       "dist",
       "README.md",
       "LICENSE",
-      "scripts/postinstall.js",
       "docs/agent-onboarding.json",
     ]);
     for (const entry of shipped) {
@@ -107,7 +105,7 @@ describe("surface list is pinned", () => {
     assert.equal(isPublishedSurface("package.json"), true);
     assert.equal(isPublishedSurface("tsconfig.json"), true);
     assert.equal(isPublishedSurface("README.md"), true);
-    assert.equal(isPublishedSurface("scripts/postinstall.js"), true);
+    assert.equal(isPublishedSurface("scripts/postinstall.js"), false);
     assert.equal(isPublishedSurface("assets/banner.svg"), true);
 
     assert.equal(isPublishedSurface("src/__tests__/contract.test.ts"), false);

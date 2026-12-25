@@ -26,9 +26,13 @@
 
 /** Dotted paths masked before comparison. Frozen: see the note above. */
 export const PROVENANCE_POINTERS = Object.freeze([
-  // `git rev-parse HEAD` at capture time. Pure identity: it is different on
-  // every commit, including a commit that touches nothing the harness observes.
-  "versions.serverSha",
+  // `git rev-parse HEAD:src` at generation time: the id of the committed `src`
+  // tree the harness was started from. It is not a commit, so a squash merge
+  // does not orphan it, but it matches a tree in `main` only when `src` did not
+  // change between the generation and the merge: regenerate Phase 0 as the last
+  // commit of a release pull request. Pure identity: it moves with any source
+  // change, including one that touches nothing the harness observes.
+  "versions.serverSrcTree",
 ]);
 
 const PLACEHOLDER = "<provenance>";

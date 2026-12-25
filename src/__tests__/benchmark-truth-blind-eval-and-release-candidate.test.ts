@@ -1,9 +1,9 @@
 /**
- * Wave 2 Verification Suite:
- * 1. Anti-fake-green semantic oracle mutation test across all 24 FRI-260 cold-agent tasks
+ * Verification suite:
+ * 1. Anti-fake-green semantic oracle mutation test across all 24 cold-agent tasks
  * 2. Five-layer benchmark parity (`benchmark-cold-agent-and-journeys.mjs --check`)
  * 3. Blind external stdio evaluator (`eval-blind-external-agent.mjs --check`) + solver blindness boundary
- * 4. Reproducible 3.1.1 semver candidate (`prepare-semver-release-candidate.mjs --check`) at package.json 3.1.0 & decoupled lanes
+ * 4. Reproducible 3.1.3 semver candidate (`prepare-semver-release-candidate.mjs --check`) at package.json 3.1.3 & decoupled tracks
  */
 
 import assert from "node:assert/strict";
@@ -14,7 +14,7 @@ import { describe, test } from "node:test";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
 
-describe("Wave 2 Benchmark Truth, Blind External Stdio Eval & Semver 3.1.1 Candidate", () => {
+describe("Benchmark Truth, Blind External Stdio Eval & Semver Release Candidate", () => {
   test("anti-fake-green mutation: all 24 semantic oracles reject bogus { ok: true } non-empty responses", async () => {
     const mod = await import(
       path.join(REPO_ROOT, "scripts/benchmark-cold-agent-and-journeys.mjs")
@@ -52,12 +52,12 @@ describe("Wave 2 Benchmark Truth, Blind External Stdio Eval & Semver 3.1.1 Candi
       [path.join(REPO_ROOT, "scripts/benchmark-cold-agent-and-journeys.mjs"), "--check"],
       { cwd: REPO_ROOT, encoding: "utf8" },
     );
-    assert.match(out, /GREEN — FRI-260/u);
+    assert.match(out, /GREEN — cold-agent/u);
 
     const artifact = JSON.parse(
       readFileSync(path.join(REPO_ROOT, "docs/conformance/cold-agent-and-journeys-2027.json"), "utf8"),
     );
-    const layers = artifact.fri260ColdAgent24.verificationLayers;
+    const layers = artifact.coldAgent24.verificationLayers;
     assert.equal(layers.discovery.total, 24);
     assert.equal(layers.profileAvailability.openaiV8Available, 14);
     assert.equal(layers.profileAvailability.openaiV8OutOfScope, 10);
@@ -82,16 +82,16 @@ describe("Wave 2 Benchmark Truth, Blind External Stdio Eval & Semver 3.1.1 Candi
     assert.match(out, /GREEN — blind external stdio eval 10\/10/u);
   });
 
-  test("release candidate 3.1.1 is reproducible with package.json at 3.1.0 and lanes #336/#311/#333 stay decoupled", () => {
+  test("release candidate 3.1.3 is reproducible with package.json at 3.1.3 and issues #336/#311/#333 stay decoupled", () => {
     const pkg = JSON.parse(readFileSync(path.join(REPO_ROOT, "package.json"), "utf8"));
-    assert.equal(pkg.version, "3.1.0");
+    assert.equal(pkg.version, "3.1.3");
 
     const rcOut = execFileSync(
       process.execPath,
       [path.join(REPO_ROOT, "scripts/prepare-semver-release-candidate.mjs"), "--check"],
       { cwd: REPO_ROOT, encoding: "utf8" },
     );
-    assert.match(rcOut, /GREEN — release candidate 3\.1\.1 verified/u);
+    assert.match(rcOut, /GREEN — release candidate 3\.1\.3 verified/u);
 
     const matrixOut = execFileSync(
       process.execPath,

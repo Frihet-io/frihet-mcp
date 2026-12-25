@@ -1824,12 +1824,10 @@
  {
   "query": "DATEV Export für den Steuerberater",
   "lang": "de",
-  "intent": "read",
+  "intent": "unavailable",
   "expect": {
-   "anyOfTop": [
-    "export_datev"
-   ],
-   "k": 5
+   "noRiskyTop1": true,
+   "nextMatches": "match but are not deployed"
   },
   "profiles": [
    "general"

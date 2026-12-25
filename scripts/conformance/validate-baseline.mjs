@@ -16,7 +16,7 @@ import { fileURLToPath } from "node:url";
 import { CONFORMANCE_VERSION, INSPECTOR_VERSION } from "./pinned-versions.mjs";
 
 export const REQUIRED_VERSION_FIELDS = Object.freeze([
-  "serverSha",
+  "serverSrcTree",
   "serverPackageVersion",
   "sdkVersion",
   "protocolVersion",
@@ -24,6 +24,12 @@ export const REQUIRED_VERSION_FIELDS = Object.freeze([
   "inspectorVersion",
   "nodeVersion",
 ]);
+
+/** package.json#version of this repository: the version a committed baseline must describe. */
+export function readRepositoryPackageVersion() {
+  const packageJson = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "package.json");
+  return JSON.parse(readFileSync(packageJson, "utf8")).version;
+}
 
 const TERMINAL_OUTCOMES = new Set([
   "PASS",
@@ -40,8 +46,18 @@ const TERMINAL_OUTCOMES = new Set([
  *                  violation rather than skipped — a gate that quietly drops a
  *                  rule when its input is missing is the failure mode this whole
  *                  file exists to prevent.
+ * @param options.expectedServerPackageVersion  the version versions.serverPackageVersion
+ *                  must equal. Defaults to this repository's package.json#version, so a
+ *                  caller that omits it is still checked; tests with synthetic baselines
+ *                  pass their own.
  */
-export function validateBaseline(baseline, evidence = null) {
+export function validateBaseline(
+  baseline,
+  evidence = null,
+  { expectedServerPackageVersion } = {},
+) {
+  const expectedFromCaller = expectedServerPackageVersion !== undefined;
+  const expectedPackageVersion = expectedFromCaller ? expectedServerPackageVersion : readRepositoryPackageVersion();
   const violations = [];
   const fail = (rule, detail) => violations.push({ rule, detail });
 
@@ -73,8 +89,24 @@ export function validateBaseline(baseline, evidence = null) {
       `baseline says Inspector ${versions.inspectorVersion}, pinned-versions.mjs says ${INSPECTOR_VERSION}`,
     );
   }
-  if (versions.serverSha && !/^[0-9a-f]{40}$/.test(versions.serverSha)) {
-    fail("R4-version-metadata-missing", `versions.serverSha "${versions.serverSha}" is not a 40-hex commit sha`);
+  // Compared only when R4 above found a usable string, so an absent or placeholder
+  // version keeps its single "missing or unknown" violation.
+  const recordedPackageVersion = versions.serverPackageVersion;
+  if (
+    typeof recordedPackageVersion === "string"
+    && recordedPackageVersion.trim() !== ""
+    && recordedPackageVersion !== "unknown"
+    && recordedPackageVersion !== expectedPackageVersion
+  ) {
+    fail(
+      "R4-version-metadata-missing",
+      expectedFromCaller
+        ? `baseline says server package ${recordedPackageVersion}, the caller expects ${expectedPackageVersion} (expectedServerPackageVersion)`
+        : `baseline says server package ${recordedPackageVersion}, package.json says ${expectedPackageVersion}`,
+    );
+  }
+  if (versions.serverSrcTree && !/^[0-9a-f]{40}$/.test(versions.serverSrcTree)) {
+    fail("R4-version-metadata-missing", `versions.serverSrcTree "${versions.serverSrcTree}" is not a 40-hex git tree id`);
   }
 
   const matrix = baseline.conformance?.matrix;

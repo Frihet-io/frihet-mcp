@@ -660,6 +660,42 @@ test("Release workflow — hostile case 2: npm partial publication (verify-npm b
   );
 });
 
+test("Release workflow — verify-npm waits at least 10 minutes for the registry, with elapsed time in each notice", () => {
+  const verifyNpm = findStage(parseWorkflowStages(loadWorkflow()), "verify-npm");
+  assert.ok(verifyNpm, "verify-npm stage must exist");
+  const attempts = [...verifyNpm.body.matchAll(/MAX_ATTEMPTS=(\d+)/g)].map((m) => Number(m[1]));
+  const intervals = [...verifyNpm.body.matchAll(/INTERVAL_SECONDS=(\d+)/g)].map((m) => Number(m[1]));
+  // One budget for the tarball wait and one for the gitHead wait.
+  assert.equal(attempts.length, 2, "tarball wait and gitHead wait must each declare MAX_ATTEMPTS");
+  assert.equal(intervals.length, 2, "tarball wait and gitHead wait must each declare INTERVAL_SECONDS");
+  for (let i = 0; i < 2; i += 1) {
+    assert.ok(attempts[i] * intervals[i] >= 600, `wait ${i} budget ${attempts[i] * intervals[i]}s must be >= 600s`);
+  }
+  assert.doesNotMatch(verifyNpm.body, /seq 1 (12|6)\)/, "no fixed short attempt loops");
+  assert.match(verifyNpm.body, /s elapsed\)/, "each wait notice must carry the elapsed time");
+  assert.doesNotMatch(verifyNpm.body, /ATTEMPT \* INTERVAL_SECONDS/, "elapsed time is measured, not computed from the attempt number");
+  assert.equal((verifyNpm.body.match(/date \+%s/g) ?? []).length >= 4, true, "both waits measure real time");
+  // A real ceiling, not an estimate: a deadline in both loops, a bounded curl and npm view, and a job backstop.
+  assert.equal((verifyNpm.body.match(/WAIT_DEADLINE=\$\(\( WAIT_START \+ WAIT_BUDGET_SECONDS \)\)/g) ?? []).length, 2, "both waits have a deadline");
+  assert.deepEqual([...verifyNpm.body.matchAll(/WAIT_BUDGET_SECONDS=(\d+)/g)].map((m) => Number(m[1])), [600, 600]);
+  assert.equal((verifyNpm.body.match(/-ge "\$WAIT_DEADLINE" \]/g) ?? []).length, 2, "both loops stop at the deadline");
+  assert.equal((verifyNpm.body.match(/timeout 60 npm view/g) ?? []).length, 2, "every npm view has a timeout");
+  assert.match(verifyNpm.body, /CURL_MAX=120\n/, "the curl timeout starts at 120 s");
+  assert.match(verifyNpm.body, /\$LEFT" -lt "\$CURL_MAX"/, "the curl timeout shrinks to the time left");
+  assert.match(verifyNpm.body, /--max-time "\$CURL_MAX"/);
+  const wfText = readFileSync(WORKFLOW, "utf8");
+  const timeoutMinutes = /^    timeout-minutes: (\d+)$/m.exec(wfText.slice(wfText.indexOf("\n  verify-npm:"), wfText.indexOf("\n  deploy-worker:")));
+  assert.ok(timeoutMinutes && Number(timeoutMinutes[1]) >= 25 && Number(timeoutMinutes[1]) <= 60, "verify-npm job needs a timeout-minutes backstop above two 10-minute waits");
+  assert.doesNotMatch(verifyNpm.body, /curl -fsSL --retry 3/, "the tarball download is inside the wait loop, not after it");
+  assert.match(verifyNpm.body, /if curl -fsSL --max-time "\$CURL_MAX" -o registry\.tarball "\$REGISTRY_TARBALL_URL"; then/, "the download is inside the wait loop");
+  assert.match(
+    verifyNpm.body,
+    /npm view returned no dist\.tarball for @frihet\/mcp-server@\$\{VERSION\} after \$\{TRIES\} attempts/,
+    "the failure message when the wait runs out must stay",
+  );
+  assert.match(verifyNpm.body, /npm registry returned no gitHead for the published version/);
+});
+
 test("Release workflow — hostile case 3: Worker failure after npm (deploy-worker depends on verify-npm)", () => {
   const wf = loadWorkflow();
   const stages = parseWorkflowStages(wf);
@@ -4083,4 +4119,147 @@ test("Full Worker topology guard — mutations in workflow steps are only the st
   assert.equal(violations(remote).length, 2, "a remote reusable workflow must be reported");
   const another = { ...files, "other.yml": "name: x\non: push\njobs:\n  j:\n    runs-on: ubuntu-latest\n    steps:\n      - name: S\n        run: npx wrangler deploy\n" };
   assert.equal(violations(another).length, 2, "a new workflow that deploys must be reported");
+});
+
+test("Release candidate record — the live drift snapshot says it was taken at generation, never that history was verified", async () => {
+  const { computeGitDriftInfo } = await import("../prepare-semver-release-candidate.mjs");
+  const info = computeGitDriftInfo();
+  assert.notEqual(info.source, "git_history_verified");
+  assert.ok(
+    ["git_history_snapshot_at_generation", "shallow_clone_baseline"].includes(info.source),
+    `unexpected source ${info.source}`,
+  );
+  if (info.source === "git_history_snapshot_at_generation") {
+    assert.ok(Number.isInteger(info.commitsSincePublishedNpm));
+    assert.ok(Number.isInteger(info.filesChangedSincePublishedNpm));
+  }
+});
+
+const publishRegistryWf = readFileSync(".github/workflows/publish-mcp-registry.yml", "utf8");
+const publishRegistryStep = (name) => {
+  const start = publishRegistryWf.indexOf(`- name: ${name}`);
+  assert.ok(start >= 0, `step ${name} must exist`);
+  const next = publishRegistryWf.indexOf("\n      - name:", start + 1);
+  return publishRegistryWf.slice(start, next < 0 ? undefined : next);
+};
+
+test("Registry publish workflow — checks the registry first and skips the publish steps when the version is listed", () => {
+  const check = publishRegistryStep("Check whether the registry already lists this version");
+  assert.match(check, /id: registry/);
+  assert.match(check, /registry\.modelcontextprotocol\.io\/v0\/servers/);
+  assert.match(check, /select\(\.server\.name == \$n and \.server\.version == \$v/, "exact name and version match");
+  assert.match(check, /!= "deleted"/, "a deleted entry does not count");
+  assert.match(check, /\(the version server\.json asks for\)/, "the not-listed notice names the version server.json asked for");
+  assert.match(check, /skipping publish/);
+  assert.match(check, /Could not read the MCP registry.*publishing as usual/s, "read failure publishes and says so");
+  for (const name of ["Install mcp-publisher", "Validate server.json", "Login with DNS auth and publish"]) {
+    assert.match(publishRegistryStep(name), /if: steps\.registry\.outputs\.publish == 'true'/, `${name} must be gated`);
+  }
+  assert.ok(publishRegistryWf.indexOf("id: registry") < publishRegistryWf.indexOf("- name: Install mcp-publisher"), "check runs before install");
+});
+
+test("Registry publish workflow — the filter in the workflow matches the exact name and version of an active entry", (t) => {
+  const jq = spawnSync("jq", ["--version"]);
+  if (jq.status !== 0) return t.skip("jq not available");
+  const check = publishRegistryStep("Check whether the registry already lists this version");
+  const found = /--arg v "\$VERSION" \\\n\s*'([^']+)'/.exec(check);
+  assert.ok(found, "the jq filter must be extractable from the workflow step");
+  const filter = found[1];
+  const run = (body, v) =>
+    spawnSync("jq", ["-r", "--arg", "n", "io.frihet/erp", "--arg", "v", v, filter], { input: JSON.stringify(body), encoding: "utf8" }).stdout.trim();
+  const meta = (status) => ({ "io.modelcontextprotocol.registry/official": { status } });
+  const entry = (name, version, status) => ({ server: { name, version }, _meta: meta(status) });
+  const body = { servers: [entry("io.frihet/erp", "3.1.1", "active"), entry("io.frihet/erp-extra", "3.1.2", "active")] };
+  assert.equal(run(body, "3.1.1"), "1");
+  assert.equal(run(body, "3.1.2"), "0", "a name that only contains ours does not match");
+  assert.equal(run({ servers: [] }, "3.1.1"), "0");
+  assert.equal(run({ servers: [entry("io.frihet/erp", "3.1.1", "deleted")] }, "3.1.1"), "0", "a deleted entry does not skip the publish");
+  assert.equal(run({ servers: [{ server: { name: "io.frihet/erp", version: "3.1.1" } }] }, "3.1.1"), "1", "an entry without status counts as active");
+});
+
+test("Registry publish workflow — the publisher binary is a named release whose sha256 is checked before it is extracted", () => {
+  const install = publishRegistryStep("Install mcp-publisher");
+  assert.doesNotMatch(install, /releases\/latest/, "the download must name a release, never `latest`");
+  assert.doesNotMatch(install, /\|\s*tar\b/, "the archive must not be piped straight into tar");
+  const version = /PUBLISHER_VERSION="(v\d+\.\d+\.\d+)"/.exec(install);
+  assert.ok(version, "PUBLISHER_VERSION must be a pinned vMAJOR.MINOR.PATCH tag");
+  const sha = /PUBLISHER_SHA256="([a-f0-9]{64})"/.exec(install);
+  assert.ok(sha, "PUBLISHER_SHA256 must be a full sha256");
+  assert.match(install, /releases\/download\/\$\{PUBLISHER_VERSION\}\/mcp-publisher_linux_amd64\.tar\.gz/);
+  const check = install.indexOf("sha256sum");
+  const extract = install.search(/\btar\b[^\n]*\bx/);
+  assert.ok(check >= 0 && extract > check, "the checksum comparison must come before the extraction");
+  assert.match(install, /sha256sum -c -|sha256sum --check/, "a mismatch must fail the step");
+  assert.ok(install.indexOf("set -euo pipefail") >= 0, "the step must stop on the first failure");
+});
+
+test("Registry publish workflow — the checksum line has no escape and set -e is on", () => {
+  const install = publishRegistryStep("Install mcp-publisher");
+  const line = install.split("\n").find((l) => l.includes("sha256sum"));
+  assert.ok(line, "the step must run sha256sum");
+  assert.doesNotMatch(line, /\|\||;\s*true|&&\s*true|\|\s*true/, "the checksum line must not swallow a failure");
+  assert.doesNotMatch(install, /set \+e|set \+o errexit|\|\|\s*true|\|\|\s*:|continue-on-error/, "no escape from set -e anywhere in the step");
+  assert.match(install, /set -euo pipefail/);
+  assert.doesNotMatch(install, /continue-on-error/);
+  assert.doesNotMatch(publishRegistryStep("Install mcp-publisher") + publishRegistryWf.slice(0, publishRegistryWf.indexOf("- name: Install mcp-publisher")), /continue-on-error/);
+});
+
+// Runs the real `run:` script of the install step in a scratch directory with a
+// stubbed `curl` (serves a local archive) and `sudo` (installs a stub binary).
+function runInstallStep({ archiveName, pinnedSha, transform = (s) => s }) {
+  const install = publishRegistryStep("Install mcp-publisher");
+  const script = /run: \|\n((?:\s{10}.*\n?)+)/.exec(install);
+  assert.ok(script, "the run script must be extractable");
+  let body = script[1].split("\n").map((l) => l.replace(/^ {10}/, "")).join("\n");
+  const pinned = /PUBLISHER_SHA256="([a-f0-9]{64})"/.exec(body)[1];
+  body = transform(body.replace(pinned, pinnedSha));
+  const dir = mkdtempSync(join(tmpdir(), "publisher-pin-"));
+  try {
+    const stub = join(dir, "bin");
+    mkdirSync(stub);
+    const payload = join(dir, "fixture");
+    mkdirSync(payload);
+    writeFileSync(join(payload, "mcp-publisher"), "#!/bin/sh\necho fixture\n", { mode: 0o755 });
+    writeFileSync(join(payload, "marker.txt"), archiveName);
+    const archive = join(dir, "served.tar.gz");
+    const packed = spawnSync("tar", ["czf", archive, "-C", payload, "mcp-publisher", "marker.txt"]);
+    assert.equal(packed.status, 0, "the fixture archive must be a valid tar.gz");
+    const sha = createHash("sha256").update(readFileSync(archive)).digest("hex");
+    writeFileSync(join(stub, "curl"), `#!/bin/sh\nwhile [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift;; esac; shift; done\ncp "${archive}" "$out"\n`, { mode: 0o755 });
+    writeFileSync(join(stub, "sudo"), `#!/bin/sh\ncp "$2" "${join(stub, "mcp-publisher")}" && touch "${join(dir, "installed")}"\n`, { mode: 0o755 });
+    const work = join(dir, "work");
+    mkdirSync(work);
+    const result = spawnSync("bash", ["-c", body.replaceAll("__SHA__", sha)], { cwd: work, encoding: "utf8", env: { ...process.env, PATH: `${stub}:${process.env.PATH}` } });
+    return { status: result.status, stderr: result.stderr, sha, extracted: existsSync(join(work, "mcp-publisher")), installed: existsSync(join(dir, "installed")) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// The archive hash is only known after packing, so the pinned value is injected through a marker.
+const WRONG_SHA = "0".repeat(64);
+const runAgainst = (mode, transform) =>
+  runInstallStep({
+    archiveName: "fixture",
+    pinnedSha: mode === "right" ? "__SHA__" : WRONG_SHA,
+    transform,
+  });
+
+test("Registry publish workflow — a valid archive with the pinned sha256 is extracted and installed", () => {
+  const result = runAgainst("right");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.extracted, true);
+  assert.equal(result.installed, true);
+});
+
+test("Registry publish workflow — a valid archive with another sha256 stops the job before extracting", () => {
+  const result = runAgainst("wrong");
+  assert.notEqual(result.status, 0, "a hash mismatch must fail the step");
+  assert.equal(result.extracted, false, "nothing is extracted on a mismatch");
+  assert.equal(result.installed, false, "nothing is installed on a mismatch");
+});
+
+test("Registry publish workflow — the mismatch test catches a neutralised check (sha256sum -c - || true)", () => {
+  const mutated = runAgainst("wrong", (body) => body.replace("sha256sum -c -", "sha256sum -c - || true"));
+  assert.ok(mutated.extracted === true || mutated.status === 0, "with the check neutralised the wrong archive is extracted, which the previous test rejects");
 });

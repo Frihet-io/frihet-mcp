@@ -3,7 +3,7 @@
   "name": "frihet",
   "displayName": "Frihet",
   "version": "3.0.0",
-  "description": "Connect your Frihet ERP workspace to manage invoices, quotes, expenses, clients, banking, and Spanish/EU fiscal compliance (VeriFactu, TicketBAI).",
+  "description": "Connect your Frihet ERP workspace to manage invoices, quotes, expenses, clients, banking, and Spanish/EU fiscal compliance (VeriFactu).",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Review my pending and overdue invoices by currency and draft payment reminders",

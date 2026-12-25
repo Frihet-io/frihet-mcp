@@ -7,7 +7,9 @@
  * the shipped artifact is still GREEN, so neither half can rot unnoticed.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
@@ -43,7 +45,7 @@ const RULES = readJson("scripts/conformance/applicability.json").rules;
 function validBaseline() {
   return {
     versions: {
-      serverSha: "37b0e59947eff3f2ddf0c380d739ee9fc8fcbdb8",
+      serverSrcTree: "37b0e59947eff3f2ddf0c380d739ee9fc8fcbdb8",
       serverPackageVersion: "1.16.6",
       sdkVersion: "1.30.0",
       protocolVersion: "2025-11-25",
@@ -118,10 +120,14 @@ function validEvidence() {
   };
 }
 
+// validBaseline() is recorded for 1.16.6, not for this repository's package.json,
+// so every synthetic run states the version it expects.
+const SYNTHETIC_OPTIONS = Object.freeze({ expectedServerPackageVersion: "1.16.6" });
+
 const mutate = (fn, evidence = validEvidence()) => {
   const baseline = structuredClone(validBaseline());
   fn(baseline);
-  return validateBaseline(baseline, evidence);
+  return validateBaseline(baseline, evidence, SYNTHETIC_OPTIONS);
 };
 
 function assertViolation(result, rule, detail) {
@@ -145,7 +151,7 @@ const METHOD_NOT_FOUND = [check("FAILURE", "Method not found (-32601)")];
 const INVENTORY = { tools: ["get_business_context"], resources: ["frihet://tax/rates"], prompts: ["monthly-close"] };
 
 test("the reference baseline this suite mutates is itself valid", () => {
-  assert.deepEqual(validateBaseline(validBaseline(), validEvidence()).violations, []);
+  assert.deepEqual(validateBaseline(validBaseline(), validEvidence(), SYNTHETIC_OPTIONS).violations, []);
 });
 
 describe("property 1 — zero scenarios goes RED", () => {
@@ -362,6 +368,58 @@ describe("property 4 — missing version metadata goes RED", () => {
         1,
         `${field}: exactly one field was removed`,
       );
+    }
+  });
+
+  test("a baseline recorded for another server package version is RED and names both versions", () => {
+    const result = mutate((b) => (b.versions.serverPackageVersion = "1.16.5"));
+    assertViolation(result, "R4-version-metadata-missing", /1\.16\.5.*1\.16\.6 \(expectedServerPackageVersion\)/);
+    assert.ok(
+      result.violations.every((v) => !v.detail.includes("package.json")),
+      "a version the caller passed in must not be attributed to package.json",
+    );
+  });
+
+  test("an absent or placeholder serverPackageVersion yields exactly one R4 violation, not a mismatch too", () => {
+    const cases = [["absent", (b) => delete b.versions.serverPackageVersion]];
+    for (const value of ["", "   ", "unknown", null, 0, {}]) {
+      cases.push([JSON.stringify(value), (b) => (b.versions.serverPackageVersion = value)]);
+    }
+    for (const [label, change] of cases) {
+      const r4 = mutate(change).violations.filter((v) => v.rule === "R4-version-metadata-missing");
+      assert.equal(r4.length, 1, `${label}: ${JSON.stringify(r4)}`);
+      assert.match(r4[0].detail, /versions\.serverPackageVersion is missing or unknown/);
+    }
+  });
+
+  test("without an explicit expected version the gate compares against the repository package.json", () => {
+    const packageVersion = readJson("package.json").version;
+    const other = structuredClone(SHIPPED);
+    other.versions.serverPackageVersion = "0.0.0-other";
+    const result = validateBaseline(other, SHIPPED_EVIDENCE);
+    assertViolation(result, "R4-version-metadata-missing", /0\.0\.0-other/);
+    assert.ok(
+      result.violations.some((v) => v.detail.includes("0.0.0-other") && v.detail.includes(`package.json says ${packageVersion}`)),
+      JSON.stringify(result.violations),
+    );
+  });
+
+  test("the CLI is RED on a baseline recorded for another server package version", () => {
+    const dir = mkdtempSync(join(tmpdir(), "frihet-phase0-version-"));
+    try {
+      const other = structuredClone(SHIPPED);
+      other.versions.serverPackageVersion = "0.0.0-other";
+      writeFileSync(join(dir, "baseline.json"), `${JSON.stringify(other, null, 2)}\n`);
+      writeFileSync(join(dir, "evidence.json"), `${JSON.stringify(SHIPPED_EVIDENCE, null, 2)}\n`);
+      const cli = spawnSync(
+        process.execPath,
+        ["scripts/conformance/validate-baseline.mjs", join(dir, "baseline.json")],
+        { cwd: REPO, encoding: "utf8", timeout: 60_000 },
+      );
+      assert.equal(cli.status, 1, `${cli.stdout}\n${cli.stderr}`);
+      assert.match(cli.stderr, /\[R4-version-metadata-missing\].*0\.0\.0-other/u);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 
@@ -787,10 +845,10 @@ describe("attacks that used to pass the gate", () => {
     );
     assertViolation(
       mutate((b) => {
-        b.versions.serverSha = "not-a-sha";
+        b.versions.serverSrcTree = "not-a-sha";
       }),
       "R4-version-metadata-missing",
-      /not a 40-hex commit sha/,
+      /not a 40-hex git tree id/,
     );
   });
 

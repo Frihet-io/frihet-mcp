@@ -1,5 +1,5 @@
 /**
- * Tests for Kitchen MCP tools — Wave 6 (6 tools).
+ * Tests for Kitchen MCP tools (6 tools).
  *
  * Uses Node.js built-in test runner (node:test + node:assert).
  * Run: npm test (after build)

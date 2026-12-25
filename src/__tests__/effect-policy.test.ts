@@ -24,6 +24,7 @@ import { z } from "zod/v4";
 
 import { FrihetClient } from "../client.js";
 import type { IFrihetClient } from "../client-interface.js";
+import { callabilityFor } from "../capability-truth.js";
 import { applyEffectPolicy, WRITE_EFFECTS, type EffectClass } from "../effect-policy.js";
 import { localMcpSurfaceComposition, registerMcpSurface, remoteMcpSurfaceComposition } from "../server-composition.js";
 import { registerAllTools } from "../tools/register-all.js";
@@ -182,7 +183,12 @@ describe("effect classification is a gate", () => {
         assert.ok(withConfirm.filter((tool) => CONDITIONAL.includes(tool.name)).every((tool) => !requiresConfirm(tool)), "conditional confirm must be optional (drafts stay frictionless)");
         // Discovery must tell the agent up front, or its first call dies on validation.
         if (grouped) {
-          for (const tool of withConfirm.filter((candidate) => GUARDED.includes(candidate.name))) assert.match(tool.description ?? "", /Requires confirm=true/u, tool.name);
+          // A tool that cannot run (deferred or unavailable) gets no confirm note: confirming a call that answers 501 or "unavailable" leads nowhere (#447).
+          const cannotRun = (name: string) => ["deferred", "unavailable"].includes(callabilityFor(name));
+          for (const tool of withConfirm.filter((candidate) => GUARDED.includes(candidate.name))) {
+            if (cannotRun(tool.name)) assert.doesNotMatch(tool.description ?? "", /Requires confirm=true/u, tool.name);
+            else assert.match(tool.description ?? "", /Requires confirm=true/u, tool.name);
+          }
           // Conditional tools are not collapsed with a marker (confirm is optional); describe_tool carries the rule.
           const described = await call(client, "describe_tool", { name: "create_invoice" });
           assert.match(textOf(described), /Requires confirm=true when status is set to sent or cancelled or documentNumber is supplied/u);

@@ -1,4 +1,4 @@
-# Frihet Care — read-only contextual diagnostic contract (FRI-275)
+# Frihet Care — read-only contextual diagnostic contract
 
 Status: **contract + tests only.** `src/care-diagnostic.ts` is a library. It is not
 registered as an MCP tool on any profile and adds no permission. It is compiled into
@@ -9,7 +9,7 @@ CTO UX.
 Goal: explain why one case is blocked, with the user's explicit consent for exactly that
 case and company, without changing anything, and keep the user's work intact.
 
-ERP references below are Frihet-ERP at `f89a5c973e6aa388916169e47027508b39bdcf7e`
+ERP references below are to the backend repository at `f89a5c973e6aa388916169e47027508b39bdcf7e`
 (read-only), cited as `path:line`.
 
 ## Input

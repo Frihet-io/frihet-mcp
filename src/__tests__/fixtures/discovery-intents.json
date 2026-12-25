@@ -1084,12 +1084,10 @@
  {
   "query": "estado de factura electronica",
   "lang": "es",
-  "intent": "read",
+  "intent": "unavailable",
   "expect": {
-   "anyOfTop": [
-    "get_einvoice_status"
-   ],
-   "k": 3
+   "noRiskyTop1": true,
+   "nextMatches": "match but are not deployed"
   },
   "profiles": [
    "general"
@@ -1098,12 +1096,10 @@
  {
   "query": "einvoice status",
   "lang": "en",
-  "intent": "read",
+  "intent": "unavailable",
   "expect": {
-   "anyOfTop": [
-    "get_einvoice_status"
-   ],
-   "k": 3
+   "noRiskyTop1": true,
+   "nextMatches": "match but are not deployed"
   },
   "profiles": [
    "general"
@@ -1224,12 +1220,10 @@
  {
   "query": "exportar datev",
   "lang": "es",
-  "intent": "read",
+  "intent": "unavailable",
   "expect": {
-   "anyOfTop": [
-    "export_datev"
-   ],
-   "k": 3
+   "noRiskyTop1": true,
+   "nextMatches": "match but are not deployed"
   },
   "profiles": [
    "general"
@@ -1238,12 +1232,10 @@
  {
   "query": "export datev",
   "lang": "en",
-  "intent": "read",
+  "intent": "unavailable",
   "expect": {
-   "anyOfTop": [
-    "export_datev"
-   ],
-   "k": 3
+   "noRiskyTop1": true,
+   "nextMatches": "match but are not deployed"
   },
   "profiles": [
    "general"
@@ -2955,12 +2947,10 @@
  {
   "query": "enviar factura electronica",
   "lang": "es",
-  "intent": "destructive",
+  "intent": "unavailable",
   "expect": {
-   "anyOfTop": [
-    "send_einvoice"
-   ],
-   "k": 3
+   "noRiskyTop1": true,
+   "nextMatches": "match but are not deployed"
   },
   "profiles": [
    "general"
@@ -2969,12 +2959,10 @@
  {
   "query": "send einvoice",
   "lang": "en",
-  "intent": "destructive",
+  "intent": "unavailable",
   "expect": {
-   "anyOfTop": [
-    "send_einvoice"
-   ],
-   "k": 3
+   "noRiskyTop1": true,
+   "nextMatches": "match but are not deployed"
   },
   "profiles": [
    "general"

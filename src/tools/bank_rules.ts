@@ -1,5 +1,5 @@
 /**
- * Bank rules tools for the Frihet MCP server — Day 1 Megasprint (2 tools).
+ * Bank rules tools for the Frihet MCP server (2 tools).
  *
  * Tools:
  *   1. frihet_bank_rules_list  — list bank auto-categorization rules for the workspace
@@ -10,10 +10,10 @@
  *   - tinkWebhook   — Tink/Revolut inbound webhook
  *
  * REST surface: /v1/banking/rules — admin-side rule management.
- *   Backend callables: #394 Banking Q3 flag (Frihet-ERP PR #394).
+ *   Backend callables: Banking Q3 flag.
  *   Tools surface 404 until backend callable wrapper ships.
  *
- * NOTE: Bank rules are Q3-flagged in Frihet-ERP. These tools are wired here
+ * NOTE: Bank rules are Q3-flagged in the backend repository. These tools are wired here
  * so AI agents can read + create rules once the backend ships, without an MCP
  * bump. Backend may still be Firestore-direct writes; tools will 404 gracefully.
  */

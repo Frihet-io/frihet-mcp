@@ -20,8 +20,8 @@ const addressSchema = z
 
 /**
  * Splits a concatenated / camelCase / snake_case / kebab-case search query into
- * space-separated tokens (e.g. "CanariasBlue" -> "Canarias Blue",
- * "SLCanarias" -> "SL Canarias", "Canarias_Blue" -> "Canarias Blue").
+ * space-separated tokens (e.g. "AcmeIberia" -> "Acme Iberia",
+ * "SLCanarias" -> "SL Canarias", "Acme_Iberia" -> "Acme Iberia").
  */
 function splitCompoundQuery(q: string): string {
   return q
@@ -236,7 +236,7 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
       const trimmedQ = q?.trim();
       const trimmedAfter = after?.trim();
 
-      // Limitation in Frihet-ERP `listResources` (publicApi.ts L8158-8268):
+      // Limitation in the backend's `listResources`:
       // When `search` (`q`) is provided, the backend slices results by `offset`/`limit`
       // and returns before evaluating `cursorParam` (`after`). Moreover, protected
       // profiles (Claude `claudeToolResult` and OpenAI `applyOpenAIProfile`) rebuild
@@ -258,8 +258,8 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
 
       let result = await client.listClients({ limit, offset, after, fields, q, stage });
 
-      // When a concatenated / camelCase query (e.g. "CanariasBlue") yields zero total matches,
-      // retry with split tokens ("Canarias Blue") using the same offset/limit/fields/stage.
+      // When a concatenated / camelCase query (e.g. "AcmeIberia") yields zero total matches,
+      // retry with split tokens ("Acme Iberia") using the same offset/limit/fields/stage.
       // Guardrails matching publicApi.ts `listResources`:
       //  1. Never fallback when `after` cursor is supplied with `q`.
       //  2. On page 2+ (`offset > 0`), only fallback when `result.total === 0` explicitly (not
@@ -349,7 +349,7 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
       description:
         "Create a new client/customer. Requires at minimum a name. " +
         "Clients are used when creating invoices and quotes. " +
-        "Example: name='Acme Corp', email='billing@acme.com', taxId='B12345678', address={street:'Main St 1', city:'Madrid', country:'ES'} " +
+        "Example: name='Acme Corp', email='billing@acme.example.com', taxId='B12345678', address={street:'Main St 1', city:'Madrid', country:'ES'} " +
         "/ Crea un nuevo cliente. Requiere como minimo un nombre. " +
         "Los clientes se usan al crear facturas y presupuestos.",
       annotations: CREATE_ANNOTATIONS,
@@ -380,7 +380,7 @@ export function registerClientTools(server: McpServer, client: IFrihetClient): v
       title: "Update Client",
       description:
         "Update an existing client using PATCH semantics. Only the provided fields will be changed. " +
-        "Example: id='abc123', email='new@acme.com', phone='+34600123456' " +
+        "Example: id='abc123', email='new@acme.example.com', phone='+34600123456' " +
         "/ Actualiza un cliente existente. Solo se modifican los campos proporcionados.",
       annotations: UPDATE_ANNOTATIONS,
       inputSchema: {

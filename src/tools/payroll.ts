@@ -1,5 +1,5 @@
 /**
- * Payroll preparation tools for the Frihet MCP server — D4-B megasprint (2 tools).
+ * Payroll preparation tools for the Frihet MCP server (2 tools).
  *
  * Tools:
  *   1. payroll_export    — read the normalized export-ready employee dataset

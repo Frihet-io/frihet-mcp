@@ -3,15 +3,15 @@
  * Genuine `.tgz` Packaging, Content Reproducibility & Clean-Room Installed CLI/MCP E2E Verifier.
  *
  * Replaces `--dry-run` filename hashing with real tarball generation and verification:
- *   1. Stages an isolated copy of `@frihet/mcp-server` at `targetVersion` (`3.1.1`) twice
+ *   1. Stages an isolated copy of `@frihet/mcp-server` at `targetVersion` (`3.1.3`) twice
  *      and packs real `.tgz` archives via `npm pack`.
  *   2. Extracts both `.tgz` archives, hashes EVERY file's bytes, asserts zero content drift
- *      across clean builds (`contentMerkleSha256`), and verifies every transitive import from
- *      unpacked `dist/index.js` exists inside the tarball.
+ *      between the two packs of the same `dist/` (`contentMerkleSha256`), and verifies every
+ *      transitive import from unpacked `dist/index.js` exists inside the tarball.
  *   3. Verifies QA/sandbox/Lumen non-runtime subtrees (`qa-sandbox-runtime`, `qa-harness`,
  *      `journeys`, `canary`) are cleanly excluded from the production npm artifact.
  *   4. Executes real out-of-process CLI/stdio smoke tests from the unpacked package directory:
- *      - `postinstall.js` exits 0
+ *      - the installed package.json declares no install-time script
  *      - missing API key exits 1 with remediation guidance
  *      - `FRIHET_DEMO=1` exposes 168 tools and executes `get_business_context` + `list_invoices`
  *      - `FRIHET_OPENAI_MODE=true FRIHET_OPENAI_CANDIDATE_V8=true` exposes 52 tools / 4 MCP Apps
@@ -20,7 +20,7 @@
  *        against a local TCP HTTP ERP server via `scripts/qa-local-fetch-router.mjs`
  *
  * Usage:
- *   node scripts/verify-installed-tarball-e2e.mjs [--version 3.1.1] [--json]
+ *   node scripts/verify-installed-tarball-e2e.mjs [--version 3.1.3] [--json]
  */
 
 import assert from "node:assert/strict";
@@ -112,7 +112,7 @@ function stageAndPackTarball(targetVersion, label) {
   const stagedPkg = { ...pkg, version: targetVersion };
   writeFileSync(join(stageDir, "package.json"), `${JSON.stringify(stagedPkg, null, 2)}\n`, "utf8");
 
-  for (const rel of ["README.md", "LICENSE", "server.json", "docs/agent-onboarding.json", "scripts/postinstall.js"]) {
+  for (const rel of ["README.md", "LICENSE", "server.json", "docs/agent-onboarding.json"]) {
     const src = join(REPO_ROOT, rel);
     if (!existsSync(src)) continue;
     mkdirSync(join(stageDir, rel, ".."), { recursive: true });
@@ -222,7 +222,7 @@ async function startMinimalErpHttpServer() {
 }
 
 export async function verifyRealTarballAndCleanInstall({
-  targetVersion = "3.1.1",
+  targetVersion = "3.1.3",
   runInstalledSmokes = true,
 } = {}) {
   const packA = stageAndPackTarball(targetVersion, "a");
@@ -234,7 +234,7 @@ export async function verifyRealTarballAndCleanInstall({
     assert.equal(
       packA.contentMerkleSha256,
       packB.contentMerkleSha256,
-      "Two clean builds of .tgz produced different extracted file content SHA-256 digests",
+      "Two `npm pack` runs of the same dist/ produced .tgz files with different extracted file content SHA-256 digests",
     );
     assert.equal(packA.fileManifest.length, packB.fileManifest.length);
 
@@ -302,12 +302,10 @@ export async function verifyRealTarballAndCleanInstall({
 
       const installedEntry = join(installedPkgDir, "dist/index.js");
 
-      // 1. postinstall script runs cleanly
-      const postinstallRes = spawnSync(process.execPath, [join(installedPkgDir, "scripts/postinstall.js")], {
-        cwd: cleanInstallRoot,
-        encoding: "utf8",
-      });
-      assert.equal(postinstallRes.status, 0, `postinstall failed: ${postinstallRes.stderr}`);
+      // 1. the installed package runs nothing at install time
+      const installedScripts = JSON.parse(readFileSync(join(installedPkgDir, "package.json"), "utf8")).scripts ?? {};
+      const installLifecycleScripts = ["preinstall", "install", "postinstall", "prepare"].filter((name) => name in installedScripts);
+      assert.deepEqual(installLifecycleScripts, [], `install-time scripts in the package: ${installLifecycleScripts.join(", ")}`);
 
       // 2. CLI without FRIHET_API_KEY fails closed with machine-readable recovery guidance
       const cleanEnv = { ...process.env };
@@ -439,7 +437,7 @@ export async function verifyRealTarballAndCleanInstall({
       }
 
       summary.cleanRoomInstalledChecks = {
-        postinstallExitCode: postinstallRes.status,
+        installLifecycleScripts,
         missingKeyExitCode: noKeyRes.status,
         demoStdioTools: demoToolCount,
         openaiV8StdioTools: openaiV8ToolCount,
@@ -463,7 +461,7 @@ export async function verifyRealTarballAndCleanInstall({
 async function main() {
   const versionFlagIdx = process.argv.indexOf("--version");
   const targetVersion =
-    versionFlagIdx >= 0 && process.argv[versionFlagIdx + 1] ? process.argv[versionFlagIdx + 1] : "3.1.1";
+    versionFlagIdx >= 0 && process.argv[versionFlagIdx + 1] ? process.argv[versionFlagIdx + 1] : "3.1.3";
   const result = await verifyRealTarballAndCleanInstall({ targetVersion, runInstalledSmokes: true });
   if (process.argv.includes("--json")) {
     console.log(JSON.stringify(result, null, 2));

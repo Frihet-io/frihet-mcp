@@ -48,8 +48,8 @@ export const OAUTH_PROVISIONING_CONTRACT = {
   /**
    * Baseline permissions written to legacy (1.16.x-compatible) keys and to the
    * server-derived OpenAI candidate profile.
-   * Mirror of ERP @berthelius/Frihet-ERP OAUTH_PROVISIONING_CONTRACT — keep
-   * byte-for-byte identical.
+   * Pinned by a local test (oauth-url.test.ts); nothing here compares it
+   * with the backend.
    */
   permissions: ["read", "write"],
   /**

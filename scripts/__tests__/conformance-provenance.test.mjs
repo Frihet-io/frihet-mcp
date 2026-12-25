@@ -27,21 +27,21 @@ const BASELINE = JSON.parse(
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
-test("the provenance list is exactly the commit sha", () => {
+test("the provenance list is exactly the source tree id", () => {
   // Adding an entry here must be a deliberate, reviewed act. Anything else in
   // the artifact moving is a real signal.
-  assert.deepEqual([...PROVENANCE_POINTERS], ["versions.serverSha"]);
+  assert.deepEqual([...PROVENANCE_POINTERS], ["versions.serverSrcTree"]);
   assert.ok(Object.isFrozen(PROVENANCE_POINTERS));
 });
 
-test("a different commit sha alone does not turn the gate red", () => {
+test("a different source tree id alone does not turn the gate red", () => {
   const observed = clone(BASELINE);
-  observed.versions.serverSha = "0".repeat(40);
+  observed.versions.serverSrcTree = "0".repeat(40);
   const { equal, provenance } = compareIgnoringProvenance(observed, BASELINE);
   assert.equal(equal, true);
   // …and the difference is reported rather than swallowed.
   assert.equal(provenance[0].observed, "0".repeat(40));
-  assert.equal(provenance[0].committed, BASELINE.versions.serverSha);
+  assert.equal(provenance[0].committed, BASELINE.versions.serverSrcTree);
 });
 
 test("every non-provenance field still turns the gate red", () => {
@@ -93,19 +93,19 @@ test("masking does not invent structure the artifact lacks", () => {
   const stripped = clone(BASELINE);
   delete stripped.versions;
   assert.equal(compareIgnoringProvenance(stripped, BASELINE).equal, false);
-  assert.equal(readPointer(stripped, "versions.serverSha"), undefined);
+  assert.equal(readPointer(stripped, "versions.serverSrcTree"), undefined);
   assert.ok(!("versions" in maskProvenance(stripped)));
 });
 
 test("the mask leaves the rest of the artifact untouched", () => {
   const masked = maskProvenance(BASELINE);
   const expected = clone(BASELINE);
-  expected.versions.serverSha = "<provenance>";
+  expected.versions.serverSrcTree = "<provenance>";
   assert.deepEqual(masked, expected);
 });
 
-test("the committed sha is still a real commit sha", () => {
+test("the committed tree id is still a 40-hex git object id", () => {
   // The shape rule stays enforced: masking the comparison must not let a
   // garbage or placeholder value sit in the committed artifact.
-  assert.match(BASELINE.versions.serverSha, /^[0-9a-f]{40}$/);
+  assert.match(BASELINE.versions.serverSrcTree, /^[0-9a-f]{40}$/);
 });

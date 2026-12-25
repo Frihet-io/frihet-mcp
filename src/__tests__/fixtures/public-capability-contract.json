@@ -620,7 +620,7 @@
           },
           "capability": {
             "registered": true,
-            "callability": "runtime_checked",
+            "callability": "unavailable",
             "canonicalOperation": "export_datev",
             "writesFrihet": false,
             "externalInteraction": false,
@@ -1041,7 +1041,7 @@
           },
           "capability": {
             "registered": true,
-            "callability": "deferred",
+            "callability": "runtime_checked",
             "canonicalOperation": "gestoria_aging_consolidated",
             "writesFrihet": false,
             "externalInteraction": false,
@@ -1215,7 +1215,7 @@
           },
           "capability": {
             "registered": true,
-            "callability": "runtime_checked",
+            "callability": "unavailable",
             "canonicalOperation": "get_einvoice_status",
             "writesFrihet": false,
             "externalInteraction": false,
@@ -2556,7 +2556,7 @@
           },
           "capability": {
             "registered": true,
-            "callability": "runtime_checked",
+            "callability": "unavailable",
             "canonicalOperation": "send_einvoice",
             "writesFrihet": true,
             "externalInteraction": true,
@@ -2907,7 +2907,7 @@
           },
           "capability": {
             "registered": true,
-            "callability": "runtime_checked",
+            "callability": "unavailable",
             "canonicalOperation": "validate_einvoice_xml",
             "writesFrihet": false,
             "externalInteraction": false,
@@ -3608,7 +3608,7 @@
           },
           "capability": {
             "registered": true,
-            "callability": "runtime_checked",
+            "callability": "unavailable",
             "canonicalOperation": "export_datev",
             "writesFrihet": false,
             "externalInteraction": false,
@@ -4029,7 +4029,7 @@
           },
           "capability": {
             "registered": true,
-            "callability": "deferred",
+            "callability": "runtime_checked",
             "canonicalOperation": "gestoria_aging_consolidated",
             "writesFrihet": false,
             "externalInteraction": false,
@@ -4203,7 +4203,7 @@
           },
           "capability": {
             "registered": true,
-            "callability": "runtime_checked",
+            "callability": "unavailable",
             "canonicalOperation": "get_einvoice_status",
             "writesFrihet": false,
             "externalInteraction": false,
@@ -5578,7 +5578,7 @@
           },
           "capability": {
             "registered": true,
-            "callability": "runtime_checked",
+            "callability": "unavailable",
             "canonicalOperation": "send_einvoice",
             "writesFrihet": true,
             "externalInteraction": true,
@@ -5929,7 +5929,7 @@
           },
           "capability": {
             "registered": true,
-            "callability": "runtime_checked",
+            "callability": "unavailable",
             "canonicalOperation": "validate_einvoice_xml",
             "writesFrihet": false,
             "externalInteraction": false,

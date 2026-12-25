@@ -9,7 +9,7 @@
  *
  * REST surface: /v1/team/members
  *
- * Backend: /v1/team/* endpoints live as of Wave 4-A (Frihet-ERP functions/src/publicApi.ts).
+ * Backend: /v1/team/* endpoints are live in the Frihet API.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";

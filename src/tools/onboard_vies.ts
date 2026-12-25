@@ -1,5 +1,5 @@
 /**
- * Self-onboard & VIES tools for the Frihet MCP server — Day 1 Megasprint (2 tools).
+ * Self-onboard & VIES tools for the Frihet MCP server (2 tools).
  *
  * Tools:
  *   1. frihet_portal_onboard_link_generate — generate a self-onboard link (gestor admin side)
@@ -12,8 +12,8 @@
  * REST surface: /v1/portal/onboard/* proxies Firebase callables:
  *   generatePortalOnboardLink, lookupTaxIdViaVIES (eu-west1)
  *
- * Backend status (post-Day 1 Megasprint, May 2026):
- *   Frihet-ERP PR #398 — Self-onboard VIES MERGED.
+ * Backend status (May 2026):
+ *   Self-onboard VIES MERGED.
  *   Tools will surface 404 errors until backend REST shell ships.
  */
 
@@ -43,7 +43,7 @@ export function registerOnboardViesTools(server: McpServer, client: IFrihetClien
         "The client follows the link to register their company details (CIF, address, contact) " +
         "without requiring manual data entry by the gestor. " +
         "Requires gestor/admin role. " +
-        "Example: email='cliente@empresa.com', expiresInHours=72. " +
+        "Example: email='cliente@empresa.example.com', expiresInHours=72. " +
         "/ Genera un enlace de auto-registro para un cliente potencial. " +
         "El cliente completa sus datos sin que el gestor tenga que introducirlos manualmente. " +
         "Requiere rol gestor/admin.",

@@ -1407,7 +1407,7 @@ export function registerOpenAI105CandidateTools(server: McpServer, client: IFrih
       title: "Clone Invoice to Numbered Draft",
       description:
         "Clone an existing invoice into a new numbered DRAFT (`status=\"draft\"`) preserving canonical clientId, stored line items, " +
-        "currency, and stored tax/withholding rates (#344) without emitting or sending anything. Requires `confirm=true` and supports " +
+        "currency, and stored tax/withholding rates without emitting or sending anything. Requires `confirm=true` and supports " +
         "`idempotencyKey`. Advances the invoice numbering counter, counts toward monthly invoice usage, and may trigger configured webhooks. " +
         "[openWorldHint: true — advances numbering and may deliver invoice-created webhooks or notifications configured by the workspace owner.] " +
         "/ Clona una factura existente a un nuevo borrador numerado con idempotencia y `fiscalBreakdown`.",

@@ -1,11 +1,12 @@
 /**
- * Client-contract smoke for the 5 banking client methods — Megasprint 1 (#848).
+ * Client-contract smoke for the 5 banking client methods.
  *
  * The banking *tools* (banking-tools.test.ts) mock IFrihetClient, so they never
  * exercise the real HTTP layer. This file does: it boots a local node:http server
  * acting as the Frihet ERP backend, points a REAL FrihetClient at it, and asserts
- * every banking method hits the exact verb + path + payload the LIVE server actions
- * in Frihet-ERP expect (#848). Catches path/verb/body drift that a mock cannot.
+ * every banking method hits the exact verb + path + payload that the backend's live
+ * server actions expect. Catches path/verb/body drift against this file's fixed
+ * expectations, which a mock cannot.
  *
  * Live REST surface (verbatim from shipped server actions):
  *   GET   /v1/banking/accounts

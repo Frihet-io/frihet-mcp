@@ -1,5 +1,5 @@
 /**
- * Dormant A2A 1.0 <-> MCP & Agent Work Bridge (Frihet-ERP #4555 alignment).
+ * Dormant A2A 1.0 <-> MCP & Agent Work Bridge (backend alignment).
  *
  * Pure, runtime-portable containment, validation, SSRF defense, role/scope
  * enforcement, and deterministic task-to-MCP translation layer.

@@ -239,7 +239,7 @@ describe("demo fixtures — PII safety", () => {
     // The fixture's whole job is to teach a reviewing agent (App Store /
     // ChatGPT connector review runs in demo mode) what the live response looks
     // like. Every field here is pinned against the live builder in
-    // Frihet-ERP/functions/src/publicApi.ts, not against a previous fixture.
+    // the Frihet API, not against a previous fixture.
     const client = new DemoFrihetClient();
     const invoiceId = fixtures.demoInvoices[0]!.id as string;
     const originalNumber = fixtures.demoInvoices[0]!.documentNumber as string | undefined;

@@ -101,7 +101,7 @@ Expected: structured list with invoice IDs, clients, amounts, and status.
 
 ## What you get
 
-163 canonical catalogue operations in the current npm package (3.1.0) across 20+ domains: invoices, expenses, clients, CRM, quotes, deposits, banking, fiscal, e-invoicing, GL audit, vacation rentals, POS, time tracking, HR, payroll, period close, and gestoría. Alias and discovery names are profile-specific and counted separately. The hosted endpoint in Option A serves the build deployed there, which currently exposes 158 operations.
+163 canonical catalogue operations in the current npm package (3.1.2) across 20+ domains: invoices, expenses, clients, CRM, quotes, deposits, banking, fiscal, e-invoicing, GL audit, vacation rentals, POS, time tracking, HR, payroll, period close, and gestoría. Alias and discovery names are profile-specific and counted separately. The hosted endpoint in Option A serves the build deployed there, which currently exposes 158 operations.
 
 The local package serves 11 resources and 10 prompts. The grouped remote profile serves 7 static resources and 10 prompts; the OpenAI-reviewed profile serves neither.
 

@@ -1,5 +1,5 @@
 /**
- * Tests for Fiscal MCP tools — Wave 6 (7 tools).
+ * Tests for Fiscal MCP tools (7 tools).
  *
  * Uses Node.js built-in test runner (node:test + node:assert).
  * Run: npm test (after build)
@@ -15,7 +15,7 @@
  *   8. verifactu_resubmit — confirm=false gate + confirm=true success
  *   9. API error — 404 propagated as isError=true
  *
- * NOTE: ticketbai_status is tested in einvoice-day4-tools.test.ts (canonical).
+ * NOTE: ticketbai_status is tested in einvoice-submission-tools.test.ts (canonical).
  */
 
 import { test, describe, beforeEach } from "node:test";
@@ -203,7 +203,7 @@ describe("get_modelo_390_summary — success path", () => {
 });
 
 describe("get_modelo_180_summary — not deployed", () => {
-  // Frihet-ERP functions/src/publicApi.ts only serves /fiscal/modelo/{303,130,390,347};
+  // The Frihet API only serves /fiscal/modelo/{303,130,390,347};
   // a "success" here would be fabricated. See fiscal-period-contract.test.ts.
   test("returns NOT_DEPLOYED without calling the client", async () => {
     const server = await makeServer(makeSuccessClient);
@@ -344,7 +344,7 @@ describe("verifactu_resubmit — trust area gate", () => {
   });
 });
 
-// ticketbai_status is tested in einvoice-day4-tools.test.ts (canonical location).
+// ticketbai_status is tested in einvoice-submission-tools.test.ts (canonical location).
 
 test("Modelo 130 discovery describes the backend's year-to-date and preliminary amounts", async () => {
   const { z } = await import("zod/v4");

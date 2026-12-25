@@ -12,8 +12,7 @@
  * 4. `search_vendors` — Multi-page commercial-name vendor search with ambiguity & coverage truth
  *
  * Architectural note on `update_draft_invoice` (excluded from 1.0.3):
- * Inspection of `Frihet-ERP/functions/src/publicApi.ts:10175-10350` (`updateResource`)
- * shows that an MCP-only pre-flight (`getInvoice` + `updateInvoice`) is NOT atomic
+ * Inspection of the backend's `updateResource` shows that an MCP-only pre-flight (`getInvoice` + `updateInvoice`) is NOT atomic
  * end-to-end:
  * - `PATCH /v1/invoices/:id` runs a Firestore transaction (`db.runTransaction`),
  *   but does not accept an `expectedStatus: "draft"` or `expectedUpdatedAt`
@@ -22,7 +21,7 @@
  *   `expectedDocumentNumber` is not a revision token.
  * - If a concurrent session transitions a draft invoice to `'sent'` (prior to
  *   `verifactu.hash` or `documentNumberFinal`) between the MCP's `GET` and `PATCH`,
- *   sending `{ status: "draft", ... }` is permitted by `publicApi.ts:10323-10333`,
+ *   sending `{ status: "draft", ... }` is permitted by the backend's status validation,
  *   which would demote an unhashed `'sent'` invoice back to `'draft'`.
  * Therefore, draft editing is intentionally kept outside 1.0.3 until the ERP
  * backend enforces `ifStatus === "draft"` + `ifUpdatedAt` inside `updateResource`.
