@@ -1,5 +1,5 @@
 /**
- * OpenAI Connector v8 / Package 1.0.5 Epic Megasprint tests.
+ * OpenAI Connector v8 / Package 1.0.5 epic tests.
  */
 
 import assert from "node:assert/strict";
@@ -87,7 +87,7 @@ function collectJsonSchemaKeys(schema: unknown, acc: Set<string> = new Set()): S
   return acc;
 }
 
-describe("OpenAI Connector v8 / 1.0.5 Epic Megasprint", () => {
+describe("OpenAI Connector v8 / 1.0.5 epic", () => {
   test("exposes 52 tools & 4 OpenAI-safe ui:// resources in v8 without drifting v6 (33) or v7 (37)", async () => {
     const v6Conn = await connectV8Server(makeV8MockClient(), "v6");
     const v7Conn = await connectV8Server(makeV8MockClient(), "v7");

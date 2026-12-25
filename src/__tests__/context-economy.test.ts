@@ -35,10 +35,10 @@ import { registerAllTools } from "../tools/register-all.js";
 
 /** Budgets: measured on this change + small headroom. Lower them when you win bytes. */
 const BUDGET = {
-  fullLocalToolsListBytes: 370_000, // f7538bb: 398,956 -> 366,596
+  fullLocalToolsListBytes: 373_500, // f7538bb: 398,956 -> 366,596; 368,849 -> 370,361 when the TicketBAI texts state where a submission goes, when the QR may be printed and what a 422 can mean; 370,361 -> 373,157 when gestoria_aging_consolidated declares the published per-currency answer of POST /v1/gestoria/aging (#440), 373,164 once it is labelled runtime_checked, 372,589 when its output schema requires only the completeness fields, 372,783 with partial = failed only and the aligned EN/ES wording, 372,803 once the partial describe says the API cannot clear it
   remoteGroupedToolsListBytes: 325_000, // f7538bb: 354,805 -> 321,908
   remoteGroupedMeanTaskBytes: 8_400, // search_tools(limit 5)+describe_tool, f7538bb: 9,640 -> 7,975
-  remoteGroupedMeanDefaultSearchBytes: 27_000, // search_tools(query) default limit, f7538bb: 32,357 -> 25,966
+  remoteGroupedMeanDefaultSearchBytes: 27_100, // search_tools(query) default limit, f7538bb: 32,357 -> 25,966; 26,999 -> 27,020 when not-implemented tools open their first sentence with the NOT IMPLEMENTED availability marker
   claudeGroupedMeanTaskBytes: 8_400, // f7538bb: 9,660 -> 7,987 (results only; descriptors frozen)
 } as const;
 

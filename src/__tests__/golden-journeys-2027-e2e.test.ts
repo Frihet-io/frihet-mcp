@@ -1,5 +1,5 @@
 /**
- * End-to-End Golden Business Journeys (2027 Pack 1.0.5+ Megasprint).
+ * End-to-End Golden Business Journeys (2027 Pack 1.0.5+).
  *
  * Tests full multi-step ERP business cycles through real MCP protocol transports
  * (v8 ChatGPT, non-UI ChatGPT, and Claude/text-only fallback) and measures payload size,

@@ -118,6 +118,18 @@ describe('tool-count detector — qualifier words', () => {
     });
   }
 
+  test('an SVG text node with a tools count is detected', () => {
+    const svg = `<text x="24" y="64" font-size="13">&#x2713; 157 tools registered</text>`;
+    assert.equal(matches(svg), true, 'an SVG text node with a count evades');
+    assert.equal(captured(svg), '157');
+  });
+
+  test('the banners are checked by their own test, not by this audit', () => {
+    for (const f of ['assets/banner.svg', 'assets/banner-light.svg']) {
+      assert.ok(!REPOS['frihet-mcp'].files.includes(f), `${f} is read by this audit, which no longer sees its text`);
+    }
+  });
+
   test('the original single-qualifier form still works', () => {
     assert.equal(matches('157 MCP tools'), true);
     assert.equal(captured('157 MCP tools'), '157');

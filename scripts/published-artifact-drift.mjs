@@ -65,8 +65,8 @@ export const REGISTRY_SERVER_NAME = "io.frihet/erp";
 export const REMOTE_HEALTH_URL = "https://mcp.frihet.io/health";
 
 // Paths whose content ends up in — or changes — the published tarball.
-// Derived from package.json `files`: dist (built from src/), scripts/postinstall.js,
-// assets/, README.md, LICENSE. tsconfig.json and package.json are here because they
+// Derived from package.json `files`: dist (built from src/), assets/, README.md,
+// LICENSE, docs/agent-onboarding.json. tsconfig.json and package.json are here because they
 // change the emitted bytes or the consumer's install, not because they are shipped.
 //
 // Frozen and pinned by scripts/__tests__/published-artifact-drift.test.mjs. Widening
@@ -79,7 +79,6 @@ export const PUBLISHED_SURFACE = Object.freeze({
     "tsconfig.json",
     "README.md",
     "LICENSE",
-    "scripts/postinstall.js",
     // Added by the #152 fan-in: `docs/agent-onboarding.json` is listed in
     // package.json `files`, so it is bytes a consumer installs. A commit that
     // regenerates the descriptor changes the tarball without touching src/,

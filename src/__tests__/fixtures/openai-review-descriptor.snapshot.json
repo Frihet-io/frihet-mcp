@@ -123,7 +123,7 @@
         "openWorldHint": true,
         "readOnlyHint": false
       },
-      "description": "Create a new client/customer. Requires at minimum a name. Clients are used when creating invoices and quotes. Example: name='Acme Corp', email='billing@acme.com'. / Crea un nuevo cliente. Requiere como minimo un nombre. Requires confirm=true. [openWorldHint: true — may deliver one or more resulting business events to owner-configured webhook endpoints.]",
+      "description": "Create a new client/customer. Requires at minimum a name. Clients are used when creating invoices and quotes. Example: name='Acme Corp', email='billing@acme.example.com'. / Crea un nuevo cliente. Requiere como minimo un nombre. Requires confirm=true. [openWorldHint: true — may deliver one or more resulting business events to owner-configured webhook endpoints.]",
       "execution": {
         "taskSupport": "forbidden"
       },
@@ -224,7 +224,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Add a new contact person to a client. Requires a name at minimum. Example: clientId='abc123', name='Ana Garcia', email='ana@acme.com', role='CTO', isPrimary=true / Anade un nuevo contacto a un cliente. Requiere al menos un nombre. [openWorldHint: false — it only changes data inside the authenticated Frihet workspace.] Requires confirm=true before this Frihet record change can run.",
+      "description": "Add a new contact person to a client. Requires a name at minimum. Example: clientId='abc123', name='Ana Garcia', email='ana@acme.example.com', role='CTO', isPrimary=true / Anade un nuevo contacto a un cliente. Requiere al menos un nombre. [openWorldHint: false — it only changes data inside the authenticated Frihet workspace.] Requires confirm=true before this Frihet record change can run.",
       "execution": {
         "taskSupport": "forbidden"
       },
@@ -1090,7 +1090,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Create a new vendor/supplier. Requires at minimum a name. Vendors are used when tracking expenses and purchase orders. Example: name='Office Supplies Ltd', email='billing@office.com'. / Crea un nuevo proveedor. Requiere como minimo un nombre. [openWorldHint: false — it only changes data inside the authenticated Frihet workspace.] Requires confirm=true before this Frihet record change can run.",
+      "description": "Create a new vendor/supplier. Requires at minimum a name. Vendors are used when tracking expenses and purchase orders. Example: name='Office Supplies Ltd', email='billing@office.example.com'. / Crea un nuevo proveedor. Requiere como minimo un nombre. [openWorldHint: false — it only changes data inside the authenticated Frihet workspace.] Requires confirm=true before this Frihet record change can run.",
       "execution": {
         "taskSupport": "forbidden"
       },
@@ -3733,7 +3733,7 @@
         "openWorldHint": true,
         "readOnlyHint": false
       },
-      "description": "Update an existing client using PATCH semantics. Only the provided fields will be changed. Example: id='abc123', email='new@acme.com', phone='+34600123456' / Actualiza un cliente existente. Solo se modifican los campos proporcionados. Requires confirm=true. [openWorldHint: true — may deliver one or more resulting business events to owner-configured webhook endpoints.]",
+      "description": "Update an existing client using PATCH semantics. Only the provided fields will be changed. Example: id='abc123', email='new@acme.example.com', phone='+34600123456' / Actualiza un cliente existente. Solo se modifican los campos proporcionados. Requires confirm=true. [openWorldHint: true — may deliver one or more resulting business events to owner-configured webhook endpoints.]",
       "execution": {
         "taskSupport": "forbidden"
       },
@@ -4083,7 +4083,7 @@
         "openWorldHint": false,
         "readOnlyHint": false
       },
-      "description": "Update an existing vendor using PATCH semantics. Only the provided fields will be changed. Example: id='abc123', email='new@supplier.com', phone='+34600123456' / Actualiza un proveedor existente. Solo se modifican los campos proporcionados. [openWorldHint: false — it only changes data inside the authenticated Frihet workspace.] Requires confirm=true before this Frihet record change can run.",
+      "description": "Update an existing vendor using PATCH semantics. Only the provided fields will be changed. Example: id='abc123', email='new@supplier.example.com', phone='+34600123456' / Actualiza un proveedor existente. Solo se modifican los campos proporcionados. [openWorldHint: false — it only changes data inside the authenticated Frihet workspace.] Requires confirm=true before this Frihet record change can run.",
       "execution": {
         "taskSupport": "forbidden"
       },

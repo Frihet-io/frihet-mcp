@@ -1,5 +1,5 @@
 /**
- * Runtime & evaluation regression suite for Megasprint Wave 1:
+ * Runtime & evaluation regression suite:
  *   1. Authoritative brief & period summary withholding truth (IRPF / IGIC / discounts / surcharge)
  *   2. Formal Recovery Ladder (`src/recovery-ladder.ts` + `handleToolError` `_meta["io.frihet/recovery"]`)
  *   3. SEP-1865 MCP Apps shell upgrades: invoice-review status filter pills, multi-row checkboxes, batch Attach (N)
@@ -49,7 +49,7 @@ function makeBriefClient(invoices: Array<Record<string, unknown>>): IFrihetClien
   });
 }
 
-describe("Megasprint Wave 1 — Authoritative brief & period withholding truth", () => {
+describe("Authoritative brief & period withholding truth", () => {
   test("resolveDocumentAmount, Daily Operational Brief, and get_business_period_summary compute net = base + IGIC - IRPF when stored total is missing", async () => {
     // Canonical synthetic example: 2,000.00 base + 7% IGIC (+140.00) - 7% IRPF (-140.00) = 2,000.00 EUR (never 2,140.00)
     const missingTotalWithIrpf = {
@@ -88,11 +88,11 @@ describe("Megasprint Wave 1 — Authoritative brief & period withholding truth",
     assert.equal(brief.activitySeparation.issuedActivity.unpaidNominalTotal.amount, 2000);
 
     // Same invoice inside get_business_period_summary must report 2000.00 EUR, never 2140.00 EUR
-    const server = new McpServer({ name: "wave1-brief-test", version: "1.0.0" });
+    const server = new McpServer({ name: "brief-test", version: "1.0.0" });
     applyOpenAIProfile(server, { candidateVersion: "1.0.3" });
     registerOpenAI103CandidateTools(server, api);
     const [ct, st] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: "wave1-brief-client", version: "1.0.0" });
+    const client = new Client({ name: "brief-client", version: "1.0.0" });
     await Promise.all([server.connect(st), client.connect(ct)]);
     try {
       const res = await client.callTool({
@@ -110,7 +110,7 @@ describe("Megasprint Wave 1 — Authoritative brief & period withholding truth",
   });
 });
 
-describe("Megasprint Wave 1 — Formal Recovery Ladder", () => {
+describe("Formal Recovery Ladder", () => {
   test("classifyToolRecovery covers all 9 outcome/retryability branches fail-closed", () => {
     assert.deepEqual(classifyToolRecovery({ operationOutcomeUnknown: true, statusCode: 422 }), {
       outcomeStatus: "unknown_check_recent",
@@ -174,6 +174,21 @@ describe("Megasprint Wave 1 — Formal Recovery Ladder", () => {
     });
   });
 
+  test("classifyToolRecovery reads a 501 as not started and not worth retrying, unless the outcome is unknown", () => {
+    assert.deepEqual(classifyToolRecovery({ statusCode: 501, errorCode: "NOT_IMPLEMENTED" }), {
+      outcomeStatus: "not_started",
+      retryable: false,
+      retryStrategy: "do_not_retry",
+      updateMode: "none",
+    });
+    assert.deepEqual(classifyToolRecovery({ statusCode: 501, operationOutcomeUnknown: true }), {
+      outcomeStatus: "unknown_check_recent",
+      retryable: false,
+      retryStrategy: "read_state_before_retry",
+      updateMode: "none",
+    });
+  });
+
   test("handleToolError attaches io.frihet/recovery on FrihetApiError responses", () => {
     const cases: Array<[number, string | undefined, string, boolean]> = [
       [429, "RATE_LIMITED", "not_started", true],
@@ -194,7 +209,7 @@ describe("Megasprint Wave 1 — Formal Recovery Ladder", () => {
   });
 });
 
-describe("Megasprint Wave 1 — SEP-1865 MCP Apps filter pills & multi-row batch selection", () => {
+describe("SEP-1865 MCP Apps filter pills & multi-row batch selection", () => {
   test("invoice-review shell filters by status pill, selects multiple rows via checkboxes, and emits batch ui/update-model-context", async () => {
     const html = renderMcpAppHtml({
       surface: "invoice-review",
@@ -375,7 +390,7 @@ describe("Megasprint Wave 1 — SEP-1865 MCP Apps filter pills & multi-row batch
   });
 });
 
-describe("Megasprint Wave 1 — 40-prompt Bilingual ES/EN First-Call Accuracy Trial", () => {
+describe("40-prompt Bilingual ES/EN First-Call Accuracy Trial", () => {
   const noApi = new Proxy({}, {
     get: () => () => { throw new Error("discovery trial must not invoke API"); },
   }) as IFrihetClient;

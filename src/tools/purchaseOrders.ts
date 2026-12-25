@@ -2,7 +2,7 @@
  * Purchase-order read tools for the Frihet MCP server.
  *
  * READ-ONLY surface for the /v1/purchase-orders family (ADR 0027 S2, server
- * authority shipped in Frihet-ERP #2359). The single-object read returns the
+ * authority shipped in the backend repository). The single-object read returns the
  * stored document as it lives in the workspace; list returns the same shape
  * paged by status and vendorId, ordered by createdAt desc.
  *

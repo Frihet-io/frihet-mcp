@@ -5,7 +5,7 @@
   "protocolVersion": null,
   "serverInfo": {
     "name": "frihet-erp",
-    "version": "3.1.0",
+    "version": "3.1.3",
     "description": "AI-native MCP server for Frihet ERP"
   },
   "summary": {
@@ -470,7 +470,7 @@
     {
       "name": "create_client",
       "title": "Create Client",
-      "description": "Create a new client/customer. Requires at minimum a name. Clients are used when creating invoices and quotes. Example: name='Acme Corp', email='billing@acme.com', taxId='B12345678', address={street:'Main St 1', city:'Madrid', country:'ES'} / Crea un nuevo cliente. Requiere como minimo un nombre. Los clientes se usan al crear facturas y presupuestos.",
+      "description": "Create a new client/customer. Requires at minimum a name. Clients are used when creating invoices and quotes. Example: name='Acme Corp', email='billing@acme.example.com', taxId='B12345678', address={street:'Main St 1', city:'Madrid', country:'ES'} / Crea un nuevo cliente. Requiere como minimo un nombre. Los clientes se usan al crear facturas y presupuestos.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -549,7 +549,7 @@
     {
       "name": "create_client_contact",
       "title": "Create Client Contact",
-      "description": "Add a new contact person to a client. Requires a name at minimum. Example: clientId='abc123', name='Ana Garcia', email='ana@acme.com', role='CTO', isPrimary=true / Anade un nuevo contacto a un cliente. Requiere al menos un nombre.",
+      "description": "Add a new contact person to a client. Requires a name at minimum. Example: clientId='abc123', name='Ana Garcia', email='ana@acme.example.com', role='CTO', isPrimary=true / Anade un nuevo contacto a un cliente. Requiere al menos un nombre.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1353,7 +1353,7 @@
     {
       "name": "create_reservation",
       "title": "Create Reservation",
-      "description": "Create a new reservation manually (not via channel sync). Requires property ID, check-in/check-out dates, and guest count. Optionally provide a guest ID or inline guest data to create a new guest. / Crea una nueva reserva manualmente. Requiere propiedad, fechas y numero de huespedes.",
+      "description": "NOT IMPLEMENTED, do not call: create a new reservation manually (not via channel sync). The Frihet backend answers HTTP 501 to POST /v1/stay/reservations: no reservation is created. Create it in Frihet itself. Not available, described for reference: it requires property ID, check-in/check-out dates, and guest count, and optionally a guest ID or inline guest data to create a new guest. / NO IMPLEMENTADO, no llamar: crear una reserva manualmente. El backend de Frihet responde HTTP 501 a POST /v1/stay/reservations: no se crea la reserva. Créala en el propio Frihet. No disponible; se describe como referencia: requiere propiedad, fechas y número de huéspedes.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1506,7 +1506,7 @@
     {
       "name": "create_vendor",
       "title": "Create Vendor",
-      "description": "Create a new vendor/supplier. Requires at minimum a name. Vendors are used when tracking expenses and purchase orders. Example: name='Office Supplies Ltd', email='billing@office.com', taxId='B87654321', address={street:'Gran Via 1', city:'Madrid', country:'ES'} / Crea un nuevo proveedor. Requiere como minimo un nombre. Los proveedores se usan al registrar gastos y pedidos de compra.",
+      "description": "Create a new vendor/supplier. Requires at minimum a name. Vendors are used when tracking expenses and purchase orders. Example: name='Office Supplies Ltd', email='billing@office.example.com', taxId='B87654321', address={street:'Gran Via 1', city:'Madrid', country:'ES'} / Crea un nuevo proveedor. Requiere como minimo un nombre. Los proveedores se usan al registrar gastos y pedidos de compra.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2241,7 +2241,7 @@
     {
       "name": "export_datev",
       "title": "Export DATEV",
-      "description": "Export accounting data in DATEV EXTF format for import into DATEV Kanzlei-Rechnungswesen or compatible systems. Returns a signed download URL valid for 24 hours. \n\nSupported EXTF formats:\n  • extf-buchungsstapel — Journal entries (Buchungsstapel) — most common, use for P&L/tax\n  • extf-debitoren — Accounts receivable master data (Debitoren-/Kreditorenstamm AR)\n  • extf-kreditoren — Accounts payable master data (Debitoren-/Kreditorenstamm AP)\n\nOutput encoding is always CP1252 per DATEV EXTF specification. Date range: both periodStart and periodEnd must be ISO 8601 dates (YYYY-MM-DD). \n\nIf the DATEV export backend is not deployed for this workspace, returns an honest 'unavailable' response — never a fabricated file URL. / Exporta datos contables en formato DATEV EXTF para importacion en DATEV o sistemas compatibles.",
+      "description": "NOT DEPLOYED: the public API has no DATEV export route, so this tool returns no file. Planned behaviour follows. Export accounting data in DATEV EXTF format for import into DATEV Kanzlei-Rechnungswesen or compatible systems. Returns a signed download URL valid for 24 hours. \n\nSupported EXTF formats:\n  • extf-buchungsstapel — Journal entries (Buchungsstapel) — most common, use for P&L/tax\n  • extf-debitoren — Accounts receivable master data (Debitoren-/Kreditorenstamm AR)\n  • extf-kreditoren — Accounts payable master data (Debitoren-/Kreditorenstamm AP)\n\nOutput encoding is always CP1252 per DATEV EXTF specification. Date range: both periodStart and periodEnd must be ISO 8601 dates (YYYY-MM-DD). \n\nUntil the API has the DATEV export route, a call returns an honest 'unavailable' response — never a fabricated file URL. / Exporta datos contables en formato DATEV EXTF para importacion en DATEV o sistemas compatibles.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2278,7 +2278,7 @@
       },
       "capabilityMeta": {
         "registered": true,
-        "callability": "runtime_checked",
+        "callability": "unavailable",
         "canonicalOperation": "export_datev",
         "writesFrihet": false,
         "externalInteraction": false,
@@ -2370,7 +2370,7 @@
     {
       "name": "frihet_aiem_calculate",
       "title": "Calculate AIEM (Arbitrio Importación Canarias)",
-      "description": "NOT DEPLOYED: AIEM (Arbitrio sobre Importaciones y Entrega de Mercancias, Canary Islands) calculation has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never a rate or amount. / NO DESPLEGADO: el calculo del AIEM (Canarias) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca un tipo ni una cuota.",
+      "description": "NOT DEPLOYED: AIEM calculation has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never a rate or amount. AIEM is the Arbitrio sobre Importaciones y Entrega de Mercancias (Canary Islands). / NO DESPLEGADO: el calculo del AIEM (Canarias) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca un tipo ni una cuota.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2694,7 +2694,7 @@
     {
       "name": "frihet_modelo_180_summary",
       "title": "Get Modelo 180 Summary (IRPF Rentals Annual)",
-      "description": "NOT DEPLOYED: Modelo 180 (annual informative return of IRPF withholdings on rental income, Spain) has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. / NO DESPLEGADO: el Modelo 180 (resumen anual de retenciones sobre alquileres) aun no tiene backend en Frihet; esta herramienta devuelve un error NOT_DEPLOYED y nunca datos.",
+      "description": "NOT DEPLOYED: Modelo 180 has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. Modelo 180 is the annual informative return of IRPF withholdings on rental income (Spain). / NO DESPLEGADO: el Modelo 180 (resumen anual de retenciones sobre alquileres) aun no tiene backend en Frihet; esta herramienta devuelve un error NOT_DEPLOYED y nunca datos.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2723,7 +2723,7 @@
     {
       "name": "frihet_modelo_200_summary",
       "title": "Get Modelo 200 Summary (Corporate Tax — Annual IS)",
-      "description": "NOT DEPLOYED: Modelo 200 (annual corporate income tax return, Impuesto sobre Sociedades) has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. / NO DESPLEGADO: el Modelo 200 (declaracion anual del Impuesto sobre Sociedades) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
+      "description": "NOT DEPLOYED: Modelo 200 has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. Modelo 200 is the annual corporate income tax return (Impuesto sobre Sociedades). / NO DESPLEGADO: el Modelo 200 (declaracion anual del Impuesto sobre Sociedades) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2752,7 +2752,7 @@
     {
       "name": "frihet_modelo_202_summary",
       "title": "Get Modelo 202 Summary (Corporate Tax — Installment Payments)",
-      "description": "NOT DEPLOYED: Modelo 202 (Impuesto sobre Sociedades installment payments, 1P/2P/3P) has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. / NO DESPLEGADO: el Modelo 202 (pagos fraccionados del Impuesto sobre Sociedades) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
+      "description": "NOT DEPLOYED: Modelo 202 has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. Modelo 202 covers the Impuesto sobre Sociedades installment payments (1P/2P/3P). / NO DESPLEGADO: el Modelo 202 (pagos fraccionados del Impuesto sobre Sociedades) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2877,7 +2877,7 @@
     {
       "name": "frihet_modelo_415_summary",
       "title": "Get Modelo 415 Summary (IGIC Annual Operations >€3,005)",
-      "description": "NOT DEPLOYED: IGIC Modelo 415 (annual declaration of operations with third parties exceeding €3,005, Canary Islands) has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. / NO DESPLEGADO: el Modelo 415 IGIC (operaciones con terceros > €3.005) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
+      "description": "NOT DEPLOYED: IGIC Modelo 415 has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. Modelo 415 is the annual declaration of operations with third parties exceeding €3,005 (Canary Islands). / NO DESPLEGADO: el Modelo 415 IGIC (operaciones con terceros > €3.005) aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2906,7 +2906,7 @@
     {
       "name": "frihet_modelo_418_summary",
       "title": "Get Modelo 418 Summary (IGIC Monthly, Group of Entities)",
-      "description": "NOT DEPLOYED: IGIC Modelo 418 is the monthly individual self-assessment filed by each entity (dominant and dependent) under the special regime for groups of entities (regimen especial del grupo de entidades, Agencia Tributaria Canaria). It has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. / NO DESPLEGADO: el Modelo 418 IGIC es la autoliquidacion mensual individual de cada entidad del regimen especial del grupo de entidades (ATC). Aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
+      "description": "NOT DEPLOYED: IGIC Modelo 418 has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. Modelo 418 is the monthly individual self-assessment filed by each entity (dominant and dependent) under the special regime for groups of entities (regimen especial del grupo de entidades, Agencia Tributaria Canaria). / NO DESPLEGADO: el Modelo 418 IGIC es la autoliquidacion mensual individual de cada entidad del regimen especial del grupo de entidades (ATC). Aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3076,7 +3076,7 @@
     {
       "name": "frihet_portal_onboard_link_generate",
       "title": "Generate Portal Self-Onboard Link",
-      "description": "Generate a time-limited, single-use self-onboard invitation link for a prospective client. The client follows the link to register their company details (CIF, address, contact) without requiring manual data entry by the gestor. Requires gestor/admin role. Example: email='cliente@empresa.com', expiresInHours=72. / Genera un enlace de auto-registro para un cliente potencial. El cliente completa sus datos sin que el gestor tenga que introducirlos manualmente. Requiere rol gestor/admin.",
+      "description": "Generate a time-limited, single-use self-onboard invitation link for a prospective client. The client follows the link to register their company details (CIF, address, contact) without requiring manual data entry by the gestor. Requires gestor/admin role. Example: email='cliente@empresa.example.com', expiresInHours=72. / Genera un enlace de auto-registro para un cliente potencial. El cliente completa sus datos sin que el gestor tenga que introducirlos manualmente. Requiere rol gestor/admin.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3163,27 +3163,30 @@
     {
       "name": "gestoria_aging_consolidated",
       "title": "Consolidated AR Aging (Gestoria)",
-      "description": "Get a cross-client AR aging report for a gestor — totals bucketed by current / 30-60 / 60-90 / 90+ days overdue, a per-workspace breakdown, and the top overdue invoices. The ERP requires POST /v1/gestoria/aging with a body listing the workspaces to include (defaults to the authenticated gestor when `workspaceIds` is omitted). Useful for dunning prioritisation and end-of-month chase lists. / Obtiene un informe de antiguedad de saldos cruzando los clientes del gestor — totales por tramo (al dia / 30-60 / 60-90 / 90+ dias), desglose por espacio y top vencidas. Util para priorizar reclamaciones y listas de cobro de fin de mes.",
+      "description": "Get a cross-client AR aging report for a gestor — totals bucketed by current / 1-30 / 31-60 / 61-90 / 90+ days overdue, a per-workspace breakdown and the top debtors (not single invoices), per currency. The ERP requires POST /v1/gestoria/aging with a body listing the 1 to 200 workspaces to include (`workspaceIds` is required: no default when omitted). Amounts in different currencies are not added up: with several, the consolidated totals are null. Failed workspaces make the report partial; rejected ones are not authorised; no total includes either. Useful for dunning prioritisation and end-of-month chase lists. / Obtiene un informe de antiguedad de saldos cruzando los clientes del gestor — totales por tramo (al dia / 1-30 / 31-60 / 61-90 / 90+ dias), desglose por espacio y top deudores por moneda, sin facturas vencidas sueltas. Con varias monedas, los totales consolidados son null; con espacios sin calcular, informe parcial; los rechazados tampoco entran en los totales. Util para priorizar reclamaciones y listas de cobro de fin de mes.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "workspaceIds": {
-            "description": "Workspace IDs to include (defaults to the authenticated gestor when omitted) / IDs de espacios a incluir (por defecto los del gestor)",
+            "minItems": 1,
+            "maxItems": 200,
             "type": "array",
             "items": {
               "type": "string",
               "minLength": 1
-            }
+            },
+            "description": "Workspace IDs to include, 1 to 200 (required, no default when omitted) / IDs de espacios a incluir (de 1 a 200)"
           },
           "asOf": {
             "description": "Reference date in ISO 8601 (YYYY-MM-DD). Defaults to today / Fecha de referencia",
-            "type": "string"
-          },
-          "bustCache": {
-            "description": "Force-refresh server cache (default false) / Forzar refresco de cache del servidor",
-            "type": "boolean"
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
           }
-        }
+        },
+        "required": [
+          "workspaceIds"
+        ]
       },
       "hasOutputSchema": true,
       "annotations": {
@@ -3194,7 +3197,7 @@
       },
       "capabilityMeta": {
         "registered": true,
-        "callability": "deferred",
+        "callability": "runtime_checked",
         "canonicalOperation": "gestoria_aging_consolidated",
         "writesFrihet": false,
         "externalInteraction": false,
@@ -3204,7 +3207,7 @@
     {
       "name": "gestoria_message_send",
       "title": "Send Gestoria Message",
-      "description": "Send a message in a contextual thread between a gestor (accountant) and a client. Threads attach to a document request, a filing item, or a fiscal obligation — context is preserved so both sides see what the message is about. Useful for chasing a missing document, replying to a client's question, or annotating a presentation. Example: workspaceId='ws_abc', parentType='documentRequest', parentId='dr_q3_iva', body='Falta el extracto bancario de septiembre'. / Envia un mensaje en un hilo contextual entre gestor y cliente. Los hilos se anclan a una solicitud de documento, presentacion o obligacion fiscal — ambas partes ven a que se refiere. Util para pedir documentos, responder dudas o anotar presentaciones. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
+      "description": "NOT IMPLEMENTED, do not call: send a message in a contextual thread between a gestor (accountant) and a client. The Frihet backend answers HTTP 501 to POST /v1/gestoria/messages: no message is sent. Not available, described for reference: threads attach to a document request, a filing item, or a fiscal obligation — context is preserved so both sides see what the message is about. Useful for chasing a missing document, replying to a client's question, or annotating a presentation. Example: workspaceId='ws_abc', parentType='documentRequest', parentId='dr_q3_iva', body='Falta el extracto bancario de septiembre'. / NO IMPLEMENTADO, no llamar: enviar un mensaje en un hilo contextual entre gestor y cliente. El backend de Frihet responde HTTP 501 a POST /v1/gestoria/messages: no se envía el mensaje. No disponible; se describe como referencia: los hilos se anclan a una solicitud de documento, presentación u obligación fiscal — ambas partes ven a qué se refiere. Útil para pedir documentos, responder dudas o anotar presentaciones. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3267,7 +3270,7 @@
     {
       "name": "gestoria_messages_list",
       "title": "List Gestoria Messages",
-      "description": "List messages in a contextual gestor/cliente thread, newest first. Use `before` (message ID or ISO timestamp) to paginate backwards through history. Returns up to `limit` messages plus a `hasMore` flag so the agent knows when to stop. / Lista los mensajes de un hilo gestor/cliente, mas recientes primero. Usa `before` (ID o fecha) para paginar hacia atras. Devuelve hasta `limit` mensajes con flag `hasMore`.",
+      "description": "NOT IMPLEMENTED, do not call: list messages in a contextual gestor/cliente thread, newest first. The Frihet backend answers HTTP 501 to GET /v1/gestoria/messages: no messages are returned. Not available, described for reference: use `before` (message ID or ISO timestamp) to paginate backwards through history. Returns up to `limit` messages plus a `hasMore` flag so the agent knows when to stop. / NO IMPLEMENTADO, no llamar: listar los mensajes de un hilo gestor/cliente, los más recientes primero. El backend de Frihet responde HTTP 501 a GET /v1/gestoria/messages: no se devuelven mensajes. No disponible; se describe como referencia: usa `before` (ID o fecha) para paginar hacia atrás. Devuelve hasta `limit` mensajes con el indicador `hasMore`.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3326,7 +3329,7 @@
     {
       "name": "gestoria_template_bulk_send",
       "title": "Bulk Send Gestoria Template",
-      "description": "Send the same document request template to up to 500 client workspaces in one call. Each spawned request triggers the per-client notification handler (email + in-app). Honours `allowGestoriaCommunications=false` on the client user doc (opt-out). Uses `periodOverrides` to plug runtime values (quarter/year/month) into template variables. Returns a per-client outcome with success count, failures, and total wall-clock duration. Trust Area: RGPD — recipients must already have granted accountant access. Example: templateId='tpl_iva_q', clientWorkspaceIds=['ws_a','ws_b','ws_c'], periodOverrides={quarter:3, year:2026}. / Envia la misma plantilla a hasta 500 espacios cliente en una sola operacion. Respeta opt-out `allowGestoriaCommunications=false`. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
+      "description": "NOT IMPLEMENTED, do not call: send the same document request template to up to 500 client workspaces in one call. The Frihet backend answers HTTP 501 to POST /v1/gestoria/templates/bulk-send: nothing is sent to any client. Not available, described for reference: each spawned request triggers the per-client notification handler (email + in-app). Honours `allowGestoriaCommunications=false` on the client user doc (opt-out). Uses `periodOverrides` to plug runtime values (quarter/year/month) into template variables. Returns a per-client outcome with success count, failures, and total wall-clock duration. Trust Area: RGPD — recipients must already have granted accountant access. Example: templateId='tpl_iva_q', clientWorkspaceIds=['ws_a','ws_b','ws_c'], periodOverrides={quarter:3, year:2026}. / NO IMPLEMENTADO, no llamar: enviar la misma plantilla a hasta 500 espacios cliente en una sola operación. El backend de Frihet responde HTTP 501 a POST /v1/gestoria/templates/bulk-send: no se envía nada a los clientes. No disponible; se describe como referencia: respeta el opt-out `allowGestoriaCommunications=false`. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3646,7 +3649,7 @@
     {
       "name": "get_einvoice_status",
       "title": "Get E-Invoice Status",
-      "description": "Poll the status of an e-invoice dispatch workflow. Returns current step, ack ID (network confirmation), and download URLs once complete. Poll every 5–10 seconds until status is 'succeeded', 'failed', or 'cancelled'. \n\nIf the status backend is not deployed for this workspace, returns an honest 'unavailable' response — never a fabricated status. / Consulta el estado de un flujo de envio de factura electronica.",
+      "description": "NOT DEPLOYED: the public API has no e-invoice dispatch status route, so this tool returns no status. Planned behaviour follows. Poll the status of an e-invoice dispatch workflow. Returns current step, ack ID (network confirmation), and download URLs once complete. Poll every 5–10 seconds until status is 'succeeded', 'failed', or 'cancelled'. \n\nUntil the API has the status route, a call returns an honest 'unavailable' response — never a fabricated status. / Consulta el estado de un flujo de envio de factura electronica.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3668,7 +3671,7 @@
       },
       "capabilityMeta": {
         "registered": true,
-        "callability": "runtime_checked",
+        "callability": "unavailable",
         "canonicalOperation": "get_einvoice_status",
         "writesFrihet": false,
         "externalInteraction": false,
@@ -3901,7 +3904,7 @@
     {
       "name": "get_modelo_180_summary",
       "title": "Get Modelo 180 Summary (IRPF Rentals Annual)",
-      "description": "NOT DEPLOYED: Modelo 180 (annual informative return of IRPF withholdings on rental income, Spain) has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. / NO DESPLEGADO: el Modelo 180 (resumen anual de retenciones sobre alquileres) aun no tiene backend en Frihet; esta herramienta devuelve un error NOT_DEPLOYED y nunca datos.",
+      "description": "NOT DEPLOYED: Modelo 180 has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. Modelo 180 is the annual informative return of IRPF withholdings on rental income (Spain). / NO DESPLEGADO: el Modelo 180 (resumen anual de retenciones sobre alquileres) aun no tiene backend en Frihet; esta herramienta devuelve un error NOT_DEPLOYED y nunca datos.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4643,7 +4646,7 @@
     {
       "name": "ksef_submit",
       "title": "Submit to KSeF (Poland)",
-      "description": "Submit an invoice to the Polish KSeF (Krajowy System e-Faktur) national e-invoicing system. Poland requires e-invoicing for B2B transactions (mandatory phase rolling out 2025). \n\nModes:\n  • mock — local simulation (no network call, safe for dev/test)\n  • sandbox — KSeF test environment (demo.ksef.mf.gov.pl)\n  • production — live KSeF endpoint (ksef.mf.gov.pl)\n\n\nNOTE: This tool is a forward-compatible stub. The KSeF transport is infra-ready in Frihet-ERP but not yet exposed as a live public endpoint (production gated on KSeF cert issuance). Until activated, all calls return a NotImplementedYet error with guidance. / NOTA: Este tool es un stub anticipatorio. El transporte KSeF está infra-ready en Frihet-ERP pero aún no expuesto como endpoint público (producción pendiente del certificado KSeF). Hasta su activación, todas las llamadas devuelven un error NotImplementedYet con instrucciones. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
+      "description": "NOT DEPLOYED: KSeF (Poland) submission has no live endpoint on the Frihet backend, so this tool never calls the API. Every call, in every mode, returns an error labelled unavailable, with guidance. Not available, described for reference: submit an invoice to the Polish KSeF (Krajowy System e-Faktur) national e-invoicing system. Poland requires e-invoicing for B2B transactions (mandatory phase rolling out 2025). \n\nAccepted `mode` values (none of them runs today; each returns the same unavailable error):\n  • mock — local simulation\n  • sandbox — KSeF test environment (demo.ksef.mf.gov.pl)\n  • production — live KSeF endpoint (ksef.mf.gov.pl)\n\n\nNOTE: The KSeF transport is infra-ready on the Frihet backend but is not exposed as a public endpoint (production gated on KSeF cert issuance). / NO DESPLEGADO: el envío a KSeF (Polonia) no tiene endpoint público en el backend de Frihet, así que esta herramienta nunca llama a la API. Todas las llamadas, en cualquier modo, devuelven un error marcado como no disponible, con instrucciones. NOTA: el transporte KSeF está infra-ready en el backend de Frihet, pero no está expuesto como endpoint público (producción pendiente del certificado KSeF). Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -6499,7 +6502,7 @@
     {
       "name": "period_close",
       "title": "Close Accounting Period",
-      "description": "TRUST AREA — FISCAL CLOSE. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/close, so calling this tool closes nothing. No invoices, expenses, journal entries or bank reconciliations are frozen, and there is no idempotent no-op to rely on. Close the period in the Frihet app instead. The call is still gated behind confirm=true and will surface the 501 as an error. Use period_close_status (implemented) to read the current period state. / AREA DE CONFIANZA — CIERRE FISCAL. HOY NO IMPLEMENTADO EN EL SERVIDOR: el backend responde HTTP 501 a POST /v1/periods/close, asi que esta herramienta no cierra nada ni congela nada. El cierre debe hacerse en la app de Frihet.",
+      "description": "NOT IMPLEMENTED, do not call: TRUST AREA — FISCAL CLOSE. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/close, so calling this tool closes nothing. No invoices, expenses, journal entries or bank reconciliations are frozen, and there is no idempotent no-op to rely on. Close the period in the Frihet app instead. The call is still gated behind confirm=true and will surface the 501 as an error. Use period_close_status (implemented) to read the current period state. / AREA DE CONFIANZA — CIERRE FISCAL. HOY NO IMPLEMENTADO EN EL SERVIDOR: el backend responde HTTP 501 a POST /v1/periods/close, asi que esta herramienta no cierra nada ni congela nada. El cierre debe hacerse en la app de Frihet.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -6570,7 +6573,7 @@
     {
       "name": "period_reopen",
       "title": "Reopen Accounting Period",
-      "description": "TRUST AREA — FISCAL REOPEN. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/{id}/reopen, so calling this tool reopens nothing and writes no audit entry. Reopen the period in the Frihet app instead. The call is still gated behind confirm=true plus a reason, and will surface the 501 as an error. / AREA DE CONFIANZA — REAPERTURA FISCAL. HOY NO IMPLEMENTADO EN EL SERVIDOR: el backend responde HTTP 501, asi que no se reabre nada ni se registra auditoria. Hazlo en la app de Frihet.",
+      "description": "NOT IMPLEMENTED, do not call: TRUST AREA — FISCAL REOPEN. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/{id}/reopen, so calling this tool reopens nothing and writes no audit entry. Reopen the period in the Frihet app instead. The call is still gated behind confirm=true plus a reason, and will surface the 501 as an error. / AREA DE CONFIANZA — REAPERTURA FISCAL. HOY NO IMPLEMENTADO EN EL SERVIDOR: el backend responde HTTP 501, asi que no se reabre nada ni se registra auditoria. Hazlo en la app de Frihet.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -6941,7 +6944,7 @@
     {
       "name": "send_einvoice",
       "title": "Send E-Invoice",
-      "description": "Dispatch an e-invoice to the recipient via the selected transport channel. Returns immediately with a workflowRunId — use get_einvoice_status to poll until completion. \n\nSupported formats (11 total):\n  • xrechnung-cii — XRechnung CII syntax (Germany B2G mandatory)\n  • xrechnung-ubl — XRechnung UBL 2.1 syntax (Germany B2G alternative)\n  • facturx-en16931 — Factur-X EN16931 PDF/A-3 (France, EU)\n  • facturx-extended — Factur-X Extended with trade/logistics fields (France, EU)\n  • facturx-basic — Factur-X Basic reduced field set (France, EU)\n  • facturx-minimum — Factur-X Minimum for summary invoices (France, EU)\n  • fatturapa — FatturaPA XML via SDI hub (Italy mandatory)\n  • ubl — Generic UBL 2.1 XML (EU/global)\n  • cii — Generic CII Cross Industry Invoice (EU/global)\n  • peppol-bis-3 — PEPPOL BIS Billing 3.0 network (EU/Nordic/AU/SG)\n  • facturae — Facturae 3.2.x (Spain B2G via FACe/AEAT mandatory)\n\nDispatch modes:\n  • email — attach XML/PDF and send via Resend to client email on file\n  • chorus_pro — submit to French Chorus Pro portal (facturx-* only)\n  • sdi — submit to Italian SDI hub (fatturapa only)\n  • peppol — transmit via PEPPOL access point (peppol-bis-3 only)\n  • download — generate and return a signed download URL only\n\nIf the dispatch backend is not deployed for this workspace, returns an honest 'unavailable' response — never fabricated workflow data. / Envia una factura electronica al destinatario mediante el canal de transporte seleccionado. Devuelve de forma asincrona — consultar get_einvoice_status para seguimiento. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
+      "description": "NOT DEPLOYED: the public API has no e-invoice dispatch route, so this tool sends nothing; use einvoice_export for the XML. Planned behaviour follows. Dispatch an e-invoice to the recipient via the selected transport channel. Returns immediately with a workflowRunId — use get_einvoice_status to poll until completion. \n\nSupported formats (11 total):\n  • xrechnung-cii — XRechnung CII syntax (Germany B2G mandatory)\n  • xrechnung-ubl — XRechnung UBL 2.1 syntax (Germany B2G alternative)\n  • facturx-en16931 — Factur-X EN16931 PDF/A-3 (France, EU)\n  • facturx-extended — Factur-X Extended with trade/logistics fields (France, EU)\n  • facturx-basic — Factur-X Basic reduced field set (France, EU)\n  • facturx-minimum — Factur-X Minimum for summary invoices (France, EU)\n  • fatturapa — FatturaPA XML via SDI hub (Italy mandatory)\n  • ubl — Generic UBL 2.1 XML (EU/global)\n  • cii — Generic CII Cross Industry Invoice (EU/global)\n  • peppol-bis-3 — PEPPOL BIS Billing 3.0 network (EU/Nordic/AU/SG)\n  • facturae — Facturae 3.2.x (Spain B2G via FACe/AEAT mandatory)\n\nDispatch modes:\n  • email — attach XML/PDF and send via Resend to client email on file\n  • chorus_pro — submit to French Chorus Pro portal (facturx-* only)\n  • sdi — submit to Italian SDI hub (fatturapa only)\n  • peppol — transmit via PEPPOL access point (peppol-bis-3 only)\n  • download — generate and return a signed download URL only\n\nUntil the API has the dispatch route, a call returns an honest 'unavailable' response — never fabricated workflow data. / Envia una factura electronica al destinatario mediante el canal de transporte seleccionado. Devuelve de forma asincrona — consultar get_einvoice_status para seguimiento. Requires confirm=true (local interlock; set only after the user authorizes this exact action). / Requiere confirm=true (cierre local; solo tras la autorizacion expresa del usuario para esta accion).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -6998,7 +7001,7 @@
       },
       "capabilityMeta": {
         "registered": true,
-        "callability": "runtime_checked",
+        "callability": "unavailable",
         "canonicalOperation": "send_einvoice",
         "writesFrihet": true,
         "externalInteraction": true,
@@ -7099,7 +7102,7 @@
     {
       "name": "sync_channel",
       "title": "Sync Channel",
-      "description": "Trigger a manual sync of a booking channel (Airbnb, Booking.com, etc.). Pulls new reservations and/or pushes calendar updates. Returns sync status and counts. / Dispara sincronizacion manual de un canal de reservas. Importa reservas nuevas y/o envia actualizaciones de calendario.",
+      "description": "NOT IMPLEMENTED, do not call: trigger a manual sync of a booking channel (Airbnb, Booking.com, etc.). The Frihet backend answers HTTP 501 to POST /v1/stay/channels/{id}/sync: nothing is synced. There is no on-demand sync: channels already sync on their own by scheduled iCal polling. Not available, described for reference: it pulls new reservations and/or pushes calendar updates and returns sync status and counts. / NO IMPLEMENTADO, no llamar: sincronización manual de un canal de reservas. El backend de Frihet responde HTTP 501 a POST /v1/stay/channels/{id}/sync: no se sincroniza nada. No hay sincronización bajo demanda: los canales ya se sincronizan solos mediante la consulta programada de su iCal. No disponible; se describe como referencia: importa reservas nuevas y/o envía actualizaciones de calendario.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7180,7 +7183,7 @@
     {
       "name": "ticketbai_status",
       "title": "Get TicketBAI Submission Status",
-      "description": "Read Frihet's internal record of the TicketBAI submission of an invoice: estado (the status value), accepted, TBAI identifier, CSV, QR URL, submittedAt and errors (each error of the hacienda). Only accepted submissions are stored. / Lee el envío TicketBAI guardado de una factura: estado, accepted, identificador TBAI, CSV, URL del QR, submittedAt y errors. Un envío rechazado no se guarda.",
+      "description": "Read Frihet's internal record of the accepted TicketBAI submission of an invoice: estado (the status value), accepted, TBAI identifier, CSV, QR URL, submittedAt and errors (each error stored with the record). It does not ask the Hacienda Foral, and the record does not say whether the submission went to the test or the production environment. A rejected or interrupted submission is not stored. / Lee el registro guardado del envío TicketBAI aceptado de una factura: estado, accepted, identificador TBAI, CSV, URL del QR, submittedAt y errors. No consulta a la Hacienda Foral, y el registro no indica el entorno (pruebas o real) del envío. Un envío rechazado o interrumpido no se guarda.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7212,7 +7215,7 @@
     {
       "name": "ticketbai_submit",
       "title": "Submit TicketBAI (Basque Country)",
-      "description": "Requires confirm=true as a local client/agent interlock before submitting an invoice to TicketBAI. This flag is not server-verifiable human attestation and is never forwarded to the API. Territory is auto-detected from the workspace address (Bizkaia → BATUZ/LROE, Gipuzkoa → Gipuzkoa TicketBAI, Araba → Araba TicketBAI). Returns the submission TicketBAI ID (TBAI identifier) and QR code URL for printing on the invoice. \n\nThe environment (test or production) is the one set in the workspace, and this tool cannot change it: sandbox=true is refused. A submission needs a valid TicketBAI certificate configured in workspace settings. \n\n/ Envía una factura al sistema TicketBAI del País Vasco. El territorio se detecta automáticamente (Bizkaia→BATUZ/LROE, Gipuzkoa, Álava). El entorno (pruebas o producción) es el configurado en el espacio de trabajo: sandbox=true se rechaza. Devuelve el identificador TBAI y URL del código QR para imprimir en la factura.",
+      "description": "Requires confirm=true, a local interlock that is never forwarded to the API, before submitting an invoice to TicketBAI. The invoice goes to the TicketBAI service of the Hacienda Foral of the workspace's fiscal address (Bizkaia BATUZ/LROE, Gipuzkoa, Araba), in the environment (test or production) stored in the workspace's TicketBAI integration; this tool cannot choose it, and sandbox=true is refused. Frihet's settings cannot create that integration, and without one, nothing reaches the Hacienda: the API refuses the call, or returns the stored answer of an invoice it had accepted. When the Hacienda accepts, returns the TBAI identifier, CSV and QR code URL, but not which environment answered: never report it as a tax filing or print the QR on an invoice unless a person confirms the environment is production. \n\n/ Requiere confirm=true, un bloqueo local que nunca se envía a la API. Envía la factura al servicio TicketBAI de la Hacienda Foral de la dirección fiscal del espacio (Bizkaia BATUZ/LROE, Gipuzkoa, Álava), en el entorno (pruebas o producción) guardado en su integración TicketBAI; esta herramienta no puede elegirlo y sandbox=true se rechaza. Los ajustes de Frihet no pueden crear esa integración, y sin ella, no se envía nada: la API rechaza la llamada o devuelve la respuesta guardada de una factura ya aceptada. Si la Hacienda acepta, devuelve identificador TBAI, CSV y URL del código QR, sin decir qué entorno respondió: no lo presentes como una presentación fiscal y no imprimas el QR en una factura salvo que alguien confirme que el entorno es producción.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -7255,7 +7258,7 @@
     {
       "name": "update_client",
       "title": "Update Client",
-      "description": "Update an existing client using PATCH semantics. Only the provided fields will be changed. Example: id='abc123', email='new@acme.com', phone='+34600123456' / Actualiza un cliente existente. Solo se modifican los campos proporcionados.",
+      "description": "Update an existing client using PATCH semantics. Only the provided fields will be changed. Example: id='abc123', email='new@acme.example.com', phone='+34600123456' / Actualiza un cliente existente. Solo se modifican los campos proporcionados.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -8093,7 +8096,7 @@
     {
       "name": "update_vendor",
       "title": "Update Vendor",
-      "description": "Update an existing vendor using PATCH semantics. Only the provided fields will be changed. Example: id='abc123', email='new@supplier.com', phone='+34600123456' / Actualiza un proveedor existente. Solo se modifican los campos proporcionados.",
+      "description": "Update an existing vendor using PATCH semantics. Only the provided fields will be changed. Example: id='abc123', email='new@supplier.example.com', phone='+34600123456' / Actualiza un proveedor existente. Solo se modifican los campos proporcionados.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -8254,7 +8257,7 @@
     {
       "name": "validate_einvoice_xml",
       "title": "Validate E-Invoice XML",
-      "description": "Validate an e-invoice XML document against the specified format's schema and schematron rules. Returns a list of errors with severity, XPath location, message, and rule ID. Runs KOSIT validator (XRechnung), Mustang (EN16931), XSD, or Schematron depending on format. \n\nUse before dispatch to catch errors early without incurring network transmission costs. A valid=true response means the document passes all schema + business rule checks. \n\nIf the validation backend is not deployed for this workspace, returns an honest 'unavailable' response — never a fabricated valid=true. / Valida un documento XML de factura electronica contra el esquema y reglas schematron del formato especificado.",
+      "description": "NOT DEPLOYED: the public API has no e-invoice XML validation route and this server validates nothing locally, so this tool returns no verdict. Planned behaviour follows. Validate an e-invoice XML document against the specified format's schema and schematron rules. Returns a list of errors with severity, XPath location, message, and rule ID. Runs KOSIT validator (XRechnung), Mustang (EN16931), XSD, or Schematron depending on format. \n\nUse before dispatch to catch errors early without incurring network transmission costs. A valid=true response means the document passes all schema + business rule checks. \n\nUntil the API has the validation route, a call returns an honest 'unavailable' response — never a fabricated valid=true. / Valida un documento XML de factura electronica contra el esquema y reglas schematron del formato especificado.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -8294,7 +8297,7 @@
       },
       "capabilityMeta": {
         "registered": true,
-        "callability": "runtime_checked",
+        "callability": "unavailable",
         "canonicalOperation": "validate_einvoice_xml",
         "writesFrihet": false,
         "externalInteraction": false,

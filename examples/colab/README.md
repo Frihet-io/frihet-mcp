@@ -1,6 +1,6 @@
 # Open in Colab
 
-Run the Frihet MCP server (`@frihet/mcp-server` 3.1.0) from a Google Colab notebook, driven by the official MCP Python SDK. Nothing to install on your machine.
+Run the Frihet MCP server (`@frihet/mcp-server` 3.1.3) from a Google Colab notebook, driven by the official MCP Python SDK. Nothing to install on your machine.
 
 | Notebook | What it does | Needs a key? | Open |
 |---|---|---|---|
@@ -21,4 +21,4 @@ Run the Frihet MCP server (`@frihet/mcp-server` 3.1.0) from a Google Colab noteb
 
 ## How these stay working
 
-Each notebook pins the exact server version (`npx -y @frihet/mcp-server@3.1.0`) and the MCP SDK (`mcp==1.30.0`). CI runs `node scripts/check-colab-notebooks.mjs` (no outputs, no secrets, pins equal `package.json`, badge URLs resolve, notebook 02 read-only) and `node scripts/run-colab-notebooks.mjs`, which executes notebook 01 end to end against the local build by setting `FRIHET_MCP_CMD="node dist/index.js"`. When you bump the package version, update the pin in both notebooks and the version in this README, or CI fails.
+Each notebook pins the exact server version (`npx -y @frihet/mcp-server@3.1.3`) and the MCP SDK (`mcp==1.30.0`). CI runs `node scripts/check-colab-notebooks.mjs` (no outputs, no secrets, pins equal `package.json`, badge URLs resolve, notebook 02 read-only) and `node scripts/run-colab-notebooks.mjs`, which executes notebook 01 end to end against the local build by setting `FRIHET_MCP_CMD="node dist/index.js"`. When you bump the package version, update the pin in both notebooks and the version in this README, or CI fails.

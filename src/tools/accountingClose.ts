@@ -1,5 +1,5 @@
 /**
- * Period close tools for the Frihet MCP server — D4-B megasprint (3 tools).
+ * Period close tools for the Frihet MCP server (3 tools).
  *
  * Tools:
  *   1. period_close_status — get the current or selected fiscal-year state
@@ -8,11 +8,10 @@
  *
  * REST surface: /v1/periods/current, /v1/periods/{id}, /v1/periods/close, /v1/periods/{id}/reopen
  *
- * STATE OF THE WORLD (verified against erp-main functions/src/publicApi/families/
- * periods.ts): only the READ route is implemented. Both WRITE routes answer
- * HTTP 501 NOT_IMPLEMENTED — "deferred to the upcoming fiscal-write wave (Trust,
- * serialized). Use year-end closing in the app for now." Nothing is frozen, and
- * there is no idempotent no-op to rely on, because there is no handler at all.
+ * STATE OF THE WORLD (the backend's periods routes): only the READ route is
+ * implemented. Both WRITE routes answer HTTP 501 NOT_IMPLEMENTED and point the
+ * user to year-end closing in the app. Nothing is frozen, and there is no
+ * idempotent no-op to rely on, because there is no handler at all.
  *
  * The descriptions below therefore state the 501 in the present tense. Do not
  * restore aspirational prose about freezing or idempotency until a handler exists
@@ -20,8 +19,9 @@
  * the backend never had.
  *
  * `withBackendGuard` converts 404 only (backend-availability.ts isBackendNotFound),
- * so a 501 surfaces through the generic error path as isError with the backend's
- * own NOT_IMPLEMENTED message — an honest failure, not a fake success.
+ * so a 501 surfaces through the generic error path as isError with the fixed 501
+ * answer of handleToolError ("Not implemented (HTTP 501)", nothing from the
+ * backend's body) — an honest failure, not a fake success.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -77,7 +77,7 @@ export function registerAccountingCloseTools(server: McpServer, client: IFrihetC
     {
       title: "Close Accounting Period",
       description:
-        "TRUST AREA — FISCAL CLOSE. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers " +
+        "NOT IMPLEMENTED, do not call: TRUST AREA — FISCAL CLOSE. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers " +
         "HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/close, so calling this tool closes nothing. " +
         "No invoices, expenses, journal entries or bank reconciliations are frozen, and there is no " +
         "idempotent no-op to rely on. Close the period in the Frihet app instead. " +
@@ -129,7 +129,7 @@ export function registerAccountingCloseTools(server: McpServer, client: IFrihetC
     {
       title: "Reopen Accounting Period",
       description:
-        "TRUST AREA — FISCAL REOPEN. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers " +
+        "NOT IMPLEMENTED, do not call: TRUST AREA — FISCAL REOPEN. NOT IMPLEMENTED SERVER-SIDE TODAY: the backend answers " +
         "HTTP 501 NOT_IMPLEMENTED to POST /v1/periods/{id}/reopen, so calling this tool reopens nothing " +
         "and writes no audit entry. Reopen the period in the Frihet app instead. " +
         "The call is still gated behind confirm=true plus a reason, and will surface the 501 as an error. " +

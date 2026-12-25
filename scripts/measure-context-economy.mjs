@@ -57,7 +57,7 @@ import {
 const REPORT_PATH = new URL("../docs/conformance/context-economy-2027.json", import.meta.url);
 export const PROFILE_PINS_PATH = new URL("../src/__tests__/fixtures/approved-profile-pins.json", import.meta.url);
 
-/** Typical cold-agent tasks (subset of the FRI-260 24-task benchmark). */
+/** Typical cold-agent tasks (subset of the 24-task cold-agent benchmark). */
 export const TYPICAL_TASKS = [
   { id: "T1", query: "facturas pendientes de cobro" },
   { id: "T2", query: "crea un cliente nuevo" },

@@ -378,7 +378,8 @@ const REPOS = {
       'skills/frihet-mcp/SKILL.md',
       'marketplace/anthropic/connector/manifest.json',
       'src/index.ts',
-      'scripts/postinstall.js',
+      // assets/banner*.svg state "N canonical operations", compared with the README badge by
+      // src/__tests__/readme-banner-count.test.ts; this audit reads "N tools" and would see nothing there.
       'workers/api-proxy/worker.js',
       'workers/remote-mcp/src/index.ts',
       'workers/remote-mcp/src/auth-handler.ts',
@@ -452,7 +453,7 @@ const TOOL_NOUN_RE = TOOL_NOUNS.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$
 // (`\b(\d{1,4})[\s_-]+(?:MCP[\s_-]+)?(NOUN)\b`). Each was found in files this
 // audit already watched, so the gate reported clean while the numbers rotted:
 //   - Only the literal "MCP" was accepted as a qualifier, so the four
-//     "157 source-verified tools" claims in Frihet-ERP/apps/erp/public/llms.txt
+//     "157 source-verified tools" claims in the backend's llms.txt
 //     — a public AI-discovery surface — drifted unseen.
 //   - The trailing `\b` is ASCII-only without the `u` flag, so a noun ending in
 //     a non-ASCII letter could never match. `araç`, `εργαλεία` and `\u30c4\u30fc\u30eb` sat

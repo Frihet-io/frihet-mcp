@@ -1,11 +1,11 @@
 /**
- * Impuesto sobre Sociedades (IS) tools for the Frihet MCP server — Day 1 Megasprint (2 tools).
+ * Impuesto sobre Sociedades (IS) tools for the Frihet MCP server (2 tools).
  *
  * Tools:
  *   1. frihet_modelo_200_summary — Modelo 200 IS anual (annual corporate tax return)
  *   2. frihet_modelo_202_summary — Modelo 202 IS pagos fraccionados (3 installment payments)
  *
- * REST surface: Frihet-ERP functions/src/publicApi.ts has NO /v1/is/* route,
+ * REST surface: the Frihet API has NO /v1/is/* route,
  * so both tools return NOT_DEPLOYED without calling (capability truth:
  * `unavailable`, src/capability-truth.ts).
  *
@@ -30,8 +30,9 @@ export function registerImpuestoSociedadesTools(server: McpServer, _client: IFri
     {
       title: "Get Modelo 200 Summary (Corporate Tax — Annual IS)",
       description:
-        "NOT DEPLOYED: Modelo 200 (annual corporate income tax return, Impuesto sobre Sociedades) has no Frihet backend yet; " +
+        "NOT DEPLOYED: Modelo 200 has no Frihet backend yet; " +
         "calling this tool returns a NOT_DEPLOYED error and never data. " +
+        "Modelo 200 is the annual corporate income tax return (Impuesto sobre Sociedades). " +
         "/ NO DESPLEGADO: el Modelo 200 (declaracion anual del Impuesto sobre Sociedades) aun no tiene backend en Frihet; " +
         "devuelve un error NOT_DEPLOYED y nunca datos.",
       annotations: READ_ONLY_ANNOTATIONS,
@@ -54,8 +55,9 @@ export function registerImpuestoSociedadesTools(server: McpServer, _client: IFri
     {
       title: "Get Modelo 202 Summary (Corporate Tax — Installment Payments)",
       description:
-        "NOT DEPLOYED: Modelo 202 (Impuesto sobre Sociedades installment payments, 1P/2P/3P) has no Frihet backend yet; " +
+        "NOT DEPLOYED: Modelo 202 has no Frihet backend yet; " +
         "calling this tool returns a NOT_DEPLOYED error and never data. " +
+        "Modelo 202 covers the Impuesto sobre Sociedades installment payments (1P/2P/3P). " +
         "/ NO DESPLEGADO: el Modelo 202 (pagos fraccionados del Impuesto sobre Sociedades) aun no tiene backend en Frihet; " +
         "devuelve un error NOT_DEPLOYED y nunca datos.",
       annotations: READ_ONLY_ANNOTATIONS,

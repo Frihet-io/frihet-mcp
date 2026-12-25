@@ -1,6 +1,6 @@
 # Official MCP conformance — Phase 0 baseline
 
-Tracker: [berthelius/Frihet-ERP#1578](https://github.com/berthelius/Frihet-ERP/issues/1578) · Phase 0 only.
+Phase 0 only.
 Machine-readable artifacts: [`phase0/baseline.json`](./phase0/baseline.json) (the matrix)
 and [`phase0/evidence.json`](./phase0/evidence.json) (every check verdict and every
 relayed message, per scenario). The harness's own output tree lands in
@@ -191,7 +191,7 @@ UNKNOWN ≠ PASS, no auth claim is made here in either direction.
 | `R1-zero-scenarios` | the matrix, the declared list, or the Inspector case list is empty |
 | `R2-parser-failure` | the matrix is missing or not an array, a row has no scenario name, a row is duplicated, or a recorded parse error is not reflected as a `FAIL_HARNESS` row. (Unreadable, non-array or zero-length `checks.json` is caught upstream, by `parseChecks` in `classify.mjs`, which throws rather than returning an empty result.) |
 | `R3-relabelled-result` | a raw `FAILURE` comes out as `PASS`; a `PASS` has no raw status behind it, or none of its raw statuses is a `SUCCESS`; any outcome outside the five allowed values (there is no `SKIP`); an Inspector `PASS` with no exit code or one that does not reach the server |
-| `R4-version-metadata-missing` | any of `serverSha`, `serverPackageVersion`, `sdkVersion`, `protocolVersion`, `conformanceVersion`, `inspectorVersion`, `nodeVersion` is absent, blank, or `"unknown"` |
+| `R4-version-metadata-missing` | any of `serverSrcTree`, `serverPackageVersion`, `sdkVersion`, `protocolVersion`, `conformanceVersion`, `inspectorVersion`, `nodeVersion` is absent, blank, or `"unknown"`; or `serverPackageVersion` differs from `package.json#version` |
 | `R5-coverage-gap` | the matrix row count differs from the declared count in either direction, a declared scenario is absent from the matrix, or the matrix names a scenario the harness never declared |
 | `R6-bridge-cannot-pass` | a `bridge-under-test` scenario is recorded as a server `PASS` |
 | `R7-unexplained-na` | `NOT_APPLICABLE` / `NOT_EXERCISED` without a reason, or `NOT_APPLICABLE` without harness evidence — `bridge-under-test` being the one exemption, since a transport scenario has no harness evidence *about the server* to quote |

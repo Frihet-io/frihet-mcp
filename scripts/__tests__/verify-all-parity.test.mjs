@@ -12,7 +12,7 @@ const WORKFLOWS = join(ROOT, ".github/workflows");
 
 // CI `run:` steps that verify-all deliberately does NOT repeat. Key: "<workflow> :: <step name>".
 const ALLOWLIST = new Map([
-  ["cross-surface-authority.yml :: Install dependencies", "same tree as ci.yml `Install` (npm ci vs npm ci --ignore-scripts only differs by running postinstall); a second reinstall adds time, not coverage"],
+  ["cross-surface-authority.yml :: Install dependencies", "same tree as ci.yml `Install` (npm ci vs npm ci --ignore-scripts: the package declares no install script, only dependency install scripts differ); a second reinstall adds time, not coverage"],
   ["cross-surface-authority.yml :: Build", "dist/ was already built by ci.yml `Build` from the same sources"],
 ]);
 

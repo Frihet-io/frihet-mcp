@@ -162,7 +162,7 @@ export function registerWebhookTools(server: McpServer, client: IFrihetClient): 
   );
 
   // -- test_webhook --
-  // D4-B megasprint: fire a synthetic event to verify endpoint reachability + signature validation.
+  // fire a synthetic event to verify endpoint reachability + signature validation.
 
   server.registerTool(
     "test_webhook",

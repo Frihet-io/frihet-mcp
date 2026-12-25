@@ -1,5 +1,5 @@
 /**
- * IGIC (Canary Islands indirect tax) tools for the Frihet MCP server — Day 1 Megasprint (4 tools).
+ * IGIC (Canary Islands indirect tax) tools for the Frihet MCP server (4 tools).
  *
  * Tools:
  *   1. frihet_modelo_415_summary — M415 operations >€3,005 annual (Canarias) — NOT DEPLOYED
@@ -10,7 +10,7 @@
  *
  * NOTE: ATC SOAP integration skipped — internal infrastructure, not exposed via MCP.
  *
- * REST surface: Frihet-ERP functions/src/publicApi.ts has NO /v1/igic/* route
+ * REST surface: the Frihet API has NO /v1/igic/* route
  * (neither modelo summaries nor AIEM), so all four tools return NOT_DEPLOYED
  * without calling (capability truth: `unavailable`, src/capability-truth.ts).
  */
@@ -33,8 +33,9 @@ export function registerIgicTools(server: McpServer, _client: IFrihetClient): vo
     {
       title: "Get Modelo 415 Summary (IGIC Annual Operations >€3,005)",
       description:
-        "NOT DEPLOYED: IGIC Modelo 415 (annual declaration of operations with third parties exceeding €3,005, Canary Islands) " +
+        "NOT DEPLOYED: IGIC Modelo 415 " +
         "has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. " +
+        "Modelo 415 is the annual declaration of operations with third parties exceeding €3,005 (Canary Islands). " +
         "/ NO DESPLEGADO: el Modelo 415 IGIC (operaciones con terceros > €3.005) aun no tiene backend en Frihet; " +
         "devuelve un error NOT_DEPLOYED y nunca datos.",
       annotations: READ_ONLY_ANNOTATIONS,
@@ -81,9 +82,9 @@ export function registerIgicTools(server: McpServer, _client: IFrihetClient): vo
     {
       title: "Get Modelo 418 Summary (IGIC Monthly, Group of Entities)",
       description:
-        "NOT DEPLOYED: IGIC Modelo 418 is the monthly individual self-assessment filed by each entity (dominant and dependent) " +
+        "NOT DEPLOYED: IGIC Modelo 418 has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. " +
+        "Modelo 418 is the monthly individual self-assessment filed by each entity (dominant and dependent) " +
         "under the special regime for groups of entities (regimen especial del grupo de entidades, Agencia Tributaria Canaria). " +
-        "It has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never data. " +
         "/ NO DESPLEGADO: el Modelo 418 IGIC es la autoliquidacion mensual individual de cada entidad del regimen especial " +
         "del grupo de entidades (ATC). Aun no tiene backend en Frihet; devuelve un error NOT_DEPLOYED y nunca datos.",
       annotations: READ_ONLY_ANNOTATIONS,
@@ -106,8 +107,9 @@ export function registerIgicTools(server: McpServer, _client: IFrihetClient): vo
     {
       title: "Calculate AIEM (Arbitrio Importación Canarias)",
       description:
-        "NOT DEPLOYED: AIEM (Arbitrio sobre Importaciones y Entrega de Mercancias, Canary Islands) calculation " +
+        "NOT DEPLOYED: AIEM calculation " +
         "has no Frihet backend yet; calling this tool returns a NOT_DEPLOYED error and never a rate or amount. " +
+        "AIEM is the Arbitrio sobre Importaciones y Entrega de Mercancias (Canary Islands). " +
         "/ NO DESPLEGADO: el calculo del AIEM (Canarias) aun no tiene backend en Frihet; " +
         "devuelve un error NOT_DEPLOYED y nunca un tipo ni una cuota.",
       annotations: READ_ONLY_ANNOTATIONS,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": "2027-release-candidate-v2",
   "packageName": "@frihet/mcp-server",
-  "checkedInVersionFrozenAt": "3.1.0",
+  "checkedInVersionFrozenAt": "3.1.1",
   "publishedBaseline": {
     "npmLatest": "3.1.0",
     "npmGitHead": "db45ac8",
@@ -13,20 +13,20 @@
   "candidate": {
     "targetSemver": "3.1.1",
     "bumpKind": "patch",
-    "reason": "Next patch after 3.1.0; changes, if any, are listed under [Unreleased] in CHANGELOG.md.",
+    "reason": "Patch after 3.1.0; its changes are listed under [3.1.1] in CHANGELOG.md.",
     "openaiV8PluginCandidateVersion": "1.0.5",
     "status": "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
     "liveDriftSnapshotAtGeneration": {
       "source": "git_history_verified",
-      "commitsSincePublishedNpm": 23,
-      "filesChangedSincePublishedNpm": 71
+      "commitsSincePublishedNpm": 22,
+      "filesChangedSincePublishedNpm": 102
     },
     "realTarballPack": {
       "targetVersion": "3.1.1",
       "tarballFilename": "frihet-mcp-server-3.1.1.tgz",
-      "tarballBytes": 694250,
-      "tarballSha256": "021e505502ae71a67005647926843e766ee75478525537aa5fd9bcd8b07b3f71",
-      "contentMerkleSha256": "461bec34aa9d1fdc68ab1005dd02f422b44e31b7db0fd916a017e422d00f4f1b",
+      "tarballBytes": 525516,
+      "tarballSha256": "b12c75388516b0a93bbb8a67ebd074a9a2ecc5adad423dfc2b2f7443f87a9e88",
+      "contentMerkleSha256": "bd8f3f8c5d675c7441e7dc81cd43b0fdfb085c00c06fdb4eccfd7e11f7bfe80f",
       "reproducibleAcrossTwoCleanPacks": true,
       "entryCount": 218,
       "transitiveRuntimeModulesFromEntrypoint": 88,

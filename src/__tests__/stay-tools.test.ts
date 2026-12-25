@@ -1,5 +1,5 @@
 /**
- * Tests for Stay MCP tools — Wave 4 (5 tools).
+ * Tests for Stay MCP tools (5 tools).
  *
  * Uses Node.js built-in test runner (node:test + node:assert).
  * Run: npm test (after build)

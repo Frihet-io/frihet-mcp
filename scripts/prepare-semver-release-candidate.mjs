@@ -1,26 +1,34 @@
 #!/usr/bin/env node
 /**
- * Deterministic `@frihet/mcp-server@3.1.1` Release Candidate Preparer & Drift Gate.
+ * Deterministic `@frihet/mcp-server@3.1.3` Release Candidate Preparer & Drift Gate.
  *
- * - Expects `package.json` at the released 3.1.0 (npm 3.1.0 @ `db45ac8`).
- * - Stages an isolated temporary copy at `version: "3.1.1"` and packs it twice with `npm pack`
- *   to check that the tarball contents are reproducible. Any change to the shipped files moves
- *   the content hash: run `--write` in the same PR.
+ * - Expects `package.json` at the candidate 3.1.3; npm `latest` stays at 3.1.2 (`b36d0d7`) until the
+ *   owner publishes.
+ * - Stages an isolated temporary copy at `version: "3.1.3"` and packs it twice with `npm pack`
+ *   to check that the tarball contents are reproducible. Any change to the shipped files, package.json
+ *   included, moves the content hash: run `--write` in the same PR.
+ * - Comparable across environments: `contentMerkleSha256` (hash over the path, size and sha256 of
+ *   every extracted file) and `entryCount`. Not comparable: `tarballSha256` and `tarballBytes`
+ *   describe the compressed `.tgz` stream, which differs between environments even when the
+ *   extracted files are identical (the same packaged content, one `contentMerkleSha256`, has
+ *   measured a few bytes apart in `tarballBytes` on different machines), so `--check` masks
+ *   both before comparing the record.
  * - Decouples `#336` (mcp.frihet.io OAuth authority hold), `#311` (draft PR
  *   `fix/oauth-sliding-renewal`), and `#333` (Claude `preview.6` interlocks).
- * - docs/conformance/release-candidate-3.1.0.json is the record of the published 3.1.0; `--write`
- *   writes the 3.1.1 file, and the wave3 test pins the sha256 of the record, so an overwritten
- *   record fails wave3. A branch that changed the record must restore it from main.
+ * - docs/conformance/release-candidate-3.1.0.json, release-candidate-3.1.1.json and
+ *   release-candidate-3.1.2.json are the records of the published 3.1.0, 3.1.1 and 3.1.2; `--write`
+ *   writes the 3.1.3 file, and the tarball test pins the sha256 of the three published records, so an
+ *   overwritten record fails it. A branch that changed one of them must restore it from main.
  *
- * Releasing 3.1.1: in the release PR, set CHECKED_IN_VERSION to CANDIDATE_SEMVER and run
+ * Releasing a candidate (done for 3.1.3): in the release PR, set CHECKED_IN_VERSION to CANDIDATE_SEMVER and run
  * `--write` again (checkedInVersionFrozenAt changes; the content hash does not), change the
- * package version in wave2 and its texts, `reason` and the first lines of this header (the same
+ * package version in the candidate-gate test and its texts, `reason` and the first lines of this header (the same
  * files as the 3.1.0 release PR #424 change the version elsewhere).
  * After publishing it, point this gate at the next version: CANDIDATE_SEMVER,
  * FROZEN_LIVE_NPM_VERSION, PUBLISHED_NPM_GIT_HEAD, CHECKED_IN_VERSION back to the published
  * version, bumpKind, reason and this header; the default version of
- * verify-installed-tarball-e2e.mjs; the versions in the wave2 and wave3 tests and the pinned
- * record; then `--write` a new release-candidate-<next>.json.
+ * verify-installed-tarball-e2e.mjs; the versions in the candidate-gate and tarball tests and the pinned
+ * records; then `--write` a new release-candidate-<next>.json.
  *
  * Usage:
  *   node scripts/prepare-semver-release-candidate.mjs --write
@@ -40,10 +48,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { verifyRealTarballAndCleanInstall } from "./verify-installed-tarball-e2e.mjs";
 
 const REPO_ROOT = fileURLToPath(new URL("../", import.meta.url));
-export const CANDIDATE_SEMVER = "3.1.1";
-export const FROZEN_LIVE_NPM_VERSION = "3.1.0";
-export const CHECKED_IN_VERSION = FROZEN_LIVE_NPM_VERSION;
-export const PUBLISHED_NPM_GIT_HEAD = "db45ac8";
+export const CANDIDATE_SEMVER = "3.1.3";
+export const FROZEN_LIVE_NPM_VERSION = "3.1.2";
+export const CHECKED_IN_VERSION = CANDIDATE_SEMVER;
+export const PUBLISHED_NPM_GIT_HEAD = "b36d0d7";
 const OUT_NAME = `docs/conformance/release-candidate-${CANDIDATE_SEMVER}.json`;
 const OUT_PATH = new URL(`../${OUT_NAME}`, import.meta.url);
 
@@ -67,7 +75,10 @@ export const DECOUPLED_LANES = Object.freeze({
   },
 });
 
-function computeGitDriftInfo() {
+// The counts are taken when the record is generated, from the checkout that
+// generates it. They do not verify the history of the final published commit,
+// and `--check` masks this whole field, so the label says what it is.
+export function computeGitDriftInfo() {
   try {
     execFileSync("git", ["rev-parse", "--verify", `${PUBLISHED_NPM_GIT_HEAD}^{commit}`], {
       cwd: REPO_ROOT,
@@ -84,7 +95,7 @@ function computeGitDriftInfo() {
       { cwd: REPO_ROOT, encoding: "utf8" },
     ).trim();
     return {
-      source: "git_history_verified",
+      source: "git_history_snapshot_at_generation",
       commitsSincePublishedNpm: Number(commitCountRaw),
       filesChangedSincePublishedNpm: filesRaw ? filesRaw.split("\n").length : 0,
     };
@@ -143,7 +154,7 @@ export async function buildReleaseCandidateReport({ runInstalledSmokes = true } 
       targetSemver: CANDIDATE_SEMVER,
       bumpKind: "patch",
       reason:
-        "Next patch after 3.1.0; changes, if any, are listed under [Unreleased] in CHANGELOG.md.",
+        "Patch after 3.1.2; its changes are listed under [3.1.3] in CHANGELOG.md.",
       openaiV8PluginCandidateVersion: String(openai105Pkg.version ?? "1.0.5"),
       status: "CANDIDATE_PREPARED_AWAITING_OWNER_PUBLISH_GO",
       liveDriftSnapshotAtGeneration: gitInfo,
@@ -168,8 +179,8 @@ function normalizeVolatilePackFields(report, normalizeInstalledChecks = false) {
       realTarballPack: report.candidate.realTarballPack
         ? {
             ...report.candidate.realTarballPack,
-            tarballSha256: "normalized_gzip_header_independent",
-            tarballBytes: "normalized_gzip_header_independent",
+            tarballSha256: "masked_compressed_stream_differs_across_environments",
+            tarballBytes: "masked_compressed_stream_differs_across_environments",
             ...(normalizeInstalledChecks ? { cleanRoomInstalledChecks: "verified_in_artifact" } : {}),
           }
         : null,
@@ -195,7 +206,8 @@ async function main() {
     assert.ok(existsSync(OUT_PATH), `Missing ${OUT_NAME}`);
     const existing = JSON.parse(readFileSync(OUT_PATH, "utf8"));
     const savedChecks = existing?.candidate?.realTarballPack?.cleanRoomInstalledChecks;
-    assert.ok(savedChecks && savedChecks.postinstallExitCode === 0, "Missing valid cleanRoomInstalledChecks");
+    assert.ok(savedChecks && Array.isArray(savedChecks.installLifecycleScripts), "Missing valid cleanRoomInstalledChecks");
+    assert.deepEqual(savedChecks.installLifecycleScripts, []);
     assert.equal(savedChecks.missingKeyExitCode, 1);
     assert.equal(savedChecks.demoStdioTools, 168);
     assert.equal(savedChecks.openaiV8StdioTools, 52);

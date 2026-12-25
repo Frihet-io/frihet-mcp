@@ -28,7 +28,7 @@ export const STEPS = [
     "test ! -e .npmrc",
     "test ! -e workers/remote-mcp/npm-shrinkwrap.json",
     "test ! -e workers/remote-mcp/.npmrc",
-    'echo "906f1e221ded325c3ea0f22bde8590f39b59e9386ecef6220921ed4e1c92d7f2  package-lock.json" | sha256sum --check --strict -',
+    'echo "0b18aa7806b30ecd971221b30b7c619d43c087de02cb71cd200469cdd0fa9aa5  package-lock.json" | sha256sum --check --strict -',
     'echo "13d47e01b431c8dff83e31486b7f9ba90dd05f7ab3c183484239f3f06bda855c  workers/remote-mcp/package-lock.json" | sha256sum --check --strict -',
   ] },
   { workflow: "ci.yml", ci: "Install", install: true, run: ["npm ci --ignore-scripts"] },
@@ -38,6 +38,7 @@ export const STEPS = [
     "node --test scripts/__tests__/analytics-tripwire.test.mjs",
     "node scripts/check-no-analytics-emitters.mjs",
   ] },
+  { workflow: "ci.yml", ci: "Claude candidate fixture digest pin", run: ["node scripts/generate-claude-candidate-contract.mjs --check-pin"] },
   // `prep` runs before the CI lines and is not part of the parity comparison: CI starts from a
   // fresh checkout, but locally tsc never deletes stale dist/__tests__/*.js, so a deleted test
   // suite would keep running (and keep the count gate green) without this.

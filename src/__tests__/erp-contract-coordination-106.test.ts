@@ -38,6 +38,7 @@ describe("Platform 1.0.6 ERP CTO Contract Coordination", () => {
     test("matches live POST /api/v1/quotes/:id/convert strict empty body and response contract", () => {
       assert.equal(QUOTE_CONVERSION_ENDPOINT_CONTRACT.method, "POST");
       assert.equal(QUOTE_CONVERSION_ENDPOINT_CONTRACT.pathTemplate, "/api/v1/quotes/:id/convert");
+      assert.equal(QUOTE_CONVERSION_ENDPOINT_CONTRACT.erpSourceEvidence, "Frihet backend source: quote conversion handler");
       assert.equal(QUOTE_CONVERSION_ENDPOINT_CONTRACT.requestBodyStrictEmpty, true);
       assert.equal(quoteConvertRequestBodySchema.safeParse({}).success, true);
       assert.equal(quoteConvertRequestBodySchema.safeParse({ extra: true }).success, false);
@@ -62,7 +63,7 @@ describe("Platform 1.0.6 ERP CTO Contract Coordination", () => {
       );
     });
 
-    test("keeps update_draft_quote gated until Frihet-ERP deploys assertQuotePreconditions and evaluates CAS semantics", () => {
+    test("keeps update_draft_quote gated until the backend deploys assertQuotePreconditions and evaluates CAS semantics", () => {
       assert.equal(QUOTE_ATOMIC_CAS_ERP_GATE.gated, true);
       const gated = evaluateQuoteAtomicCasPrecondition(
         {
@@ -82,6 +83,7 @@ describe("Platform 1.0.6 ERP CTO Contract Coordination", () => {
         assert.equal(gated.httpStatus, 409);
         assert.equal(gated.code, "ERP_QUOTE_CAS_NOT_DEPLOYED");
         assert.equal(gated.missingErpGuard, "assertQuotePreconditions");
+        assert.equal(gated.message, "update_draft_quote is gated until the Frihet API enforces status preconditions for quotes.");
       }
 
       // Post-ERP-deploy simulation checks status + exact updatedAt CAS
@@ -174,11 +176,11 @@ describe("Platform 1.0.6 ERP CTO Contract Coordination", () => {
   });
 
   describe("(b) Batch Billing Delegation & Partial-Batch Recovery", () => {
-    test("keeps fiscal math and document numbering authoritative in Frihet-ERP", () => {
+    test("keeps fiscal math and document numbering authoritative in the Frihet API", () => {
       assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.endpoint, "POST /api/v1/invoices");
       assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.idempotencyHeader, "Idempotency-Key");
-      assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.authoritativeMathOwner, "Frihet-ERP");
-      assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.authoritativeNumberingOwner, "Frihet-ERP");
+      assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.authoritativeMathOwner, "Frihet API");
+      assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.authoritativeNumberingOwner, "Frihet API");
       assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.mcpComputesLocalTotals, false);
       assert.equal(BATCH_BILLING_AUTHORITY_BOUNDARY.mcpAssignsDocumentNumbers, false);
 
@@ -365,6 +367,7 @@ describe("Platform 1.0.6 ERP CTO Contract Coordination", () => {
     const resourceMetadataUrl = "https://mcp.frihet.io/.well-known/oauth-protected-resource/mcp";
 
     test("validates oauthApiKey.ts candidate provisioning, sliding renewal, and revocation schemas", () => {
+      assert.equal(OAUTH_KEY_LIFECYCLE_CONTRACT.erpSourceEvidence, "Frihet backend source: OAuth API-key provisioning contract");
       assert.equal(OAUTH_KEY_LIFECYCLE_CONTRACT.readFirstScope, FRIHET_READ_FIRST_SCOPE);
       assert.equal(OAUTH_KEY_LIFECYCLE_CONTRACT.writeStepUpScope, FRIHET_WRITE_STEP_UP_SCOPE);
       assert.equal(OAUTH_KEY_LIFECYCLE_CONTRACT.candidateLifetimeDays, 30);
@@ -514,6 +517,10 @@ describe("Platform 1.0.6 ERP CTO Contract Coordination", () => {
 
     test("ERP_CTO_CONTRACT_MATRIX_106 enumerates all 4 contracts", () => {
       assert.equal(ERP_CTO_CONTRACT_MATRIX_106.length, 4);
+      assert.equal(
+        ERP_CTO_CONTRACT_MATRIX_106.find((c) => c.id === "progressive_sep2350_oauth")?.erpSurface,
+        "OAuth API-key provisioning ({ uid, correlationId }, PATCH renew, DELETE revoke)",
+      );
       assert.deepEqual(
         ERP_CTO_CONTRACT_MATRIX_106.map((c) => c.id),
         [

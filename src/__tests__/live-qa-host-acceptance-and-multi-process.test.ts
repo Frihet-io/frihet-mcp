@@ -1,5 +1,5 @@
 /**
- * Wave 4 (Real-World Proof Wave 2) Verification Suite:
+ * Live QA, host acceptance and multi-process verification suite:
  *   1. Lumen Live QA multi-boundary continuity (`verify-lumen-live-qa-integration.mjs --check`):
  *      7 executable boundaries (real %PDF-1.4 binary byte hash, HTTP REST server, @frihet/sdk,
  *      RFC 5322 MIME mailbox, Portal HTML DOM, stdio dist/index.js MCP client, SSE Pulse events)
@@ -19,7 +19,7 @@ import { describe, test } from "node:test";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
 
-describe("Wave 4 Lumen Live QA, Isolated v8 Host Acceptance & 4-Process Agentic Platform", () => {
+describe("Lumen Live QA, Isolated v8 Host Acceptance & 4-Process Agentic Platform", () => {
   test("Lumen F-2026-0153 passes all 7 live QA boundaries and byte-hash immutability (--check)", () => {
     const out = execFileSync(
       process.execPath,

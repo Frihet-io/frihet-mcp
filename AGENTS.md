@@ -49,7 +49,7 @@ npm start                        # Run server via stdio (local debug)
 - **Don't log full request bodies** — PII (NIF/IBAN/email). Use `mask()` from logger
 - **Cloudflare Worker is a separate deployment surface** — pinging the Worker is not a substitute for testing the npm package locally
 - **MCP SDK breaking changes** — pin `@modelcontextprotocol/sdk` minor; major bumps require manual review
-- **Postinstall script** — `node scripts/postinstall.js || true` runs harmlessly. Do not make required
+- **No install scripts** — the package declares no `preinstall`, `install`, `postinstall` or `prepare` script, and `npm run gate:analytics` fails if one appears
 
 ## Security
 

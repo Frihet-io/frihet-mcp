@@ -1,11 +1,12 @@
 /** Offline only: all network, Firebase input and deployment admission are fake. */
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { chmodSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { FrihetApiError } from "../../dist/client.js";
 import { handleToolError } from "../../dist/tools/shared.js";
 import { claudeToolResult } from "../../dist/claude-output-privacy.js";
@@ -14,6 +15,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerProductTools } from "../../dist/tools/products.js";
 import { CONSULTATION_LISTS, CONSULTATION_DENIED, ORIGIN, RESOURCE, SCOPES, FIREBASE_PROJECT, boundedTransport, parseArguments, privateReceiptWriter, runAcceptance, validateFirebaseInput } from "../claude-hosted-acceptance.mjs";
+import { ACCEPTANCE_PATH, FIXTURE_PATH, fixturePinDrift, readFixturePin, writeFixturePin } from "../generate-claude-candidate-contract.mjs";
 
 const NOW = Date.parse("2026-10-19T12:00:00Z");
 const UID = "offline-only-synthetic-qa";
@@ -687,4 +689,76 @@ test("actual CLI defaults to zero-network dry-run and emits only sanitized non-r
   const run = spawnSync(process.execPath, [new URL("../claude-hosted-acceptance.mjs", import.meta.url).pathname], { encoding: "utf8" });
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(JSON.parse(run.stdout), { status: "dry_run", hostedAcceptanceVerified: false, submissionReady: false, privateReceiptWritten: false });
+});
+
+test("the fixture digest pin is in step with the committed Claude candidate fixture", () => {
+  assert.equal(fixturePinDrift(readFileSync(FIXTURE_PATH), readFileSync(ACCEPTANCE_PATH, "utf8")), null);
+});
+
+test("a stale fixture digest pin is reported with both digests, and the generator's writer puts it back in step", () => {
+  const fixture = readFileSync(FIXTURE_PATH);
+  const source = readFileSync(ACCEPTANCE_PATH, "utf8");
+  const stale = writeFixturePin(source, "0".repeat(64));
+  const drift = fixturePinDrift(fixture, stale);
+  assert.ok(drift, "a stale pin must be reported");
+  assert.match(drift, new RegExp(`is ${"0".repeat(64)}, but the fixture hashes to ${hash(fixture)}`));
+  const restored = writeFixturePin(stale, hash(fixture));
+  assert.equal(restored, source, "only the pin line changes");
+  assert.equal(fixturePinDrift(fixture, restored), null);
+});
+
+test("the fixture digest pin reader and writer fail closed on a missing or doubled pin line or a non-digest", () => {
+  const source = readFileSync(ACCEPTANCE_PATH, "utf8");
+  const line = `const FIXTURE_SHA256 = "${readFixturePin(source)}";`;
+  assert.throws(() => readFixturePin(source.replace(line, "")), /found 0/);
+  assert.throws(() => readFixturePin(source.replace(line, `${line}\n${line}`)), /found 2/);
+  assert.throws(() => writeFixturePin(source, "abc"), /not a sha256 hex digest/);
+  assert.throws(() => writeFixturePin(source, "A".repeat(64)), /not a sha256 hex digest/);
+  assert.throws(() => fixturePinDrift(Buffer.from("{}"), source.replace(line, "")), /found 0/);
+});
+
+test("--check-pin needs no build, passes on a pin in step and exits 1 on a stale one", () => {
+  const root = mkdtempSync(join(tmpdir(), "claude-pin-"));
+  try {
+    mkdirSync(join(root, "scripts"));
+    mkdirSync(join(root, "src/__tests__/fixtures"), { recursive: true });
+    const generator = join(root, "scripts/generate-claude-candidate-contract.mjs");
+    copyFileSync(new URL("../generate-claude-candidate-contract.mjs", import.meta.url), generator);
+    copyFileSync(ACCEPTANCE_PATH, join(root, "scripts/claude-hosted-acceptance.mjs"));
+    copyFileSync(FIXTURE_PATH, join(root, "src/__tests__/fixtures/claude-candidate-contract.json"));
+    const run = () => spawnSync(process.execPath, [generator, "--check-pin"], { encoding: "utf8" });
+    const green = run();
+    assert.equal(green.status, 0, green.stderr);
+    assert.match(green.stdout, /fixture digest pin in step/);
+    const acceptance = join(root, "scripts/claude-hosted-acceptance.mjs");
+    writeFileSync(acceptance, writeFixturePin(readFileSync(acceptance, "utf8"), "0".repeat(64)));
+    const red = run();
+    assert.equal(red.status, 1);
+    assert.match(red.stderr, /FIXTURE_SHA256 in scripts\/claude-hosted-acceptance\.mjs is 0{64}, but the fixture hashes to [0-9a-f]{64}/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("write mode refuses an acceptance script without one pin line and writes nothing", () => {
+  const root = mkdtempSync(join(tmpdir(), "claude-pin-write-"));
+  try {
+    mkdirSync(join(root, "scripts"));
+    mkdirSync(join(root, "src/__tests__/fixtures"), { recursive: true });
+    symlinkSync(fileURLToPath(new URL("../../dist", import.meta.url)), join(root, "dist"));
+    const generator = join(root, "scripts/generate-claude-candidate-contract.mjs");
+    copyFileSync(new URL("../generate-claude-candidate-contract.mjs", import.meta.url), generator);
+    const acceptance = join(root, "scripts/claude-hosted-acceptance.mjs");
+    const fixture = join(root, "src/__tests__/fixtures/claude-candidate-contract.json");
+    const withoutPin = readFileSync(ACCEPTANCE_PATH, "utf8").replace(/^const FIXTURE_SHA256 = .*$/m, "// pin line removed");
+    writeFileSync(acceptance, withoutPin);
+    writeFileSync(fixture, "stale fixture\n");
+    const result = spawnSync(process.execPath, [generator], { encoding: "utf8" });
+    assert.equal(result.status, 1, result.stdout);
+    assert.match(result.stderr, /expected exactly one 'const FIXTURE_SHA256 = "<64 hex>";' line in the acceptance script, found 0/);
+    assert.equal(readFileSync(fixture, "utf8"), "stale fixture\n");
+    assert.equal(readFileSync(acceptance, "utf8"), withoutPin);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

@@ -1,5 +1,5 @@
 /**
- * Wave 1 Integration Tests:
+ * Runtime integration tests:
  * 1. Real runtime pipeline stage telemetry + ScopedContextReadCache across MCP tools and Apps
  * 2. Integrated Event -> Proposal -> A2A Delegation -> MCP Execution -> MPP Shadow Receipt -> Calm Resolution slice
  * 3. Permanent transversal Estudio Norte <-> Cafetería Lumen F-2026-0153 9-surface continuity journey
@@ -22,7 +22,7 @@ import {
 import { getRuntimeStageTelemetry, resetRuntimeStageTelemetry } from "../metrics.js";
 import { runIntegratedEventToA2AToMppVerticalSlice } from "../qa-sandbox-runtime.js";
 
-describe("Wave 1 Runtime Integration, Lumen 9-Surface Continuity & Performance", () => {
+describe("Runtime Integration, Lumen 9-Surface Continuity & Performance", () => {
   test("ScopedContextReadCache deduplicates DemoFrihetClient getBusinessContext reads within TTL", async () => {
     const client = new DemoFrihetClient();
     invalidateCachedBusinessContext(client);

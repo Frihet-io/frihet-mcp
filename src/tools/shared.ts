@@ -156,6 +156,7 @@ export function handleToolError(error: unknown, toolName?: string): {
       422: "Unprocessable entity. Semantic validation failed. / Entidad no procesable. Falló la validación semántica.",
       429: "Rate limit exceeded. Try again later. / Limite de peticiones excedido. Intenta mas tarde.",
       500: "Internal server error. Try again later. / Error interno del servidor.",
+      501: "Not implemented (HTTP 501): the server does not implement this operation, so nothing was done. Retrying will not help. / No implementado (HTTP 501): el servidor no implementa esta operación, así que no se hizo nada. Reintentar no servirá.",
       503: "Frihet could not confirm the request outcome because the network connection failed.",
     };
 
@@ -165,7 +166,8 @@ export function handleToolError(error: unknown, toolName?: string): {
       transportOutcomeUnknown
       || error.errorCode === "response_timeout"
       || error.errorCode === "invalid_response_after_success"
-      || (error.statusCode >= 500 && error.statusCode <= 599)
+      // A 501 is the server saying it does not implement the operation: a definite answer, not an unknown one.
+      || (error.statusCode >= 500 && error.statusCode <= 599 && error.statusCode !== 501)
       || (
         error.statusCode === 409
         && error.errorCode.toUpperCase() === "IDEMPOTENCY_REQUEST_IN_PROGRESS"
@@ -348,8 +350,8 @@ export function formatPaginatedResponse(
 }
 
 /** The notice of a partial search, to put before its results: the end of a long text is cut. */
-export function partialScanText(page: unknown): string {
-  const notice = partialScanNotice(page);
+export function partialScanText(page: unknown, kind?: "global_search"): string {
+  const notice = partialScanNotice(page, kind);
   return notice ? `${notice.en} / ${notice.es}\n\n` : "";
 }
 
@@ -579,7 +581,7 @@ export const deleteResultOutput = z.object({
  * The backend refuses to destroy a non-draft invoice/quote (VeriFactu hash
  * chain) and soft-CANCELS it instead, distinguishing the outcomes on the wire:
  * 204 = row destroyed, 200 + body = document kept with status=cancelled
- * (erp-main publicApi.ts `deleteResource`). `outcome` is what lets an agent
+ * (the backend's `deleteResource`). `outcome` is what lets an agent
  * tell the user which one actually happened (GAP-12).
  *
  * Deliberately NOT folded into {@link deleteResultOutput}: that one is shared by
@@ -938,7 +940,7 @@ export const posTerminalItemOutput = z.object({
   label: z.string().optional(),
   deviceType: z.string().optional(),
   locationId: z.string().optional(),
-  // Raw stored value: Frihet-ERP apps/erp/modules/pos/schema/collections.ts
+  // Raw stored value: the backend's POS terminal schema
   // (posTerminals.status), returned verbatim by publicApi/families/pos.ts.
   status: z.enum(["active", "paused", "retired"]).optional(),
   stripeReaderId: z.string().optional(),
@@ -1298,7 +1300,7 @@ export const teamMemberItemOutput = z.object({
   id: z.string(),
   name: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
-  // Frihet-ERP functions/src/publicApi.ts team listing: invitation rows whose
+  // The Frihet API team listing: invitation rows whose
   // stored role is not assignable are rendered with `role: null` and
   // `status: 'invalid'`; past-expiry invitations surface as `expired`.
   role: z.enum(["owner", "admin", "editor", "accountant", "viewer"]).nullable().optional(),
@@ -1365,7 +1367,7 @@ export const gestoriaTemplateCreateResultOutput = z.object({
 
 /**
  * Result of `gestoria_template_bulk_send` — per-client outcome summary.
- * Mirrors callable `gestoriaBulkSendRequests` shape (Frihet-ERP PR #383).
+ * Mirrors callable `gestoriaBulkSendRequests` shape.
  */
 export const gestoriaBulkSendResultOutput = z.object({
   success: z.number().int().nonnegative(),
@@ -1376,42 +1378,75 @@ export const gestoriaBulkSendResultOutput = z.object({
   totalDuration: z.number().int().nonnegative().optional().describe("Wall-clock duration in ms"),
 }).passthrough();
 
-/**
- * Cross-client aging report — totals per overdue bucket + per-workspace
- * breakdown + top-N overdue invoices. Returned by `gestoria_aging_consolidated`.
- */
-export const gestoriaAgingConsolidatedOutput = z.object({
-  totals: z.object({
-    current: z.number().nonnegative(),
-    "30_60": z.number().nonnegative(),
-    "60_90": z.number().nonnegative(),
-    "90_plus": z.number().nonnegative(),
-  }).passthrough(),
-  byWorkspace: z.array(z.object({
-    workspaceId: z.string(),
-    workspaceName: z.string().optional(),
-    current: z.number().nonnegative().optional(),
-    "30_60": z.number().nonnegative().optional(),
-    "60_90": z.number().nonnegative().optional(),
-    "90_plus": z.number().nonnegative().optional(),
-    total: z.number().nonnegative().optional(),
-  }).passthrough()),
-  topOverdue: z.array(z.object({
-    invoiceId: z.string(),
-    workspaceId: z.string().optional(),
-    clientName: z.string().optional(),
-    amountDue: z.number().optional(),
-    daysOverdue: z.number().int().optional(),
-    dueDate: z.string().optional(),
-  }).passthrough()),
-  generatedAt: z.string().optional(),
+const agingBucketsOutput = z.object({
+  current: z.number().optional(),
+  days1_30: z.number().optional(),
+  days31_60: z.number().optional(),
+  days61_90: z.number().optional(),
+  days90plus: z.number().optional(),
 }).passthrough();
 
-/* --- D4-B: HR / Webhook test / Payroll / Permissions / Period close ---
+const agingDebtorOutput = z.object({
+  clientId: z.string().optional(),
+  clientName: z.string().optional(),
+  currency: z.string().optional(),
+  totalOutstanding: z.number().optional(),
+  daysOldestInvoice: z.number().optional(),
+  invoiceCount: z.number().optional(),
+}).passthrough();
+
+const agingCurrencySummaryOutput = z.object({
+  currency: z.string().optional(),
+  buckets: agingBucketsOutput.optional(),
+  grandTotal: z.number().optional(),
+  totalOverdue: z.number().optional(),
+}).passthrough();
+
+/**
+ * Consolidated AR aging across client workspaces, returned by
+ * `gestoria_aging_consolidated`. Mirrors the `data` object of the 200 answer
+ * of POST /v1/gestoria/aging in workers/remote-mcp/public/openapi.json, whose
+ * schema marks no field required. Amounts are never summed across currencies:
+ * `currencySummaries` is authoritative, and the single-number fields are null
+ * when open balances span more than one currency. Fields are passed through
+ * unchanged; the only addition is `partial` (failedWorkspaceIds non-empty,
+ * as the OpenAPI defines it, or an API `partial: true`). Required here is only
+ * what decides whether the report is complete and what it covers: the two id
+ * lists, `currencySummaries` (without it an answer would read as "no open
+ * balance"), `workspaces` (the "N of M reported" count) and each workspace's
+ * `workspaceId`. The handler refuses an answer without one of the four lists
+ * before this schema sees it.
+ */
+export const gestoriaAgingConsolidatedOutput = z.object({
+  workspaces: z.array(z.object({
+    workspaceId: z.string(),
+    ownerName: z.string().optional(),
+    currencySummaries: z.array(agingCurrencySummaryOutput.extend({
+      topDebtors: z.array(agingDebtorOutput).optional(),
+    })).optional(),
+    buckets: agingBucketsOutput.nullable().optional(),
+    grandTotal: z.number().nullable().optional(),
+    totalOverdue: z.number().nullable().optional(),
+    asOf: z.string().optional(),
+    currency: z.string().nullable().optional(),
+    topDebtors: z.array(agingDebtorOutput).nullable().optional(),
+  }).passthrough()),
+  rejectedWorkspaceIds: z.array(z.string()).describe("Not an authorised member: no data, excluded from totals"),
+  failedWorkspaceIds: z.array(z.string()).describe("Could not be computed: no data, excluded from totals"),
+  currencySummaries: z.array(agingCurrencySummaryOutput),
+  consolidatedBuckets: agingBucketsOutput.nullable().optional(),
+  consolidatedTotal: z.number().nullable().optional().describe("Null when more than one currency; then read currencySummaries"),
+  consolidatedOverdue: z.number().nullable().optional(),
+  asOf: z.string().optional(),
+  generatedAt: z.string().optional(),
+  partial: z.boolean().describe("True when a workspace failed (failedWorkspaceIds non-empty) or the API says so; the API cannot clear it. Rejected ones are excluded, not partial"),
+}).passthrough();
+
+/* --- HR / Webhook test / Payroll / Permissions / Period close ---
  * Onboarding (onboarding_status, onboarding_persona_set) was withdrawn via
- * issue #124 because Frihet-ERP has no /v1/onboarding/* family. The schemas
+ * issue #124 because the API has no /v1/onboarding/* family. The schemas
  * lived here previously; the registration in register-all.ts and the file
- * src/tools/onboarding.ts are also gone. If a future Frihet-ERP release
+ * src/tools/onboarding.ts are also gone. If a future backend release
  * ships the family, restore src/tools/onboarding.ts, re-add the export
  * symbols here, and re-import them in register-all.ts. */
 

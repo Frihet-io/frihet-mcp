@@ -1,11 +1,11 @@
 /**
- * Tests for Day 4 e-invoice MCP tools — FACe, TicketBAI, KSeF, einvoice_export.
+ * Tests for the e-invoice submission MCP tools — FACe, TicketBAI, KSeF, einvoice_export.
  *
  * Uses Node.js built-in test runner (node:test + node:assert) — no extra deps.
- * Run: npm test (after build: node --test dist/__tests__/einvoice-day4-tools.test.js)
+ * Run: npm test (after build: node --test dist/__tests__/einvoice-submission-tools.test.js)
  *
  * Coverage:
- *   1. Tool registration — all 6 Day 4 tools registered (127→133)
+ *   1. Tool registration — all 6 submission tools registered
  *   2. 404 — the tool says what the API did not find
  *   3. Success path — live client data passed through correctly
  *   4. Error paths — 403/422/500 are rethrown (not swallowed)
@@ -409,7 +409,7 @@ function makeLiveClient(): import("../client-interface.js").IFrihetClient {
   } as unknown as import("../client-interface.js").IFrihetClient;
 }
 
-// ── Helper to register Day 4 tools on a fresh server ─────────────────────────
+// ── Helper to register the submission tools on a fresh server ─────────────────────────
 
 async function makeServer(client: import("../client-interface.js").IFrihetClient): Promise<StubMcpServer> {
   const server = new StubMcpServer();
@@ -469,14 +469,14 @@ after(async () => {
 
 // ── Registration tests ────────────────────────────────────────────────────────
 
-describe("Day 4 E-Invoice Tools — Registration", () => {
+describe("E-Invoice Submission Tools — Registration", () => {
   let server: StubMcpServer;
 
   beforeEach(async () => {
     server = await makeServer(make404Client());
   });
 
-  test("registers exactly 10 e-invoice tools (4 original + 6 Day 4)", () => {
+  test("registers exactly 10 e-invoice tools (4 original + 6 submission)", () => {
     assert.equal(server.tools.size, 10, `Expected 10 tools, got ${server.tools.size}`);
   });
 
@@ -504,7 +504,7 @@ describe("Day 4 E-Invoice Tools — Registration", () => {
     assert.ok(server.tools.has("ksef_submit"), "ksef_submit not registered");
   });
 
-  test("all Day 4 tools have titles", () => {
+  test("all submission tools have titles", () => {
     const day4 = ["einvoice_export", "face_submit", "face_status", "ticketbai_submit", "ticketbai_status", "ksef_submit"];
     for (const name of day4) {
       const tool = server.tools.get(name);
@@ -825,7 +825,7 @@ describe("ticketbai_status — live client", () => {
 
 // ── Compliance smoke: live CF wiring + real-failure-never-masked-as-success ───
 //
-// These 5 tools have a LIVE Cloud Function server-side (Frihet-ERP publicApi.ts).
+// These 5 tools have a LIVE API route server-side.
 // 1. On a live success the tool must return the REAL CF payload (no _stub flag),
 //    proving the client method (correct /invoices/:id/{...} path) was hit, not a stub.
 // 2. On a 500 (genuine FACe/TicketBAI signature/submission failure) the tool must

@@ -5,8 +5,8 @@ identity:
     en_US: Frihet ERP
     es_ES: Frihet ERP
   description:
-    en_US: AI-native business management, invoicing, expense tracking, and European tax summaries (VeriFactu / TicketBAI / Facturae compliant).
-    es_ES: Gestión empresarial, facturación, gastos y fiscalidad española/europea con IA nativa (VeriFactu, TicketBAI, Facturae).
+    en_US: AI-native business management, invoicing, expense tracking, and European tax summaries (VeriFactu / Facturae compliant).
+    es_ES: Gestión empresarial, facturación, gastos y fiscalidad española/europea con IA nativa (VeriFactu, Facturae).
   icon: icon.svg
 
 credentials_for_provider:

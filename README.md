@@ -194,7 +194,7 @@ If you are an agent reading this repository, the contract is machine-readable an
 | How to behave once connected | the `instructions` string returned by `initialize` |
 
 1. **Orient before acting.** `get_business_context` and the `frihet://tax/rates` resource decide the correct fiscal treatment. Do not recall a tax rate from memory.
-2. **Draft, show, stop.** `create_invoice`, `create_quote` and `create_credit_note` default to `status=draft`: no fiscal number, no hash, nothing sent to a tax authority.
+2. **Draft, show, stop.** `create_invoice` and `create_quote` default to `status=draft`, and `create_credit_note` always creates a draft: no fiscal number, no hash, nothing sent to a tax authority.
 3. **Human authority is not yours to assume.** Any tool with a non-empty `externalSideEffects` reaches a client's inbox, a webhook, money, or a tax authority. Several also take `confirm=true`; that flag records a human decision.
 
 ---
@@ -221,8 +221,8 @@ One API key maps to one Frihet workspace, and you need a Frihet account. [Open F
 The full catalogue includes `get_invoice_payment_link` (canonical balance and a validated signed portal URL),
 `issue_invoice` (confirmed fiscal issuance without email, with idempotent retries), and `list_series`
 (read-only invoice numbering configuration). These use the ERP OpenAPI contract; the reviewed OpenAI profile is unchanged.
-The committed OpenAPI projection tracks the 88-path ERP source at `c61a00c56` (#4033).
-At validation on 2026-11-28 the deployed origin still published 87 paths, so payment-link deployment is not established by this branch.
+The committed OpenAPI projection, `workers/remote-mcp/public/openapi.json` (91 paths in this release), is derived from the OpenAPI spec the Frihet API serves, also published at `https://api.frihet.io/openapi.json`.
+`scripts/sync-openapi.mjs --check --live` compares them every day (`.github/workflows/openapi-freshness.yml`).
 
 ### Invoices (15)
 
@@ -320,11 +320,12 @@ At validation on 2026-11-28 the deployed origin still published 87 paths, so pay
 | `delete_webhook` | Remove a webhook |
 | `test_webhook` | Send a test payload to a configured webhook endpoint |
 
-### Intelligence (4)
+### Intelligence (5)
 
 | Tool | What it does |
 |------|-------------|
 | `get_business_context` | Full snapshot: profile, plan, recent activity, top clients, current month |
+| `global_search` | Search invoices, expenses, vendors, clients and products in one call when the resource type is unknown (read-only) |
 | `get_monthly_summary` | Monthly P&L: revenue, expenses, profit, tax liability, top clients by revenue |
 | `get_quarterly_taxes` | Quarterly tax prep: Modelo 303/130 fields, collected vs deductible, liability |
 | `duplicate_invoice` | Clone an invoice for recurring billing (copies items/client/tax, starts as draft) |
@@ -333,15 +334,15 @@ At validation on 2026-11-28 the deployed origin still published 87 paths, so pay
 
 | Tool | What it does |
 |------|-------------|
-| `send_einvoice` | Dispatch an invoice in 11 formats (XRechnung, Factur-X, FatturaPA, PEPPOL, Facturae, UBL, CII) via email / Chorus Pro / SDI / PEPPOL / download |
-| `get_einvoice_status` | Poll an e-invoice dispatch until it succeeds or fails; returns ackId, XML URL and PDF/A-3 URL |
-| `validate_einvoice_xml` | Validate raw XML against format schema + schematron rules (KOSIT / Mustang / XSD / Schematron) |
-| `export_datev` | Export accounting data as DATEV EXTF (Buchungsstapel / Debitoren / Kreditoren) in CP1252 encoding |
+| `send_einvoice` | **NOT_DEPLOYED**: the public API has no e-invoice dispatch route, so a call returns a labeled "unavailable" result and sends nothing; `search_tools` hides it. Use `einvoice_export` for the XML |
+| `get_einvoice_status` | **NOT_DEPLOYED**: the public API has no e-invoice dispatch status route, so a call returns a labeled "unavailable" result and never a status; `search_tools` hides it |
+| `validate_einvoice_xml` | **NOT_DEPLOYED**: the public API has no e-invoice XML validation route and nothing is validated locally, so a call returns a labeled "unavailable" result and never a verdict; `search_tools` hides it |
+| `export_datev` | **NOT_DEPLOYED**: the public API has no DATEV export route, so a call returns a labeled "unavailable" result and never a file; `search_tools` hides it |
 | `einvoice_export` | Export e-invoice data in machine-readable formats (JSON/XML) for archival or integration |
 | `face_submit` | Submit invoice to FACe (Spain B2G government e-invoicing platform) |
 | `face_status` | Poll submission status from FACe for a submitted invoice |
-| `ticketbai_submit` | TicketBAI submission route in catalogue — Frihet does not submit through TicketBAI/BATUZ |
-| `ticketbai_status` | TicketBAI status route in catalogue — Frihet does not submit through TicketBAI/BATUZ |
+| `ticketbai_submit` | Sends an invoice to the Basque TicketBAI service in the environment (test or production) stored in the workspace's TicketBAI integration. Frihet's settings cannot create that integration; without it nothing is sent and a new submission is refused |
+| `ticketbai_status` | Reads Frihet's stored record of an accepted TicketBAI submission; does not ask the Hacienda Foral or say which environment it went to |
 | `ksef_submit` | **NOT_DEPLOYED**: submit an invoice to KSeF (Poland). Returns a labeled "unavailable" error until activated |
 
 ### Time Tracking (6)
@@ -381,11 +382,11 @@ At validation on 2026-11-28 the deployed origin still published 87 paths, so pay
 
 | Tool | What it does |
 |------|-------------|
-| `gestoria_message_send` | Send a message in a contextual thread (documentRequest / filingItem / obligation) |
-| `gestoria_messages_list` | List messages in a thread, newest first; paginate backwards with `before` |
+| `gestoria_message_send` | Send a message in a contextual thread (documentRequest / filingItem / obligation) — not implemented server-side (HTTP 501) |
+| `gestoria_messages_list` | List messages in a thread, newest first; paginate backwards with `before` — not implemented server-side (HTTP 501) |
 | `gestoria_template_create` | Create a reusable document request template with variables + due-date offset |
-| `gestoria_template_bulk_send` | Bulk send a template to up to 500 client workspaces in one call |
-| `gestoria_aging_consolidated` | Cross-client AR aging report (buckets, per-workspace breakdown, top overdue) |
+| `gestoria_template_bulk_send` | Bulk send a template to up to 500 client workspaces in one call — not implemented server-side (HTTP 501) |
+| `gestoria_aging_consolidated` | AR aging for 1 to 200 client workspaces, per currency (buckets, totals, top debtors), never summed across currencies; `partial` when a workspace failed; rejected ones are listed as excluded |
 
 ### Audit GL (3)
 
@@ -455,6 +456,13 @@ At validation on 2026-11-28 the deployed origin still published 87 paths, so pay
 | `update_vendor` | Update vendor info |
 | `delete_vendor` | Remove a vendor |
 
+### Purchase Orders (2)
+
+| Tool | What it does |
+|------|-------------|
+| `list_purchase_orders` | List purchase orders, optionally filtered by vendor and status; each with its line items and totals |
+| `get_purchase_order` | Get one purchase order by ID: vendor, line items, totals, status, dates and currency |
+
 ### Banking (6)
 
 | Tool | What it does |
@@ -484,9 +492,9 @@ At validation on 2026-11-28 the deployed origin still published 87 paths, so pay
 |------|-------------|
 | `list_reservations` | List rental reservations with filters |
 | `get_reservation` | Get reservation details |
-| `create_reservation` | Create a new reservation |
+| `create_reservation` | Create a new reservation — not implemented server-side (HTTP 501); create it in Frihet |
 | `list_properties` | List all rental properties |
-| `sync_channel` | Trigger OTA channel sync (Airbnb, Booking.com, etc.) |
+| `sync_channel` | Trigger OTA channel sync (Airbnb, Booking.com, etc.) — not implemented server-side (HTTP 501); channels sync on their own by scheduled iCal polling |
 
 ### POS — Point of Sale (4)
 
@@ -544,8 +552,8 @@ At validation on 2026-11-28 the deployed origin still published 87 paths, so pay
 | Tool | What it does |
 |------|-------------|
 | `period_close_status` | Get the current or selected YYYY fiscal-year range, open/closed state, and nullable closing details |
-| `period_close` | Close an accounting period (gestor/admin only, restricted) |
-| `period_reopen` | Reopen a closed period with a mandatory reason (restricted) |
+| `period_close` | Close an accounting period (gestor/admin only, restricted) — not implemented server-side (HTTP 501) |
+| `period_reopen` | Reopen a closed period with a mandatory reason (restricted) — not implemented server-side (HTTP 501) |
 
 All canonical operations (and their aliases) return **structured output** via `outputSchema` -- typed JSON, not raw text. List response shapes follow their API family; not every list endpoint is paginated.
 

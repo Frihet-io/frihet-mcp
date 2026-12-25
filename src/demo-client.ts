@@ -916,8 +916,25 @@ export class DemoFrihetClient implements IFrihetClient {
   async bulkSendGestoriaTemplate(data: { templateId: string; clientWorkspaceIds: string[]; periodOverrides?: { quarter?: string | number; year?: string | number; month?: string | number } }): Promise<Rec> {
     return { success: data.clientWorkspaceIds.length, failed: [], ...FISCAL_STAMP };
   }
-  async getGestoriaAgingConsolidated(_params?: { workspaceIds?: string[]; asOf?: string; bustCache?: boolean }): Promise<Rec> {
-    return { totals: { current: 0, "30_60": 0, "60_90": 0, "90_plus": 0 }, byWorkspace: [], topOverdue: [], generatedAt: DEMO_NOW, ...READ_STAMP };
+  async getGestoriaAgingConsolidated(params: { workspaceIds: string[]; asOf?: string }): Promise<Rec> {
+    // Published shape of POST /v1/gestoria/aging: every requested workspace reported, no open balance.
+    const asOf = params.asOf ?? DEMO_NOW.slice(0, 10);
+    const zero = { current: 0, days1_30: 0, days31_60: 0, days61_90: 0, days90plus: 0 };
+    return {
+      workspaces: params.workspaceIds.map((workspaceId) => ({
+        workspaceId, ownerName: "Demo workspace", currencySummaries: [], buckets: { ...zero },
+        grandTotal: 0, totalOverdue: 0, asOf, currency: null, topDebtors: [],
+      })),
+      rejectedWorkspaceIds: [],
+      failedWorkspaceIds: [],
+      currencySummaries: [],
+      consolidatedBuckets: { ...zero },
+      consolidatedTotal: 0,
+      consolidatedOverdue: 0,
+      asOf,
+      generatedAt: DEMO_NOW,
+      ...READ_STAMP,
+    };
   }
 
   // ---------------------------------------------------------------- HR

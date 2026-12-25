@@ -25,7 +25,7 @@ Frihet MCP translates upstream HTTP statuses and client-side guards into structu
 ### Rate Limits (`429` & `Retry-After`)
 
 - Frihet API enforces plan-tier rate limits and returns `429 Too Many Requests` with a `Retry-After` header.
-- The MCP client automatically retries transient `429` and `5xx` responses with bounded exponential backoff respecting `Retry-After` (`src/client.ts`).
+- The MCP client re-sends a request after a `429` (up to 3 times by default), waiting as `Retry-After` says within a bounded wait budget (`src/client.ts`). It does not retry any other response, `5xx` included.
 - When a tool still surfaces `429` after retries, pause before issuing additional calls and narrow list pagination (`limit` / `after`) rather than polling in a tight loop.
 
 ### Human-Authority Confirmation (`confirm=true`)
@@ -40,7 +40,7 @@ Always verify workspace fiscal configuration with `get_business_context` and `fr
 
 - **Peninsula / Mainland IVA (VeriFactu):** Frihet supports VeriFactu hash-chain issuance and status/resubmission workflows (`issue_invoice`, `verifactu_status`, `verifactu_resubmit`) for Spanish IVA workspaces.
 - **Canary Islands (IGIC):** Frihet does **not** submit VeriFactu records for Canary Islands IGIC. The IGIC Modelo tools in the catalogue (`frihet_modelo_415_summary`, `frihet_modelo_425_summary`, `frihet_modelo_418_summary`, `frihet_aiem_calculate`) have no deployed backend endpoint and return `NOT_DEPLOYED`.
-- **Basque Country (TicketBAI / BATUZ):** Frihet does **not** submit invoices through TicketBAI/BATUZ. Do not claim or attempt live TicketBAI/BATUZ tax-authority filing via Frihet.
+- **Basque Country (TicketBAI / BATUZ):** Frihet does not offer TicketBAI/BATUZ filing: its settings cannot set up the TicketBAI integration that `ticketbai_submit` needs, and without one the API sends nothing. Never present a TicketBAI result as a tax filing unless a person has confirmed that the submission went to the production environment.
 
 ### Banking Boundary
 

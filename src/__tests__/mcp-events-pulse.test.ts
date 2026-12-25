@@ -28,7 +28,7 @@ function createFakeClock(initialIso: string): {
   };
 }
 
-describe("MCP Events & Now/Pulse (#4574)", () => {
+describe("MCP Events & Now/Pulse", () => {
   test("fails closed when FRIHET_MCP_EVENTS_EXPERIMENTAL is missing or false and defaults opt-in to false", () => {
     assert.equal(isMcpEventsExperimentalEnabled({}), false);
     assert.equal(

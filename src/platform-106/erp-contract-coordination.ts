@@ -3,7 +3,7 @@
  *
  * Formalizes schemas, Zod preconditions, and thin coordination helpers for the 4
  * cross-repo ERP <-> MCP contracts while keeping fiscal math, tax rates, hash
- * chains, and document numbering strictly authoritative inside Frihet-ERP:
+ * chains, and document numbering strictly authoritative inside the Frihet API:
  *
  * (a) Atomic Quote CAS (`assertQuotePreconditions` requested vs live
  *     `POST /api/v1/quotes/:id/convert` returning `409 QUOTE_NOT_ACCEPTED` / stale `updatedAt`).
@@ -46,12 +46,12 @@ export const QUOTE_STATUS_VALUES = [
 export const QUOTE_CONVERSION_ENDPOINT_CONTRACT = Object.freeze({
   method: "POST" as const,
   pathTemplate: "/api/v1/quotes/:id/convert" as const,
-  erpSourceEvidence: "Frihet-ERP/functions/src/publicApi.ts:7765-7814" as const,
+  erpSourceEvidence: "Frihet backend source: quote conversion handler" as const,
   requestBodyStrictEmpty: true as const,
   successStatuses: Object.freeze([200, 201] as const),
   conflictCodes: Object.freeze(["QUOTE_NOT_ACCEPTED"] as const),
   preconditionErrorCodes: Object.freeze(["QUOTE_CONVERSION_PRECONDITION_FAILED"] as const),
-  authoritativeOwner: "Frihet-ERP" as const,
+  authoritativeOwner: "Frihet API" as const,
 });
 
 export const quoteConvertRequestBodySchema = z.object({}).strict();
@@ -137,7 +137,7 @@ export function evaluateQuoteAtomicCasPrecondition(
         httpStatus: 409,
         code: "ERP_QUOTE_CAS_NOT_DEPLOYED",
         message:
-          "update_draft_quote is gated until Frihet-ERP deploys assertQuotePreconditions on resource === 'quotes'.",
+          "update_draft_quote is gated until the Frihet API enforces status preconditions for quotes.",
         retryable: false,
         missingErpGuard: QUOTE_ATOMIC_CAS_ERP_GATE.missingErpGuard,
         erpSourceEvidence: QUOTE_ATOMIC_CAS_ERP_GATE.erpSourceEvidence,
@@ -277,8 +277,8 @@ export const BATCH_BILLING_AUTHORITY_BOUNDARY = Object.freeze({
   endpoint: "POST /api/v1/invoices" as const,
   idempotencyHeader: "Idempotency-Key" as const,
   maxSelectionsPerBatch: 10 as const,
-  authoritativeMathOwner: "Frihet-ERP" as const,
-  authoritativeNumberingOwner: "Frihet-ERP" as const,
+  authoritativeMathOwner: "Frihet API" as const,
+  authoritativeNumberingOwner: "Frihet API" as const,
   mcpComputesLocalTotals: false as const,
   mcpAssignsDocumentNumbers: false as const,
 });
@@ -335,8 +335,8 @@ export interface BatchItemRecoveryRecord {
 export interface BatchRecoveryTrackerState {
   readonly batchId: string;
   readonly targetMonth: string;
-  readonly authoritativeMathOwner: "Frihet-ERP";
-  readonly authoritativeNumberingOwner: "Frihet-ERP";
+  readonly authoritativeMathOwner: "Frihet API";
+  readonly authoritativeNumberingOwner: "Frihet API";
   readonly items: readonly BatchItemRecoveryRecord[];
 }
 
@@ -368,8 +368,8 @@ export function createBatchRecoveryTracker(
   return {
     batchId: parsed.batchId,
     targetMonth: parsed.targetMonth,
-    authoritativeMathOwner: "Frihet-ERP",
-    authoritativeNumberingOwner: "Frihet-ERP",
+    authoritativeMathOwner: "Frihet API",
+    authoritativeNumberingOwner: "Frihet API",
     items: parsed.selections.map((sel, index) => ({
       index,
       mode: sel.mode,
@@ -589,7 +589,7 @@ const RECOVERY_RUN_ID_REGEX = /^gh[1-9][0-9]*a[1-9][0-9]*$/u;
 
 export const OAUTH_KEY_LIFECYCLE_CONTRACT = Object.freeze({
   contractVersion: "2026-12-01" as const,
-  erpSourceEvidence: "Frihet-ERP/functions/src/oauthApiKey.ts:46-100" as const,
+  erpSourceEvidence: "Frihet backend source: OAuth API-key provisioning contract" as const,
   readFirstScope: FRIHET_READ_FIRST_SCOPE,
   writeStepUpScope: FRIHET_WRITE_STEP_UP_SCOPE,
   readFirstScopes: FRIHET_READ_FIRST_SCOPES,
@@ -679,7 +679,7 @@ export interface SlidingRenewalComputation {
 }
 
 /**
- * Mirror `Frihet-ERP/functions/src/oauthApiKey.ts` sliding expiry rule:
+ * Mirror the backend's OAuth API-key sliding expiry rule:
  * `max(old, min(now + 30d, createdAt + 365d))`.
  */
 export function computeSlidingRenewalExpiry(params: {
@@ -815,8 +815,8 @@ export const ERP_CTO_CONTRACT_MATRIX_106 = Object.freeze([
     erpSurface: "POST /api/v1/invoices (Idempotency-Key)",
     mcpOwner: "src/platform-106/erp-contract-coordination.ts",
     status: "ready" as const,
-    authoritativeMathOwner: "Frihet-ERP" as const,
-    authoritativeNumberingOwner: "Frihet-ERP" as const,
+    authoritativeMathOwner: "Frihet API" as const,
+    authoritativeNumberingOwner: "Frihet API" as const,
   }),
   Object.freeze({
     id: "receipt_ocr_provenance" as const,
@@ -829,7 +829,7 @@ export const ERP_CTO_CONTRACT_MATRIX_106 = Object.freeze([
   Object.freeze({
     id: "progressive_sep2350_oauth" as const,
     title: "Progressive SEP-2350 OAuth & Key Lifecycle",
-    erpSurface: "oauthApiKey.ts ({ uid, correlationId }, PATCH renew, DELETE revoke)",
+    erpSurface: "OAuth API-key provisioning ({ uid, correlationId }, PATCH renew, DELETE revoke)",
     mcpOwner: "src/platform-106/erp-contract-coordination.ts",
     status: "ready" as const,
     readFirstScope: FRIHET_READ_FIRST_SCOPE,

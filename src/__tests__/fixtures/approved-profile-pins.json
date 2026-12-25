@@ -11,8 +11,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 82123,
-        "sha256": "076a9e8e74f29654230ffd9ecc1eff4014097a17145086bac98620db48b697a6"
+        "bytes": 82163,
+        "sha256": "257baba7eda783da8bdfb89a1429bc726d2e1708c4d9bca56cca4513ca07c5b4"
       }
     },
     "openai_v7": {
@@ -24,8 +24,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 180047,
-        "sha256": "61aed2de565a54806bf1511f95243889e47120675e08a7a599aba8f8b590dfe9"
+        "bytes": 180087,
+        "sha256": "e402a1e5aff7360c5f8b6082d225ccd0cd32976d163e39de77393695d105a52c"
       }
     },
     "openai_v8": {
@@ -40,8 +40,8 @@
       },
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 267895,
-        "sha256": "58481639fa2aa89973a123d4425d1d1e9aa558566766cc64eac0f62d6ac9bce6"
+        "bytes": 267928,
+        "sha256": "5c87a51cd99e32ad966d4085a8e8b718f595a46d41cf5115504ce51240685522"
       }
     },
     "openai_remote": {
@@ -53,8 +53,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 82123,
-        "sha256": "076a9e8e74f29654230ffd9ecc1eff4014097a17145086bac98620db48b697a6"
+        "bytes": 82163,
+        "sha256": "257baba7eda783da8bdfb89a1429bc726d2e1708c4d9bca56cca4513ca07c5b4"
       }
     },
     "claude_full": {
@@ -72,8 +72,8 @@
         "sha256": "85f4e8355251c95cced4b8e668b4b68a677867041eaa3109bd12e4e278695fdf"
       },
       "toolsList": {
-        "bytes": 309925,
-        "sha256": "80a083260636d5b115b896af1858f876fcde7eb793e25432fb30e4f3598faf4e"
+        "bytes": 309973,
+        "sha256": "56d76f010cdd9d3a473130e57bc6d1838c1bd5e87d9f34beab6f7c13547ff236"
       }
     },
     "claude_grouped_local": {
@@ -122,8 +122,8 @@
               "sha256": "ecf8001a2c066666dd3d90f74d8a67277cf22ac07ad65a2453c8889d97a5d84f"
             },
             "describe_tool": {
-              "bytes": 1894,
-              "sha256": "f40da969a594e893e64c7f6b164bbf3c16b13fe1b9b53e2b340f73753906147f"
+              "bytes": 1910,
+              "sha256": "b66a3fa350eda4ba437689a702bba12c4e4e7286c5dc20a3e479054f1654e608"
             }
           },
           {
@@ -190,10 +190,10 @@
           "update_expense": "eb908fdd04df540851f072b2e4bcbf1325dedaf15c63b51f3c535f5c3d4f167c",
           "list_clients": "e5dc537508f4dc50a2e42fcb5430115a12bf3065e81bebfbcf2f5264b3c46863",
           "get_client": "d9444b9f9e842aee8d9ecb9d2c78cbdae0ecfa5f5b2b3a705ef28f7423af4814",
-          "create_client": "f40da969a594e893e64c7f6b164bbf3c16b13fe1b9b53e2b340f73753906147f",
-          "update_client": "ba008578d634b7732445812ab4b6d5d172e000284e1d5b9c57867eafd0f73ac0",
+          "create_client": "b66a3fa350eda4ba437689a702bba12c4e4e7286c5dc20a3e479054f1654e608",
+          "update_client": "df2fcf6d079a563282b351aa5422e757c7a864250ad92ef59a91391ec2c91585",
           "list_client_contacts": "0d97fe1206be29db61cf5d82678a0396f3eac72cc2a7985eecb2c125d92fb3d4",
-          "create_client_contact": "991f113ac4933cc17820c265fcd73a86490c0bc9b8275641574ebf7e627b4f4b",
+          "create_client_contact": "152a5d3da726700663b43ca97de23191aa7c3ecca6ce8b413e04754d4fceb3c1",
           "delete_client_contact": "9cf46c3c6adf2f266ba6f487a3ba5281209269b0e6878fcb1c86867608ee797e",
           "list_client_activities": "ba3681dede44d174d6ff4cf5d266b03dcb10b846344fb58663c4200e37f15966",
           "log_client_activity": "a6182aa0177bd9a7898ebe164fd9f8ccffa96b171fe495fbe2a3483b7be9d21d",
@@ -212,8 +212,8 @@
           "delete_quote": "c322b8e6e3a0a6972ebe5daa227d54152f4319278a9e60a4ce7fe6ca46d23941",
           "list_vendors": "c354e7d4bc5ae1e3a757f481c4fb4d0bb5c6c7769c1a0da9ea146134ab9b09d1",
           "get_vendor": "32af6bb15eb60a4ec774b2a8f165624f95bbbf14238447f845fa16d5718f55c5",
-          "create_vendor": "940b3c2713dd69e8153998f2bf210111befaddc08c48509089ea9297e4dd70bb",
-          "update_vendor": "989d2c753a09f48b4f493bd51c106869dcc96e4b1fbe71c4bde20af4aba4b9c9",
+          "create_vendor": "ca1b2a53e1ee03377ac06a8787546e26e67dc5c7008ed392061e2f085d9a0875",
+          "update_vendor": "12793b55bfa2f8a0dcd2ce31e66cb74e93e8f59e02ce0bd01082df78a5b64f04",
           "delete_vendor": "f813a923dd6c840fd3f05180b754e13dd25c58f8f3a255f417370168576483ab",
           "list_webhooks": "e97198f9155ec933c01ce6f3ad6fd42215b6181556d7b7fad779706787592ffe",
           "get_webhook": "9e291d3bd2240ca1b6306bb20e50104164a3ba95f9a2883bf0376d7746327f66",
@@ -276,7 +276,7 @@
           "frihet_portal_domain_add": "11a8331e942d69d451531ddc028a07771579c447501e5f726c67a1976ed5aa64",
           "frihet_portal_domain_verify": "fb3097bf27b559c509d774bee5c3c46c6a88e0d2650dd1c7a8fb294410051c71",
           "frihet_portal_domain_remove": "39fd7c590906ba2eb24ae989981e848df365ae481079dec992b39f8413004e2e",
-          "frihet_portal_onboard_link_generate": "84073966d668258b1d271c95efcce10e8d77762e6492fd722e5809fdc59e83ac",
+          "frihet_portal_onboard_link_generate": "458d72c21746822a72999b66830e667ba95bd083539ac4d8d7ab12fa0c3436d6",
           "frihet_tax_id_vies_lookup": "c7478976c094e573b9eb02bd6e06183a0cb6540912c8d9d7a65c342d86b52d0f",
           "frihet_bank_rules_list": "1b51088171e64ee03eed2b7aa66dfd705cb8798db4f66d2d9dd511db9463035b",
           "frihet_bank_rule_create": "75feca9e5a29a8586c3f047a0ac226c2b17f20365741b0c252f109bab607a895",
@@ -348,8 +348,8 @@
               "sha256": "ecf8001a2c066666dd3d90f74d8a67277cf22ac07ad65a2453c8889d97a5d84f"
             },
             "describe_tool": {
-              "bytes": 1894,
-              "sha256": "f40da969a594e893e64c7f6b164bbf3c16b13fe1b9b53e2b340f73753906147f"
+              "bytes": 1910,
+              "sha256": "b66a3fa350eda4ba437689a702bba12c4e4e7286c5dc20a3e479054f1654e608"
             }
           },
           {
@@ -416,10 +416,10 @@
           "update_expense": "eb908fdd04df540851f072b2e4bcbf1325dedaf15c63b51f3c535f5c3d4f167c",
           "list_clients": "e5dc537508f4dc50a2e42fcb5430115a12bf3065e81bebfbcf2f5264b3c46863",
           "get_client": "d9444b9f9e842aee8d9ecb9d2c78cbdae0ecfa5f5b2b3a705ef28f7423af4814",
-          "create_client": "f40da969a594e893e64c7f6b164bbf3c16b13fe1b9b53e2b340f73753906147f",
-          "update_client": "ba008578d634b7732445812ab4b6d5d172e000284e1d5b9c57867eafd0f73ac0",
+          "create_client": "b66a3fa350eda4ba437689a702bba12c4e4e7286c5dc20a3e479054f1654e608",
+          "update_client": "df2fcf6d079a563282b351aa5422e757c7a864250ad92ef59a91391ec2c91585",
           "list_client_contacts": "0d97fe1206be29db61cf5d82678a0396f3eac72cc2a7985eecb2c125d92fb3d4",
-          "create_client_contact": "991f113ac4933cc17820c265fcd73a86490c0bc9b8275641574ebf7e627b4f4b",
+          "create_client_contact": "152a5d3da726700663b43ca97de23191aa7c3ecca6ce8b413e04754d4fceb3c1",
           "delete_client_contact": "9cf46c3c6adf2f266ba6f487a3ba5281209269b0e6878fcb1c86867608ee797e",
           "list_client_activities": "ba3681dede44d174d6ff4cf5d266b03dcb10b846344fb58663c4200e37f15966",
           "log_client_activity": "a6182aa0177bd9a7898ebe164fd9f8ccffa96b171fe495fbe2a3483b7be9d21d",
@@ -438,8 +438,8 @@
           "delete_quote": "c322b8e6e3a0a6972ebe5daa227d54152f4319278a9e60a4ce7fe6ca46d23941",
           "list_vendors": "c354e7d4bc5ae1e3a757f481c4fb4d0bb5c6c7769c1a0da9ea146134ab9b09d1",
           "get_vendor": "32af6bb15eb60a4ec774b2a8f165624f95bbbf14238447f845fa16d5718f55c5",
-          "create_vendor": "940b3c2713dd69e8153998f2bf210111befaddc08c48509089ea9297e4dd70bb",
-          "update_vendor": "989d2c753a09f48b4f493bd51c106869dcc96e4b1fbe71c4bde20af4aba4b9c9",
+          "create_vendor": "ca1b2a53e1ee03377ac06a8787546e26e67dc5c7008ed392061e2f085d9a0875",
+          "update_vendor": "12793b55bfa2f8a0dcd2ce31e66cb74e93e8f59e02ce0bd01082df78a5b64f04",
           "delete_vendor": "f813a923dd6c840fd3f05180b754e13dd25c58f8f3a255f417370168576483ab",
           "list_webhooks": "e97198f9155ec933c01ce6f3ad6fd42215b6181556d7b7fad779706787592ffe",
           "get_webhook": "9e291d3bd2240ca1b6306bb20e50104164a3ba95f9a2883bf0376d7746327f66",
@@ -502,7 +502,7 @@
           "frihet_portal_domain_add": "11a8331e942d69d451531ddc028a07771579c447501e5f726c67a1976ed5aa64",
           "frihet_portal_domain_verify": "fb3097bf27b559c509d774bee5c3c46c6a88e0d2650dd1c7a8fb294410051c71",
           "frihet_portal_domain_remove": "39fd7c590906ba2eb24ae989981e848df365ae481079dec992b39f8413004e2e",
-          "frihet_portal_onboard_link_generate": "84073966d668258b1d271c95efcce10e8d77762e6492fd722e5809fdc59e83ac",
+          "frihet_portal_onboard_link_generate": "458d72c21746822a72999b66830e667ba95bd083539ac4d8d7ab12fa0c3436d6",
           "frihet_tax_id_vies_lookup": "c7478976c094e573b9eb02bd6e06183a0cb6540912c8d9d7a65c342d86b52d0f",
           "frihet_bank_rules_list": "1b51088171e64ee03eed2b7aa66dfd705cb8798db4f66d2d9dd511db9463035b",
           "frihet_bank_rule_create": "75feca9e5a29a8586c3f047a0ac226c2b17f20365741b0c252f109bab607a895",
@@ -537,8 +537,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 46192,
-        "sha256": "fc05531ff5b02368c30c9aaae3ac0f977fb3af55b61662a123daf52ac360899c"
+        "bytes": 46200,
+        "sha256": "2d384e783daabb192d8a755f60b9758a5b1d3c664534d078197c07a687ca682f"
       }
     },
     "google_grouped": {
@@ -581,8 +581,8 @@
               "sha256": "5a7cb1f40e71e31a127203c7e6b8f6ad2cde1cddb403f63bd3b2b69b77e7f406"
             },
             "describe_tool": {
-              "bytes": 1318,
-              "sha256": "1bbb06400ced04ee4a4d6831cb981a2ee281db5a85b890c596400868524a19ea"
+              "bytes": 1334,
+              "sha256": "d9d124c4384548da34d3f5c98570e779b7156fa624cfda5e4761e60a13ddb3d4"
             }
           },
           {
@@ -641,7 +641,7 @@
           "create_expense": "d218ab37c976e0e6c1cc9746a71babf233bb265acda3e47e4e84947a75f3fb63",
           "list_clients": "0bec1bfbf3d076187dfccd0cf90478642a6d4e85ee3f4396b85eb0d5a739192b",
           "get_client": "5336925825e83cd7f36c7bde9f9d67b7528758cf1783b625e3409f8b7bf57798",
-          "create_client": "1bbb06400ced04ee4a4d6831cb981a2ee281db5a85b890c596400868524a19ea",
+          "create_client": "d9d124c4384548da34d3f5c98570e779b7156fa624cfda5e4761e60a13ddb3d4",
           "list_products": "fe454aaeb8a7f1957b119f376a7740e02af7f53c078cd90e20733035d1ac909c",
           "get_product": "7b1f67612b8dfd95c66cb7f5f25c56b7daa30985fd6a43c5d0507e17edfabac7",
           "list_quotes": "be8d6381a92c7db6ad6fbd6f9326773f55bbaa2a404491dd9947c0160781fe39",
@@ -659,8 +659,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 46168,
-        "sha256": "0e4435e331bc1e711251c6362e400b3046d76b1b24c801c07d95400355d5f00a"
+        "bytes": 46176,
+        "sha256": "dd295a10dc63981f82e4bc1f7dc9ad26442b17260fc06106c86822142ee75148"
       }
     },
     "muse_grouped": {
@@ -703,8 +703,8 @@
               "sha256": "5a7cb1f40e71e31a127203c7e6b8f6ad2cde1cddb403f63bd3b2b69b77e7f406"
             },
             "describe_tool": {
-              "bytes": 1318,
-              "sha256": "1bbb06400ced04ee4a4d6831cb981a2ee281db5a85b890c596400868524a19ea"
+              "bytes": 1334,
+              "sha256": "d9d124c4384548da34d3f5c98570e779b7156fa624cfda5e4761e60a13ddb3d4"
             }
           },
           {
@@ -763,7 +763,7 @@
           "create_expense": "d218ab37c976e0e6c1cc9746a71babf233bb265acda3e47e4e84947a75f3fb63",
           "list_clients": "0bec1bfbf3d076187dfccd0cf90478642a6d4e85ee3f4396b85eb0d5a739192b",
           "get_client": "5336925825e83cd7f36c7bde9f9d67b7528758cf1783b625e3409f8b7bf57798",
-          "create_client": "1bbb06400ced04ee4a4d6831cb981a2ee281db5a85b890c596400868524a19ea",
+          "create_client": "d9d124c4384548da34d3f5c98570e779b7156fa624cfda5e4761e60a13ddb3d4",
           "list_products": "fe454aaeb8a7f1957b119f376a7740e02af7f53c078cd90e20733035d1ac909c",
           "get_product": "7b1f67612b8dfd95c66cb7f5f25c56b7daa30985fd6a43c5d0507e17edfabac7",
           "list_quotes": "be8d6381a92c7db6ad6fbd6f9326773f55bbaa2a404491dd9947c0160781fe39",

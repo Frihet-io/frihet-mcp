@@ -84,7 +84,6 @@ for (const file of [
   'CLAUDE_SUBMISSION_TECHNICAL_HANDOFF.md',
   'LICENSE',
   'package.json',
-  'scripts/postinstall.js',
   'assets/banner.svg',
   'server.json',
   'glama.json',

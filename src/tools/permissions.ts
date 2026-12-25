@@ -1,5 +1,5 @@
 /**
- * Permissions tools for the Frihet MCP server — D4-B megasprint (2 tools).
+ * Permissions tools for the Frihet MCP server (2 tools).
  *
  * Tools:
  *   1. permissions_matrix — documented RBAC-model snapshot

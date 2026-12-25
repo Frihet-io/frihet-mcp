@@ -1,5 +1,5 @@
 /**
- * Permanent Wave 2 Ratchet Suite:
+ * Permanent ratchet suite:
  * 1. 100-Intent Multilingual ES/EN/SV Discovery & Safety Benchmark (40 ES + 40 EN + 20 SV)
  * 2. #319 `redactPolicyOutput` O(1) pre-sort byte-parity & 100-record performance guard
  * 3. Trust invariants (unknown IRPF truth, hostile note containment, <30 KB response size)
@@ -136,7 +136,7 @@ const CORPUS_100: ReadonlyArray<{
   { lang: "sv", query: "sammanfattning av verksamhetens manad", expected: ["get_monthly_summary", "get_business_context"], readOnlyExpected: true },
 ];
 
-describe("Wave 2 — 100-Case ES/EN/SV Discovery & Safety Ratchet", () => {
+describe("100-Case ES/EN/SV Discovery & Safety Ratchet", () => {
   const noApi = new Proxy({}, {
     get: () => () => { throw new Error("discovery benchmark must not hit live API"); },
   }) as IFrihetClient;
@@ -215,7 +215,7 @@ describe("Wave 2 — 100-Case ES/EN/SV Discovery & Safety Ratchet", () => {
   });
 });
 
-describe("Wave 2 — #319 redactPolicyOutput Pre-Sort & Opt-In OpenAI Profile Meta", () => {
+describe("#319 redactPolicyOutput Pre-Sort & Opt-In OpenAI Profile Meta", () => {
   test("redactPolicyOutput scrubs all 4 sensitive fields across 100 records consistently and fast", () => {
     const records = Array.from({ length: 100 }, (_, i) => ({
       id: `cli_${i}`,
