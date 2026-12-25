@@ -36,6 +36,7 @@ import {
 } from "../../oauth-state-store.ts";
 import { boundOAuthProfile, CLAUDE_ORIGIN, ClaudeAdmissionPolicyError, claudeAdmissionUnavailableResponse, isClaudeIdentityAdmitted, isVerifiedClaudeIdentity, resolveWorkerAccessProfile } from "../../oauth-profile.ts";
 import { resolveOAuthApiKeyUrl } from "../../api-url.ts";
+import { isOAuthSlidingRenewalEnabled } from "../../oauth-sliding-renewal.ts";
 import {
   reconcileOAuthApiKeyCorrelation,
   resolveOAuthServiceSecret,
@@ -759,6 +760,7 @@ export async function createOAuthRouteHarness(
       namespace as unknown as DurableObjectNamespace,
       kv as unknown as KVNamespace,
       boundary.acceptedResources,
+      isOAuthSlidingRenewalEnabled(env),
     );
     const revocation = OAuthTokenFamilyRevocation.fromForm(
       form,

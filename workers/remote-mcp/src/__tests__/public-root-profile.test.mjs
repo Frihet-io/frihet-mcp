@@ -5,6 +5,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import { boundOAuthProfile, resolveWorkerAccessProfile } from "../oauth-profile.ts";
 import { claudePublicSurface } from "../claude-public-surface.ts";
+import { isOAuthSlidingRenewalEnabled, logOAuthSlidingRenewalModeOnce, mayHoldSlidingGrants } from "../oauth-sliding-renewal.ts";
 import { resolveToolMode } from "../../../../src/tool-exposure.ts";
 
 // index.ts cannot be imported here — it pulls Cloudflare/OAuth/DO bindings the
@@ -81,6 +82,8 @@ function publicWorkerRequest(pathname, method, mode = "true", origin = "https://
     OPENAI_CSP: "default-src 'none'",
     OPENAI_SUPPORT_HTML: "<main>reviewed support fixture</main>",
     OPENAI_PRIVACY_HTML: "<main>reviewed privacy fixture</main>",
+    OPENAI_PRIVACY_HTML_SLIDING: "<main>reviewed privacy sliding fixture</main>",
+    isOAuthSlidingRenewalEnabled, mayHoldSlidingGrants, logOAuthSlidingRenewalModeOnce,
     LLMS_FULL_TXT: fullReference,
     isMcpRouteConfusion: () => false,
     isOpenApiLookalikePath: () => false,

@@ -184,6 +184,7 @@ function exchangeFor(
   credential: string,
   namespace: FakeDurableObjectNamespace,
   kv: FakeKv,
+  slidingRenewal = false,
 ): OAuthTokenFamilyExchange {
   const form = new URLSearchParams({ grant_type: grantType });
   form.set(grantType === "authorization_code" ? "code" : "refresh_token", credential);
@@ -192,6 +193,7 @@ function exchangeFor(
     namespace as unknown as DurableObjectNamespace,
     kv as unknown as KVNamespace,
     OPENAI_REVIEW_OAUTH_RESOURCES,
+    slidingRenewal,
   );
   assert.ok(exchange);
   return exchange;
@@ -226,6 +228,7 @@ test("every provider-valid Firebase UID shape remains inside both guards", () =>
       namespace as unknown as DurableObjectNamespace,
       kv as unknown as KVNamespace,
       OPENAI_REVIEW_OAUTH_RESOURCES,
+      false,
     ), `exchange guard for ${JSON.stringify(userId)}`);
 
     const revocationForm = new URLSearchParams({ token: credential });
@@ -260,6 +263,82 @@ async function initializeThroughAuthorizationCode(
   assert.equal(settled.response.status, 200);
   assert.equal(settled.revokeGrant, false);
 }
+
+test("flag ON: a new family outlives the 30-day key window: active at day 45, dead past the 365-day cap", async (context) => {
+  const t0 = Date.now();
+  let now = t0;
+  context.mock.method(Date, "now", () => now);
+  const namespace = new FakeDurableObjectNamespace();
+  const kv = new FakeKv();
+  const grantKey = `grant:${USER_ID}:${GRANT_ID}`;
+  // Production shape at code exchange: the temp grant carries NO expiresAt, so
+  // the family expiry comes from the fallback constant under test.
+  kv.putJson(grantKey, {
+    clientId: CLIENT_ID,
+    resource: OPENAI_REVIEW_ORIGIN,
+    authCodeId: await providerHash(CODE),
+  });
+  const exchange = exchangeFor("authorization_code", CODE, namespace, kv, true);
+  await exchange.reserve(callbackOptions("authorization_code"), BINDING);
+  kv.putJson(grantKey, {
+    clientId: CLIENT_ID,
+    resource: OPENAI_REVIEW_ORIGIN,
+    refreshTokenId: await providerHash(REFRESH_0),
+    expiresAt: Math.floor(now / 1000) + 365 * 24 * 60 * 60,
+  });
+  assert.equal((await exchange.settle(tokenResponse())).response.status, 200);
+
+  const accessRequest = new Request("https://openai-mcp.frihet.io/mcp", {
+    headers: { Authorization: `Bearer ${ACCESS_0}` },
+  });
+  const active = () => isOAuthAccessTokenFamilyActive(
+    namespace as unknown as DurableObjectNamespace,
+    accessRequest,
+    USER_ID,
+  );
+  assert.equal(await active(), true);
+  now = t0 + 45 * 24 * 60 * 60 * 1000;
+  assert.equal(await active(), true, "the old 30-day fallback would have killed the family here");
+  now = t0 + 364 * 24 * 60 * 60 * 1000;
+  assert.equal(await active(), true);
+  now = t0 + 366 * 24 * 60 * 60 * 1000;
+  assert.equal(await active(), false, "the absolute cap still ends the connection");
+});
+
+test("flag OFF (main): a new family keeps the 30-day fallback and dies before day 31", async (context) => {
+  const t0 = Date.now();
+  let now = t0;
+  context.mock.method(Date, "now", () => now);
+  const namespace = new FakeDurableObjectNamespace();
+  const kv = new FakeKv();
+  const grantKey = `grant:${USER_ID}:${GRANT_ID}`;
+  kv.putJson(grantKey, {
+    clientId: CLIENT_ID,
+    resource: OPENAI_REVIEW_ORIGIN,
+    authCodeId: await providerHash(CODE),
+  });
+  const exchange = exchangeFor("authorization_code", CODE, namespace, kv, false);
+  await exchange.reserve(callbackOptions("authorization_code"), BINDING);
+  kv.putJson(grantKey, {
+    clientId: CLIENT_ID,
+    resource: OPENAI_REVIEW_ORIGIN,
+    refreshTokenId: await providerHash(REFRESH_0),
+    expiresAt: Math.floor(now / 1000) + 30 * 24 * 60 * 60,
+  });
+  assert.equal((await exchange.settle(tokenResponse())).response.status, 200);
+  const accessRequest = new Request("https://openai-mcp.frihet.io/mcp", {
+    headers: { Authorization: `Bearer ${ACCESS_0}` },
+  });
+  const active = () => isOAuthAccessTokenFamilyActive(
+    namespace as unknown as DurableObjectNamespace,
+    accessRequest,
+    USER_ID,
+  );
+  now = t0 + 29 * 24 * 60 * 60 * 1000;
+  assert.equal(await active(), true);
+  now = t0 + 31 * 24 * 60 * 60 * 1000;
+  assert.equal(await active(), false, "flag OFF keeps the pre-renewal 30-day family");
+});
 
 test("generic failures before the provider callback carry no revocation authority", async () => {
   const namespace = new FakeDurableObjectNamespace();
@@ -601,8 +680,25 @@ test("the exchange guard refuses to engage without the reviewed resource set", (
         new FakeDurableObjectNamespace() as unknown as DurableObjectNamespace,
         new FakeKv() as unknown as KVNamespace,
         accepted as unknown as readonly string[],
+        false,
       ),
-      TypeError,
+      /reviewed resource set/u,
+    );
+  }
+});
+
+test("the exchange guard refuses to engage without an explicit sliding-renewal flag", () => {
+  const form = new URLSearchParams({ grant_type: "authorization_code", code: CODE });
+  for (const flag of [undefined, "true", 1]) {
+    assert.throws(
+      () => OAuthTokenFamilyExchange.fromForm(
+        form,
+        new FakeDurableObjectNamespace() as unknown as DurableObjectNamespace,
+        new FakeKv() as unknown as KVNamespace,
+        OPENAI_REVIEW_OAUTH_RESOURCES,
+        flag as unknown as boolean,
+      ),
+      /sliding-renewal flag/u,
     );
   }
 });

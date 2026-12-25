@@ -72,7 +72,8 @@
     },
     "vars": {
       "FRIHET_OPENAI_MODE": "true",
-      "FRIHET_TOOL_MODE": "full"
+      "FRIHET_TOOL_MODE": "full",
+      "OAUTH_SLIDING_RENEWAL": "false"
     },
     "secretNames": [
       "COOKIE_ENCRYPTION_KEY",

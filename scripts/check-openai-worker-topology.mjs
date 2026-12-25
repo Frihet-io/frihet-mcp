@@ -123,7 +123,7 @@ function openAIConfigShapeIssues(toml, sections) {
   exactKeys(sections.openai, ["name", "preview_urls", "routes", "workers_dev"], "env.openai");
   exactKeys(sections.assets, ["binding", "directory", "run_worker_first"], "env.openai.assets");
   exactKeys(sections.durableObjects, ["bindings"], "env.openai.durable_objects");
-  exactKeys(sections.vars, ["FRIHET_OPENAI_MODE", "FRIHET_TOOL_MODE"], "env.openai.vars");
+  exactKeys(sections.vars, ["FRIHET_OPENAI_MODE", "FRIHET_TOOL_MODE", "OAUTH_SLIDING_RENEWAL"], "env.openai.vars");
   for (const body of sections.kvNamespaces) exactKeys(body, ["binding", "id"], "env.openai.kv_namespaces");
   for (const body of sections.migrations) exactKeys(body, ["new_sqlite_classes", "tag"], "migrations");
   const routeKeys = inlineObjectAssignmentKeys(

@@ -23,6 +23,11 @@ FRIHET_OPENAI_MODE = "false"
 FRIHET_CLAUDE_MODE = "true"
 FRIHET_TOOL_MODE = "grouped"
 FIREBASE_PROJECT_ID = "gen-lang-client-0335716041"
+# Sliding OAuth key renewal (src/oauth-sliding-renewal.ts): "false" = OFF,
+# main's lifetimes and copy. Declared here so a deploy can never silently drop
+# a dashboard value. Rollback from "true" is "drain", never "false" while
+# grants made ON can be alive (docs/oauth-sliding-renewal.md).
+OAUTH_SLIDING_RENEWAL = "false"
 
 [observability]
 enabled = true
