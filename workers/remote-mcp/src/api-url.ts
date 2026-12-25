@@ -38,6 +38,14 @@ export const OAUTH_API_KEY_PROVISIONING_URL =
 export const CLAUDE_OAUTH_API_KEY_PROVISIONING_URL =
   "https://europe-west1-gen-lang-client-0335716041.cloudfunctions.net/claudeOAuthApiKeyProvisioning";
 
+/**
+ * Dedicated Full (`mcp.frihet.io`) authority (ERP `fullOAuthApiKeyProvisioning`).
+ * Naming it here does not enable it: callers reach it only while
+ * full-oauth-release-contract.json is `ready` (see isFullOAuthReleaseReady).
+ */
+export const FULL_OAUTH_API_KEY_PROVISIONING_URL =
+  "https://europe-west1-gen-lang-client-0335716041.cloudfunctions.net/fullOAuthApiKeyProvisioning";
+
 interface ParsedApiBase {
   toolBase: string;
 }
@@ -114,8 +122,8 @@ export function resolveApiBaseUrl(apiBase?: string): string {
  *
  * FRIHET_API_BASE is still parsed fail-closed because a malformed Worker
  * deployment must not silently pass configuration validation. Its value never
- * selects the credential-bearing destination: each candidate profile targets
- * its exact dedicated function, and the full profile has no authority.
+ * selects the credential-bearing destination: each profile targets its exact
+ * dedicated function. Never the OpenAI or Claude function for `full`.
  */
 export function resolveOAuthApiKeyUrl(
   apiBase?: string,
@@ -124,5 +132,6 @@ export function resolveOAuthApiKeyUrl(
   parseApiBase(apiBase || DEFAULT_API_BASE);
   if (accessProfile === "openai") return OAUTH_API_KEY_PROVISIONING_URL;
   if (accessProfile === "claude") return CLAUDE_OAUTH_API_KEY_PROVISIONING_URL;
+  if (accessProfile === "full") return FULL_OAUTH_API_KEY_PROVISIONING_URL;
   throw new Error("OAuth API-key authority is unavailable for this profile");
 }

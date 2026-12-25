@@ -3,8 +3,9 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { authHandler } from "../auth-handler.ts";
 
-// Exercise the real routes without any cloud access. The source release
-// deliberately has no separate full-profile credential authority yet.
+// Exercise the real routes without any cloud access. The checked-in release
+// contract holds the separate full-profile authority (#336), so the bundled
+// handler must refuse before consent, state or credentials.
 const release = JSON.parse(readFileSync(new URL("../../full-oauth-release-contract.json", import.meta.url), "utf8"));
 
 test("full OAuth hold is disclosed before consent, state allocation or credentials", async () => {

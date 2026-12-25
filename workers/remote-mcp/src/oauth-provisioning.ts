@@ -1,6 +1,7 @@
 import { rejectRedirectResponse } from "../../../src/fetch-no-redirect.js";
 import {
   CLAUDE_OAUTH_API_KEY_PROVISIONING_URL,
+  FULL_OAUTH_API_KEY_PROVISIONING_URL,
   OAUTH_API_KEY_PROVISIONING_URL,
 } from "./api-url.js";
 
@@ -11,7 +12,6 @@ type FetchImplementation = (
 
 const OAUTH_LIFECYCLE_TIMEOUT_MS = 10_000;
 const UUID_V4_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-const FULL_MCP_OAUTH_RESOURCE = "https://mcp.frihet.io";
 
 /**
  * Cross-repo golden shared with the ERP provisioning authority.
@@ -82,9 +82,50 @@ export const CLAUDE_OAUTH_PROVISIONING_CONTRACT = {
   correlationNamespace: "claude-",
 } as const;
 
+/**
+ * Byte mirror of ERP FULL_OAUTH_PROVISIONING_CONTRACT
+ * (functions/src/oauthApiKey.ts, ERP origin/main
+ * f89a5c973e6aa388916169e47027508b39bdcf7e; introduced in 810f322d).
+ * Entry point: functions/src/fullOAuthApiKeyProvisioning.ts, which binds only
+ * the FRIHET_FULL_OAUTH_API_KEY secret. Same request/response shape as the
+ * OpenAI and Claude candidates: POST `{ uid, correlationId }` with a Firebase
+ * Bearer and `x-frihet-oauth-key`; `{ apiKey, expiresAt, keyId }` back.
+ */
+export const FULL_OAUTH_PROVISIONING_CONTRACT = {
+  contractVersion: "2026-11-21",
+  accessProfile: "full",
+  oauthResource: "https://mcp.frihet.io",
+  authorityUrl: "https://europe-west1-gen-lang-client-0335716041.cloudfunctions.net/fullOAuthApiKeyProvisioning",
+  permissions: ["read", "write"],
+  candidateLifetimeDays: 30,
+  correlationNamespace: "full-",
+} as const;
+
+/** The only Worker binding the Full authority may use. A name, never a value. */
+export const FULL_OAUTH_CREDENTIAL_NAME = "FRIHET_FULL_OAUTH_API_KEY";
+
+/**
+ * Is full-oauth-release-contract.json releasing this exact authority? Stricter
+ * than the release workflow's preflight: that one accepts any https authority
+ * and any credential name other than OpenAI's, here they must be
+ * FULL_OAUTH_API_KEY_PROVISIONING_URL and FULL_OAUTH_CREDENTIAL_NAME. A
+ * contract can therefore pass the preflight and leave the Worker closed.
+ * Anything else, `hold` included, is false.
+ */
+export function isFullOAuthReleaseReady(release: unknown): boolean {
+  return isRecord(release)
+    && release.schemaVersion === 1
+    && release.status === "ready"
+    && release.accessProfile === FULL_OAUTH_PROVISIONING_CONTRACT.accessProfile
+    && release.oauthResource === FULL_OAUTH_PROVISIONING_CONTRACT.oauthResource
+    && release.authorityUrl === FULL_OAUTH_API_KEY_PROVISIONING_URL
+    && release.credentialName === FULL_OAUTH_CREDENTIAL_NAME
+    && release.sharedOpenAiCredentialAllowed === false;
+}
+
 export type OAuthAuthorityEndpoint = "provision" | "revoke" | "renew";
 export type OAuthAuthorityAction = "stop" | "retry" | "reconnect";
-type OAuthAuthorityProfile = "openai" | "claude";
+type OAuthAuthorityProfile = "openai" | "claude" | "full";
 type OAuthAuthorityEntry = {
   status: number;
   endpoints: readonly OAuthAuthorityEndpoint[];
@@ -143,10 +184,13 @@ type OAuthAuthorityCode = keyof typeof OAUTH_AUTHORITY_CODES;
  * openai: its function ships R3 codes; flip to true in a one-line follow-up
  * once the ERP confirms its verify. claude: its backend is frozen and returns
  * NO code until a separately reviewed re-admission, so this stays false.
+ * full: a new authority with no pre-R3 history. Only its entry point's 404,
+ * 405 and missing-header 401 carry no code, and those are all `stop`.
  */
 export const OAUTH_REQUIRE_CODE: Readonly<Record<OAuthAuthorityProfile, boolean>> = Object.freeze({
   openai: false,
   claude: false,
+  full: true,
 });
 
 /**
@@ -159,6 +203,7 @@ export const OAUTH_REQUIRE_CODE: Readonly<Record<OAuthAuthorityProfile, boolean>
 export const OAUTH_HONOR_CODES: Readonly<Record<OAuthAuthorityProfile, boolean>> = Object.freeze({
   openai: true,
   claude: false,
+  full: true,
 });
 
 export type OAuthAuthorityVerdict =
@@ -284,13 +329,14 @@ export type OAuthProvisioningBinding = { uid: string } & (
     }
   | {
       accessProfile: "full";
-      oauthResource: typeof FULL_MCP_OAUTH_RESOURCE;
+      oauthResource: typeof FULL_OAUTH_PROVISIONING_CONTRACT.oauthResource;
     }
 );
 
 type OAuthServiceSecrets = {
   FRIHET_OAUTH_API_KEY?: string;
   FRIHET_CLAUDE_OAUTH_API_KEY?: string;
+  FRIHET_FULL_OAUTH_API_KEY?: string;
 };
 
 export function resolveOAuthServiceSecret(
@@ -300,9 +346,18 @@ export function resolveOAuthServiceSecret(
   let secret: string | undefined;
   if (accessProfile === "openai") secret = env.FRIHET_OAUTH_API_KEY;
   else if (accessProfile === "claude") secret = env.FRIHET_CLAUDE_OAUTH_API_KEY;
+  else if (accessProfile === "full") secret = env[FULL_OAUTH_CREDENTIAL_NAME];
   else throw new Error("OAuth API-key authority is unavailable for this profile");
   if (accessProfile === "claude" && secret !== undefined && secret === env.FRIHET_OAUTH_API_KEY) {
     throw new Error("Claude OAuth API-key service authentication must be separate from OpenAI");
+  }
+  // sharedOpenAiCredentialAllowed: false. Never the OpenAI or Claude value.
+  if (
+    accessProfile === "full"
+    && secret !== undefined
+    && (secret === env.FRIHET_OAUTH_API_KEY || secret === env.FRIHET_CLAUDE_OAUTH_API_KEY)
+  ) {
+    throw new Error("Full OAuth API-key service authentication must be separate from OpenAI and Claude");
   }
   if (!isValidOAuthServiceSecret(secret)) {
     throw new Error("OAuth API-key service authentication is not configured");
@@ -310,9 +365,7 @@ export function resolveOAuthServiceSecret(
   return secret;
 }
 
-type CandidateProvisioningBinding = Exclude<OAuthProvisioningBinding, { accessProfile: "full" }>;
-
-export type ProvisionedOAuthApiKey = CandidateProvisioningBinding & {
+export type ProvisionedOAuthApiKey = OAuthProvisioningBinding & {
   apiKey: string;
   keyId: string;
   expiresAt: string;
@@ -339,16 +392,23 @@ export function isTrustedOAuthApiKeyUrl(
 ): boolean {
   if (accessProfile === "openai") return value === OAUTH_API_KEY_PROVISIONING_URL;
   if (accessProfile === "claude") return value === CLAUDE_OAUTH_API_KEY_PROVISIONING_URL;
+  if (accessProfile === "full") return value === FULL_OAUTH_API_KEY_PROVISIONING_URL;
   return false;
 }
 
-function isExactCandidateBinding(
-  binding: OAuthProvisioningBinding,
-): binding is CandidateProvisioningBinding {
+function isExactCandidateBinding(binding: OAuthProvisioningBinding): boolean {
   return (binding.accessProfile === "openai"
     && binding.oauthResource === OAUTH_PROVISIONING_CONTRACT.bindings.openai)
     || (binding.accessProfile === "claude"
-      && binding.oauthResource === CLAUDE_OAUTH_PROVISIONING_CONTRACT.oauthResource);
+      && binding.oauthResource === CLAUDE_OAUTH_PROVISIONING_CONTRACT.oauthResource)
+    || (binding.accessProfile === "full"
+      && binding.oauthResource === FULL_OAUTH_PROVISIONING_CONTRACT.oauthResource);
+}
+
+function candidateLifetimeDays(binding: OAuthProvisioningBinding): number {
+  if (binding.accessProfile === "claude") return CLAUDE_OAUTH_PROVISIONING_CONTRACT.candidateLifetimeDays;
+  if (binding.accessProfile === "full") return FULL_OAUTH_PROVISIONING_CONTRACT.candidateLifetimeDays;
+  return OAUTH_PROVISIONING_CONTRACT.candidateLifetimeDays;
 }
 
 /** Accept only the exact one-time credential tuple issued by Frihet. */
@@ -377,9 +437,7 @@ export function parseProvisionedOAuthApiKey(
     || !Number.isFinite(expiresAtMs)
     || new Date(expiresAtMs).toISOString() !== expiresAt
     || remainingMs <= 60_000
-    || remainingMs > ((binding.accessProfile === "claude"
-      ? CLAUDE_OAUTH_PROVISIONING_CONTRACT.candidateLifetimeDays
-      : OAUTH_PROVISIONING_CONTRACT.candidateLifetimeDays) + 1) * 24 * 60 * 60 * 1000
+    || remainingMs > (candidateLifetimeDays(binding) + 1) * 24 * 60 * 60 * 1000
   ) {
     return undefined;
   }
@@ -398,7 +456,7 @@ export function oauthProvisioningPreflightError(
   correlationId: string,
 ): string | undefined {
   if (!isExactCandidateBinding(binding)) {
-    return "OAuth API-key provisioning requires an exact OpenAI or Claude profile binding";
+    return "OAuth API-key provisioning requires an exact OpenAI, Claude or Full profile binding";
   }
   if (!isTrustedOAuthApiKeyUrl(provisioningUrl, binding.accessProfile)) {
     return "OAuth API-key lifecycle authority is not trusted";
@@ -455,7 +513,7 @@ export function revokeOAuthApiKey(
   fetchImpl: FetchImplementation = globalThis.fetch,
 ): Promise<Response> {
   if (!isExactCandidateBinding(binding)) {
-    throw new Error("OAuth API-key revocation requires an exact OpenAI or Claude profile binding");
+    throw new Error("OAuth API-key revocation requires an exact OpenAI, Claude or Full profile binding");
   }
   if (!isTrustedOAuthApiKeyUrl(provisioningUrl, binding.accessProfile)) {
     throw new Error("OAuth API-key lifecycle authority is not trusted");
@@ -490,7 +548,7 @@ export function revokeOAuthApiKeyCorrelation(
   fetchImpl: FetchImplementation = globalThis.fetch,
 ): Promise<Response> {
   if (!isExactCandidateBinding(binding)) {
-    throw new Error("OAuth API-key revocation requires an exact OpenAI or Claude profile binding");
+    throw new Error("OAuth API-key revocation requires an exact OpenAI, Claude or Full profile binding");
   }
   if (!isTrustedOAuthApiKeyUrl(provisioningUrl, binding.accessProfile)) {
     throw new Error("OAuth API-key lifecycle authority is not trusted");

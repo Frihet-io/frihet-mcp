@@ -1696,7 +1696,7 @@ test("npm-only release cannot reach Worker or downstream publication", () => {
     "registry verification must actually receive the hidden packed artifact");
 });
 
-test("Full release workflow — current OpenAI-only lifecycle source remains on explicit HOLD", () => {
+test("Full release workflow — the Full OAuth authority stays on explicit HOLD until the contract is ready", () => {
   const workflow = loadWorkflow();
   const stages = parseWorkflowStages(workflow);
   assert.ok(existsSync(FULL_OAUTH_RELEASE_CONTRACT), `${FULL_OAUTH_RELEASE_CONTRACT} must exist`);

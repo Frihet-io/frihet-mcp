@@ -119,7 +119,7 @@ const firebaseKeys = crypto.subtle.generateKey(
   ["sign", "verify"],
 ) as Promise<CryptoKeyPair>;
 
-async function firebasePublicJwks(): Promise<string> {
+export async function firebasePublicJwks(): Promise<string> {
   const jwk = await crypto.subtle.exportKey("jwk", (await firebaseKeys).publicKey);
   return JSON.stringify([{ ...jwk, kid: FIREBASE_KID }]);
 }

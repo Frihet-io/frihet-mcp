@@ -48,7 +48,7 @@ import {
 import { log } from "../../../src/logger.js";
 import { initLangfuse, setTraceContext } from "../../../src/observability.js";
 import { FrihetClient } from "./client.js";
-import { authHandler } from "./auth-handler.js";
+import { authHandler, rejectNarrowedFullTokenRequest } from "./auth-handler.js";
 import {
   FRIHET_CONNECTOR_SCOPE,
   FULL_MCP_ORIGIN,
@@ -1274,6 +1274,11 @@ export default {
     }
     const openai = accessProfile === "openai";
     const reviewed = accessProfile !== "full";
+
+    if (!reviewed && request.method === "POST" && url.pathname === fullOAuthProviderOptions.tokenEndpoint) {
+      const rejected = await rejectNarrowedFullTokenRequest(request);
+      if (rejected) return withSecurityHeaders(rejected, env);
+    }
     const boundaryProfile = reviewed ? boundOAuthProfile(accessProfile) : undefined;
     let reviewedTokenForm: URLSearchParams | undefined;
     let boundedProviderRequest = request;

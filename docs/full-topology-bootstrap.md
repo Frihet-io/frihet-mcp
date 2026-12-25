@@ -18,9 +18,9 @@ reviewed commit, never by returning to the previous version.
 `workers/remote-mcp/full-topology-baseline.json` is the reviewed target
 topology plus a baseline status.
 
-- `pending-bootstrap` (current): the `deploy-worker` job in
+- `pending-bootstrap`: the `deploy-worker` job in
   `.github/workflows/release-mcp-npm.yml` stops before any Cloudflare call.
-- `established`: the job additionally reads the 100%-active Cloudflare version
+- `established` (current, captured 2026-11-27): the job additionally reads the 100%-active Cloudflare version
   just in time and refuses to deploy unless its full topology equals the
   recorded baseline, including the migration tag.
 
@@ -67,3 +67,54 @@ The repository owner alone decides when to apply `v2`. Moving the status to
 `established` is a separately reviewed change that records the live topology
 captured after that first, owner-approved deployment. Neither the checker nor
 the workflow performs the bootstrap deployment.
+
+## Full OAuth authority (#336)
+
+Status: implemented in the Worker behind the hold. Not available.
+
+New OAuth connections to `mcp.frihet.io` need an API key from an ERP
+authority. The full profile has its own:
+
+- Authority: `fullOAuthApiKeyProvisioning`
+  (`FULL_OAUTH_API_KEY_PROVISIONING_URL` in `workers/remote-mcp/src/api-url.ts`).
+  It is never the OpenAI or Claude function.
+- Worker credential: the `FRIHET_FULL_OAUTH_API_KEY` binding. If it is missing,
+  too short, or equal to the OpenAI or Claude credential, the callback answers
+  503 (the retry answer for `OAUTH_SERVICE_UNAVAILABLE`) and sends nothing.
+- Contract mirror: `FULL_OAUTH_PROVISIONING_CONTRACT` in
+  `workers/remote-mcp/src/oauth-provisioning.ts`, copied from ERP
+  `functions/src/oauthApiKey.ts` (the commit is cited there).
+- R3 error codes: the full profile honours codes and requires one. An unknown
+  code, a code on the wrong status, or a failure without a code is `stop`.
+- Scope: every full key is read+write, so the full host accepts only scope
+  `read write`. Any other `/authorize` request gets 400 `invalid_scope` before a
+  state is stored or a key is requested. On `/token`, a code or refresh request
+  that names any other scope gets the same error; omitting `scope` keeps the
+  grant's. This `/token` rule does not depend on the release contract.
+
+`/authorize` and `/callback` open only when
+`workers/remote-mcp/full-oauth-release-contract.json` passes
+`isFullOAuthReleaseReady`: `status: "ready"`, this exact `authorityUrl`,
+`credentialName: "FRIHET_FULL_OAUTH_API_KEY"` and
+`sharedOpenAiCredentialAllowed: false`. The checked-in contract is `hold`, so
+both routes still answer 503 `temporarily_unavailable` and the release
+preflight still refuses `npm-and-worker`.
+
+Steps that remain, in order:
+
+1. ERP: release manifest entry, the `FRIHET_FULL_OAUTH_API_KEY` secret, and the
+   deploy of `fullOAuthApiKeyProvisioning`. This is an owner decision (Level 3).
+2. Contract: `status: "ready"` with its pins. Adding the Worker secret changes the
+   live topology, so `full-topology-baseline.json` must be captured again.
+3. Redeploy through the sanctioned workflow, then probe PRM, the 401 with
+   `resource_metadata`, and the tools/list count.
+
+Not handled by the Worker for full grants yet, and needed before step 2:
+
+- The state alarm cannot reconcile an unknown full attempt.
+  `revokeBackendCorrelation` still throws for `full`. A retry of the same login
+  state does reconcile it, but only within the state's TTL (10 minutes from
+  `/authorize`) and its 5 attempts. After that an orphan key lives until it
+  expires (30 days).
+- Full grants carry no key binding for revoking the key on refresh-family
+  replay or grant replacement. The 30-day key expires on its own.
