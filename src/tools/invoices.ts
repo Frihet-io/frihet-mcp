@@ -86,7 +86,7 @@ const invoiceFiscalFields = {
     .string()
     .max(50)
     .optional()
-    .describe("Externally-issued number for import (honored verbatim) / Numero externo para importacion"),
+    .describe("Own number, kept as given, for an invoice issued now; not to copy ones issued in another program / Numero propio, tal cual, para una factura que se emite ahora; no para copiar las ya emitidas en otro programa"),
   poNumber: z
     .string()
     .optional()
@@ -416,6 +416,8 @@ export function registerInvoiceTools(server: McpServer, client: IFrihetClient): 
         notes: z.string().optional().describe("Notes / Notas"),
         taxRate: z.number().min(0).max(100).optional().describe("Tax rate % / IVA %"),
         ...invoiceFiscalFields,
+        // The API refuses a new or changed number on update (409) and accepts the stored one again.
+        documentNumber: invoiceFiscalFields.documentNumber.describe("Cannot be set or changed here; supply it on create_invoice / No se puede poner ni cambiar aqui; indicalo en create_invoice"),
       },
       outputSchema: invoiceItemOutput,
     },
