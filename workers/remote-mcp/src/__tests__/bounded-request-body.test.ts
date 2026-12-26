@@ -87,6 +87,7 @@ test("MCP, token, callback, and registration routes all use bounded streaming re
   assert.match(indexSource, /const OAUTH_TOKEN_MAX_BODY_BYTES = 16 \* 1024;/u);
   assert.match(indexSource, /const OAUTH_REGISTRATION_MAX_BODY_BYTES = 1024 \* 1024;/u);
   assert.match(authSource, /const OAUTH_CALLBACK_MAX_BODY_BYTES = 20 \* 1024;/u);
+  assert.match(authSource, /export const OAUTH_FULL_TOKEN_MAX_BODY_BYTES = 16 \* 1024;/u);
   assert.equal(
     [...indexSource.matchAll(/await readBoundedTextRequest\(/gu)].length,
     3,
@@ -98,8 +99,8 @@ test("MCP, token, callback, and registration routes all use bounded streaming re
   );
   assert.equal(
     [...authSource.matchAll(/await readBoundedTextRequest\(/gu)].length,
-    1,
-    "auth handler must bound the callback body",
+    2,
+    "auth handler must bound callback and full-host token bodies",
   );
-  assert.doesNotMatch(`${indexSource}\n${authSource}`, /request\.clone\(\)\.text\(\)/u);
+  assert.doesNotMatch(`${indexSource}\n${authSource}`, /request\.clone\(\)\.(?:text|formData)\(\)/u);
 });

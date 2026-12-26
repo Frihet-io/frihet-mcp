@@ -59,6 +59,7 @@ import {
   buildOpenAIUserInfo,
   FRIHET_CONNECTOR_SCOPE,
   FULL_MCP_ORIGIN,
+  isValidPKCECodeVerifier,
   isVerifiedOpenAIIdentity,
   isValidS256CodeChallenge,
   OPENAI_REVIEW_OAUTH_SCOPES,
@@ -117,25 +118,125 @@ function fullScopeRejectedResponse(
   });
 }
 
+export const OAUTH_FULL_TOKEN_MAX_BODY_BYTES = 16 * 1024;
+
 /**
- * The /token half of the exact-scope rule. The OAuth library narrows a token to
- * the requested scope while it still carries the read+write key, so a full-host
- * code or refresh request naming any other scope is refused. An omitted or empty
- * scope (RFC 6749 3.2) keeps the grant's scope. formData() is the library's own
- * parser, so both read the same values.
+ * Full-host POST /token ingress guard.
+ *
+ * - Always bounds streamed form bytes to 16 KiB (no unbounded `formData()`),
+ *   requires `application/x-www-form-urlencoded`, rejects duplicate critical
+ *   OAuth parameters, and enforces a single 43..128-char RFC 7636 PKCE
+ *   `code_verifier` on `authorization_code` exchanges.
+ * - Enforces the `read write` scope-narrowing refusal only once the release
+ *   contract is `ready`, so legacy held refresh grants in `OAUTH_KV` are not
+ *   stranded while `full-oauth-release-contract.json` remains on `hold`.
  */
-export async function rejectNarrowedFullTokenRequest(request: Request): Promise<Response | undefined> {
-  const form = await request.clone().formData().catch(() => undefined);
-  const grantType = form?.get("grant_type");
-  if (grantType !== "authorization_code" && grantType !== "refresh_token") return undefined;
-  const scopes: unknown[] = form!.getAll("scope");
-  const [scope] = scopes;
-  const unchanged = scopes.length === 0 || (
-    scopes.length === 1
-    && typeof scope === "string"
-    && (scope === "" || isExactFullScope(scope.split(" ").filter(Boolean)))
-  );
-  return unchanged ? undefined : fullScopeRejectedResponse("Request scope \"read write\" or omit it. No token was issued.");
+export async function guardFullTokenRequest(
+  request: Request,
+  release: unknown = fullOAuthReleaseContract,
+): Promise<{ response?: Response; request: Request }> {
+  const noStoreHeaders = { "Cache-Control": "no-store", Pragma: "no-cache" };
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  const mediaType = contentType.split(";", 1)[0]?.trim();
+  if (mediaType !== "application/x-www-form-urlencoded") {
+    return {
+      request,
+      response: Response.json(
+        {
+          error: "invalid_request",
+          error_description: "OAuth token requests must use form encoding.",
+        },
+        { status: 400, headers: noStoreHeaders },
+      ),
+    };
+  }
+  let bounded;
+  try {
+    bounded = await readBoundedTextRequest(request, OAUTH_FULL_TOKEN_MAX_BODY_BYTES);
+  } catch (error) {
+    const tooLarge = error instanceof BoundedRequestBodyError && error.code === "too_large";
+    const reason = error instanceof BoundedRequestBodyError ? error.code : "body_read_failed";
+    return {
+      request,
+      response: Response.json(
+        {
+          error: "invalid_request",
+          error_description: `OAuth token request body is invalid (${reason}).`,
+        },
+        { status: tooLarge ? 413 : 400, headers: noStoreHeaders },
+      ),
+    };
+  }
+  const form = new URLSearchParams(bounded.text);
+  const grantTypes = form.getAll("grant_type");
+  if (grantTypes.length > 1) {
+    return {
+      request: bounded.request,
+      response: Response.json(
+        {
+          error: "invalid_request",
+          error_description: "OAuth parameter grant_type must appear at most once.",
+        },
+        { status: 400, headers: noStoreHeaders },
+      ),
+    };
+  }
+  const grantType = grantTypes.length === 1 ? grantTypes[0] : undefined;
+  if (grantType === "authorization_code" || grantType === "refresh_token") {
+    const duplicateCritical = [
+      "grant_type",
+      "client_id",
+      "client_secret",
+      "code",
+      "code_verifier",
+      "refresh_token",
+      "resource",
+      "scope",
+    ].find((key) => form.getAll(key).length > 1);
+    if (duplicateCritical) {
+      return {
+        request: bounded.request,
+        response: Response.json(
+          {
+            error: "invalid_request",
+            error_description: `OAuth parameter ${duplicateCritical} must appear at most once.`,
+          },
+          { status: 400, headers: noStoreHeaders },
+        ),
+      };
+    }
+    if (grantType === "authorization_code") {
+      const verifiers = form.getAll("code_verifier");
+      if (verifiers.length !== 1 || !isValidPKCECodeVerifier(verifiers[0] ?? "")) {
+        return {
+          request: bounded.request,
+          response: Response.json(
+            {
+              error: "invalid_grant",
+              error_description:
+                "PKCE code_verifier must appear exactly once and contain 43 to 128 RFC 7636 unreserved characters.",
+            },
+            { status: 400, headers: noStoreHeaders },
+          ),
+        };
+      }
+    }
+    if (isFullOAuthReleaseReady(release)) {
+      const scopes = form.getAll("scope");
+      const [scope] = scopes;
+      const unchanged = scopes.length === 0 || (
+        scopes.length === 1
+        && (scope === "" || isExactFullScope(scope!.split(" ").filter(Boolean)))
+      );
+      if (!unchanged) {
+        return {
+          request: bounded.request,
+          response: fullScopeRejectedResponse("Request scope \"read write\" or omit it. No token was issued."),
+        };
+      }
+    }
+  }
+  return { request: bounded.request };
 }
 
 /**
@@ -174,20 +275,26 @@ async function listClientGrantIds(
   return grantIds;
 }
 
-function validateReviewedAuthorizeQuery(request: Request): string | undefined {
+function validateAuthorizeQuery(
+  request: Request,
+  options: { requireResource: boolean },
+): string | undefined {
   const params = new URL(request.url).searchParams;
   const critical = [
     "response_type",
     "client_id",
     "redirect_uri",
-    "resource",
     "scope",
     "state",
     "code_challenge",
     "code_challenge_method",
   ];
+  if (options.requireResource) critical.push("resource");
   const duplicate = critical.find((key) => params.getAll(key).length !== 1);
   if (duplicate) return `OAuth parameter ${duplicate} must appear exactly once.`;
+  if (!options.requireResource && params.getAll("resource").length > 1) {
+    return "OAuth parameter resource must appear at most once.";
+  }
   if (!(params.get("state") ?? "").trim()) {
     return "OAuth parameter state must be non-empty.";
   }
@@ -199,6 +306,22 @@ function validateReviewedAuthorizeQuery(request: Request): string | undefined {
   }
   const challenge = params.get("code_challenge") ?? "";
   if (!isValidS256CodeChallenge(challenge)) {
+    return "PKCE S256 code_challenge must be exactly 43 base64url characters.";
+  }
+  return undefined;
+}
+
+function validateStoredFullAuthorizeRequest(oauthReq: Partial<AuthRequest>): string | undefined {
+  if (typeof oauthReq.state !== "string" || !oauthReq.state.trim()) {
+    return "OAuth parameter state must be non-empty.";
+  }
+  if (oauthReq.responseType !== "code") {
+    return "Only the OAuth authorization code response type is supported.";
+  }
+  if (oauthReq.codeChallengeMethod !== "S256") {
+    return "PKCE code_challenge_method must be S256.";
+  }
+  if (typeof oauthReq.codeChallenge !== "string" || !isValidS256CodeChallenge(oauthReq.codeChallenge)) {
     return "PKCE S256 code_challenge must be exactly 43 base64url characters.";
   }
   return undefined;
@@ -299,11 +422,9 @@ app.get("/authorize", async (c) => {
   const accessProfile = resolveWorkerAccessProfile(c.env);
   if (accessProfile === "full" && isFullOAuthHeld(c)) return fullOAuthUnavailableResponse();
   const boundaryProfile = accessProfile === "full" ? undefined : boundOAuthProfile(accessProfile);
-  if (boundaryProfile) {
-    const queryError = validateReviewedAuthorizeQuery(c.req.raw);
-    if (queryError) {
-      return c.json({ error: "invalid_request", error_description: queryError }, 400);
-    }
+  const queryError = validateAuthorizeQuery(c.req.raw, { requireResource: Boolean(boundaryProfile) });
+  if (queryError) {
+    return c.json({ error: "invalid_request", error_description: queryError }, 400);
   }
   let oauthReq;
   try {
@@ -530,6 +651,15 @@ app.post("/callback", async (c) => {
     }
     if (accessProfile === "full" && !isExactFullScope(oauthReq.scope)) {
       return { settlement: "clean", response: fullScopeRejectedResponse() };
+    }
+    if (accessProfile === "full") {
+      const storedError = validateStoredFullAuthorizeRequest(oauthReq);
+      if (storedError) {
+        return {
+          settlement: "clean",
+          response: c.json({ error: "invalid_request", error_description: storedError }, 400),
+        };
+      }
     }
     // Verify Firebase ID token using firebase-auth-cloudflare-workers
     const { Auth, WorkersKVStoreSingle } = await import(

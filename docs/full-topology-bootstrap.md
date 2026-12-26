@@ -86,11 +86,19 @@ authority. The full profile has its own:
   `functions/src/oauthApiKey.ts` (the commit is cited there).
 - R3 error codes: the full profile honours codes and requires one. An unknown
   code, a code on the wrong status, or a failure without a code is `stop`.
+- PKCE S256: `/authorize` and `/callback` require `response_type=code`, a
+  non-empty single `state`, exact uppercase `code_challenge_method=S256`, and a
+  43-character base64url `code_challenge` (`allowPlainPKCE: false` in the OAuth
+  library is not relied upon alone). On `/token`, `grant_type=authorization_code`
+  requires a single 43..128-character RFC 7636 `code_verifier`, and every
+  `POST /token` form body is bounded to 16 KiB (`application/x-www-form-urlencoded`).
 - Scope: every full key is read+write, so the full host accepts only scope
   `read write`. Any other `/authorize` request gets 400 `invalid_scope` before a
-  state is stored or a key is requested. On `/token`, a code or refresh request
-  that names any other scope gets the same error; omitting `scope` keeps the
-  grant's. This `/token` rule does not depend on the release contract.
+  state is stored or a key is requested. On `/token`, once the release contract
+  is `ready`, a code or refresh request that names any other scope gets the same
+  error; omitting `scope` keeps the grant's. While the contract is on `hold`,
+  `/token` skips the scope-narrowing refusal so pre-existing full grants in
+  `OAUTH_KV` are not stranded during refresh.
 
 `/authorize` and `/callback` open only when
 `workers/remote-mcp/full-oauth-release-contract.json` passes
@@ -109,8 +117,19 @@ Steps that remain, in order:
 3. Redeploy through the sanctioned workflow, then probe PRM, the 401 with
    `resource_metadata`, and the tools/list count.
 
-Not handled by the Worker for full grants yet, and needed before step 2:
+Not handled by the Worker for full grants yet, and mandatory before step 2 / step 3 (`status: "ready"`):
 
+- Verify PKCE S256 enforcement (`code_challenge_method=S256`, 43-char base64url
+  `code_challenge`, non-empty `state`, `response_type=code` on `/authorize` and
+  `/callback`, and single 43..128-char RFC 7636 `code_verifier` + 16 KiB body
+  cap on `/token`) remains covered and green.
+- Wire Durable Object `OAuthTokenFamilyExchange` and `OAuthTokenFamilyRevocation`
+  (`workers/remote-mcp/src/oauth-token-family.ts`) onto the `full` profile so
+  refresh-token rotation replay detection tombstones the token family and
+  revokes both the KV grant and its bound ERP API key (`M3`).
+- Validate the RFC 8707 `resource` parameter (`https://mcp.frihet.io` when
+  supplied, rejecting foreign or malformed resource URIs) on `full`
+  `/authorize`, `/callback`, and `/token` (`L1`).
 - The state alarm cannot reconcile an unknown full attempt.
   `revokeBackendCorrelation` still throws for `full`. A retry of the same login
   state does reconcile it, but only within the state's TTL (10 minutes from

@@ -16,7 +16,7 @@ import {
   OAUTH_API_KEY_PROVISIONING_URL,
   resolveOAuthApiKeyUrl,
 } from "../api-url.ts";
-import { authHandler, createAuthHandler } from "../auth-handler.ts";
+import { authHandler, createAuthHandler, guardFullTokenRequest, OAUTH_FULL_TOKEN_MAX_BODY_BYTES } from "../auth-handler.ts";
 import {
   FULL_OAUTH_CREDENTIAL_NAME,
   FULL_OAUTH_PROVISIONING_CONTRACT,
@@ -354,47 +354,196 @@ test("ready (test fixture): /callback re-checks the stored scope before any prov
   assert.equal(h.completions.length, 0);
 });
 
-test("production /token: a Full code or refresh request cannot narrow the scope of a read+write key", async (t) => {
+test("H1(a): ready /authorize refuses code_challenge_method=S256 when code_challenge is omitted or malformed", async (t) => {
+  const h = await fullHost(t);
+  for (const challenge of [undefined, "", "short", "c".repeat(42), "c".repeat(44), `${"c".repeat(42)}=`]) {
+    const query = new URLSearchParams({
+      response_type: "code",
+      client_id: "synthetic-client",
+      redirect_uri: REDIRECT_URI,
+      scope: "read write",
+      state: "s",
+      code_challenge_method: "S256",
+    });
+    if (challenge !== undefined) query.set("code_challenge", challenge);
+    const response = await h.ready.fetch(new Request(`https://mcp.frihet.io/authorize?${query}`), h.env as unknown as Env);
+    assert.equal(response.status, 400, `challenge=${String(challenge)}`);
+    assert.equal((await response.json() as Record<string, unknown>).error, "invalid_request");
+  }
+  assert.deepEqual(h.events, [], "no state stored");
+  assert.equal(h.erp.requests.length, 0);
+});
+
+test("H1(b): ready /authorize refuses lowercase s256 or non-S256 code_challenge_method", async (t) => {
+  const h = await fullHost(t);
+  for (const method of ["s256", "plain", "PLAIN", "S512", ""]) {
+    const query = new URLSearchParams({
+      response_type: "code",
+      client_id: "synthetic-client",
+      redirect_uri: REDIRECT_URI,
+      scope: "read write",
+      state: "s",
+      code_challenge: "c".repeat(43),
+      code_challenge_method: method,
+    });
+    const response = await h.ready.fetch(new Request(`https://mcp.frihet.io/authorize?${query}`), h.env as unknown as Env);
+    assert.equal(response.status, 400, `method=${method}`);
+    assert.equal((await response.json() as Record<string, unknown>).error, "invalid_request");
+  }
+  assert.deepEqual(h.events, [], "no state stored");
+  assert.equal(h.erp.requests.length, 0);
+});
+
+test("H1(c): ready /authorize and /callback enforce non-empty state, single-occurrence params, and response_type=code", async (t) => {
+  const h = await fullHost(t);
+  const validBase = () => new URLSearchParams({
+    response_type: "code",
+    client_id: "synthetic-client",
+    redirect_uri: REDIRECT_URI,
+    scope: "read write",
+    state: "s",
+    code_challenge: "c".repeat(43),
+    code_challenge_method: "S256",
+  });
+  const badQueries: Array<[string, URLSearchParams]> = [
+    ["missing state", (() => { const q = validBase(); q.delete("state"); return q; })()],
+    ["empty state", (() => { const q = validBase(); q.set("state", "   "); return q; })()],
+    ["response_type=token", (() => { const q = validBase(); q.set("response_type", "token"); return q; })()],
+    ["duplicate code_challenge", (() => { const q = validBase(); q.append("code_challenge", "d".repeat(43)); return q; })()],
+    ["duplicate code_challenge_method", (() => { const q = validBase(); q.append("code_challenge_method", "S256"); return q; })()],
+    ["duplicate scope", (() => { const q = validBase(); q.append("scope", "read write"); return q; })()],
+    ["duplicate resource", (() => { const q = validBase(); q.append("resource", "https://mcp.frihet.io"); q.append("resource", "https://mcp.frihet.io"); return q; })()],
+  ];
+  for (const [label, query] of badQueries) {
+    const response = await h.ready.fetch(new Request(`https://mcp.frihet.io/authorize?${query}`), h.env as unknown as Env);
+    assert.equal(response.status, 400, label);
+    assert.equal((await response.json() as Record<string, unknown>).error, "invalid_request", label);
+  }
+  assert.deepEqual(h.events, [], "no state stored on invalid authorize query");
+
+  for (const badStored of [
+    { responseType: "code", clientId: "synthetic-client", redirectUri: REDIRECT_URI, scope: ["read", "write"], state: "s", codeChallengeMethod: "S256" },
+    { responseType: "code", clientId: "synthetic-client", redirectUri: REDIRECT_URI, scope: ["read", "write"], state: "s", codeChallenge: "c".repeat(43), codeChallengeMethod: "s256" },
+    { responseType: "code", clientId: "synthetic-client", redirectUri: REDIRECT_URI, scope: ["read", "write"], state: "", codeChallenge: "c".repeat(43), codeChallengeMethod: "S256" },
+    { responseType: "token", clientId: "synthetic-client", redirectUri: REDIRECT_URI, scope: ["read", "write"], state: "s", codeChallenge: "c".repeat(43), codeChallengeMethod: "S256" },
+  ]) {
+    const stateKey = crypto.randomUUID();
+    await storeOAuthState(h.env.OAUTH_STATE as never, stateKey, JSON.stringify(badStored));
+    const result = await h.callback(h.ready, stateKey, await mintIdToken());
+    assert.equal(result.status, 400, JSON.stringify(badStored));
+    assert.equal(result.body.error, "invalid_request");
+  }
+  assert.equal(h.erp.requests.length, 0);
+});
+
+test("H1(d): Full POST /token authorization_code rejects missing, duplicate, or malformed PKCE code_verifier", async (t) => {
   t.mock.method(console, "log", () => undefined);
   t.mock.method(console, "warn", () => undefined);
   register(new URL("./support/production-index-loader.mjs", import.meta.url));
   const production = await import("../index.ts") as unknown as {
     default: { fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> };
   };
-  // The recorder stands in for the OAuth library: what reaches it is echoed back.
   const recorder = globalThis as unknown as { __recordedOAuthProviderFetch?: unknown };
   recorder.__recordedOAuthProviderFetch = async (_options: unknown, request: Request) => new Response(await request.text());
   t.after(() => delete recorder.__recordedOAuthProviderFetch);
-  const token = (body: string, contentType = "application/x-www-form-urlencoded") => production.default.fetch(
+  const token = (body: string) => production.default.fetch(
+    new Request("https://mcp.frihet.io/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body,
+    }),
+    { FRIHET_OPENAI_MODE: "false", FRIHET_CLAUDE_MODE: "false" },
+    { waitUntil() {}, passThroughOnException() {} },
+  );
+  for (const [bad, expectedError] of [
+    ["grant_type=authorization_code&code=abc", "invalid_grant"],
+    [`grant_type=authorization_code&code=abc&code_verifier=${"v".repeat(42)}`, "invalid_grant"],
+    [`grant_type=authorization_code&code=abc&code_verifier=${"v".repeat(129)}`, "invalid_grant"],
+    [`grant_type=authorization_code&code=abc&code_verifier=${"v".repeat(42)}+`, "invalid_grant"],
+    [`grant_type=authorization_code&code=abc&code_verifier=${"v".repeat(43)}&code_verifier=${"w".repeat(43)}`, "invalid_request"],
+  ] as const) {
+    const response = await token(bad);
+    assert.equal(response.status, 400, bad);
+    assert.equal((await response.json() as Record<string, unknown>).error, expectedError, bad);
+  }
+});
+
+test("M1 & M2 & ready /token: bounded 16 KiB form body, held refresh compatibility, and ready scope-narrowing refusal", async (t) => {
+  t.mock.method(console, "log", () => undefined);
+  t.mock.method(console, "warn", () => undefined);
+  register(new URL("./support/production-index-loader.mjs", import.meta.url));
+  const production = await import("../index.ts") as unknown as {
+    default: { fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> };
+  };
+  const recorder = globalThis as unknown as { __recordedOAuthProviderFetch?: unknown };
+  recorder.__recordedOAuthProviderFetch = async (_options: unknown, request: Request) => new Response(await request.text());
+  t.after(() => delete recorder.__recordedOAuthProviderFetch);
+  const prodToken = (body: string, contentType = "application/x-www-form-urlencoded") => production.default.fetch(
     new Request("https://mcp.frihet.io/token", { method: "POST", headers: { "Content-Type": contentType }, body }),
     { FRIHET_OPENAI_MODE: "false", FRIHET_CLAUDE_MODE: "false" },
     { waitUntil() {}, passThroughOnException() {} },
   );
-  const refused = async (response: Response, label: string) => {
+
+  // M1: >16 KiB POST /token fails closed (413) before reaching the provider, without unbounded formData().
+  const oversized = await prodToken(`grant_type=refresh_token&refresh_token=${"r".repeat(OAUTH_FULL_TOKEN_MAX_BODY_BYTES + 1)}`);
+  assert.equal(oversized.status, 413);
+  assert.equal((await oversized.json() as Record<string, unknown>).error, "invalid_request");
+  assert.equal(oversized.headers.get("Cache-Control"), "no-store");
+
+  // M1: multipart smuggling (content-type merely containing urlencoded) is rejected (400).
+  const multipart = await prodToken(
+    "--b\r\nContent-Disposition: form-data; name=\"grant_type\"\r\n\r\nrefresh_token\r\n--b--\r\n",
+    "multipart/form-data; boundary=b; x=application/x-www-form-urlencoded",
+  );
+  assert.equal(multipart.status, 400);
+  assert.equal((await multipart.json() as Record<string, unknown>).error, "invalid_request");
+
+  // M2: while checked-in full-oauth-release-contract.json is "hold", legacy held refresh flows with narrow scope are not stranded.
+  const heldLegacyRefresh = await prodToken("grant_type=refresh_token&refresh_token=rt&scope=read");
+  assert.equal(heldLegacyRefresh.status, 200);
+  assert.equal(await heldLegacyRefresh.text(), "grant_type=refresh_token&refresh_token=rt&scope=read");
+
+  // Ready contract: scope narrowing on authorization_code or refresh_token is refused (400 invalid_scope).
+  const validVerifier = `&code_verifier=${"v".repeat(43)}`;
+  const refused = async (response: Response | undefined, label: string) => {
+    assert.ok(response, label);
     assert.equal(response.status, 400, label);
     assert.equal((await response.json() as Record<string, unknown>).error, "invalid_scope", label);
     assert.equal(response.headers.get("Cache-Control"), "no-store", label);
   };
-  for (const grant of ["authorization_code", "refresh_token"]) {
-    for (const scope of ["scope=read", "scope=write", "scope=read+write+admin", "scope=read+read", "scope=+", "scope=read&scope=write", "scope=read+write&scope=read"]) {
-      await refused(await token(`grant_type=${grant}&${scope}`), `${grant} ${scope}`);
+  for (const [grant, extra] of [["authorization_code", validVerifier], ["refresh_token", ""]] as const) {
+    for (const scope of ["scope=read", "scope=write", "scope=read+write+admin", "scope=read+read", "scope=+"]) {
+      const guarded = await guardFullTokenRequest(new Request("https://mcp.frihet.io/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `grant_type=${grant}${extra}&${scope}`,
+      }), READY_FIXTURE);
+      await refused(guarded.response, `${grant} ${scope}`);
     }
-    // Omitted or empty (RFC 6749 3.2) keeps the grant's scope; the body reaches the library intact.
+    // Duplicate scope parameters fail closed as invalid_request.
+    for (const dupScope of ["scope=read&scope=write", "scope=read+write&scope=read"]) {
+      const guarded = await guardFullTokenRequest(new Request("https://mcp.frihet.io/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: `grant_type=${grant}${extra}&${dupScope}`,
+      }), READY_FIXTURE);
+      assert.equal(guarded.response?.status, 400, `${grant} ${dupScope}`);
+      assert.equal(((await guarded.response?.json()) as Record<string, unknown>).error, "invalid_request");
+    }
+    // Omitted, empty, or exact "read write" passes through with rebuilt bounded request body intact.
     for (const scope of ["", "&scope=", "&scope=read+write", "&scope=write+read"]) {
-      const response = await token(`grant_type=${grant}&client_id=c${scope}`);
-      assert.equal(response.status, 200, `${grant} ${scope}`);
-      assert.equal(await response.text(), `grant_type=${grant}&client_id=c${scope}`);
+      const expectedBody = `grant_type=${grant}&client_id=c${extra}${scope}`;
+      const guarded = await guardFullTokenRequest(new Request("https://mcp.frihet.io/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: expectedBody,
+      }), READY_FIXTURE);
+      assert.equal(guarded.response, undefined, `${grant} ${scope}`);
+      assert.equal(await guarded.request.text(), expectedBody);
     }
   }
-  // The library only requires the content type to CONTAIN urlencoded, then calls formData().
-  const multipart = ["grant_type", "refresh_token", "scope", "read"];
-  await refused(await token(
-    `--b\r\nContent-Disposition: form-data; name="${multipart[0]}"\r\n\r\n${multipart[1]}\r\n`
-      + `--b\r\nContent-Disposition: form-data; name="${multipart[2]}"\r\n\r\n${multipart[3]}\r\n--b--\r\n`,
-    "multipart/form-data; boundary=b; x=application/x-www-form-urlencoded",
-  ), "multipart");
   // Revocation is not issuance.
-  assert.equal((await token("token=t&scope=read")).status, 200);
+  assert.equal((await prodToken("token=t&scope=read")).status, 200);
 });
 
 for (const [label, overrides] of [

@@ -400,7 +400,11 @@ function isExactCandidateBinding(binding: OAuthProvisioningBinding): boolean {
   return (binding.accessProfile === "openai"
     && binding.oauthResource === OAUTH_PROVISIONING_CONTRACT.bindings.openai)
     || (binding.accessProfile === "claude"
-      && binding.oauthResource === CLAUDE_OAUTH_PROVISIONING_CONTRACT.oauthResource)
+      && binding.oauthResource === CLAUDE_OAUTH_PROVISIONING_CONTRACT.oauthResource);
+}
+
+function isProvisionableCandidateBinding(binding: OAuthProvisioningBinding): boolean {
+  return isExactCandidateBinding(binding)
     || (binding.accessProfile === "full"
       && binding.oauthResource === FULL_OAUTH_PROVISIONING_CONTRACT.oauthResource);
 }
@@ -416,7 +420,7 @@ export function parseProvisionedOAuthApiKey(
   payload: unknown,
   binding: OAuthProvisioningBinding,
 ): ProvisionedOAuthApiKey | undefined {
-  if (!isRecord(payload) || !isExactCandidateBinding(binding)) return undefined;
+  if (!isRecord(payload) || !isProvisionableCandidateBinding(binding)) return undefined;
   const payloadKeys = Object.keys(payload).sort();
   if (
     payloadKeys.length !== OAUTH_PROVISIONING_CONTRACT.responseKeys.length
@@ -455,7 +459,7 @@ export function oauthProvisioningPreflightError(
   binding: OAuthProvisioningBinding,
   correlationId: string,
 ): string | undefined {
-  if (!isExactCandidateBinding(binding)) {
+  if (!isProvisionableCandidateBinding(binding)) {
     return "OAuth API-key provisioning requires an exact OpenAI, Claude or Full profile binding";
   }
   if (!isTrustedOAuthApiKeyUrl(provisioningUrl, binding.accessProfile)) {
@@ -512,7 +516,7 @@ export function revokeOAuthApiKey(
   binding: OAuthProvisioningBinding & { keyId: string },
   fetchImpl: FetchImplementation = globalThis.fetch,
 ): Promise<Response> {
-  if (!isExactCandidateBinding(binding)) {
+  if (!isProvisionableCandidateBinding(binding)) {
     throw new Error("OAuth API-key revocation requires an exact OpenAI, Claude or Full profile binding");
   }
   if (!isTrustedOAuthApiKeyUrl(provisioningUrl, binding.accessProfile)) {
@@ -547,7 +551,7 @@ export function revokeOAuthApiKeyCorrelation(
   binding: OAuthProvisioningBinding & { correlationId: string },
   fetchImpl: FetchImplementation = globalThis.fetch,
 ): Promise<Response> {
-  if (!isExactCandidateBinding(binding)) {
+  if (!isProvisionableCandidateBinding(binding)) {
     throw new Error("OAuth API-key revocation requires an exact OpenAI, Claude or Full profile binding");
   }
   if (!isTrustedOAuthApiKeyUrl(provisioningUrl, binding.accessProfile)) {
