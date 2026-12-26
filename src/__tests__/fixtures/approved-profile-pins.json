@@ -72,8 +72,8 @@
         "sha256": "85f4e8355251c95cced4b8e668b4b68a677867041eaa3109bd12e4e278695fdf"
       },
       "toolsList": {
-        "bytes": 309973,
-        "sha256": "56d76f010cdd9d3a473130e57bc6d1838c1bd5e87d9f34beab6f7c13547ff236"
+        "bytes": 310127,
+        "sha256": "f14cd8d9ac1ff87d59865f458ba139f2b9c1942afeac46e7f8ce1cea9efe21da"
       }
     },
     "claude_grouped_local": {
@@ -91,8 +91,8 @@
         "sha256": "85f4e8355251c95cced4b8e668b4b68a677867041eaa3109bd12e4e278695fdf"
       },
       "toolsList": {
-        "bytes": 292469,
-        "sha256": "3a4956ced04d501d75f698c1aa34f485bff4d81d9f78b67e0e07e2e5575b5bd3"
+        "bytes": 292623,
+        "sha256": "4390ebf34f5299c5ca0516046fda38583674f20be0f69236fabd459c3d6095f6"
       },
       "meta": {
         "list_tool_groups": {
@@ -317,8 +317,8 @@
         "sha256": "85f4e8355251c95cced4b8e668b4b68a677867041eaa3109bd12e4e278695fdf"
       },
       "toolsList": {
-        "bytes": 292469,
-        "sha256": "3a4956ced04d501d75f698c1aa34f485bff4d81d9f78b67e0e07e2e5575b5bd3"
+        "bytes": 292623,
+        "sha256": "4390ebf34f5299c5ca0516046fda38583674f20be0f69236fabd459c3d6095f6"
       },
       "meta": {
         "list_tool_groups": {
@@ -537,8 +537,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 46200,
-        "sha256": "2d384e783daabb192d8a755f60b9758a5b1d3c664534d078197c07a687ca682f"
+        "bytes": 46320,
+        "sha256": "1b8801f8b276e6d6e4d08971c916348ce75b0337d5e797c018719964d6ca2232"
       }
     },
     "google_grouped": {
@@ -550,8 +550,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 45067,
-        "sha256": "ed4ca86c7585399f224b8b5fdff0566dcef4be9e4aa97d26c16b253ede0dba8a"
+        "bytes": 45187,
+        "sha256": "e8281029719ddb17d2d60cf5bab7ecaa49a2a3e8c057842592293172c3eac4b2"
       },
       "meta": {
         "list_tool_groups": {
@@ -659,8 +659,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 46176,
-        "sha256": "dd295a10dc63981f82e4bc1f7dc9ad26442b17260fc06106c86822142ee75148"
+        "bytes": 46296,
+        "sha256": "b482e53b0d84bed375076567e53918344cc2d65a892e5c9777ef76757fee008a"
       }
     },
     "muse_grouped": {
@@ -672,8 +672,8 @@
       "resourcesList": "absent",
       "promptsList": "absent",
       "toolsList": {
-        "bytes": 45067,
-        "sha256": "ed4ca86c7585399f224b8b5fdff0566dcef4be9e4aa97d26c16b253ede0dba8a"
+        "bytes": 45187,
+        "sha256": "e8281029719ddb17d2d60cf5bab7ecaa49a2a3e8c057842592293172c3eac4b2"
       },
       "meta": {
         "list_tool_groups": {
