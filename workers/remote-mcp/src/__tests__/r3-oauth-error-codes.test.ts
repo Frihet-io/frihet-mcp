@@ -80,25 +80,30 @@ test("the code map equals the ledger table: 24 codes, statuses, endpoints, profi
   assert.equal(Object.isFrozen(OAUTH_AUTHORITY_CODES), true, "the map is closed at runtime too");
 });
 
-test("requireCode is one boolean per profile; claude stays false (frozen backend, directory review)", () => {
-  assert.deepEqual(Object.keys(OAUTH_REQUIRE_CODE).sort(), ["claude", "openai"]);
+test("requireCode is one boolean per profile; claude stays false (frozen backend, directory review); full requires a code", () => {
+  assert.deepEqual(Object.keys(OAUTH_REQUIRE_CODE).sort(), ["claude", "full", "openai"]);
   assert.equal(typeof OAUTH_REQUIRE_CODE.openai, "boolean");
   assert.equal(OAUTH_REQUIRE_CODE.claude, false);
+  // A new authority with no pre-R3 handler: a code-less failure is stop.
+  assert.equal(OAUTH_REQUIRE_CODE.full, true);
   assert.equal(Object.isFrozen(OAUTH_REQUIRE_CODE), true);
 });
 
 test("honorCodes is one boolean per profile; claude stays false until its own reviewed re-admission", () => {
-  assert.deepEqual(Object.keys(OAUTH_HONOR_CODES).sort(), ["claude", "openai"]);
+  assert.deepEqual(Object.keys(OAUTH_HONOR_CODES).sort(), ["claude", "full", "openai"]);
   assert.equal(OAUTH_HONOR_CODES.claude, false);
   assert.equal(OAUTH_HONOR_CODES.openai, true);
+  assert.equal(OAUTH_HONOR_CODES.full, true);
   assert.equal(Object.isFrozen(OAUTH_HONOR_CODES), true);
 });
 
 const PROFILES = ["openai", "claude"] as const;
+/** Pure-function loops also cover full; the route harness below is openai/claude only. */
+const TABLE_PROFILES = ["openai", "claude", "full"] as const;
 const FLAGS = [false, true] as const;
 
 for (const requireCode of FLAGS) {
-  for (const profile of PROFILES) {
+  for (const profile of TABLE_PROFILES) {
     test(`classify ${profile} requireCode=${requireCode}: every table row, and every way to miss it`, () => {
       for (const row of ROWS) {
         for (const endpoint of ["provision", "revoke", "renew"] as const) {
@@ -224,7 +229,7 @@ test("readOAuthAuthorityErrorBody: a stalled body gives up on a timer instead of
 // Revoke cleanup verdict (keyId path)
 // ---------------------------------------------------------------------------
 
-for (const profile of PROFILES) {
+for (const profile of TABLE_PROFILES) {
   // honorCodes=false bypasses the table entirely: main's `ok || 404`, whatever the body says.
   test(`isOAuthKeyAlreadyRevoked ${profile} honorCodes=false is main's verdict for every body, coded or not`, async () => {
     const bodies: unknown[] = [

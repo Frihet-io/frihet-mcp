@@ -30,6 +30,8 @@ const EXPECTED =
 const SERVICE_SECRET = "s".repeat(32);
 const CLAUDE_EXPECTED =
   "https://europe-west1-gen-lang-client-0335716041.cloudfunctions.net/claudeOAuthApiKeyProvisioning";
+const FULL_EXPECTED =
+  "https://europe-west1-gen-lang-client-0335716041.cloudfunctions.net/fullOAuthApiKeyProvisioning";
 const CLAUDE_BINDING = {
   uid: "uid-test",
   accessProfile: "claude",
@@ -121,13 +123,17 @@ test("Claude contract and authority have separate fixed profile, permissions, se
   });
   for (const base of [undefined, "", "https://api.frihet.io/v1"]) {
     assert.equal(resolveOAuthApiKeyUrl(base, "claude"), CLAUDE_EXPECTED);
-    assert.throws(() => resolveOAuthApiKeyUrl(base, "full"), /authority is unavailable/u);
+    assert.equal(resolveOAuthApiKeyUrl(base, "full"), FULL_EXPECTED);
   }
   assert.throws(() => resolveOAuthApiKeyUrl("https://evil.example/v1", "claude"), /not trusted/u);
   assert.equal(isTrustedOAuthApiKeyUrl(CLAUDE_EXPECTED, "claude"), true);
   assert.equal(isTrustedOAuthApiKeyUrl(EXPECTED, "claude"), false);
   assert.equal(isTrustedOAuthApiKeyUrl(CLAUDE_EXPECTED, "openai"), false);
   assert.equal(isTrustedOAuthApiKeyUrl(EXPECTED, "full"), false);
+  assert.equal(isTrustedOAuthApiKeyUrl(CLAUDE_EXPECTED, "full"), false);
+  assert.equal(isTrustedOAuthApiKeyUrl(FULL_EXPECTED, "full"), true);
+  assert.equal(isTrustedOAuthApiKeyUrl(FULL_EXPECTED, "openai"), false);
+  assert.equal(isTrustedOAuthApiKeyUrl(FULL_EXPECTED, "claude"), false);
   const secrets = {
     FRIHET_OAUTH_API_KEY: "o".repeat(32),
     FRIHET_CLAUDE_OAUTH_API_KEY: "c".repeat(32),
@@ -135,7 +141,8 @@ test("Claude contract and authority have separate fixed profile, permissions, se
   assert.equal(resolveOAuthServiceSecret(secrets, "openai"), secrets.FRIHET_OAUTH_API_KEY);
   assert.equal(resolveOAuthServiceSecret(secrets, "claude"), secrets.FRIHET_CLAUDE_OAUTH_API_KEY);
   assert.throws(() => resolveOAuthServiceSecret({ FRIHET_OAUTH_API_KEY: SERVICE_SECRET }, "claude"), /not configured/u);
-  assert.throws(() => resolveOAuthServiceSecret(secrets, "full"), /authority is unavailable/u);
+  // No FRIHET_FULL_OAUTH_API_KEY: fail closed, never fall back to either value.
+  assert.throws(() => resolveOAuthServiceSecret(secrets, "full"), /not configured/u);
   assert.throws(() => resolveOAuthServiceSecret(secrets, "unknown" as "full"), /authority is unavailable/u);
   assert.throws(() => resolveOAuthServiceSecret({ FRIHET_CLAUDE_OAUTH_API_KEY: "short" }, "claude"), /not configured/u);
   assert.throws(() => resolveOAuthServiceSecret({
@@ -156,8 +163,13 @@ test("OAuth provisioning accepts only Frihet's exact one-time bound key tuple", 
     parseProvisionedOAuthApiKey({ apiKey: valid, keyId, expiresAt }, CLAUDE_BINDING),
     { apiKey: valid, keyId, expiresAt, ...CLAUDE_BINDING },
   );
+  assert.deepEqual(
+    parseProvisionedOAuthApiKey({ apiKey: valid, keyId, expiresAt }, FULL_BINDING),
+    { apiKey: valid, keyId, expiresAt, ...FULL_BINDING },
+  );
   for (const binding of [
-    FULL_BINDING,
+    WRONG_PROFILE_BINDING,
+    WRONG_RESOURCE_BINDING,
     { ...CLAUDE_BINDING, oauthResource: OPENAI_BINDING.oauthResource },
     { ...OPENAI_BINDING, oauthResource: CLAUDE_BINDING.oauthResource },
   ]) {
@@ -398,6 +410,7 @@ test("OAuth provision and revoke requests send the narrow server-derived bodies"
     { ...OPENAI_BINDING, keyId: "invalid" },
     fetchImpl,
   ), /identifier is invalid/u);
+  // A Full binding never reaches the OpenAI authority.
   assert.throws(() => provisionOAuthApiKey(
     EXPECTED,
     "firebase-token",
@@ -405,13 +418,13 @@ test("OAuth provision and revoke requests send the narrow server-derived bodies"
     FULL_BINDING,
     CORRELATION_ID,
     fetchImpl,
-  ), /exact OpenAI or Claude profile binding/u);
+  ), /not trusted/u);
   assert.throws(() => revokeOAuthApiKey(
     EXPECTED,
     SERVICE_SECRET,
     { ...FULL_BINDING, keyId: "AbCdEfGhIjKlMnOpQrSt" },
     fetchImpl,
-  ), /exact OpenAI or Claude profile binding/u);
+  ), /not trusted/u);
   for (const binding of [WRONG_RESOURCE_BINDING, WRONG_PROFILE_BINDING]) {
     assert.throws(() => provisionOAuthApiKey(
       EXPECTED,
@@ -420,7 +433,7 @@ test("OAuth provision and revoke requests send the narrow server-derived bodies"
       binding,
       CORRELATION_ID,
       fetchImpl,
-    ), /exact OpenAI or Claude profile binding/u);
+    ), /exact OpenAI, Claude or Full profile binding/u);
   }
   assert.equal(calls.length, 2);
 });
@@ -507,9 +520,10 @@ test("provisioning preflight refuses, without sending, every request the leaf wo
     ["https://evil.example/oauth/api-key", SERVICE_SECRET, OPENAI_BINDING, CORRELATION_ID, /not trusted/u],
     [EXPECTED, "short", OPENAI_BINDING, CORRELATION_ID, /not configured/u],
     [EXPECTED, SERVICE_SECRET, OPENAI_BINDING, "not-a-uuid", /correlation is invalid/u],
-    [EXPECTED, SERVICE_SECRET, FULL_BINDING, CORRELATION_ID, /exact OpenAI or Claude profile binding/u],
-    [EXPECTED, SERVICE_SECRET, WRONG_RESOURCE_BINDING, CORRELATION_ID, /exact OpenAI or Claude profile binding/u],
-    [EXPECTED, SERVICE_SECRET, WRONG_PROFILE_BINDING, CORRELATION_ID, /exact OpenAI or Claude profile binding/u],
+    [EXPECTED, SERVICE_SECRET, FULL_BINDING, CORRELATION_ID, /not trusted/u],
+    [CLAUDE_EXPECTED, SERVICE_SECRET, FULL_BINDING, CORRELATION_ID, /not trusted/u],
+    [EXPECTED, SERVICE_SECRET, WRONG_RESOURCE_BINDING, CORRELATION_ID, /exact OpenAI, Claude or Full profile binding/u],
+    [EXPECTED, SERVICE_SECRET, WRONG_PROFILE_BINDING, CORRELATION_ID, /exact OpenAI, Claude or Full profile binding/u],
   ] as const) {
     assert.match(oauthProvisioningPreflightError(url, secret, binding, correlationId) ?? "", expected);
   }
@@ -528,6 +542,11 @@ test("every candidate lifecycle call rejects crossed authority/profile pairs bef
     [`${CLAUDE_EXPECTED}?profile=claude`, CLAUDE_BINDING],
     [`${CLAUDE_EXPECTED}#fragment`, CLAUDE_BINDING],
     [CLAUDE_EXPECTED.replace("https://", "https://user:pass@"), CLAUDE_BINDING],
+    [EXPECTED, FULL_BINDING],
+    [CLAUDE_EXPECTED, FULL_BINDING],
+    [FULL_EXPECTED, OPENAI_BINDING],
+    [FULL_EXPECTED, CLAUDE_BINDING],
+    [`${FULL_EXPECTED}/`, FULL_BINDING],
   ] as const) {
     assert.match(oauthProvisioningPreflightError(url, SERVICE_SECRET, binding, CORRELATION_ID) ?? "", /not trusted/u);
     assert.throws(() => provisionOAuthApiKey(url, "firebase-token", SERVICE_SECRET, binding, CORRELATION_ID, fetchImpl), /not trusted/u);

@@ -10,8 +10,11 @@
 
 import type { AuthRequest, OAuthHelpers } from "@cloudflare/workers-oauth-provider";
 import { Hono } from "hono";
+import fullOAuthReleaseContract from "../full-oauth-release-contract.json";
 import {
   classifyOAuthAuthorityFailure,
+  isFullOAuthReleaseReady,
+  OAUTH_AUTHORITY_CODES,
   OAUTH_HONOR_CODES,
   OAUTH_REQUIRE_CODE,
   oauthProvisioningPreflightError,
@@ -56,6 +59,7 @@ import {
   buildOpenAIUserInfo,
   FRIHET_CONNECTOR_SCOPE,
   FULL_MCP_ORIGIN,
+  isValidPKCECodeVerifier,
   isVerifiedOpenAIIdentity,
   isValidS256CodeChallenge,
   OPENAI_REVIEW_OAUTH_SCOPES,
@@ -65,12 +69,15 @@ import {
 import { boundOAuthProfile, CLAUDE_ORIGIN, claudeAdmissionUnavailableResponse, isClaudeIdentityAdmitted, isVerifiedClaudeIdentity, resolveWorkerAccessProfile } from "./oauth-profile.js";
 
 type AuthEnv = Env & { OAUTH_PROVIDER: OAuthHelpers };
+/** Set only by createAuthHandler; unset (the bare app) reads as hold. */
+type AuthVariables = { fullOAuthReady: boolean };
+type AuthApp = { Bindings: AuthEnv; Variables: AuthVariables };
 const OAUTH_CALLBACK_MAX_BODY_BYTES = 20 * 1024;
 
-const app = new Hono<{ Bindings: AuthEnv }>();
+const app = new Hono<AuthApp>();
 
 // full-oauth-release-contract.json holds new full-profile grants until their
-// own credential authority exists. Disclose that before login or consent:
+// own credential authority is released. Disclose that before login or consent:
 // showing broad read/write consent for a request for `read` cannot fix it.
 function fullOAuthUnavailableResponse(): Response {
   return Response.json({
@@ -80,6 +87,156 @@ function fullOAuthUnavailableResponse(): Response {
     status: 503,
     headers: { "Cache-Control": "no-store", Pragma: "no-cache" },
   });
+}
+
+function isFullOAuthHeld(c: { get(key: "fullOAuthReady"): boolean | undefined }): boolean {
+  return c.get("fullOAuthReady") !== true;
+}
+
+/**
+ * Every full-profile key is read+write (ERP FULL_OAUTH_PROVISIONING_CONTRACT
+ * permissions), so the full host grants exactly `read write` and refuses any
+ * other request at /authorize, /callback and /token: a read-only request is
+ * never upgraded, and a read+write key never gets a narrower token label.
+ */
+function isExactFullScope(scope: unknown): boolean {
+  return Array.isArray(scope)
+    && scope.length === 2
+    && scope.includes("read")
+    && scope.includes("write");
+}
+
+function fullScopeRejectedResponse(
+  remedy = "Request scope \"read write\". No permissions have been granted.",
+): Response {
+  return Response.json({
+    error: "invalid_scope",
+    error_description: `The general Frihet MCP grants read and write access together. ${remedy}`,
+  }, {
+    status: 400,
+    headers: { "Cache-Control": "no-store", Pragma: "no-cache" },
+  });
+}
+
+export const OAUTH_FULL_TOKEN_MAX_BODY_BYTES = 16 * 1024;
+
+/**
+ * Full-host POST /token ingress guard.
+ *
+ * - Always bounds streamed form bytes to 16 KiB (no unbounded `formData()`),
+ *   requires `application/x-www-form-urlencoded`, rejects duplicate critical
+ *   OAuth parameters, and enforces a single 43..128-char RFC 7636 PKCE
+ *   `code_verifier` on `authorization_code` exchanges.
+ * - Enforces the `read write` scope-narrowing refusal only once the release
+ *   contract is `ready`, so legacy held refresh grants in `OAUTH_KV` are not
+ *   stranded while `full-oauth-release-contract.json` remains on `hold`.
+ */
+export async function guardFullTokenRequest(
+  request: Request,
+  release: unknown = fullOAuthReleaseContract,
+): Promise<{ response?: Response; request: Request }> {
+  const noStoreHeaders = { "Cache-Control": "no-store", Pragma: "no-cache" };
+  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
+  const mediaType = contentType.split(";", 1)[0]?.trim();
+  if (mediaType !== "application/x-www-form-urlencoded") {
+    return {
+      request,
+      response: Response.json(
+        {
+          error: "invalid_request",
+          error_description: "OAuth token requests must use form encoding.",
+        },
+        { status: 400, headers: noStoreHeaders },
+      ),
+    };
+  }
+  let bounded;
+  try {
+    bounded = await readBoundedTextRequest(request, OAUTH_FULL_TOKEN_MAX_BODY_BYTES);
+  } catch (error) {
+    const tooLarge = error instanceof BoundedRequestBodyError && error.code === "too_large";
+    const reason = error instanceof BoundedRequestBodyError ? error.code : "body_read_failed";
+    return {
+      request,
+      response: Response.json(
+        {
+          error: "invalid_request",
+          error_description: `OAuth token request body is invalid (${reason}).`,
+        },
+        { status: tooLarge ? 413 : 400, headers: noStoreHeaders },
+      ),
+    };
+  }
+  const form = new URLSearchParams(bounded.text);
+  const grantTypes = form.getAll("grant_type");
+  if (grantTypes.length > 1) {
+    return {
+      request: bounded.request,
+      response: Response.json(
+        {
+          error: "invalid_request",
+          error_description: "OAuth parameter grant_type must appear at most once.",
+        },
+        { status: 400, headers: noStoreHeaders },
+      ),
+    };
+  }
+  const grantType = grantTypes.length === 1 ? grantTypes[0] : undefined;
+  if (grantType === "authorization_code" || grantType === "refresh_token") {
+    const duplicateCritical = [
+      "grant_type",
+      "client_id",
+      "client_secret",
+      "code",
+      "code_verifier",
+      "refresh_token",
+      "resource",
+      "scope",
+    ].find((key) => form.getAll(key).length > 1);
+    if (duplicateCritical) {
+      return {
+        request: bounded.request,
+        response: Response.json(
+          {
+            error: "invalid_request",
+            error_description: `OAuth parameter ${duplicateCritical} must appear at most once.`,
+          },
+          { status: 400, headers: noStoreHeaders },
+        ),
+      };
+    }
+    if (grantType === "authorization_code") {
+      const verifiers = form.getAll("code_verifier");
+      if (verifiers.length !== 1 || !isValidPKCECodeVerifier(verifiers[0] ?? "")) {
+        return {
+          request: bounded.request,
+          response: Response.json(
+            {
+              error: "invalid_grant",
+              error_description:
+                "PKCE code_verifier must appear exactly once and contain 43 to 128 RFC 7636 unreserved characters.",
+            },
+            { status: 400, headers: noStoreHeaders },
+          ),
+        };
+      }
+    }
+    if (isFullOAuthReleaseReady(release)) {
+      const scopes = form.getAll("scope");
+      const [scope] = scopes;
+      const unchanged = scopes.length === 0 || (
+        scopes.length === 1
+        && (scope === "" || isExactFullScope(scope!.split(" ").filter(Boolean)))
+      );
+      if (!unchanged) {
+        return {
+          request: bounded.request,
+          response: fullScopeRejectedResponse("Request scope \"read write\" or omit it. No token was issued."),
+        };
+      }
+    }
+  }
+  return { request: bounded.request };
 }
 
 /**
@@ -118,20 +275,26 @@ async function listClientGrantIds(
   return grantIds;
 }
 
-function validateReviewedAuthorizeQuery(request: Request): string | undefined {
+function validateAuthorizeQuery(
+  request: Request,
+  options: { requireResource: boolean },
+): string | undefined {
   const params = new URL(request.url).searchParams;
   const critical = [
     "response_type",
     "client_id",
     "redirect_uri",
-    "resource",
     "scope",
     "state",
     "code_challenge",
     "code_challenge_method",
   ];
+  if (options.requireResource) critical.push("resource");
   const duplicate = critical.find((key) => params.getAll(key).length !== 1);
   if (duplicate) return `OAuth parameter ${duplicate} must appear exactly once.`;
+  if (!options.requireResource && params.getAll("resource").length > 1) {
+    return "OAuth parameter resource must appear at most once.";
+  }
   if (!(params.get("state") ?? "").trim()) {
     return "OAuth parameter state must be non-empty.";
   }
@@ -143,6 +306,22 @@ function validateReviewedAuthorizeQuery(request: Request): string | undefined {
   }
   const challenge = params.get("code_challenge") ?? "";
   if (!isValidS256CodeChallenge(challenge)) {
+    return "PKCE S256 code_challenge must be exactly 43 base64url characters.";
+  }
+  return undefined;
+}
+
+function validateStoredFullAuthorizeRequest(oauthReq: Partial<AuthRequest>): string | undefined {
+  if (typeof oauthReq.state !== "string" || !oauthReq.state.trim()) {
+    return "OAuth parameter state must be non-empty.";
+  }
+  if (oauthReq.responseType !== "code") {
+    return "Only the OAuth authorization code response type is supported.";
+  }
+  if (oauthReq.codeChallengeMethod !== "S256") {
+    return "PKCE code_challenge_method must be S256.";
+  }
+  if (typeof oauthReq.codeChallenge !== "string" || !isValidS256CodeChallenge(oauthReq.codeChallenge)) {
     return "PKCE S256 code_challenge must be exactly 43 base64url characters.";
   }
   return undefined;
@@ -241,13 +420,11 @@ app.get("/userinfo", async (c) => {
 
 app.get("/authorize", async (c) => {
   const accessProfile = resolveWorkerAccessProfile(c.env);
-  if (accessProfile === "full") return fullOAuthUnavailableResponse();
-  const boundaryProfile = boundOAuthProfile(accessProfile);
-  if (boundaryProfile) {
-    const queryError = validateReviewedAuthorizeQuery(c.req.raw);
-    if (queryError) {
-      return c.json({ error: "invalid_request", error_description: queryError }, 400);
-    }
+  if (accessProfile === "full" && isFullOAuthHeld(c)) return fullOAuthUnavailableResponse();
+  const boundaryProfile = accessProfile === "full" ? undefined : boundOAuthProfile(accessProfile);
+  const queryError = validateAuthorizeQuery(c.req.raw, { requireResource: Boolean(boundaryProfile) });
+  if (queryError) {
+    return c.json({ error: "invalid_request", error_description: queryError }, 400);
   }
   let oauthReq;
   try {
@@ -295,6 +472,9 @@ app.get("/authorize", async (c) => {
         400,
       );
     }
+  }
+  if (accessProfile === "full" && !isExactFullScope(oauthReq.scope)) {
+    return fullScopeRejectedResponse();
   }
 
   log({
@@ -345,7 +525,22 @@ app.get("/authorize", async (c) => {
 // ---------------------------------------------------------------------------
 
 app.post("/callback", async (c) => {
-  if (resolveWorkerAccessProfile(c.env) === "full") return fullOAuthUnavailableResponse();
+  if (resolveWorkerAccessProfile(c.env) === "full") {
+    if (isFullOAuthHeld(c)) return fullOAuthUnavailableResponse();
+    // A missing, short or shared FRIHET_FULL_OAUTH_API_KEY is answered as the
+    // authority's own OAUTH_SERVICE_UNAVAILABLE (retry), before a login attempt
+    // is leased or a token verified. Never with another profile's credential.
+    try {
+      resolveOAuthServiceSecret(c.env, "full");
+    } catch {
+      log({
+        level: "error",
+        message: "OAuth callback: Full API-key lifecycle credential is unavailable",
+        operation: "oauth_callback",
+      });
+      return authorityActionResponse(OAUTH_AUTHORITY_CODES.OAUTH_SERVICE_UNAVAILABLE.action)!;
+    }
+  }
   let body: {
     stateKey: string;
     idToken: string;
@@ -454,6 +649,18 @@ app.post("/callback", async (c) => {
         };
       }
     }
+    if (accessProfile === "full" && !isExactFullScope(oauthReq.scope)) {
+      return { settlement: "clean", response: fullScopeRejectedResponse() };
+    }
+    if (accessProfile === "full") {
+      const storedError = validateStoredFullAuthorizeRequest(oauthReq);
+      if (storedError) {
+        return {
+          settlement: "clean",
+          response: c.json({ error: "invalid_request", error_description: storedError }, 400),
+        };
+      }
+    }
     // Verify Firebase ID token using firebase-auth-cloudflare-workers
     const { Auth, WorkersKVStoreSingle } = await import(
       "firebase-auth-cloudflare-workers"
@@ -519,9 +726,7 @@ app.post("/callback", async (c) => {
 
     let oauthServiceSecret: string | undefined;
     try {
-      oauthServiceSecret = accessProfile === "full"
-        ? c.env.FRIHET_OAUTH_API_KEY
-        : resolveOAuthServiceSecret(c.env, accessProfile);
+      oauthServiceSecret = resolveOAuthServiceSecret(c.env, accessProfile);
     } catch {
       return { settlement: "clean", response: c.json({ error: "OAuth credential lifecycle is unavailable" }, 503) };
     }
@@ -540,7 +745,7 @@ app.post("/callback", async (c) => {
       };
     }
 
-    const provisioningUrl = resolveOAuthApiKeyUrl(c.env.FRIHET_API_BASE, accessProfile === "claude" ? "claude" : "openai");
+    const provisioningUrl = resolveOAuthApiKeyUrl(c.env.FRIHET_API_BASE, accessProfile);
     const provisioningBinding: OAuthProvisioningBinding = accessProfile === "claude"
       ? { uid: decoded.uid, accessProfile, oauthResource: CLAUDE_ORIGIN }
       : accessProfile === "openai"
@@ -622,7 +827,7 @@ app.post("/callback", async (c) => {
       };
     }
 
-    // Provision an API key through the exact dedicated OpenAI lifecycle function.
+    // Provision an API key through the profile's exact dedicated lifecycle function.
     // resolveOAuthApiKeyUrl validates FRIHET_API_BASE but never derives the
     // credential-bearing destination from it, so neither the publicApi function
     // nor the api.frihet.io proxy can become a fallback authority. Each attempt
@@ -699,15 +904,14 @@ app.post("/callback", async (c) => {
       // R3: a known code may change only the client-facing answer, never the
       // settlement below, which stays driven by the status. No code (and
       // requireCode false) is `legacy`: the answers below are untouched.
-      const candidateProfile = accessProfile === "claude" ? "claude" : "openai";
       // honorCodes=false (claude) skips this entirely: no body read, main's logic.
-      const verdict = OAUTH_HONOR_CODES[candidateProfile]
+      const verdict = OAUTH_HONOR_CODES[accessProfile]
         ? classifyOAuthAuthorityFailure(
-          candidateProfile,
+          accessProfile,
           "provision",
           upstreamStatus,
           await readOAuthAuthorityErrorBody(apiKeyResponse),
-          OAUTH_REQUIRE_CODE[candidateProfile],
+          OAUTH_REQUIRE_CODE[accessProfile],
         )
         : undefined;
       const coded = verdict?.kind === "decided" ? authorityActionResponse(verdict.action) : undefined;
@@ -935,4 +1139,20 @@ app.post("/callback", async (c) => {
   return attempt.response;
 });
 
-export const authHandler = app;
+/**
+ * `release` is full-oauth-release-contract.json. Only a contract that
+ * isFullOAuthReleaseReady opens the full-profile /authorize and /callback;
+ * the reviewed profiles never consult it.
+ */
+export function createAuthHandler(release: unknown): Hono<AuthApp> {
+  const fullOAuthReady = isFullOAuthReleaseReady(release);
+  const handler = new Hono<AuthApp>();
+  handler.use("*", async (c, next) => {
+    c.set("fullOAuthReady", fullOAuthReady);
+    await next();
+  });
+  handler.route("/", app);
+  return handler;
+}
+
+export const authHandler = createAuthHandler(fullOAuthReleaseContract);

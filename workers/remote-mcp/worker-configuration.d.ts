@@ -11,6 +11,8 @@ interface Env {
   FRIHET_OPENAI_MODE: "true" | "false";
   FRIHET_CLAUDE_MODE?: "true" | "false";
   FRIHET_CLAUDE_OAUTH_API_KEY?: string;
+  /** Full-profile (mcp.frihet.io) lifecycle credential; read only while full-oauth-release-contract.json is ready. */
+  FRIHET_FULL_OAUTH_API_KEY?: string;
   /** Private legacy QA UID array or strict {version:1,mode:"qa"|"customers",qaUids:[...]}. */
   FRIHET_CLAUDE_QA_UIDS?: string;
   /** Set to "grouped" to activate progressive-disclosure tool exposure (default "full" = unchanged) */
