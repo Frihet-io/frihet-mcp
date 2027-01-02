@@ -69,7 +69,7 @@ type LockedProvider = {
 
 const lockedProviders: Partial<Record<"openai" | "claude", Promise<LockedProvider>>> = {};
 
-function loadLockedProvider(profile: "openai" | "claude"): Promise<LockedProvider> {
+export function loadLockedProvider(profile: "openai" | "claude"): Promise<LockedProvider> {
   lockedProviders[profile] ??= (async () => {
     let source = readFileSync(
       fileURLToPath(

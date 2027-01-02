@@ -99,7 +99,7 @@ function isFullOAuthHeld(c: { get(key: "fullOAuthReady"): boolean | undefined })
  * other request at /authorize, /callback and /token: a read-only request is
  * never upgraded, and a read+write key never gets a narrower token label.
  */
-function isExactFullScope(scope: unknown): boolean {
+export function isExactFullScope(scope: unknown): boolean {
   return Array.isArray(scope)
     && scope.length === 2
     && scope.includes("read")
@@ -118,6 +118,36 @@ function fullScopeRejectedResponse(
   });
 }
 
+/**
+ * RFC 8707 identifiers of the full host. Its protected-resource metadata
+ * publishes the first. Clients send that text, its URL-normalised form
+ * (trailing slash) or the connector URL, and older ones send none. All of them
+ * name this one server, so every grant is stored under the first.
+ */
+const FULL_OAUTH_RESOURCES: readonly string[] = [
+  FULL_MCP_ORIGIN,
+  `${FULL_MCP_ORIGIN}/`,
+  `${FULL_MCP_ORIGIN}/mcp`,
+];
+
+/** The provider reads an empty `resource` as absent, and so does this. */
+function isFullOAuthResource(resource: unknown): boolean {
+  return resource === undefined
+    || resource === null
+    || resource === ""
+    || (typeof resource === "string" && FULL_OAUTH_RESOURCES.includes(resource));
+}
+
+function fullResourceRejectedResponse(): Response {
+  return Response.json({
+    error: "invalid_target",
+    error_description: `The OAuth resource must be ${FULL_MCP_ORIGIN}, or omitted.`,
+  }, {
+    status: 400,
+    headers: { "Cache-Control": "no-store", Pragma: "no-cache" },
+  });
+}
+
 export const OAUTH_FULL_TOKEN_MAX_BODY_BYTES = 16 * 1024;
 
 /**
@@ -130,11 +160,21 @@ export const OAUTH_FULL_TOKEN_MAX_BODY_BYTES = 16 * 1024;
  * - Enforces the `read write` scope-narrowing refusal only once the release
  *   contract is `ready`, so legacy held refresh grants in `OAUTH_KV` are not
  *   stranded while `full-oauth-release-contract.json` remains on `hold`.
+ * - Refuses a foreign RFC 8707 `resource` under the same `ready` condition, and
+ *   before the provider runs: the provider compares it only after it has spent
+ *   the code or refresh token.
+ *
+ * An accepted request also returns its parsed form and whether the contract is
+ * `ready`, for the token-family guard in index.ts.
  */
 export async function guardFullTokenRequest(
   request: Request,
   release: unknown = fullOAuthReleaseContract,
-): Promise<{ response?: Response; request: Request }> {
+): Promise<
+  | { response: Response; request: Request }
+  | { response?: undefined; request: Request; form: URLSearchParams; ready: boolean }
+> {
+  const ready = isFullOAuthReleaseReady(release);
   const noStoreHeaders = { "Cache-Control": "no-store", Pragma: "no-cache" };
   const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
   const mediaType = contentType.split(";", 1)[0]?.trim();
@@ -168,6 +208,7 @@ export async function guardFullTokenRequest(
     };
   }
   const form = new URLSearchParams(bounded.text);
+  let providerRequest = bounded.request;
   const grantTypes = form.getAll("grant_type");
   if (grantTypes.length > 1) {
     return {
@@ -221,7 +262,16 @@ export async function guardFullTokenRequest(
         };
       }
     }
-    if (isFullOAuthReleaseReady(release)) {
+    const resource = form.get("resource");
+    if (!isFullOAuthResource(resource)) {
+      if (ready) return { request: bounded.request, response: fullResourceRejectedResponse() };
+    } else if (resource) {
+      // Let the provider inherit the grant's own resource. It compares text, so
+      // another spelling of this server would cost the client its credential.
+      form.delete("resource");
+      providerRequest = new Request(bounded.request, { body: form.toString() });
+    }
+    if (ready) {
       const scopes = form.getAll("scope");
       const [scope] = scopes;
       const unchanged = scopes.length === 0 || (
@@ -236,7 +286,7 @@ export async function guardFullTokenRequest(
       }
     }
   }
-  return { request: bounded.request };
+  return { request: providerRequest, form, ready };
 }
 
 /**
@@ -425,6 +475,9 @@ app.get("/authorize", async (c) => {
   const queryError = validateAuthorizeQuery(c.req.raw, { requireResource: Boolean(boundaryProfile) });
   if (queryError) {
     return c.json({ error: "invalid_request", error_description: queryError }, 400);
+  }
+  if (accessProfile === "full" && !isFullOAuthResource(new URL(c.req.url).searchParams.get("resource"))) {
+    return fullResourceRejectedResponse();
   }
   let oauthReq;
   try {
@@ -651,6 +704,9 @@ app.post("/callback", async (c) => {
     }
     if (accessProfile === "full" && !isExactFullScope(oauthReq.scope)) {
       return { settlement: "clean", response: fullScopeRejectedResponse() };
+    }
+    if (accessProfile === "full" && !isFullOAuthResource(oauthReq.resource)) {
+      return { settlement: "clean", response: fullResourceRejectedResponse() };
     }
     if (accessProfile === "full") {
       const storedError = validateStoredFullAuthorizeRequest(oauthReq);
@@ -988,7 +1044,7 @@ app.post("/callback", async (c) => {
         oauthReq.clientId,
       );
       ({ redirectTo } = await c.env.OAUTH_PROVIDER.completeAuthorization({
-        request: oauthReq,
+        request: accessProfile === "full" ? { ...oauthReq, resource: FULL_MCP_ORIGIN } : oauthReq,
         userId: decoded.uid,
         revokeExistingGrants: false,
         metadata: {
@@ -1015,6 +1071,7 @@ app.post("/callback", async (c) => {
           : {
               apiKey: provisioned.apiKey,
               keyId: provisioned.keyId,
+              correlationId: lease.correlationId,
               apiKeyExpiresAt: provisioned.expiresAt,
               locale: body.locale || "es",
               userId: decoded.uid,

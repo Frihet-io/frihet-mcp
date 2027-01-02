@@ -24,7 +24,8 @@
  * including unproven attempts. A Worker without the replacement outbox drops
  * undrained ones when the state expires. Let pending states expire and their
  * alarms reconcile before rolling back.
- * New Claude family bindings may also retain their provisioning correlation.
+ * New Claude family bindings may also retain their provisioning correlation,
+ * and full ones always do.
  * Older readers reject that field: keep this reader/cleanup on rollback while
  * any affected family, tombstone, grant, or cleanup outbox remains. Draining
  * outboxes alone is insufficient. An older-reader downgrade requires verified
@@ -63,6 +64,8 @@ export type OAuthApiKeyBinding = {
 } & (
   | { accessProfile: "openai"; oauthResource: "https://openai-mcp.frihet.io" }
   | { accessProfile: "claude"; oauthResource: "https://claude-mcp.frihet.io"; correlationId?: string }
+  // Required: it is what tells a key of the full authority from an older one.
+  | { accessProfile: "full"; oauthResource: "https://mcp.frihet.io"; correlationId: string }
 );
 
 /** One provisioning request that may have reached the ERP authority. */
@@ -162,6 +165,7 @@ type OAuthStateStoreEnv = {
   FRIHET_CLAUDE_MODE?: string;
   FRIHET_OAUTH_API_KEY?: string;
   FRIHET_CLAUDE_OAUTH_API_KEY?: string;
+  FRIHET_FULL_OAUTH_API_KEY?: string;
 };
 
 export type OAuthCleanupAuthorities = {
@@ -230,7 +234,7 @@ export const DEFAULT_CLEANUP_AUTHORITIES: OAuthCleanupAuthorities = {
       import("./api-url.js"),
       import("./oauth-provisioning.js"),
     ]);
-    if (binding.accessProfile === "claude" && binding.correlationId !== undefined) {
+    if (binding.accessProfile !== "openai" && binding.correlationId !== undefined) {
       // A keyId ACK alone cannot tombstone its provisioning attempt. Never
       // downgrade a failed correlation proof to the legacy key-only cleanup.
       return reconcileOAuthApiKeyCorrelation(
@@ -253,9 +257,6 @@ export const DEFAULT_CLEANUP_AUTHORITIES: OAuthCleanupAuthorities = {
   },
   async revokeBackendCorrelation(env, attempt): Promise<boolean> {
     const accessProfile = resolveWorkerAccessProfile(env);
-    if (accessProfile === "full") {
-      throw new Error("OAuth API-key authority is unavailable for this profile");
-    }
     const [{ resolveOAuthApiKeyUrl }, { reconcileOAuthApiKeyCorrelation, resolveOAuthServiceSecret }] = await Promise.all([
       import("./api-url.js"),
       import("./oauth-provisioning.js"),
@@ -265,7 +266,9 @@ export const DEFAULT_CLEANUP_AUTHORITIES: OAuthCleanupAuthorities = {
       resolveOAuthServiceSecret(env, accessProfile),
       accessProfile === "claude"
         ? { ...attempt, accessProfile, oauthResource: "https://claude-mcp.frihet.io" }
-        : { ...attempt, accessProfile, oauthResource: "https://openai-mcp.frihet.io" },
+        : accessProfile === "full"
+          ? { ...attempt, accessProfile, oauthResource: "https://mcp.frihet.io" }
+          : { ...attempt, accessProfile, oauthResource: "https://openai-mcp.frihet.io" },
     );
   },
 };
@@ -510,7 +513,7 @@ function parseApiKeyBinding(value: unknown): OAuthApiKeyBinding | undefined {
     || !/^[A-Za-z0-9]{20}$/u.test(keyId)
     || !hasOnlyKeys(value, new Set([
       "uid", "keyId", "accessProfile", "oauthResource",
-      ...(accessProfile === "claude" ? ["correlationId"] : []),
+      ...(accessProfile === "claude" || accessProfile === "full" ? ["correlationId"] : []),
     ]))
   ) {
     return undefined;
@@ -524,6 +527,9 @@ function parseApiKeyBinding(value: unknown): OAuthApiKeyBinding | undefined {
       uid, keyId, accessProfile, oauthResource,
       ...(correlationId === undefined ? {} : { correlationId }),
     };
+  }
+  if (accessProfile === "full" && oauthResource === "https://mcp.frihet.io" && isUuidV4(correlationId)) {
+    return { uid, keyId, accessProfile, oauthResource, correlationId };
   }
   return undefined;
 }
@@ -546,7 +552,7 @@ function sameBinding(
     && left.keyId === right.keyId
     && left.accessProfile === right.accessProfile
     && left.oauthResource === right.oauthResource
-    && (left.accessProfile !== "claude" || (right.accessProfile === "claude" && left.correlationId === right.correlationId));
+    && (left.accessProfile === "openai" || (right.accessProfile !== "openai" && left.correlationId === right.correlationId));
 }
 
 function isCleanupIntent(value: unknown): value is TokenFamilyCleanupIntent {

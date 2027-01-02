@@ -450,6 +450,26 @@ test("each Worker accepts only its exact profile/resource pair in token-family b
   }
 });
 
+test("the full Worker binds a family only to a key with its provisioning correlation", async () => {
+  const binding = { ...OPENAI_BINDING, accessProfile: "full", oauthResource: "https://mcp.frihet.io" };
+  const correlationId = CLAUDE_CORRELATION_BINDING.correlationId;
+  for (const [apiKeyBinding, status] of [
+    [binding, 400],
+    [{ ...binding, correlationId: "not-a-uuid" }, 400],
+    [{ ...binding, correlationId, oauthResource: CLAUDE_BINDING.oauthResource }, 400],
+    [CLAUDE_CORRELATION_BINDING, 400],
+    [{ ...binding, correlationId }, 204],
+  ] as const) {
+    const { store } = makeStore({ env: { FRIHET_OPENAI_MODE: "false" } });
+    assert.equal((await store.fetch(familyRequest("/token-family", {
+      currentKind: "authorization_code",
+      currentHash: "a".repeat(64),
+      expiresAtMs: Date.now() + 60_000,
+      apiKeyBinding,
+    }, "PUT"))).status, status, JSON.stringify(apiKeyBinding));
+  }
+});
+
 test("only the Claude Worker stamps its profile on records; the existing Worker keeps the earlier record shape", async () => {
   for (const [env, binding] of [[{}, OPENAI_BINDING], [CLAUDE_ENV, CLAUDE_BINDING]] as const) {
     const written: Record<string, unknown>[] = [];

@@ -352,6 +352,7 @@ export class OAuthTokenFamilyExchange {
   private readonly namespace: DurableObjectNamespace;
   private readonly oauthKv: KVNamespace;
   private readonly acceptedResources: readonly string[];
+  private readonly grantScope: string;
   /** Grant resource read in reserve(); settle() requires the response to echo it. */
   private grantResource?: unknown;
 
@@ -361,12 +362,14 @@ export class OAuthTokenFamilyExchange {
     namespace: DurableObjectNamespace,
     oauthKv: KVNamespace,
     acceptedResources: readonly string[],
+    grantScope: string,
   ) {
     this.kind = kind;
     this.credential = credential;
     this.namespace = namespace;
     this.oauthKv = oauthKv;
     this.acceptedResources = acceptedResources;
+    this.grantScope = grantScope;
     this.familyHashPromise = hashOAuthFamilyCredential(kind, credential.raw);
     this.providerHashPromise = sha256Hex(credential.raw);
   }
@@ -376,12 +379,16 @@ export class OAuthTokenFamilyExchange {
    * (OPENAI_REVIEW_OAUTH_RESOURCES, passed in by index.ts so this module keeps
    * no value imports). A missing or empty set throws instead of returning
    * undefined, because undefined would let the provider answer unguarded.
+   * `grantScope` is the only token scope settle() lets through. It defaults to
+   * the reviewed hosts' scope, so a full-host caller that forgets it withholds
+   * every token instead of releasing an unchecked one.
    */
   static fromForm(
     form: URLSearchParams,
     namespace: DurableObjectNamespace,
     oauthKv: KVNamespace,
     acceptedResources: readonly string[],
+    grantScope = REVIEWED_SCOPE,
   ): OAuthTokenFamilyExchange | undefined {
     if (!Array.isArray(acceptedResources) || acceptedResources.length === 0) {
       throw new TypeError("OAuth token family requires the reviewed resource set");
@@ -397,7 +404,7 @@ export class OAuthTokenFamilyExchange {
     if (!raw) return undefined;
     const credential = parseStructuredOAuthCredential(raw);
     return credential
-      ? new OAuthTokenFamilyExchange(kind, credential, namespace, oauthKv, acceptedResources)
+      ? new OAuthTokenFamilyExchange(kind, credential, namespace, oauthKv, acceptedResources, grantScope)
       : undefined;
   }
 
@@ -618,7 +625,7 @@ export class OAuthTokenFamilyExchange {
       !response.ok
       || !parsed
       || parsed.token_type !== "bearer"
-      || parsed.scope !== REVIEWED_SCOPE
+      || parsed.scope !== this.grantScope
       // The provider answers with `body.resource || grant.resource`, and it
       // already refuses a body resource outside the grant. Require the exact
       // stored grant resource, and that it is one of this host's identifiers.

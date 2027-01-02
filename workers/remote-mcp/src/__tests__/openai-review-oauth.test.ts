@@ -601,6 +601,8 @@ test("every runtime line that reads a resource or audience field is inventoried"
     }
   }
   assert.deepEqual(found.sort(), [
+    // Full host only: its own list of accepted spellings (L1, #336).
+    "auth-handler.ts: if (accessProfile === \"full\" && !isFullOAuthResource(oauthReq.resource)) {",
     "auth-handler.ts: oauthAudience: oauthReq.resource,",
     "auth-handler.ts: resource: oauthReq.resource,",
     "auth-handler.ts: resource: oauthReq.resource,",

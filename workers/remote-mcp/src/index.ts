@@ -48,7 +48,7 @@ import {
 import { log } from "../../../src/logger.js";
 import { initLangfuse, setTraceContext } from "../../../src/observability.js";
 import { FrihetClient } from "./client.js";
-import { authHandler, guardFullTokenRequest } from "./auth-handler.js";
+import { authHandler, guardFullTokenRequest, isExactFullScope } from "./auth-handler.js";
 import {
   FRIHET_CONNECTOR_SCOPE,
   FULL_MCP_ORIGIN,
@@ -106,7 +106,7 @@ export { OAuthStateStore } from "./oauth-state-store.js";
 export type AuthProps = {
   apiKey: string;
   keyId?: string;
-  /** Server-generated provisioning identity retained by new Claude grants only. */
+  /** Server-generated provisioning identity retained by new Claude and full grants. */
   correlationId?: string;
   apiKeyExpiresAt?: string;
   locale: string;
@@ -118,7 +118,7 @@ export type AuthProps = {
   oauthScopes?: string[];
   oauthIssuer?: typeof OPENAI_REVIEW_ORIGIN | typeof CLAUDE_ORIGIN;
   oauthAudience?: string;
-  oauthResource?: typeof OPENAI_REVIEW_ORIGIN | typeof CLAUDE_ORIGIN;
+  oauthResource?: typeof OPENAI_REVIEW_ORIGIN | typeof CLAUDE_ORIGIN | typeof FULL_MCP_ORIGIN;
   emailVerified?: true;
   authMethod?: "oauth" | "api-key";
 };
@@ -1056,6 +1056,46 @@ const fullOAuthProviderOptions: OAuthProviderOptions<Env> = {
 
 const fullOAuthProvider = new OAuthProvider(fullOAuthProviderOptions);
 
+const FULL_GRANT_SCOPES = ["read", "write"];
+
+/**
+ * The full host's /token provider. A grant issued through the full authority
+ * carries its provisioning correlation and is always tied to its token family
+ * and backend key, also if the release contract later returns to `hold`. An
+ * older grant carries none: on hold, when its user could not sign in again, it
+ * keeps the library's own behaviour; once `ready` it has to sign in again.
+ */
+function createFullTokenProvider(exchange: OAuthTokenFamilyExchange | undefined, ready: boolean): OAuthProvider<Env> {
+  return new OAuthProvider({
+    ...fullOAuthProviderOptions,
+    tokenExchangeCallback: async (options: TokenExchangeCallbackOptions) => {
+      const props = options.props as AuthProps | undefined;
+      if (props?.correlationId === undefined && !ready) return undefined;
+      if (
+        !exchange
+        || !isExactFullScope(options.scope)
+        || !isExactFullScope(options.requestedScope)
+        || props?.accessProfile !== "full"
+        || props.authMethod !== "oauth"
+        || props.oauthResource !== FULL_MCP_ORIGIN
+        || props.userId !== options.userId
+        || typeof props.keyId !== "string"
+        || !isUuidV4(props.correlationId)
+      ) {
+        throw new Error("Full OAuth grant does not match the full authority");
+      }
+      await exchange.reserve(options, {
+        uid: options.userId,
+        keyId: props.keyId,
+        accessProfile: "full",
+        oauthResource: FULL_MCP_ORIGIN,
+        correlationId: props.correlationId,
+      });
+      return { accessTokenScope: FULL_GRANT_SCOPES };
+    },
+  });
+}
+
 const OAUTH_KEY_EXPIRY_SAFETY_SECONDS = 60;
 const OPENAI_MCP_MAX_BODY_BYTES = 256 * 1024;
 const OAUTH_TOKEN_MAX_BODY_BYTES = 16 * 1024;
@@ -1278,11 +1318,13 @@ export default {
     const boundaryProfile = reviewed ? boundOAuthProfile(accessProfile) : undefined;
     let reviewedTokenForm: URLSearchParams | undefined;
     let boundedProviderRequest = request;
+    let fullToken: { form: URLSearchParams; ready: boolean } | undefined;
 
     if (!reviewed && request.method === "POST" && url.pathname === fullOAuthProviderOptions.tokenEndpoint) {
       const guarded = await guardFullTokenRequest(request);
       if (guarded.response) return withSecurityHeaders(guarded.response, env);
       boundedProviderRequest = guarded.request;
+      fullToken = guarded;
     }
 
     if (boundaryProfile && url.origin !== boundaryProfile.origin) {
@@ -1911,10 +1953,19 @@ export default {
           env.OAUTH_KV,
           boundaryProfile!.acceptedResources,
         )
-      : undefined;
-    const tokenFamilyRevocation = reviewed && reviewedTokenForm
+      : fullToken
+        ? OAuthTokenFamilyExchange.fromForm(
+            fullToken.form,
+            env.OAUTH_STATE,
+            env.OAUTH_KV,
+            [FULL_MCP_ORIGIN],
+            FULL_GRANT_SCOPES.join(" "),
+          )
+        : undefined;
+    const tokenForm = reviewedTokenForm ?? fullToken?.form;
+    const tokenFamilyRevocation = tokenForm
       ? OAuthTokenFamilyRevocation.fromForm(
-          reviewedTokenForm,
+          tokenForm,
           env.OAUTH_STATE,
           env.OAUTH_KV,
         )
@@ -1922,10 +1973,12 @@ export default {
     const providerRequest = tokenFamilyRevocation
       ? await tokenFamilyRevocation.protectRequest(
           boundedProviderRequest,
-          reviewedTokenForm!,
+          tokenForm!,
         )
       : boundedProviderRequest;
-    const selectedProvider = tokenFamilyExchange
+    const selectedProvider = fullToken
+      ? createFullTokenProvider(tokenFamilyExchange, fullToken.ready)
+      : tokenFamilyExchange
       ? createGuardedOpenAIProvider(tokenFamilyExchange, env, accessProfile === "claude" ? "claude" : "openai")
       : accessProfile === "claude"
         ? new OAuthProvider(createClaudeProviderOptions(env))
