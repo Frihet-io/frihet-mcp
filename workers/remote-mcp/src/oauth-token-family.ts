@@ -292,9 +292,9 @@ function extractPresentedClientId(request: Request, form: URLSearchParams): stri
   return form.get("client_id") || undefined;
 }
 
-function replaceRevocationToken(request: Request, form: URLSearchParams): Request {
+function replaceCredential(request: Request, form: URLSearchParams, name: "token" | "code"): Request {
   const sanitized = new URLSearchParams(form);
-  sanitized.set("token", "invalid");
+  sanitized.set(name, "invalid");
   const headers = new Headers(request.headers);
   headers.delete("content-length");
   return new Request(request, {
@@ -333,6 +333,80 @@ function expiryFromGrant(record: OAuthGrantRecord | null): number {
   return Date.now() + REFRESH_TOKEN_TTL_MS;
 }
 
+const REPEATABLE_FAMILY_CALLS = ["/token-family/check", "/token-family/revoke"];
+
+/**
+ * Full host: repeats a failed family check or revocation once. A begin or a
+ * commit is not repeated, because the first one may have been applied.
+ */
+export function repeatFamilyCalls(namespace: DurableObjectNamespace): DurableObjectNamespace {
+  return {
+    idFromName: (name: string) => namespace.idFromName(name),
+    get: (id: DurableObjectId) => ({
+      async fetch(url: string, init?: RequestInit): Promise<Response> {
+        const call = () => namespace.get(id).fetch(url, init);
+        if (!REPEATABLE_FAMILY_CALLS.includes(new URL(url).pathname)) return call();
+        const first = await call().catch(() => undefined);
+        return first?.ok ? first : call();
+      },
+    }),
+  } as unknown as DurableObjectNamespace;
+}
+
+/**
+ * Full host: an authorization code reaches the library only while its grant is
+ * waiting for exactly that code. Any other value is replaced by an opaque one,
+ * so the library authenticates the client and refuses it, and only the token
+ * family decides whether it was a reuse.
+ */
+export async function withholdUnknownCode(
+  request: Request,
+  form: URLSearchParams,
+  oauthKv: KVNamespace,
+): Promise<Request> {
+  const code = form.get("code");
+  if (form.get("grant_type") !== "authorization_code" || !code) return request;
+  const credential = parseStructuredOAuthCredential(code);
+  const grant = credential && await oauthKv.get<OAuthGrantRecord>(
+    `grant:${credential.userId}:${credential.grantId}`,
+    { type: "json" },
+  );
+  return grant && grant.authCodeId === await sha256Hex(code)
+    ? request
+    : replaceCredential(request, form, "code");
+}
+
+/**
+ * Full host: ends a family that can no longer renew, because its grant is gone
+ * or its code was exchanged without the family recording it. Runs after the
+ * library has authenticated the client, and only for a credential the family
+ * knows.
+ */
+export async function endOrphanedFamily(
+  response: Response,
+  form: URLSearchParams,
+  namespace: DurableObjectNamespace,
+  oauthKv: KVNamespace,
+): Promise<void> {
+  const grantType = form.get("grant_type");
+  if (grantType ? response.status !== 400 : !response.ok) return;
+  const isCode = grantType === "authorization_code";
+  const raw = form.get(isCode ? "code" : grantType ? "refresh_token" : "token");
+  const credential = raw ? parseStructuredOAuthCredential(raw) : undefined;
+  if (!credential) return;
+  const { userId, grantId } = credential;
+  const grant = await oauthKv.get<OAuthGrantRecord>(`grant:${userId}:${grantId}`, { type: "json" });
+  if (grant && (!isCode || grant.authCodeId)) return;
+  const kind: OAuthTokenKind = isCode ? "authorization_code" : "refresh_token";
+  const { outcome } = await checkOAuthTokenFamilyUse(namespace, userId, grantId, {
+    kind,
+    credentialHash: await hashOAuthFamilyCredential(kind, credential.raw),
+  });
+  if (outcome === "current" || outcome === "spent") {
+    await revokeOAuthTokenFamily(namespace, userId, grantId);
+  }
+}
+
 /**
  * Per-request coordinator for the package-owned `/token` handler.
  *
@@ -352,6 +426,7 @@ export class OAuthTokenFamilyExchange {
   private readonly namespace: DurableObjectNamespace;
   private readonly oauthKv: KVNamespace;
   private readonly acceptedResources: readonly string[];
+  private readonly grantScope: string;
   /** Grant resource read in reserve(); settle() requires the response to echo it. */
   private grantResource?: unknown;
 
@@ -361,12 +436,14 @@ export class OAuthTokenFamilyExchange {
     namespace: DurableObjectNamespace,
     oauthKv: KVNamespace,
     acceptedResources: readonly string[],
+    grantScope: string,
   ) {
     this.kind = kind;
     this.credential = credential;
     this.namespace = namespace;
     this.oauthKv = oauthKv;
     this.acceptedResources = acceptedResources;
+    this.grantScope = grantScope;
     this.familyHashPromise = hashOAuthFamilyCredential(kind, credential.raw);
     this.providerHashPromise = sha256Hex(credential.raw);
   }
@@ -376,12 +453,16 @@ export class OAuthTokenFamilyExchange {
    * (OPENAI_REVIEW_OAUTH_RESOURCES, passed in by index.ts so this module keeps
    * no value imports). A missing or empty set throws instead of returning
    * undefined, because undefined would let the provider answer unguarded.
+   * `grantScope` is the only token scope settle() lets through. It defaults to
+   * the reviewed hosts' scope, so a full-host caller that forgets it withholds
+   * every token instead of releasing an unchecked one.
    */
   static fromForm(
     form: URLSearchParams,
     namespace: DurableObjectNamespace,
     oauthKv: KVNamespace,
     acceptedResources: readonly string[],
+    grantScope = REVIEWED_SCOPE,
   ): OAuthTokenFamilyExchange | undefined {
     if (!Array.isArray(acceptedResources) || acceptedResources.length === 0) {
       throw new TypeError("OAuth token family requires the reviewed resource set");
@@ -397,7 +478,7 @@ export class OAuthTokenFamilyExchange {
     if (!raw) return undefined;
     const credential = parseStructuredOAuthCredential(raw);
     return credential
-      ? new OAuthTokenFamilyExchange(kind, credential, namespace, oauthKv, acceptedResources)
+      ? new OAuthTokenFamilyExchange(kind, credential, namespace, oauthKv, acceptedResources, grantScope)
       : undefined;
   }
 
@@ -618,7 +699,7 @@ export class OAuthTokenFamilyExchange {
       !response.ok
       || !parsed
       || parsed.token_type !== "bearer"
-      || parsed.scope !== REVIEWED_SCOPE
+      || parsed.scope !== this.grantScope
       // The provider answers with `body.resource || grant.resource`, and it
       // already refuses a body resource outside the grant. Require the exact
       // stored grant resource, and that it is one of this host's identifiers.
@@ -800,7 +881,7 @@ export class OAuthTokenFamilyRevocation {
       return request;
     }
     if (extractPresentedClientId(request, form) !== ownerClientId) {
-      return replaceRevocationToken(request, form);
+      return replaceCredential(request, form, "token");
     }
 
     this.shouldRevokeFamily = isRefreshToken;

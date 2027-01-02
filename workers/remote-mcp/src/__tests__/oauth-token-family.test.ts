@@ -457,6 +457,30 @@ test("a provider success with widened token metadata is withheld and revokes the
   assert.deepEqual(settlement.apiKeyBinding, BINDING);
 });
 
+test("settle releases only the grant scope its caller named, and the reviewed one by default", async () => {
+  for (const [grantScope, released] of [[undefined, false], ["read write", true]] as const) {
+    const namespace = new FakeDurableObjectNamespace();
+    const kv = new FakeKv();
+    const exchange = OAuthTokenFamilyExchange.fromForm(
+      new URLSearchParams({ grant_type: "authorization_code", code: CODE }),
+      namespace as unknown as DurableObjectNamespace,
+      kv as unknown as KVNamespace,
+      OPENAI_REVIEW_OAUTH_RESOURCES,
+      grantScope,
+    );
+    assert.ok(exchange);
+    kv.putJson(`grant:${USER_ID}:${GRANT_ID}`, {
+      clientId: CLIENT_ID,
+      resource: OPENAI_REVIEW_ORIGIN,
+      authCodeId: await providerHash(CODE),
+      expiresAt: Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60,
+    });
+    await exchange.reserve(callbackOptions("authorization_code"), BINDING);
+    const settled = await exchange.settle(tokenResponse(REFRESH_0, { scope: "read write" }));
+    assert.deepEqual([settled.response.status, settled.revokeGrant], released ? [200, false] : [400, true]);
+  }
+});
+
 test("a legacy previous refresh token is treated as replay, never as family head", async () => {
   const namespace = new FakeDurableObjectNamespace();
   const kv = new FakeKv();

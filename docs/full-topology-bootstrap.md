@@ -99,6 +99,46 @@ authority. The full profile has its own:
   error; omitting `scope` keeps the grant's. While the contract is on `hold`,
   `/token` skips the scope-narrowing refusal so pre-existing full grants in
   `OAUTH_KV` are not stranded during refresh.
+- Resource (RFC 8707): `https://mcp.frihet.io`, the same with a trailing slash,
+  `https://mcp.frihet.io/mcp`, or none. These are what MCP clients send: the
+  published metadata verbatim, its URL-normalised form, the connector URL, or
+  nothing. Every grant is stored under `https://mcp.frihet.io`, whichever was
+  sent. Any other single value gets 400 `invalid_target`: another host, scheme,
+  port or path (`/mcp/` included, which this server does not serve), a query or
+  a fragment. A repeated `resource` gets 400 `invalid_request`. On `/token` both
+  refusals also apply on `hold`, and come before the OAuth library runs, so they
+  do not cost the client its code or refresh token.
+- Refresh-token reuse: every use of the code or refresh token of a grant issued
+  through this authority goes through its token family in `OAUTH_STATE`. Once
+  the family sees a second use, it ends; its alarm then deletes the grant and
+  revokes the key at the full authority, by provisioning correlation, until the
+  authority proves it.
+  - Two renewals at the same time with the same token: at most one gets tokens,
+    and the family ends either way. Both clients have to sign in again.
+  - A client that retries because it never read the response: the same. The
+    Worker cannot tell that retry from a stolen token, and the reviewed hosts
+    already answer this way. Signing in again creates a new grant and key.
+  - A grant from before this authority carries no correlation, and its key was
+    not issued here. On `hold` its renewal is unchanged and outside this rule.
+    Once `ready`, its next renewal gets `invalid_grant` and the user signs in
+    again. Such a grant lasts 30 days from its own sign-in. If it was stored
+    without a resource, its tokens carry none, even when the client sends one.
+  - Going back to `hold` keeps the protection for grants issued while `ready`.
+    Leave `FRIHET_FULL_OAUTH_API_KEY` bound: without it the alarm cannot revoke
+    their keys, and keeps retrying.
+- When the family cannot be reached, `/token` tells two cases apart:
+  - 400 `invalid_grant` only if the grant is refused for good or its family has
+    already ended, so its cleanup is queued.
+  - 503 `temporarily_unavailable` with `Retry-After` in any other case. If
+    nothing was spent, the same request then works. If the code or token had
+    been spent, the retry ends the family. A family check or revocation that
+    fails is repeated once before this answer.
+  - A client that never retries: if the family had recorded the use, its alarm
+    ends the family after 60 seconds.
+- Codes and revocation: a code reaches the OAuth library only while its grant is
+  waiting for exactly that code, and the family alone decides whether another
+  value is a reuse. A revocation that stopped after the grant was deleted
+  answers 503, and its retry still ends the family and revokes the key.
 
 `/authorize` and `/callback` open only when
 `workers/remote-mcp/full-oauth-release-contract.json` passes
@@ -117,23 +157,68 @@ Steps that remain, in order:
 3. Redeploy through the sanctioned workflow, then probe PRM, the 401 with
    `resource_metadata`, and the tools/list count.
 
-Not handled by the Worker for full grants yet, and mandatory before step 2 / step 3 (`status: "ready"`):
+Mandatory before step 2 / step 3 (`status: "ready"`). Closed in the source, and
+each must stay covered and green. Code paths are under `workers/remote-mcp/src/`;
+test files under `workers/remote-mcp/src/__tests__/`:
 
-- Verify PKCE S256 enforcement (`code_challenge_method=S256`, 43-char base64url
-  `code_challenge`, non-empty `state`, `response_type=code` on `/authorize` and
-  `/callback`, and single 43..128-char RFC 7636 `code_verifier` + 16 KiB body
-  cap on `/token`) remains covered and green.
-- Wire Durable Object `OAuthTokenFamilyExchange` and `OAuthTokenFamilyRevocation`
-  (`workers/remote-mcp/src/oauth-token-family.ts`) onto the `full` profile so
-  refresh-token rotation replay detection tombstones the token family and
-  revokes both the KV grant and its bound ERP API key (`M3`).
-- Validate the RFC 8707 `resource` parameter (`https://mcp.frihet.io` when
-  supplied, rejecting foreign or malformed resource URIs) on `full`
-  `/authorize`, `/callback`, and `/token` (`L1`).
-- The state alarm cannot reconcile an unknown full attempt.
-  `revokeBackendCorrelation` still throws for `full`. A retry of the same login
-  state does reconcile it, but only within the state's TTL (10 minutes from
-  `/authorize`) and its 5 attempts. After that an orphan key lives until it
-  expires (30 days).
-- Full grants carry no key binding for revoking the key on refresh-family
-  replay or grant replacement. The 30-day key expires on its own.
+- PKCE S256 on `/authorize`, `/callback` and `/token`, and the 16 KiB body cap:
+  `auth-handler.ts` (`validateAuthorizeQuery`,
+  `validateStoredFullAuthorizeRequest`, `guardFullTokenRequest`). Tests `H1(a)`
+  to `H1(d)` and `M1 & M2` in `full-oauth-authority.test.ts`.
+- Resource on `/authorize`, `/callback` and `/token` (`L1`): `auth-handler.ts`
+  (`isFullOAuthResource`). Tests `L1` in `full-oauth-token-family.test.ts`.
+- Refresh-token reuse, code reuse and RFC 7009 revocation (`M3`): `index.ts`
+  (`createFullTokenProvider`) over `oauth-token-family.ts`
+  (`withholdUnknownCode`, `endOrphanedFamily`). Tests `M3`, `hold` and
+  `hold after ready` in `full-oauth-token-family.test.ts`.
+- One failed call to the family: `index.ts` (`fullTokenFailureResponse`),
+  `oauth-token-family.ts` (`repeatFamilyCalls`) and the alarm in
+  `oauth-state-store.ts`. Tests `M3: when …`, `M3: while …`,
+  `M3: one failed check` and `M3: a revocation that stops halfway` in the same
+  file.
+- Key binding for reuse and for grant replacement: the grant keeps its
+  provisioning correlation (`auth-handler.ts`, `/callback`) and
+  `oauth-state-store.ts` (`parseApiKeyBinding`, `revokeBackend`) revokes by it.
+  Tests `M3: a key whose revocation is not proven` and
+  `M3: signing in again with the same client` in the same file.
+- An attempt whose outcome is unknown when its login expires: the state alarm
+  revokes it by correlation and retries for 31 days
+  (`oauth-state-store.ts`, `revokeBackendCorrelation`). Test
+  `the state alarm revokes a full key` in the same file.
+
+Known limits, not closed by the above:
+
+- An access token already issued is not checked against its token family on the
+  full `/mcp`, as it is on the reviewed hosts. After a reuse it stops when the
+  alarm has deleted it from `OAUTH_KV`, which is eventually consistent, or when
+  the ERP rejects the revoked key. Its own lifetime is one hour.
+- A login that finishes but whose code is never exchanged leaves a key that
+  nothing can use. It expires on its own after 30 days. The same happens if the
+  client never retries after one of these: a revocation that got a 503 once its
+  grant was deleted, or a renewal that the family recorded but could neither
+  confirm nor undo.
+- A grant from before this authority: after its `invalid_grant` on `ready`, its
+  last access token still works for up to one hour, and its key stays active
+  until it expires or is revoked in the ERP. Signing in again does not revoke it.
+- A stored family whose key binding this Worker cannot read is refused, and its
+  cleanup stops: the alarm fails and is not set again. No path here writes one,
+  except the rollback below.
+- Every test here uses an in-memory ERP authority. The live one has not been
+  exercised by this Worker.
+
+Rolling back the Worker to a version from before this change, once full grants
+have been issued:
+
+- That version cannot read their families. Their alarms fail, and Cloudflare
+  stops retrying a failing alarm after six attempts, so pending revocations
+  stop, and that version does not detect reuse on this host. Returning to this
+  version does not start them again by itself.
+- To close sign-in, set the contract to `hold` and deploy this version again.
+  Do not roll back for that.
+- If the older version has to run, first set `hold` and deploy this version, so
+  that no new grant appears. Then revoke in the ERP every key that
+  `fullOAuthApiKeyProvisioning` issued and is still active; this repository has
+  no tool for that. Waiting 31 days after the last sign-in does the same, since
+  a renewal does not extend a key. Only then roll back.
+- If it was already rolled back, revoke those keys in the ERP in any case.
+- Do not delete the stored records to make the older version start.

@@ -48,7 +48,7 @@ import {
 import { log } from "../../../src/logger.js";
 import { initLangfuse, setTraceContext } from "../../../src/observability.js";
 import { FrihetClient } from "./client.js";
-import { authHandler, guardFullTokenRequest } from "./auth-handler.js";
+import { authHandler, fullScopeRejectedResponse, guardFullTokenRequest, isExactFullScope } from "./auth-handler.js";
 import {
   FRIHET_CONNECTOR_SCOPE,
   FULL_MCP_ORIGIN,
@@ -86,10 +86,12 @@ import {
   isMcpRouteConfusion,
 } from "./mcp-session-binding.js";
 import {
+  endOrphanedFamily,
   isOAuthAccessTokenFamilyActive,
   OAuthTokenFamilyExchange,
   OAuthTokenFamilyRevocation,
-  type OAuthTokenFamilySettlement,
+  repeatFamilyCalls,
+  withholdUnknownCode,
 } from "./oauth-token-family.js";
 import { isUuidV4, type OAuthApiKeyBinding } from "./oauth-state-store.js";
 import {
@@ -106,7 +108,7 @@ export { OAuthStateStore } from "./oauth-state-store.js";
 export type AuthProps = {
   apiKey: string;
   keyId?: string;
-  /** Server-generated provisioning identity retained by new Claude grants only. */
+  /** Server-generated provisioning identity retained by new Claude and full grants. */
   correlationId?: string;
   apiKeyExpiresAt?: string;
   locale: string;
@@ -118,7 +120,7 @@ export type AuthProps = {
   oauthScopes?: string[];
   oauthIssuer?: typeof OPENAI_REVIEW_ORIGIN | typeof CLAUDE_ORIGIN;
   oauthAudience?: string;
-  oauthResource?: typeof OPENAI_REVIEW_ORIGIN | typeof CLAUDE_ORIGIN;
+  oauthResource?: typeof OPENAI_REVIEW_ORIGIN | typeof CLAUDE_ORIGIN | typeof FULL_MCP_ORIGIN;
   emailVerified?: true;
   authMethod?: "oauth" | "api-key";
 };
@@ -1056,6 +1058,81 @@ const fullOAuthProviderOptions: OAuthProviderOptions<Env> = {
 
 const fullOAuthProvider = new OAuthProvider(fullOAuthProviderOptions);
 
+const FULL_GRANT_SCOPES = ["read", "write"];
+
+/** A refusal the full /token callback decides before anything is spent. */
+class FullTokenRejection extends Error {
+  readonly response: Response;
+
+  constructor(response: Response) {
+    super("Full OAuth token request refused");
+    this.response = response;
+  }
+}
+
+/**
+ * `invalid_grant` makes a client drop its tokens and ask the person to sign in
+ * again. The full host answers it only when the grant is refused for good or
+ * its family has durably ended; until then the answer is a 503, and the same
+ * request can be sent again.
+ */
+async function fullTokenFailureResponse(
+  error: unknown,
+  exchange: OAuthTokenFamilyExchange | undefined,
+): Promise<Response> {
+  if (error instanceof FullTokenRejection) return error.response;
+  const settled = await exchange?.settleThrown(error).catch(() => undefined);
+  return settled?.response ?? Response.json({
+    error: "temporarily_unavailable",
+    error_description: "The request could not be completed. Send it again.",
+  }, { status: 503, headers: { "Cache-Control": "no-store", Pragma: "no-cache", "Retry-After": "1" } });
+}
+
+/**
+ * The full host's /token provider. A grant issued through the full authority
+ * carries its provisioning correlation and is always tied to its token family
+ * and backend key, also if the release contract later returns to `hold`. An
+ * older grant carries none: on hold, when its user could not sign in again, it
+ * keeps the library's own behaviour; once `ready` it has to sign in again.
+ */
+function createFullTokenProvider(exchange: OAuthTokenFamilyExchange | undefined, ready: boolean): OAuthProvider<Env> {
+  return new OAuthProvider({
+    ...fullOAuthProviderOptions,
+    tokenExchangeCallback: async (options: TokenExchangeCallbackOptions) => {
+      const props = options.props as AuthProps | undefined;
+      if (props?.correlationId === undefined && !ready) return undefined;
+      if (
+        !exchange
+        || !isExactFullScope(options.scope)
+        || props?.accessProfile !== "full"
+        || props.authMethod !== "oauth"
+        || props.oauthResource !== FULL_MCP_ORIGIN
+        || props.userId !== options.userId
+        || typeof props.keyId !== "string"
+        || !isUuidV4(props.correlationId)
+      ) {
+        throw new FullTokenRejection(Response.json({
+          error: "invalid_grant",
+          error_description: "This sign-in is no longer valid here; reconnect Frihet.",
+        }, { status: 400, headers: { "Cache-Control": "no-store", Pragma: "no-cache" } }));
+      }
+      if (!isExactFullScope(options.requestedScope)) {
+        throw new FullTokenRejection(
+          fullScopeRejectedResponse("Request scope \"read write\" or omit it. No token was issued."),
+        );
+      }
+      await exchange.reserve(options, {
+        uid: options.userId,
+        keyId: props.keyId,
+        accessProfile: "full",
+        oauthResource: FULL_MCP_ORIGIN,
+        correlationId: props.correlationId,
+      });
+      return { accessTokenScope: FULL_GRANT_SCOPES };
+    },
+  });
+}
+
 const OAUTH_KEY_EXPIRY_SAFETY_SECONDS = 60;
 const OPENAI_MCP_MAX_BODY_BYTES = 256 * 1024;
 const OAUTH_TOKEN_MAX_BODY_BYTES = 16 * 1024;
@@ -1278,11 +1355,13 @@ export default {
     const boundaryProfile = reviewed ? boundOAuthProfile(accessProfile) : undefined;
     let reviewedTokenForm: URLSearchParams | undefined;
     let boundedProviderRequest = request;
+    let fullToken: { form: URLSearchParams; ready: boolean } | undefined;
 
     if (!reviewed && request.method === "POST" && url.pathname === fullOAuthProviderOptions.tokenEndpoint) {
       const guarded = await guardFullTokenRequest(request);
       if (guarded.response) return withSecurityHeaders(guarded.response, env);
       boundedProviderRequest = guarded.request;
+      fullToken = guarded;
     }
 
     if (boundaryProfile && url.origin !== boundaryProfile.origin) {
@@ -1904,6 +1983,7 @@ export default {
       }
     }
 
+    const familyNamespace = fullToken ? repeatFamilyCalls(env.OAUTH_STATE) : env.OAUTH_STATE;
     const tokenFamilyExchange = reviewed && reviewedTokenForm
       ? OAuthTokenFamilyExchange.fromForm(
           reviewedTokenForm,
@@ -1911,21 +1991,32 @@ export default {
           env.OAUTH_KV,
           boundaryProfile!.acceptedResources,
         )
-      : undefined;
-    const tokenFamilyRevocation = reviewed && reviewedTokenForm
+      : fullToken
+        ? OAuthTokenFamilyExchange.fromForm(
+            fullToken.form,
+            familyNamespace,
+            env.OAUTH_KV,
+            [FULL_MCP_ORIGIN],
+            FULL_GRANT_SCOPES.join(" "),
+          )
+        : undefined;
+    const tokenForm = reviewedTokenForm ?? fullToken?.form;
+    const tokenFamilyRevocation = tokenForm
       ? OAuthTokenFamilyRevocation.fromForm(
-          reviewedTokenForm,
-          env.OAUTH_STATE,
+          tokenForm,
+          familyNamespace,
           env.OAUTH_KV,
         )
       : undefined;
-    const providerRequest = tokenFamilyRevocation
+    let providerRequest = tokenFamilyRevocation
       ? await tokenFamilyRevocation.protectRequest(
           boundedProviderRequest,
-          reviewedTokenForm!,
+          tokenForm!,
         )
       : boundedProviderRequest;
-    const selectedProvider = tokenFamilyExchange
+    const selectedProvider = fullToken
+      ? createFullTokenProvider(tokenFamilyExchange, fullToken.ready)
+      : tokenFamilyExchange
       ? createGuardedOpenAIProvider(tokenFamilyExchange, env, accessProfile === "claude" ? "claude" : "openai")
       : accessProfile === "claude"
         ? new OAuthProvider(createClaudeProviderOptions(env))
@@ -1934,48 +2025,36 @@ export default {
         : fullOAuthProvider;
 
     let response: Response;
-    let tokenSettlement: OAuthTokenFamilySettlement | undefined;
     try {
+      if (fullToken) providerRequest = await withholdUnknownCode(providerRequest, fullToken.form, env.OAUTH_KV);
       response = await selectedProvider.fetch(providerRequest, env, ctx);
       if (tokenFamilyExchange) {
-        tokenSettlement = await tokenFamilyExchange.settle(response);
-        response = tokenSettlement.response;
+        response = (await tokenFamilyExchange.settle(response)).response;
       } else if (tokenFamilyRevocation) {
-        tokenSettlement = await tokenFamilyRevocation.settle(response);
-        response = tokenSettlement.response;
+        response = (await tokenFamilyRevocation.settle(response)).response;
       }
+      if (fullToken) await endOrphanedFamily(response, fullToken.form, familyNamespace, env.OAUTH_KV);
     } catch (error) {
-      if (!tokenFamilyExchange) throw error;
-      if (accessProfile === "claude" && error instanceof ClaudeAdmissionPolicyError && !tokenFamilyExchange.hasLease()) {
-        tokenSettlement = {
-          response: claudeAdmissionUnavailableResponse({ stage: "exchange", env }),
-          revokeGrant: false,
-        };
+      if (fullToken) {
+        response = await fullTokenFailureResponse(error, tokenFamilyExchange);
+      } else if (!tokenFamilyExchange) {
+        throw error;
+      } else if (accessProfile === "claude" && error instanceof ClaudeAdmissionPolicyError && !tokenFamilyExchange.hasLease()) {
+        response = claudeAdmissionUnavailableResponse({ stage: "exchange", env });
       } else {
-        try {
-          tokenSettlement = await tokenFamilyExchange.settleThrown(error);
-        } catch {
-          tokenSettlement = undefined;
-        }
+        const settled = await tokenFamilyExchange.settleThrown(error).catch(() => undefined);
+        response = settled?.response ?? new Response(JSON.stringify({
+          error: "invalid_grant",
+          error_description: "OAuth token rotation failed closed; reconnect Frihet.",
+        }), {
+          status: 400,
+          headers: {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "Pragma": "no-cache",
+          },
+        });
       }
-      if (!tokenSettlement) {
-        tokenSettlement = {
-          response: new Response(JSON.stringify({
-            error: "invalid_grant",
-            error_description: "OAuth token rotation failed closed; reconnect Frihet.",
-          }), {
-            status: 400,
-            headers: {
-              "Content-Type": "application/json",
-              "Cache-Control": "no-store",
-              "Pragma": "no-cache",
-            },
-          }),
-          revokeGrant: tokenFamilyExchange.hasValidatedCredential(),
-          apiKeyBinding: tokenFamilyExchange.apiKeyBinding,
-        };
-      }
-      response = tokenSettlement.response;
     }
 
     if (reviewed && url.pathname === OAUTH_PROVIDER_REVIEW_OPTIONS.apiRoute && response.status === 401) {
