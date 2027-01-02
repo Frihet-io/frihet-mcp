@@ -292,9 +292,9 @@ function extractPresentedClientId(request: Request, form: URLSearchParams): stri
   return form.get("client_id") || undefined;
 }
 
-function replaceRevocationToken(request: Request, form: URLSearchParams): Request {
+function replaceCredential(request: Request, form: URLSearchParams, name: "token" | "code"): Request {
   const sanitized = new URLSearchParams(form);
-  sanitized.set("token", "invalid");
+  sanitized.set(name, "invalid");
   const headers = new Headers(request.headers);
   headers.delete("content-length");
   return new Request(request, {
@@ -331,6 +331,80 @@ function expiryFromGrant(record: OAuthGrantRecord | null): number {
     if (millis > Date.now()) return millis;
   }
   return Date.now() + REFRESH_TOKEN_TTL_MS;
+}
+
+const REPEATABLE_FAMILY_CALLS = ["/token-family/check", "/token-family/revoke"];
+
+/**
+ * Full host: repeats a failed family check or revocation once. A begin or a
+ * commit is not repeated, because the first one may have been applied.
+ */
+export function repeatFamilyCalls(namespace: DurableObjectNamespace): DurableObjectNamespace {
+  return {
+    idFromName: (name: string) => namespace.idFromName(name),
+    get: (id: DurableObjectId) => ({
+      async fetch(url: string, init?: RequestInit): Promise<Response> {
+        const call = () => namespace.get(id).fetch(url, init);
+        if (!REPEATABLE_FAMILY_CALLS.includes(new URL(url).pathname)) return call();
+        const first = await call().catch(() => undefined);
+        return first?.ok ? first : call();
+      },
+    }),
+  } as unknown as DurableObjectNamespace;
+}
+
+/**
+ * Full host: an authorization code reaches the library only while its grant is
+ * waiting for exactly that code. Any other value is replaced by an opaque one,
+ * so the library authenticates the client and refuses it, and only the token
+ * family decides whether it was a reuse.
+ */
+export async function withholdUnknownCode(
+  request: Request,
+  form: URLSearchParams,
+  oauthKv: KVNamespace,
+): Promise<Request> {
+  const code = form.get("code");
+  if (form.get("grant_type") !== "authorization_code" || !code) return request;
+  const credential = parseStructuredOAuthCredential(code);
+  const grant = credential && await oauthKv.get<OAuthGrantRecord>(
+    `grant:${credential.userId}:${credential.grantId}`,
+    { type: "json" },
+  );
+  return grant && grant.authCodeId === await sha256Hex(code)
+    ? request
+    : replaceCredential(request, form, "code");
+}
+
+/**
+ * Full host: ends a family that can no longer renew, because its grant is gone
+ * or its code was exchanged without the family recording it. Runs after the
+ * library has authenticated the client, and only for a credential the family
+ * knows.
+ */
+export async function endOrphanedFamily(
+  response: Response,
+  form: URLSearchParams,
+  namespace: DurableObjectNamespace,
+  oauthKv: KVNamespace,
+): Promise<void> {
+  const grantType = form.get("grant_type");
+  if (grantType ? response.status !== 400 : !response.ok) return;
+  const isCode = grantType === "authorization_code";
+  const raw = form.get(isCode ? "code" : grantType ? "refresh_token" : "token");
+  const credential = raw ? parseStructuredOAuthCredential(raw) : undefined;
+  if (!credential) return;
+  const { userId, grantId } = credential;
+  const grant = await oauthKv.get<OAuthGrantRecord>(`grant:${userId}:${grantId}`, { type: "json" });
+  if (grant && (!isCode || grant.authCodeId)) return;
+  const kind: OAuthTokenKind = isCode ? "authorization_code" : "refresh_token";
+  const { outcome } = await checkOAuthTokenFamilyUse(namespace, userId, grantId, {
+    kind,
+    credentialHash: await hashOAuthFamilyCredential(kind, credential.raw),
+  });
+  if (outcome === "current" || outcome === "spent") {
+    await revokeOAuthTokenFamily(namespace, userId, grantId);
+  }
 }
 
 /**
@@ -807,7 +881,7 @@ export class OAuthTokenFamilyRevocation {
       return request;
     }
     if (extractPresentedClientId(request, form) !== ownerClientId) {
-      return replaceRevocationToken(request, form);
+      return replaceCredential(request, form, "token");
     }
 
     this.shouldRevokeFamily = isRefreshToken;

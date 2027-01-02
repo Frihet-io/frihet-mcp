@@ -26,6 +26,8 @@
  * alarms reconcile before rolling back.
  * New Claude family bindings may also retain their provisioning correlation,
  * and full ones always do.
+ * On the full Worker the alarm also ends a family whose use in progress was
+ * never reported back, because its exchange may have stopped halfway.
  * Older readers reject that field: keep this reader/cleanup on rollback while
  * any affected family, tombstone, grant, or cleanup outbox remains. Draining
  * outboxes alone is insufficient. An older-reader downgrade requires verified
@@ -1204,6 +1206,10 @@ export class OAuthStateStore {
           startedAtMs: Date.now(),
         };
         await this.state.storage.put(TOKEN_FAMILY_STORAGE_KEY, record);
+        if (accessProfile === "full") {
+          // If this use is never reported back, the alarm ends the family.
+          await this.state.storage.setAlarm(record.inflight.startedAtMs + TOKEN_FAMILY_INFLIGHT_TTL_MS + 1);
+        }
         return noStoreJson({ outcome: "started", leaseId, apiKeyBinding: record.apiKeyBinding });
       }
 
@@ -1415,6 +1421,14 @@ export class OAuthStateStore {
         TOKEN_FAMILY_STORAGE_KEY,
       );
       if (family) this.assertRecordProfile(family);
+      if (family?.status === "active" && family.inflight && this.workerAccessProfile() === "full") {
+        // The library may have rotated the grant without this family knowing,
+        // so neither token can be trusted: the same rule as in /begin.
+        const dueAtMs = family.inflight.startedAtMs + TOKEN_FAMILY_INFLIGHT_TTL_MS;
+        if (dueAtMs < Date.now()) await this.tombstoneTokenFamily(family);
+        else await this.state.storage.setAlarm(dueAtMs + 1);
+        return;
+      }
       if (family && family.expiresAtMs > Date.now()) {
         await this.state.storage.setAlarm(family.expiresAtMs);
         return;

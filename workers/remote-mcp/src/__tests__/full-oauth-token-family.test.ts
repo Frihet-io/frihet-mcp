@@ -37,6 +37,7 @@ register(new URL("./support/production-index-loader.mjs", import.meta.url));
 const production = (await import("../index.ts") as unknown as {
   default: { fetch(request: Request, env: unknown, ctx: unknown): Promise<Response> };
 }).default;
+const { guardFullTokenRequest } = await import("../auth-handler.ts");
 const recorder = globalThis as unknown as { __recordedOAuthProviderFetch?: unknown };
 
 type Json = Record<string, unknown>;
@@ -158,20 +159,25 @@ async function fullWorker(t: TestContext) {
     return { clientId: id, tokens: tokens.body };
   }
   /** A grant written before the full authority existed: no provisioning correlation. */
-  async function legacyCode(clientId: string, resource?: string): Promise<string> {
+  const legacyCode = (clientId: string, resource?: string) => grantCode(clientId, { resource });
+  /** A grant written directly into the library, for shapes the login never produces. */
+  async function grantCode(
+    clientId: string,
+    { resource, scope = ["read", "write"], props = {} }: { resource?: string; scope?: string[]; props?: Json } = {},
+  ): Promise<string> {
     const { redirectTo } = await (getOAuthApi(options, env) as unknown as {
       completeAuthorization(input: unknown): Promise<{ redirectTo: string }>;
     }).completeAuthorization({
       request: {
-        responseType: "code", clientId, redirectUri: REDIRECT_URI, scope: ["read", "write"], state: "s",
+        responseType: "code", clientId, redirectUri: REDIRECT_URI, scope, state: "s",
         codeChallenge: await s256(VERIFIER), codeChallengeMethod: "S256", resource,
       },
       userId: USER_ID,
       metadata: {},
-      scope: ["read", "write"],
+      scope,
       props: {
         apiKey: `fri_${"L".repeat(43)}`, keyId: "LegacyKeyId000000000", userId: USER_ID,
-        accessProfile: "full", oauthResource: ORIGIN, authMethod: "oauth",
+        accessProfile: "full", oauthResource: ORIGIN, authMethod: "oauth", ...props,
       },
     });
     return codeOf(redirectTo);
@@ -195,7 +201,7 @@ async function fullWorker(t: TestContext) {
 
   return {
     env, kv, erp, events, namespace, registerClient, authorize, startLogin, callback, login, token, redeem,
-    refresh, mcp, connect, legacyCode, runAlarms, correlationDeletes, assertRevoked,
+    refresh, mcp, connect, legacyCode, grantCode, runAlarms, correlationDeletes, assertRevoked,
   };
 }
 
@@ -218,6 +224,8 @@ const OWN_RESOURCES = [undefined, "", ORIGIN, `${ORIGIN}/`, `${ORIGIN}/mcp`] as 
 const FOREIGN_RESOURCES = [
   "https://openai-mcp.frihet.io", "https://claude-mcp.frihet.io/mcp", "https://api.frihet.io", "https://evil.example/mcp",
   "http://mcp.frihet.io", "https://mcp.frihet.io:8443", "https://mcp.frihet.io.evil.example", "https://user@mcp.frihet.io",
+  // URL parsing would turn the next two into this host; the comparison is of text.
+  "https://MCP.FRIHET.IO", `${ORIGIN}:443`, `${ORIGIN}/MCP`,
   `${ORIGIN}/mcp/`, `${ORIGIN}/mcpx`, `${ORIGIN}/mcp?x=1`, `${ORIGIN}/#f`, "mcp.frihet.io", "/mcp", " ",
 ] as const;
 
@@ -252,22 +260,46 @@ test("L1: every own resource form connects, and the grant is bound to the publis
   }
 });
 
-test("L1: a foreign resource at full /token is refused before the code or refresh token is spent", async (t) => {
+for (const status of ["ready", "hold"]) {
+  test(`L1: on ${status}, a foreign resource at full /token is refused before the code or refresh token is spent`, async (t) => {
+    const h = await fullWorker(t);
+    const clientId = await h.registerClient();
+    const code = await h.login(clientId);
+    contract.status = status;
+    for (const resource of FOREIGN_RESOURCES) {
+      const refused = await h.redeem(clientId, code, { resource });
+      assert.deepEqual([refused.status, refused.body.error], [400, "invalid_target"], resource);
+    }
+    const first = await h.redeem(clientId, code);
+    assert.equal(first.status, 200, "the code survives every refusal");
+    for (const resource of FOREIGN_RESOURCES) {
+      const refused = await h.refresh(clientId, first.body.refresh_token, { resource });
+      assert.deepEqual([refused.status, refused.body.error], [400, "invalid_target"], resource);
+    }
+    assert.equal((await h.refresh(clientId, first.body.refresh_token)).status, 200, "so does the refresh token");
+    await h.runAlarms();
+    assert.equal(h.erp.activeKeyIds().length, 1);
+  });
+}
+
+test("L1: removing the resource leaves the rest of the token request as the client sent it", async () => {
+  const headers = { "Content-Type": "application/x-www-form-urlencoded", Authorization: "Basic Y2xpZW50OnNlY3JldA==" };
+  const { request } = await guardFullTokenRequest(new Request(`${ORIGIN}/token`, {
+    method: "POST",
+    headers,
+    body: `z=1&grant_type=refresh_token&resource=${encodeURIComponent(`${ORIGIN}/`)}&refresh_token=a%3Ab%3Ac&z=2&a=3`,
+  }));
+  assert.equal(await request.text(), "z=1&grant_type=refresh_token&refresh_token=a%3Ab%3Ac&z=2&a=3");
+  for (const [name, value] of Object.entries(headers)) assert.equal(request.headers.get(name), value);
+});
+
+test("L1: a grant stored under any other resource releases no token", async (t) => {
   const h = await fullWorker(t);
   const clientId = await h.registerClient();
-  const code = await h.login(clientId);
-  for (const resource of FOREIGN_RESOURCES) {
-    const refused = await h.redeem(clientId, code, { resource });
-    assert.deepEqual([refused.status, refused.body.error], [400, "invalid_target"], resource);
-  }
-  const first = await h.redeem(clientId, code);
-  assert.equal(first.status, 200, "the code survives every refusal");
-  for (const resource of FOREIGN_RESOURCES) {
-    const refused = await h.refresh(clientId, first.body.refresh_token, { resource });
-    assert.deepEqual([refused.status, refused.body.error], [400, "invalid_target"], resource);
-  }
-  assert.equal((await h.refresh(clientId, first.body.refresh_token)).status, 200, "so does the refresh token");
-  assert.equal(h.erp.activeKeyIds().length, 1);
+  await h.connect(clientId);
+  const code = await h.grantCode(clientId, { resource: `${ORIGIN}/mcp`, props: { correlationId: crypto.randomUUID() } });
+  const refused = await h.redeem(clientId, code);
+  assert.deepEqual([refused.status, refused.body.error], [400, "invalid_grant"]);
 });
 
 test("L1: full /callback re-checks the stored resource before any provisioning", async (t) => {
@@ -353,6 +385,128 @@ test("M3: a key whose revocation is not proven stays queued until the authority 
   assert.equal(h.correlationDeletes().length, 4, "and the queue is then empty");
 });
 
+/** The first code exchange, or a renewal, over a fresh connection. */
+async function credentialUse(h: Awaited<ReturnType<typeof fullWorker>>, kind: "code" | "refresh token") {
+  const clientId = await h.registerClient();
+  if (kind === "code") {
+    const code = await h.login(clientId);
+    return () => h.redeem(clientId, code);
+  }
+  const { tokens } = await h.connect(clientId);
+  return () => h.refresh(clientId, tokens.refresh_token);
+}
+
+for (const kind of ["code", "refresh token"] as const) {
+  test(`M3: when the family cannot be reached, the ${kind} is not spent and the answer is a 503`, async (t) => {
+    const h = await fullWorker(t);
+    const use = await credentialUse(h, kind);
+    h.namespace.fail("/token-family/begin", "before");
+    const unavailable = await use();
+    assert.deepEqual([unavailable.status, unavailable.body.error], [503, "temporarily_unavailable"]);
+    await h.runAlarms(61_000);
+    assert.equal(h.erp.activeKeyIds().length, 1, "nothing was ended");
+    const retried = await use();
+    assert.equal(retried.status, 200, JSON.stringify(retried.body));
+    assert.equal(await h.mcp(retried.body.access_token), 200);
+  });
+
+  test(`M3: when nobody reports back on a ${kind} in use, its family ends by itself`, async (t) => {
+    const h = await fullWorker(t);
+    const use = await credentialUse(h, kind);
+    if (kind === "code") {
+      // A code's first use also creates its family. Losing that answer spends nothing.
+      h.namespace.fail("/token-family", "after");
+      assert.equal((await use()).status, 503);
+    }
+    // The family recorded the use, its answer was lost and the client never retries.
+    h.namespace.fail("/token-family/begin", "after");
+    assert.equal((await use()).status, 503);
+    await h.runAlarms(59_000);
+    assert.equal(h.erp.activeKeyIds().length, 1, "a use still in time is left alone");
+    await h.runAlarms(2_000);
+    await h.runAlarms();
+    h.assertRevoked();
+  });
+
+  for (const when of ["before", "after"] as const) {
+    test(`M3: when a ${kind} rotation cannot be recorded (${when}), the family ends`, async (t) => {
+      const h = await fullWorker(t);
+      const use = await credentialUse(h, kind);
+      h.namespace.fail("/token-family/commit", when);
+      h.namespace.fail("/token-family/revoke", "before");
+      const refused = await use();
+      assert.deepEqual([refused.status, refused.body.error], [400, "invalid_grant"]);
+      await h.runAlarms();
+      h.assertRevoked();
+    });
+
+    test(`M3: while a ${kind} rotation can be neither recorded (${when}) nor undone, the answer is a 503 and the retry ends the family`, async (t) => {
+      const h = await fullWorker(t);
+      const use = await credentialUse(h, kind);
+      h.namespace.fail("/token-family/commit", when);
+      h.namespace.fail("/token-family/revoke", "before", 2);
+      assert.equal((await use()).status, 503);
+      const refused = await use();
+      assert.deepEqual([refused.status, refused.body.error], [400, "invalid_grant"]);
+      await h.runAlarms();
+      h.assertRevoked();
+    });
+  }
+}
+
+test("M3: one failed check does not hide the reuse of a token two renewals old", async (t) => {
+  const h = await fullWorker(t);
+  const { clientId, tokens } = await h.connect();
+  const second = await h.refresh(clientId, tokens.refresh_token);
+  assert.equal((await h.refresh(clientId, second.body.refresh_token)).status, 200);
+  h.namespace.fail("/token-family/check", "before", 2);
+  assert.equal((await h.refresh(clientId, tokens.refresh_token)).status, 503, "two failures: unknown, so not a refusal");
+  h.namespace.fail("/token-family/check", "before");
+  assert.equal((await h.refresh(clientId, tokens.refresh_token)).status, 400);
+  await h.runAlarms();
+  h.assertRevoked();
+});
+
+test("M3: a code its grant is not waiting for is refused and changes nothing", async (t) => {
+  const h = await fullWorker(t);
+  const other = await h.registerClient();
+  const { clientId, tokens } = await h.connect();
+  const [userId, grantId] = String(tokens.refresh_token).split(":");
+  for (const secret of ["x".repeat(32), "x", String(tokens.refresh_token).split(":")[2]!]) {
+    for (const id of [clientId, other]) {
+      const refused = await h.redeem(id, `${userId}:${grantId}:${secret}`);
+      assert.deepEqual([refused.status, refused.body.error], [400, "invalid_grant"]);
+    }
+  }
+  await h.runAlarms();
+  assert.equal(h.kv.grantKeys().length, 1);
+  assert.equal(await h.mcp(tokens.access_token), 200);
+  assert.equal((await h.refresh(clientId, tokens.refresh_token)).status, 200);
+  assert.equal(h.erp.activeKeyIds().length, 1);
+});
+
+test("M3: a code used again while its first exchange is still being recorded ends the family", async (t) => {
+  const h = await fullWorker(t);
+  const clientId = await h.registerClient();
+  const code = await h.login(clientId);
+  const { get } = h.namespace;
+  let second: Promise<Answer> | undefined;
+  h.namespace.get = function (this: typeof h.namespace, id) {
+    const stub = get.call(this, id);
+    return {
+      fetch: async (input: string, init?: RequestInit) => {
+        // The library has stored the rotation; the family has not.
+        if (input.endsWith("/token-family/commit") && !second) await (second = h.redeem(clientId, code));
+        return stub.fetch(input, init);
+      },
+    } as unknown as DurableObjectStub;
+  };
+  assert.equal((await h.redeem(clientId, code)).status, 400);
+  assert.equal((await second)?.status, 400);
+  await h.runAlarms();
+  h.assertRevoked();
+});
+
 test("M3: replaying an authorization code revokes what it produced", async (t) => {
   const h = await fullWorker(t);
   const clientId = await h.registerClient();
@@ -375,6 +529,56 @@ test("M3: RFC 7009 revocation of a refresh token revokes the key, but only for i
   assert.equal((await h.token({ token: String(second.body.refresh_token), client_id: clientId })).status, 200);
   await h.runAlarms();
   h.assertRevoked();
+});
+
+test("M3: a revocation that stops halfway is finished by its retry", async (t) => {
+  const h = await fullWorker(t);
+  const { clientId, tokens } = await h.connect();
+  const revoke = () => h.token({ token: String(tokens.refresh_token), client_id: clientId });
+  // The library has already deleted the grant when the family cannot be reached.
+  h.namespace.fail("/token-family/revoke", "before", 2);
+  assert.equal((await revoke()).status, 503, "RFC 7009: the client must assume the token still exists");
+  assert.deepEqual(h.kv.grantKeys(), []);
+  assert.equal((await h.token({ token: String(tokens.refresh_token), client_id: "unknown-client" })).status, 401);
+  await h.runAlarms();
+  assert.equal(h.erp.activeKeyIds().length, 1, "only an authenticated client can finish it");
+  assert.equal((await revoke()).status, 200);
+  await h.runAlarms();
+  h.assertRevoked();
+});
+
+test("M3: renewing with a grant that is already gone ends its family", async (t) => {
+  const h = await fullWorker(t);
+  const { clientId, tokens } = await h.connect();
+  for (const key of h.kv.grantKeys()) await h.kv.delete(key);
+  assert.equal((await h.refresh(clientId, tokens.refresh_token)).status, 400);
+  await h.runAlarms();
+  h.assertRevoked();
+});
+
+test("M3: a grant that differs from the full authority's in any one field is refused unspent", async (t) => {
+  const h = await fullWorker(t);
+  const clientId = await h.registerClient();
+  await h.connect(clientId);
+  const correlationId = crypto.randomUUID();
+  const genuine = { resource: ORIGIN, props: { correlationId } };
+  const accepted = await h.redeem(clientId, await h.grantCode(clientId, genuine));
+  assert.equal(accepted.status, 200, `the fixture itself is valid: ${JSON.stringify(accepted.body)}`);
+  for (const [field, grant, extra] of [
+    ["accessProfile", { props: { accessProfile: "openai" } }],
+    ["authMethod", { props: { authMethod: "api-key" } }],
+    ["oauthResource", { props: { oauthResource: "https://openai-mcp.frihet.io" } }],
+    ["userId", { props: { userId: "someone-else" } }],
+    ["keyId", { props: { keyId: undefined } }],
+    ["correlationId", { props: { correlationId: "not-a-uuid" } }],
+    ["scope", { scope: ["read", "write", "admin"] }, { scope: "read write" }],
+  ] as [string, { scope?: string[]; props?: Json }, Record<string, string>?][]) {
+    const code = await h.grantCode(clientId, { ...genuine, ...grant, props: { correlationId, ...grant.props } });
+    const before = JSON.stringify([...h.kv.values]);
+    const refused = await h.redeem(clientId, code, extra);
+    assert.deepEqual([refused.status, refused.body.error], [400, "invalid_grant"], field);
+    assert.equal(JSON.stringify([...h.kv.values]), before, `${field}: the code is still pending`);
+  }
 });
 
 test("M3: signing in again with the same client revokes the key of the grant it replaces", async (t) => {
@@ -428,7 +632,7 @@ test("hold after ready: a grant issued while open keeps its replay protection", 
   const { clientId, tokens } = await h.connect(undefined, `${ORIGIN}/`);
   contract.status = "hold";
   const narrowed = await h.refresh(clientId, tokens.refresh_token, { scope: "read" });
-  assert.deepEqual([narrowed.status, narrowed.body.error], [400, "invalid_grant"], "never a read label on a read+write key");
+  assert.deepEqual([narrowed.status, narrowed.body.error], [400, "invalid_scope"], "never a read label on a read+write key");
   const second = await h.refresh(clientId, tokens.refresh_token, { resource: `${ORIGIN}/` });
   assert.equal(second.status, 200, JSON.stringify(second.body));
   contract.status = "ready";

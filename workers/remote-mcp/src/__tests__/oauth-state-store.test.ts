@@ -457,6 +457,7 @@ test("the full Worker binds a family only to a key with its provisioning correla
     [binding, 400],
     [{ ...binding, correlationId: "not-a-uuid" }, 400],
     [{ ...binding, correlationId, oauthResource: CLAUDE_BINDING.oauthResource }, 400],
+    [{ ...binding, correlationId, extra: true }, 400],
     [CLAUDE_CORRELATION_BINDING, 400],
     [{ ...binding, correlationId }, 204],
   ] as const) {
@@ -467,6 +468,47 @@ test("the full Worker binds a family only to a key with its provisioning correla
       expiresAtMs: Date.now() + 60_000,
       apiKeyBinding,
     }, "PUT"))).status, status, JSON.stringify(apiKeyBinding));
+  }
+});
+
+test("the full Worker treats the same key under another correlation as another key", async () => {
+  const { store } = makeStore({ env: { FRIHET_OPENAI_MODE: "false" } });
+  const expiresAtMs = Date.now() + 60_000;
+  const put = async (correlationId: string) => (await store.fetch(familyRequest("/token-family", {
+    currentKind: "authorization_code",
+    currentHash: "a".repeat(64),
+    expiresAtMs,
+    apiKeyBinding: { ...OPENAI_BINDING, accessProfile: "full", oauthResource: "https://mcp.frihet.io", correlationId },
+  }, "PUT"))).status;
+  assert.equal(await put(CLAUDE_CORRELATION_BINDING.correlationId), 204);
+  assert.equal(await put(CLAUDE_CORRELATION_BINDING.correlationId), 204, "the same one is idempotent");
+  assert.equal(await put("00000000-0000-4000-8000-000000000000"), 409);
+});
+
+test("the alarm ends a full family whose use was never reported back", async () => {
+  for (const [env, binding, ends] of [
+    [{}, OPENAI_BINDING, false],
+    [CLAUDE_ENV, CLAUDE_BINDING, false],
+    [{ FRIHET_OPENAI_MODE: "false" }, {
+      ...OPENAI_BINDING, accessProfile: "full", oauthResource: "https://mcp.frihet.io",
+      correlationId: CLAUDE_CORRELATION_BINDING.correlationId,
+    }, true],
+  ] as const) {
+    const { store, state } = makeStore({ env });
+    const expiresAtMs = Date.now() + 60 * 60 * 1000;
+    await store.fetch(familyRequest("/token-family", {
+      currentKind: "authorization_code", currentHash: "a".repeat(64), expiresAtMs, apiKeyBinding: binding,
+    }, "PUT"));
+    await familyJson(store, "/token-family/begin", { kind: "authorization_code", credentialHash: "a".repeat(64) });
+    assert.equal(state.storage.alarm === expiresAtMs, !ends, binding.accessProfile);
+    state.storage.alarm = undefined;
+    await store.alarm();
+    assert.notEqual(state.storage.alarm, undefined, `${binding.accessProfile}: an early alarm is set again`);
+    assert.equal(state.storage.values.has("oauth_token_family_cleanup"), false, binding.accessProfile);
+    const family = state.storage.values.get("oauth_token_family") as { inflight: { startedAtMs: number } };
+    family.inflight.startedAtMs -= 61_000;
+    await store.alarm();
+    assert.equal(state.storage.values.has("oauth_token_family_cleanup"), ends, binding.accessProfile);
   }
 });
 

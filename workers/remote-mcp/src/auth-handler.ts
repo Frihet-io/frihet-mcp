@@ -106,7 +106,7 @@ export function isExactFullScope(scope: unknown): boolean {
     && scope.includes("write");
 }
 
-function fullScopeRejectedResponse(
+export function fullScopeRejectedResponse(
   remedy = "Request scope \"read write\". No permissions have been granted.",
 ): Response {
   return Response.json({
@@ -160,9 +160,9 @@ export const OAUTH_FULL_TOKEN_MAX_BODY_BYTES = 16 * 1024;
  * - Enforces the `read write` scope-narrowing refusal only once the release
  *   contract is `ready`, so legacy held refresh grants in `OAUTH_KV` are not
  *   stranded while `full-oauth-release-contract.json` remains on `hold`.
- * - Refuses a foreign RFC 8707 `resource` under the same `ready` condition, and
- *   before the provider runs: the provider compares it only after it has spent
- *   the code or refresh token.
+ * - Refuses a foreign RFC 8707 `resource`, also on `hold`, before the provider
+ *   runs: the provider compares it only after it has spent the code or refresh
+ *   token.
  *
  * An accepted request also returns its parsed form and whether the contract is
  * `ready`, for the token-family guard in index.ts.
@@ -264,8 +264,9 @@ export async function guardFullTokenRequest(
     }
     const resource = form.get("resource");
     if (!isFullOAuthResource(resource)) {
-      if (ready) return { request: bounded.request, response: fullResourceRejectedResponse() };
-    } else if (resource) {
+      return { request: bounded.request, response: fullResourceRejectedResponse() };
+    }
+    if (resource) {
       // Let the provider inherit the grant's own resource. It compares text, so
       // another spelling of this server would cost the client its credential.
       form.delete("resource");

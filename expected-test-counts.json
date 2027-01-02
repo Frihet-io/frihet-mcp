@@ -7,7 +7,7 @@
     },
     "worker": {
       "run": "npm test --prefix workers/remote-mcp",
-      "tests": 411
+      "tests": 434
     }
   }
 }
